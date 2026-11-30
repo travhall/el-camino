@@ -91,9 +91,10 @@ export, which this plan does not cover.
 5. **Completed list.** `archive.astro` asks Square for the newest 50 by created
    date, with no paging or date filter. The card shows created date, a Shipped or
    Picked Up badge, items and total. `AdminOrder` already carries
-   `trackingNumber` and `carrier`, but the completed card does not show them, and
-   the date is the order's creation date, not when it shipped (Square's
-   shipment details have a `shippedAt`, not mapped). How often he looks back past
+   `trackingNumber` and `carrier`, and the archive page already shows them under
+   each shipment (found while doing plan 251; this spike first said it did not),
+   but the date on the card is the order's creation date, not when it shipped
+   (Square's shipment details have a `shippedAt`, not mapped). How often he looks back past
    50 orders: unknown, ask.
 6. **Stuck orders.** Unpaid orders are dropped by `isPaid` (no tenders) on To
    ship, Pick ups and Today alike, so the three always agree, and nothing counts
@@ -105,7 +106,7 @@ export, which this plan does not cover.
 ## Recommendations
 
 - Worth doing, small and safe without more input: show the shipped or picked-up
-  date and the tracking number on the completed card (README row 251).
+  date on the completed card (README row 251).
 - Worth doing once the URL is confirmed: "View in Square" on each card (row 252).
 - Ask Tyler before building: print slip, page freshness, how far back he looks.
   Not indexed as plans until he answers.

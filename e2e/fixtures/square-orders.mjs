@@ -110,6 +110,7 @@ export const DONE = {
       type: 'SHIPMENT',
       state: 'COMPLETED',
       shipment_details: {
+        shipped_at: '2026-11-12T16:00:00.000Z',
         carrier: 'USPS',
         tracking_number: '9400111899223344556677',
         recipient: {

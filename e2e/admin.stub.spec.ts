@@ -210,6 +210,17 @@ test.describe('admin: signed in', () => {
     await expect(page.getByText('Pat Pickup')).toHaveCount(0);
   });
 
+  test('archive says when it shipped, apart from when it was ordered (plan 251)', async ({
+    page,
+  }) => {
+    await page.goto('/admin/orders/archive');
+    const cory = page
+      .locator('.order-row')
+      .filter({ hasText: 'Cory Complete' });
+    await expect(cory).toContainText('Ordered Nov 10, 2026');
+    await expect(cory).toContainText('Shipped Nov 12, 2026');
+  });
+
   test('archive shows the tracking on file and lets it be corrected in place (plan 240)', async ({
     page,
   }) => {

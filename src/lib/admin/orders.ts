@@ -22,6 +22,13 @@ export interface AdminOrder {
   shortId: string;
   createdAt: string;
   createdAtIso: string;
+  /**
+   * When it shipped (shipments) or was picked up (pick ups), in store time;
+   * empty when Square recorded no time. Not the order date: a pre-order can
+   * ship weeks after it was placed.
+   */
+  completedAt: string;
+  completedAtIso: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -56,12 +63,14 @@ export function shortId(id: string): string {
   return id.slice(-8).toUpperCase();
 }
 
+/** A calendar day in store time, so a late evening order is not tomorrow's. */
 export function formatDate(iso: string | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: STORE_TIMEZONE,
   });
 }
 
@@ -143,12 +152,17 @@ export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
   const recipient =
     type === 'SHIPMENT' ? shipment?.recipient : pickup?.recipient;
 
+  const completedAtIso =
+    (type === 'SHIPMENT' ? shipment?.shippedAt : pickup?.pickedUpAt) ?? '';
+
   const id = order.id ?? '';
   return {
     orderId: id,
     shortId: shortId(id),
     createdAt: formatDate(order.createdAt),
     createdAtIso: order.createdAt ?? '',
+    completedAt: completedAtIso ? formatDate(completedAtIso) : '',
+    completedAtIso,
     customerName: recipient?.displayName ?? 'Unknown',
     customerEmail: recipient?.emailAddress ?? '',
     customerPhone: recipient?.phoneNumber ?? '',
