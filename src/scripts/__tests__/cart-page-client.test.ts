@@ -227,9 +227,31 @@ const fulfillmentChanged = (...args: Parameters<FulfillmentCallback>) =>
 const expandForm = vi.fn();
 let hrefValue = '';
 
+/**
+ * Every timer a test's module copy starts. The script debounces its totals
+ * recalculation by 400 ms; a test that ends first would otherwise leave that
+ * timer running, and it fires inside whichever later test happens to be
+ * running (a stray `/api/calculate-cart` call, or extra quantity in the
+ * summary). Slow CI runs hit that window; fast local runs almost never do.
+ */
+let startedTimers: ReturnType<typeof setTimeout>[] = [];
+
 describe('cart-page-client', () => {
   beforeEach(() => {
     recorded = [];
+    startedTimers = [];
+    for (const host of new Set([window, globalThis] as const)) {
+      const realSetTimeout = host.setTimeout.bind(host) as (
+        ...args: Parameters<typeof setTimeout>
+      ) => ReturnType<typeof setTimeout>;
+      vi.spyOn(host, 'setTimeout').mockImplementation(((
+        ...args: Parameters<typeof setTimeout>
+      ) => {
+        const id = realSetTimeout(...args);
+        startedTimers.push(id);
+        return id;
+      }) as typeof setTimeout);
+    }
     for (const target of [window, document] as const) {
       const original = target.addEventListener.bind(target) as (
         type: string,
@@ -293,8 +315,28 @@ describe('cart-page-client', () => {
     for (const { target, type, listener } of recorded)
       target.removeEventListener(type, listener);
     vi.useRealTimers();
+    // After useRealTimers, so these are real ids and clearTimeout is the real one
+    for (const id of startedTimers) clearTimeout(id);
+    startedTimers = [];
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  describe('test isolation', () => {
+    it('leaves a recalculation debounce running when it ends', async () => {
+      chooseFulfillment('shipping');
+      await load([item({ quantity: 1 })]);
+      $<HTMLButtonElement>('[data-action="increase"]').click();
+      await flush();
+    });
+
+    it("does not see the previous test's debounce fire", async () => {
+      chooseFulfillment('shipping');
+      await load([item({ quantity: 1 })]);
+      fetchMock.mockClear();
+      await new Promise((r) => setTimeout(r, 450));
+      expect(calls('/api/calculate-cart')).toHaveLength(0);
+    });
   });
 
   describe('init', () => {
