@@ -4,6 +4,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import type { HolidayEntry } from '@/lib/shopStatus';
 import { parseMonthDay, toMonthDay } from '@/lib/admin/storefront';
 import { getShopStatusConfig, saveShopStatusConfig } from '@/lib/shopStatus';
@@ -34,6 +35,14 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     config.until = mode === 'auto' ? undefined : until;
 
     await saveShopStatusConfig(config);
+    await recordActivity(cookies, {
+      action: 'shop-status.override',
+      page: 'hours',
+      summary:
+        config.mode === 'auto'
+          ? 'Went back to the regular hours'
+          : `Forced the shop ${config.mode}${config.until ? ` until ${config.until}` : ''}`,
+    });
     // Today's "Close shop for today" posts here too and comes back to Today.
     // Only that one page is allowed, never a value from the form.
     const to = body.get('from') === '/admin' ? '/admin' : REDIRECT_BASE;
@@ -78,6 +87,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
     config.holidays.push(entry);
     await saveShopStatusConfig(config);
+    await recordActivity(cookies, {
+      action: 'shop-status.add-holiday',
+      page: 'hours',
+      summary: `Added the holiday closure "${label}"`,
+    });
     return redirect(`${REDIRECT_BASE}?saved=holiday`);
   }
 
@@ -85,8 +99,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (action === 'remove-holiday') {
     const id = (body.get('id') as string)?.trim();
     if (!id) return new Response('Missing id', { status: 400 });
+    const removedLabel = config.holidays.find((h) => h.id === id)?.label;
     config.holidays = config.holidays.filter((h) => h.id !== id);
     await saveShopStatusConfig(config);
+    await recordActivity(cookies, {
+      action: 'shop-status.remove-holiday',
+      page: 'hours',
+      summary: removedLabel
+        ? `Removed the holiday closure "${removedLabel}"`
+        : 'Removed a holiday closure',
+    });
     return redirect(`${REDIRECT_BASE}?removed=holiday`);
   }
 

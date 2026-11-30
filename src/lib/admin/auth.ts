@@ -1,6 +1,13 @@
 // Shared admin auth helpers.
 //
-// Session token format: `<iat>.<exp>.<hex-hmac>` where the HMAC covers `<iat>.<exp>`.
+// Session token format: `<name>.<iat>.<exp>.<hex-hmac>`, the HMAC covering the first
+// three parts, with `<name>` the account's name in base64url (plan 254). The key is
+// made from that account's own password, so changing one person's password signs
+// out only that person. Tokens issued before accounts existed have no name:
+// `<iat>.<exp>.<hex-hmac>`, keyed by ADMIN_PASSWORD, and read as the shared
+// "Admin" account, so nobody is signed out when accounts are introduced.
+//
+// Session token format (original): `<iat>.<exp>.<hex-hmac>` where the HMAC covers `<iat>.<exp>`.
 // Including `iat` makes each issued token unique and `exp` bounds its lifetime,
 // so a leaked cookie naturally expires instead of being valid forever.
 //
@@ -16,6 +23,7 @@
 
 import type { AstroCookies } from 'astro';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { SHARED_ACCOUNT_NAME, passwordOf } from '@/lib/admin/accounts';
 
 export const ADMIN_COOKIE_NAME = 'admin_session';
 export const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -26,11 +34,11 @@ function hmac(secret: string, payload: string): string {
 
 /**
  * Derives the actual HMAC key from ADMIN_SECRET plus a fingerprint of the
- * current ADMIN_PASSWORD. Never logged or exposed — it only ever feeds an
- * HMAC key, so a leaked token or log line reveals nothing about it.
+ * password of the account the session belongs to. Never logged or exposed: it
+ * only ever feeds an HMAC key, so a leaked token or log line reveals nothing
+ * about it.
  */
-function sessionKey(secret: string): string {
-  const password = process.env.ADMIN_PASSWORD ?? '';
+function sessionKey(secret: string, password: string): string {
   const generation = hmac(secret, password);
   return `${secret}.${generation}`;
 }
@@ -42,30 +50,84 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+const encodeName = (name: string) =>
+  Buffer.from(name, 'utf8').toString('base64url');
+const decodeName = (part: string) =>
+  Buffer.from(part, 'base64url').toString('utf8');
+
+/**
+ * `user` is the account's name; without it the token is the original unnamed
+ * kind (the shared ADMIN_PASSWORD). A user with no password on file cannot be
+ * issued a session.
+ */
 export function issueSessionToken(
   secret: string,
-  ttlSeconds = ADMIN_SESSION_TTL_SECONDS
+  ttlSeconds = ADMIN_SESSION_TTL_SECONDS,
+  user?: string
 ): string {
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + ttlSeconds;
-  const payload = `${iat}.${exp}`;
-  return `${payload}.${hmac(sessionKey(secret), payload)}`;
+  if (user === undefined) {
+    const payload = `${iat}.${exp}`;
+    const key = sessionKey(secret, process.env.ADMIN_PASSWORD ?? '');
+    return `${payload}.${hmac(key, payload)}`;
+  }
+  const password = passwordOf(user);
+  if (password === undefined) {
+    throw new Error(`issueSessionToken: no account named "${user}"`);
+  }
+  const payload = `${encodeName(user)}.${iat}.${exp}`;
+  return `${payload}.${hmac(sessionKey(secret, password), payload)}`;
+}
+
+/** The signed-in account's name, or null when the token is missing, wrong or expired. */
+export function sessionUser(
+  secret: string,
+  token: string | undefined
+): string | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 && parts.length !== 4) return null;
+
+  const sig = parts[parts.length - 1];
+  const signed = parts.slice(0, -1);
+  const [iatStr, expStr] = parts.length === 3 ? signed : signed.slice(1);
+  const iat = Number(iatStr);
+  const exp = Number(expStr);
+  if (!Number.isFinite(iat) || !Number.isFinite(exp)) return null;
+  if (Math.floor(Date.now() / 1000) >= exp) return null;
+
+  let name = SHARED_ACCOUNT_NAME;
+  let password = process.env.ADMIN_PASSWORD ?? '';
+  if (parts.length === 4) {
+    name = decodeName(parts[0]);
+    const known = passwordOf(name);
+    if (known === undefined) return null;
+    password = known;
+  }
+
+  const expected = hmac(sessionKey(secret, password), signed.join('.'));
+  return safeEqual(sig, expected) ? name : null;
 }
 
 export function verifySessionToken(
   secret: string,
   token: string | undefined
 ): boolean {
-  if (!token) return false;
-  const parts = token.split('.');
-  if (parts.length !== 3) return false;
-  const [iatStr, expStr, sig] = parts;
-  const iat = Number(iatStr);
-  const exp = Number(expStr);
-  if (!Number.isFinite(iat) || !Number.isFinite(exp)) return false;
-  if (Math.floor(Date.now() / 1000) >= exp) return false;
-  const expected = hmac(sessionKey(secret), `${iatStr}.${expStr}`);
-  return safeEqual(sig, expected);
+  return sessionUser(secret, token) !== null;
+}
+
+/**
+ * Who is signed in, for the activity log. Falls back to the shared name rather
+ * than failing: the caller has already checked the session.
+ */
+export function adminUserName(cookies: AstroCookies): string {
+  const secret = process.env.ADMIN_SECRET;
+  if (!secret) return SHARED_ACCOUNT_NAME;
+  return (
+    sessionUser(secret, cookies.get(ADMIN_COOKIE_NAME)?.value) ??
+    SHARED_ACCOUNT_NAME
+  );
 }
 
 /**

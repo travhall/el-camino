@@ -62,6 +62,9 @@ export default defineConfig({
          them the middleware answers 503). Mirrored in e2e/helpers/admin.ts. */
       ADMIN_SECRET: 'e2e-admin-secret',
       ADMIN_PASSWORD: 'e2e-admin-password',
+      /* One named account, so the activity log and sessions can be seen
+         naming a person (plan 254). Mirrored in e2e/helpers/admin.ts. */
+      ADMIN_ACCOUNTS: JSON.stringify({ Tyler: 'e2e-tyler-password' }),
       /* A dummy key, set explicitly so a real one in a developer's .env is
          never used; the stub answers api.resend.com itself (see
          e2e/fixtures/square-stub.mjs) and nothing leaves the machine. */

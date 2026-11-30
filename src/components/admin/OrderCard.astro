@@ -68,7 +68,7 @@ const itemsLine = order.items
           #{order.shortId}
         </span>
         <span class="text-xs text-(--content-meta) shrink-0">
-          {order.createdAt}
+          Ordered {order.createdAt}
         </span>
         <h2 class="text-sm font-semibold text-(--content-heading)">
           {order.customerName}
@@ -81,7 +81,8 @@ const itemsLine = order.items
               : 'bg-(--status-success-bg) text-(--status-success-strong)',
           ]}
         >
-          {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked Up'}
+          {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked up'}
+          {order.completedAt && ` ${order.completedAt}`}
         </span>
         <span class="ml-auto text-sm font-bold text-(--content-heading) shrink-0">
           {order.total}

@@ -4,6 +4,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { addSubscription, type BisSubscription } from '@/lib/backInStock';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
@@ -30,6 +31,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   await Promise.all(subscriptions.map((sub) => addSubscription(sub)));
+  await recordActivity(cookies, {
+    action: 'back-in-stock.restore',
+    summary: `Brought back ${subscriptions.length} back-in-stock sign-up${subscriptions.length === 1 ? '' : 's'}`,
+  });
 
   return new Response(JSON.stringify({ restored: subscriptions.length }), {
     status: 200,

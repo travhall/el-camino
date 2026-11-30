@@ -6,6 +6,8 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import { dismissOrder } from '@/lib/admin/dismissedOrders';
 import { returnPage } from '@/lib/admin/returnPage';
 import {
@@ -42,6 +44,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     });
   }
 
+  await recordActivity(cookies, {
+    action: 'order.hide',
+    target: shortId(orderId),
+    summary: `Hid order #${shortId(orderId)} from the lists`,
+  });
   return actionResult(request, redirect, `${from}?dismissed=1`, 200, {
     ok: true,
     orderId,

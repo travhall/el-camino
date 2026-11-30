@@ -30,7 +30,10 @@ export const adminSections: NavSection[] = [
   {
     id: 'today',
     label: 'Today',
-    items: [{ label: 'Today', href: ADMIN_HOME }],
+    items: [
+      { label: 'Today', href: ADMIN_HOME },
+      { label: 'Recent activity', href: '/admin/activity' },
+    ],
   },
   {
     id: 'orders',

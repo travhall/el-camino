@@ -3,6 +3,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { setSalePageVisible } from '@/lib/saleVisibility';
 
 const REDIRECT_BASE = '/admin/storefront/navigation';
@@ -17,6 +18,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const visible = body.get('salePageVisible') === 'on';
   await setSalePageVisible(visible);
+  await recordActivity(cookies, {
+    action: 'sale-visibility',
+    page: 'navigation',
+    summary: `Turned the Sale link ${visible ? 'on' : 'off'}`,
+  });
 
   return redirect(`${REDIRECT_BASE}?saved=1`);
 };

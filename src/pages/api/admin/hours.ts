@@ -3,6 +3,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import type { ShopHoursEntry } from '@/lib/shopHours';
 import { DAYS_OF_WEEK, saveShopHours } from '@/lib/shopHours';
 import { closeBeforeOpen } from '@/lib/admin/storefront';
@@ -49,5 +50,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   }
 
   await saveShopHours(entries);
+  await recordActivity(cookies, {
+    action: 'hours.save',
+    page: 'hours',
+    summary: 'Saved the weekly hours',
+  });
   return redirect(`${REDIRECT_BASE}?saved=1`);
 };

@@ -99,6 +99,11 @@ describe('money, ids and dates', () => {
     expect(formatDate(undefined)).toBe('—');
   });
 
+  it('names the day in store time, not the server zone', () => {
+    // 02:30 UTC on Nov 21 is still the evening of Nov 20 in Chicago
+    expect(formatDate('2026-11-21T02:30:00.000Z')).toBe('Nov 20, 2026');
+  });
+
   it('formats the pickup time in store time, not the server zone', () => {
     // 23:00 UTC on Nov 22 is 5:00 PM Central (CST, UTC-6)
     expect(formatPickupAt('2026-11-22T23:00:00.000Z')).toBe(
@@ -189,6 +194,8 @@ describe('toAdminOrder', () => {
       shortId: '12345678',
       createdAt: 'Nov 20, 2026',
       createdAtIso: '2026-11-20T15:00:00.000Z',
+      completedAt: '',
+      completedAtIso: '',
       customerName: 'Ada Shipper',
       customerEmail: 'ada@example.com',
       customerPhone: '',
@@ -230,6 +237,46 @@ describe('toAdminOrder', () => {
     expect(toAdminOrder(pickupOrder(), 'completed')).toMatchObject({
       type: 'PICKUP',
       trackingNumber: '',
+    });
+  });
+
+  it('gives the shipped date for a shipment and the picked-up date for a pick up', () => {
+    const shipped = shipmentOrder({
+      fulfillments: [
+        {
+          type: 'SHIPMENT',
+          state: 'COMPLETED',
+          shipmentDetails: { shippedAt: '2026-11-29T16:00:00.000Z' },
+        },
+      ],
+    });
+    expect(toAdminOrder(shipped, 'completed')).toMatchObject({
+      createdAt: 'Nov 20, 2026',
+      completedAt: 'Nov 29, 2026',
+      completedAtIso: '2026-11-29T16:00:00.000Z',
+    });
+
+    const pickedUp = pickupOrder({
+      fulfillments: [
+        {
+          type: 'PICKUP',
+          state: 'COMPLETED',
+          pickupDetails: { pickedUpAt: '2026-11-23T20:30:00.000Z' },
+        },
+      ],
+    });
+    expect(toAdminOrder(pickedUp, 'completed')).toMatchObject({
+      completedAt: 'Nov 23, 2026',
+    });
+  });
+
+  it('leaves the completed date empty when Square recorded none', () => {
+    expect(toAdminOrder(shipmentOrder(), 'completed')).toMatchObject({
+      completedAt: '',
+      completedAtIso: '',
+    });
+    expect(toAdminOrder(pickupOrder(), 'completed')).toMatchObject({
+      completedAt: '',
     });
   });
 

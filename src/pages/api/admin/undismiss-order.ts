@@ -6,6 +6,8 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import { undismissOrder } from '@/lib/admin/dismissedOrders';
 import { returnPage } from '@/lib/admin/returnPage';
 
@@ -29,5 +31,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     return redirect(`${from}?error=restore`);
   }
 
+  await recordActivity(cookies, {
+    action: 'order.show-again',
+    target: shortId(orderId),
+    summary: `Showed order #${shortId(orderId)} in the lists again`,
+  });
   return redirect(`${from}?restored=1`);
 };
