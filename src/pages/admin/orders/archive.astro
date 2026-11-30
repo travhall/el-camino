@@ -1,31 +1,25 @@
 ---
-import AdminLayout from "@/layouts/AdminLayout.astro";
-import OrdersSubNav from "@/components/admin/OrdersSubNav.astro";
-import { squareClient } from "@/lib/square/client";
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import OrderCard from '@/components/admin/OrderCard.astro';
+import OrdersToolbar from '@/components/admin/OrdersToolbar.astro';
+import Button from '@/components/admin/Button.astro';
+import EmptyState from '@/components/admin/EmptyState.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { squareClient } from '@/lib/square/client';
+import { CARRIERS } from '@/lib/admin/carrier';
+import { inputClasses } from '@/lib/admin/ui';
+import { toAdminOrder, type AdminOrder } from '@/lib/admin/orders';
+import {
+  listDismissed,
+  type DismissedOrder,
+} from '@/lib/admin/dismissedOrders';
 
-function formatMoney(amount: bigint | number | undefined | null): string {
-  if (amount == null) return "$0.00";
-  const cents = typeof amount === "bigint" ? Number(amount) : amount;
-  return `$${(cents / 100).toFixed(2)}`;
-}
-function toTotalCents(amount: bigint | number | undefined | null): number {
-  if (amount == null) return 0;
-  return typeof amount === "bigint" ? Number(amount) : amount;
-}
-function shortId(id: string) { return id.slice(-8).toUpperCase(); }
-function formatDate(iso: string | undefined) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
+const params = Astro.url.searchParams;
+const trackingUpdated = params.get('tracking') === 'updated';
+const errorType = params.get('error');
+const errorDetail = params.get('detail');
 
-interface ArchivedOrder {
-  orderId: string; shortId: string;
-  createdAt: string; createdAtIso: string;
-  customerName: string; type: "SHIPMENT" | "PICKUP";
-  items: string; total: string; totalCents: number;
-}
-
-let orders: ArchivedOrder[] = [];
+let orders: AdminOrder[] = [];
 let fetchError = false;
 
 try {
@@ -34,177 +28,310 @@ try {
     query: {
       filter: {
         fulfillmentFilter: {
-          fulfillmentTypes: ["SHIPMENT", "PICKUP"],
-          fulfillmentStates: ["COMPLETED"],
+          fulfillmentTypes: ['SHIPMENT', 'PICKUP'],
+          fulfillmentStates: ['COMPLETED'],
         },
       },
-      sort: { sortField: "CREATED_AT", sortOrder: "DESC" },
+      sort: { sortField: 'CREATED_AT', sortOrder: 'DESC' },
     },
     limit: 50,
   });
 
   for (const order of searchResult.orders ?? []) {
-    const f = order.fulfillments?.find(
-      (f) => f.type === "SHIPMENT" || f.type === "PICKUP"
-    );
-    if (!f) continue;
-
-    const recipientName =
-      f.type === "SHIPMENT"
-        ? f.shipmentDetails?.recipient?.displayName
-        : f.pickupDetails?.recipient?.displayName;
-
-    const items = (order.lineItems ?? [])
-      .filter((li) => li.catalogObjectId)
-      .map((li) => `${Number(li.quantity ?? 1) > 1 ? li.quantity + "× " : ""}${li.name ?? "Item"}`)
-      .join(" · ");
-
-    orders.push({
-      orderId: order.id ?? "", shortId: shortId(order.id ?? ""),
-      createdAt: formatDate(order.createdAt), createdAtIso: order.createdAt ?? "",
-      customerName: recipientName ?? "Unknown",
-      type: f.type as "SHIPMENT" | "PICKUP",
-      items, total: formatMoney(order.totalMoney?.amount),
-      totalCents: toTotalCents(order.totalMoney?.amount),
-    });
+    const mapped = toAdminOrder(order, 'completed');
+    if (mapped) orders.push(mapped);
   }
 } catch (err) {
-  console.error("[admin/orders/archive] Failed to fetch:", err);
+  console.error('[admin/orders/archive] Failed to fetch:', err);
   fetchError = true;
 }
 
 const count = orders.length;
+
+// Orders hidden with "Hide" on To ship or Pick ups, so they can be shown again.
+// A failure here must not take the archive down with it.
+let hidden: DismissedOrder[] = [];
+try {
+  hidden = await listDismissed();
+} catch (err) {
+  console.error('[admin/orders/archive] Could not list hidden orders:', err);
+}
+const restored = params.get('restored') === '1';
+function hiddenKind(from: string | undefined) {
+  return from === 'shipping'
+    ? 'Shipping'
+    : from === 'pickups'
+      ? 'Pick Up'
+      : 'Order';
+}
+function hiddenDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+const control = inputClasses({ size: 'sm', block: false });
 ---
 
 <AdminLayout
-  title="Orders"
+  title="Completed orders"
   description="Completed shipping and pickup orders from Square."
 >
-  <OrdersSubNav activeTab="archive" />
+  <!-- Screen-reader live region for copy-to-clipboard feedback -->
+  <div
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+    id="copy-status"
+  >
+  </div>
 
-  {fetchError && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
-      Could not load orders from Square. Check credentials and refresh.
-    </div>
-  )}
+  {
+    trackingUpdated && (
+      <Flash tone="success">
+        Tracking updated in Square. The customer was not emailed.
+      </Flash>
+    )
+  }
+  {
+    restored && (
+      <Flash tone="success">
+        Order shown again. It is back in To ship or Pick ups if it is still open
+        in Square.
+      </Flash>
+    )
+  }
+  {
+    errorType === 'restore' && (
+      <Flash tone="danger">
+        That order could not be shown again. Try again.
+      </Flash>
+    )
+  }
+  {
+    errorType === 'update' && (
+      <Flash tone="danger">
+        <strong>Square rejected the tracking update.</strong>
+        {errorDetail && (
+          <span class="block mt-1 font-mono text-xs">{errorDetail}</span>
+        )}
+      </Flash>
+    )
+  }
+  {
+    errorType === 'fetch' && (
+      <Flash tone="danger">
+        Could not retrieve that order from Square. Try again.
+      </Flash>
+    )
+  }
+  {
+    errorType === 'no-email' && (
+      <Flash tone="danger">
+        No customer email on this order, so its tracking can't be updated here.
+        Check Square for contact details.
+      </Flash>
+    )
+  }
+  {
+    fetchError && (
+      <Flash tone="danger">
+        Could not load orders from Square. Check credentials and refresh.
+      </Flash>
+    )
+  }
 
-  {!fetchError && count === 0 && (
-    <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center">
-      <p class="text-(--content-heading) font-semibold mb-1">No completed orders yet</p>
-      <p class="text-(--content-meta) text-sm">Fulfilled shipping and pickup orders will appear here.</p>
-    </div>
-  )}
+  {
+    !fetchError && count === 0 && (
+      <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm">
+        <EmptyState
+          title="No completed orders yet"
+          hint="Fulfilled shipping and pickup orders will appear here."
+        />
+      </div>
+    )
+  }
 
-  {count > 0 && (
-    <>
-      <!-- Toolbar -->
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <p class="text-sm text-(--content-meta) mr-auto">
-          Showing <span id="order-count">{count}</span> of {count} orders
+  {
+    count > 0 && (
+      <div id="orders-body">
+        <OrdersToolbar
+          count={count}
+          one="order"
+          many="orders"
+          lead="Showing"
+          trail={`of ${count}`}
+          defaultSort="newest"
+          typeFilter
+        />
+
+        <div id="orders-list" class="space-y-2">
+          {orders.map((order) => (
+            <OrderCard order={order} kind="completed">
+              {order.type === 'SHIPMENT' && (
+                <Fragment slot="actions">
+                  <div class="px-4 py-2 text-sm border-t border-(--border-primary) bg-(--surface-primary)">
+                    <p class="flex flex-wrap items-baseline gap-x-2">
+                      <span class="text-xs font-semibold uppercase tracking-wide text-(--content-meta)">
+                        Tracking
+                      </span>
+                      {order.trackingNumber ? (
+                        <span class="tracking-on-file font-mono text-(--content-body) break-all">
+                          {[order.carrier, order.trackingNumber]
+                            .filter(Boolean)
+                            .join(' ')}
+                        </span>
+                      ) : (
+                        <span class="tracking-on-file italic text-(--content-meta)">
+                          No tracking on file
+                        </span>
+                      )}
+                    </p>
+                    <details class="mt-1">
+                      <summary class="cursor-pointer select-none text-xs font-semibold text-(--content-heading)">
+                        Edit tracking
+                      </summary>
+                      <form
+                        method="POST"
+                        action="/api/admin/mark-shipped"
+                        class="flex flex-wrap items-center gap-2 mt-2"
+                      >
+                        <input
+                          type="hidden"
+                          name="orderId"
+                          value={order.orderId}
+                        />
+                        <input
+                          type="hidden"
+                          name="from"
+                          value="/admin/orders/archive"
+                        />
+                        <label
+                          for={`tracking-${order.shortId}`}
+                          class="sr-only"
+                        >
+                          Tracking number for order {order.shortId}
+                        </label>
+                        <input
+                          id={`tracking-${order.shortId}`}
+                          name="trackingNumber"
+                          type="text"
+                          required
+                          placeholder="Tracking number"
+                          value={order.trackingNumber}
+                          class={`${control} flex-1 min-w-40`}
+                        />
+                        <label for={`carrier-${order.shortId}`} class="sr-only">
+                          Carrier for order {order.shortId}
+                        </label>
+                        <select
+                          id={`carrier-${order.shortId}`}
+                          name="carrier"
+                          class={control}
+                        >
+                          <option value="" selected={!order.carrier}>
+                            Carrier
+                          </option>
+                          {CARRIERS.map((c) => (
+                            <option value={c} selected={order.carrier === c}>
+                              {c}
+                            </option>
+                          ))}
+                          {order.carrier &&
+                            !(CARRIERS as readonly string[]).includes(
+                              order.carrier
+                            ) && (
+                              <option value={order.carrier} selected>
+                                {order.carrier}
+                              </option>
+                            )}
+                        </select>
+                        <Button type="submit" class="shrink-0">
+                          Update tracking
+                        </Button>
+                        <p class="basis-full text-xs text-(--content-meta)">
+                          Updates Square only. The customer is not emailed
+                          again.
+                        </p>
+                      </form>
+                    </details>
+                  </div>
+                </Fragment>
+              )}
+            </OrderCard>
+          ))}
+        </div>
+
+        <p
+          id="no-results"
+          class="hidden text-sm text-(--content-meta) text-center py-8"
+        >
+          No orders match your search.
         </p>
-        <label for="order-search" class="sr-only">Search orders</label>
-        <input id="order-search" type="search" placeholder="Search customer or order…"
-               class="border border-(--border-primary) rounded-sm px-3 py-1.5 text-sm bg-(--surface-primary) text-(--content-body) w-56 focus:outline-none focus:ring-2 focus:ring-(--fig-leaf-500,#4d7a2e)" />
-        <label for="order-type" class="sr-only">Filter by order type</label>
-        <select id="order-type"
-                class="border border-(--border-primary) rounded-sm px-2 py-1.5 text-sm bg-(--surface-primary) text-(--content-body) focus:outline-none focus:ring-2 focus:ring-(--fig-leaf-500,#4d7a2e)">
-          <option value="all">All types</option>
-          <option value="SHIPMENT">Shipped</option>
-          <option value="PICKUP">Picked Up</option>
-        </select>
-        <label for="order-sort" class="sr-only">Sort orders by</label>
-        <select id="order-sort"
-                class="border border-(--border-primary) rounded-sm px-2 py-1.5 text-sm bg-(--surface-primary) text-(--content-body) focus:outline-none focus:ring-2 focus:ring-(--fig-leaf-500,#4d7a2e)">
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="total-high">Total: high → low</option>
-          <option value="total-low">Total: low → high</option>
-        </select>
+        <p class="text-xs text-(--content-meta) text-center pt-3">
+          Showing up to 50 most recent completed orders.
+        </p>
       </div>
+    )
+  }
 
-      <!-- Orders list -->
-      <div id="orders-list" class="space-y-2">
-        {orders.map((order) => (
-          <div class="order-row bg-(--surface-secondary) border border-(--border-primary) rounded-sm overflow-hidden opacity-75"
-               data-customer={order.customerName.toLowerCase()}
-               data-order-id={order.shortId.toLowerCase()}
-               data-items={order.items.toLowerCase()}
-               data-date={order.createdAtIso}
-               data-total={order.totalCents}
-               data-type={order.type}>
-            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 border-b border-(--border-primary)">
-              <span class="font-mono text-xs font-bold text-(--content-heading) shrink-0">#{order.shortId}</span>
-              <span class="text-xs text-(--content-meta) shrink-0">{order.createdAt}</span>
-              <h2 class="text-sm font-semibold text-(--content-heading)">{order.customerName}</h2>
-              <span class={`text-xs font-semibold px-1.5 py-0.5 rounded-sm shrink-0 ${
-                order.type === "SHIPMENT"
-                  ? "bg-(--status-info-bg) text-(--status-info-strong)"
-                  : "bg-(--status-success-bg) text-(--status-success-strong)"
-              }`}>
-                {order.type === "SHIPMENT" ? "Shipped" : "Picked Up"}
-              </span>
-              <span class="ml-auto text-sm font-bold text-(--content-heading) shrink-0">{order.total}</span>
-            </div>
-            <div class="px-4 py-1.5 text-xs text-(--content-meta) bg-(--surface-primary,#fff)">
-              {order.items || <span class="italic">No items</span>}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <p id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
-        No orders match your search.
-      </p>
-      <p class="text-xs text-(--content-meta) text-center pt-3">Showing up to 50 most recent completed orders.</p>
-    </>
-  )}
+  {
+    hidden.length > 0 && (
+      <details
+        id="hidden-orders"
+        class="mt-6 border border-(--border-primary) rounded-sm bg-(--surface-secondary)"
+      >
+        <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-(--content-heading)">
+          Hidden orders ({hidden.length})
+        </summary>
+        <div class="px-4 pb-3 pt-1">
+          <p class="text-xs text-(--content-meta) mb-2">
+            Orders you hid from To ship or Pick ups. Square was not changed.
+            "Show again" puts an order back if it is still open in Square.
+          </p>
+          <ul class="divide-y divide-(--border-primary)">
+            {hidden.map((h) => (
+              <li
+                class="hidden-row flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+                data-order-id={h.orderId}
+              >
+                <span class="font-mono text-xs font-bold text-(--content-heading) shrink-0">
+                  #{h.orderId.slice(-8).toUpperCase()}
+                </span>
+                <span class="text-sm font-semibold text-(--content-heading)">
+                  {h.customerName || 'Customer not recorded'}
+                </span>
+                <span class="text-xs text-(--content-meta)">
+                  {hiddenKind(h.from)} · hidden {hiddenDate(h.dismissedAt)}
+                </span>
+                <form
+                  method="POST"
+                  action="/api/admin/undismiss-order"
+                  class="ml-auto"
+                >
+                  <input type="hidden" name="orderId" value={h.orderId} />
+                  <input
+                    type="hidden"
+                    name="from"
+                    value="/admin/orders/archive"
+                  />
+                  <Button type="submit" size="sm">
+                    Show again
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+    )
+  }
 </AdminLayout>
 
 <script>
-  const searchEl = document.getElementById("order-search") as HTMLInputElement;
-  const typeEl = document.getElementById("order-type") as HTMLSelectElement;
-  const sortEl = document.getElementById("order-sort") as HTMLSelectElement;
-  const list = document.getElementById("orders-list");
-  const countEl = document.getElementById("order-count");
-  const noResults = document.getElementById("no-results");
-
-  if (searchEl && typeEl && sortEl && list) {
-    function rows() {
-      return [...list!.querySelectorAll<HTMLElement>(".order-row")];
-    }
-
-    function applySort() {
-      const val = sortEl.value;
-      const sorted = rows().sort((a, b) => {
-        if (val === "oldest") return (a.dataset.date ?? "").localeCompare(b.dataset.date ?? "");
-        if (val === "newest") return (b.dataset.date ?? "").localeCompare(a.dataset.date ?? "");
-        if (val === "total-high") return Number(b.dataset.total ?? 0) - Number(a.dataset.total ?? 0);
-        if (val === "total-low") return Number(a.dataset.total ?? 0) - Number(b.dataset.total ?? 0);
-        return 0;
-      });
-      sorted.forEach((r) => list!.appendChild(r));
-    }
-
-    function applyFilters() {
-      const q = searchEl.value.toLowerCase().trim();
-      const typeFilter = typeEl.value;
-      let visible = 0;
-      rows().forEach((row) => {
-        const matchSearch = !q ||
-          (row.dataset.customer ?? "").includes(q) ||
-          (row.dataset.orderId ?? "").includes(q) ||
-          (row.dataset.items ?? "").includes(q);
-        const matchType = typeFilter === "all" || row.dataset.type === typeFilter;
-        const show = matchSearch && matchType;
-        row.style.display = show ? "" : "none";
-        if (show) visible++;
-      });
-      if (countEl) countEl.textContent = String(visible);
-      if (noResults) noResults.classList.toggle("hidden", visible > 0);
-    }
-
-    searchEl.addEventListener("input", applyFilters);
-    typeEl.addEventListener("change", applyFilters);
-    sortEl.addEventListener("change", () => { applySort(); applyFilters(); });
-  }
+  import { init } from '@/scripts/adminOrderList';
+  init();
 </script>

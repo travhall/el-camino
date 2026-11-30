@@ -5,8 +5,9 @@ import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import type { ShopHoursEntry } from '@/lib/shopHours';
 import { DAYS_OF_WEEK, saveShopHours } from '@/lib/shopHours';
+import { closeBeforeOpen } from '@/lib/admin/storefront';
 
-const REDIRECT_BASE = '/admin/settings/hours';
+const REDIRECT_BASE = '/admin/storefront/hours';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
@@ -37,6 +38,15 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       close: validClose ? close : '',
     };
   });
+
+  // A day that closes at or before it opens is a typo, not a schedule: say which
+  // days, and save nothing, rather than publish hours nobody can be open for.
+  const backwards = closeBeforeOpen(entries);
+  if (backwards.length > 0) {
+    return redirect(
+      `${REDIRECT_BASE}?error=close-before-open&days=${encodeURIComponent(backwards.join(','))}`
+    );
+  }
 
   await saveShopHours(entries);
   return redirect(`${REDIRECT_BASE}?saved=1`);

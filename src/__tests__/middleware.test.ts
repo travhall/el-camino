@@ -1,7 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('astro:middleware', () => ({
   defineMiddleware: (fn: unknown) => fn,
+}));
+
+// Signed in, so the admin cases below reach the page and its headers
+vi.mock('@/lib/admin/auth', () => ({
+  ADMIN_COOKIE_NAME: 'admin_session',
+  verifySessionToken: () => true,
 }));
 
 import { onRequest } from '@/middleware';
@@ -45,5 +51,52 @@ describe('middleware X-Robots-Tag', () => {
     expect(res.headers.get('Content-Security-Policy')).toContain(
       "default-src 'self'"
     );
+  });
+});
+
+describe('middleware admin caching (plan 247)', () => {
+  beforeEach(() => {
+    vi.stubEnv('ADMIN_SECRET', 'test-secret');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('marks admin pages, the login page and admin endpoints private and uncacheable', async () => {
+    for (const path of [
+      '/admin',
+      '/admin/orders/shipping',
+      '/admin/login',
+      '/api/admin/mark-shipped',
+    ]) {
+      const res = await run(`https://www.elcaminoskateshop.com${path}`);
+      expect(res.headers.get('Cache-Control'), path).toBe('private, no-store');
+    }
+  });
+
+  it('never adds a CDN cache header to admin', async () => {
+    const res = await run('https://www.elcaminoskateshop.com/admin/login');
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.headers.get('Netlify-CDN-Cache-Control')).toBeNull();
+  });
+
+  it('leaves a page that chose its own policy alone', async () => {
+    const ctx = {
+      url: new URL('https://www.elcaminoskateshop.com/admin/login'),
+      cookies: { get: () => undefined },
+      redirect: () => new Response(null, { status: 302 }),
+      locals: {} as Record<string, unknown>,
+    };
+    const res = await (onRequest as unknown as Handler)(
+      ctx,
+      async () =>
+        new Response('ok', { headers: { 'Cache-Control': 'no-cache' } })
+    );
+    expect(res.headers.get('Cache-Control')).toBe('no-cache');
+  });
+
+  it('does not touch public pages', async () => {
+    const res = await run('https://www.elcaminoskateshop.com/shop/all');
+    expect(res.headers.get('Cache-Control')).toBeNull();
   });
 });

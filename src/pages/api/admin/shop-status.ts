@@ -5,9 +5,10 @@
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import type { HolidayEntry } from '@/lib/shopStatus';
+import { parseMonthDay, toMonthDay } from '@/lib/admin/storefront';
 import { getShopStatusConfig, saveShopStatusConfig } from '@/lib/shopStatus';
 
-const REDIRECT_BASE = '/admin/notifications/shop-status';
+const REDIRECT_BASE = '/admin/storefront/hours';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
@@ -33,7 +34,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     config.until = mode === 'auto' ? undefined : until;
 
     await saveShopStatusConfig(config);
-    return redirect(`${REDIRECT_BASE}?saved=override`);
+    // Today's "Close shop for today" posts here too and comes back to Today.
+    // Only that one page is allowed, never a value from the form.
+    const to = body.get('from') === '/admin' ? '/admin' : REDIRECT_BASE;
+    return redirect(`${to}?saved=override`);
   }
 
   // ── add-holiday ────────────────────────────────────────────────────────────
@@ -41,7 +45,15 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     const label = (body.get('label') as string)?.trim();
     const type = (body.get('type') as string)?.trim();
     const dateVal = (body.get('date') as string)?.trim();
-    const recurringVal = (body.get('recurring') as string)?.trim();
+    // The form sends a month and a day; "MM-DD" is also accepted as it always was
+    let recurringVal = (body.get('recurring') as string)?.trim();
+    if (!recurringVal) {
+      recurringVal =
+        toMonthDay(
+          Number(body.get('recurringMonth')),
+          Number(body.get('recurringDay'))
+        ) ?? '';
+    }
 
     if (!label) {
       return redirect(`${REDIRECT_BASE}?error=missing-label`);
@@ -53,7 +65,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     };
 
     if (type === 'recurring') {
-      if (!recurringVal || !/^\d{2}-\d{2}$/.test(recurringVal)) {
+      if (!recurringVal || !parseMonthDay(recurringVal)) {
         return redirect(`${REDIRECT_BASE}?error=invalid-date`);
       }
       entry.recurring = recurringVal;

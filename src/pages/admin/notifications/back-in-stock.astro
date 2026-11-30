@@ -1,0 +1,5 @@
+---
+// Moved (plan 248). Kept as a permanent redirect so old bookmarks and emails
+// still land on the right page; the query string comes along.
+return Astro.redirect(`/admin/orders/back-in-stock${Astro.url.search}`, 301);
+---

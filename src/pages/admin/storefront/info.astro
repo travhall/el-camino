@@ -1,188 +1,252 @@
 ---
-// src/pages/admin/settings/contact.astro
-// Admin UI for editing shop contact information.
+// src/pages/admin/storefront/info.astro
+// Shop info (plan 248): the contact details and the social profiles shown in the
+// site footer, as two cards on one page. Each posts to its own route.
 
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
+import Button from '@/components/admin/Button.astro';
+import Field from '@/components/admin/Field.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { inputClasses } from '@/lib/admin/ui';
+import EmptyState from '@/components/admin/EmptyState.astro';
 import { getContactInfo } from '@/lib/contactInfo';
+import { getSocialLinks, KNOWN_PLATFORMS } from '@/lib/socialLinks';
 
 const saved = Astro.url.searchParams.has('saved');
-const contact = await getContactInfo();
+const error = Astro.url.searchParams.get('error');
+const [contact, links] = await Promise.all([
+  getContactInfo(),
+  getSocialLinks(),
+]);
 
-const INPUT_CLASS =
-  'w-full border border-(--border-primary) bg-(--surface-primary) text-(--content-body) rounded-sm px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-(--content-body)/30 focus:ring-offset-1';
-const BTN_CLASS =
-  'font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap';
+const errorMessages: Record<string, string> = {
+  'missing-fields': 'Platform and URL are required.',
+  duplicate: 'That platform is already listed. Edit the existing URL instead.',
+};
 ---
 
 <AdminLayout
-  title="Contact Info"
-  description="Update the shop's name, address, phone number, and email. Changes appear in the site footer immediately."
+  title="Shop info"
+  description="The shop's name, address, phone, email and social profiles. They appear in the site footer straight away."
 >
+  {saved && <Flash tone="success">Saved.</Flash>}
   {
-    saved && (
-      <div
-        role="status"
-        class="saved-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)"
-      >
-        Contact info saved successfully.
-      </div>
+    error && (
+      <Flash tone="danger">
+        {errorMessages[error] ?? 'Something went wrong.'}
+      </Flash>
     )
   }
 
-  <AccentCard
-    as="form"
-    tone="highlight"
-    method="POST"
-    action="/api/admin/contact"
-  >
-    <AccentCardHeader
-      title="Shop Details"
-      subtitle="Displayed in the site footer."
-    />
+  <div class="space-y-6">
+    <AccentCard
+      as="form"
+      tone="highlight"
+      method="POST"
+      action="/api/admin/contact"
+    >
+      <AccentCardHeader
+        title="Shop Details"
+        subtitle="Displayed in the site footer."
+      />
 
-    <!-- Fields -->
-    <div class="divide-y divide-(--border-primary)">
-      <!-- Business name -->
-      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
-        <label
-          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
-          for="contact-name"
-        >
-          Business name
-        </label>
-        <input
+      <div class="divide-y divide-(--border-primary)">
+        <Field
           id="contact-name"
-          type="text"
+          label="Business name"
           name="name"
           value={contact.name}
           autocomplete="organization"
-          class={INPUT_CLASS}
           required
         />
-      </div>
 
-      <!-- Street -->
-      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
-        <label
-          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
-          for="contact-street"
-        >
-          Street
-        </label>
-        <input
+        <Field
           id="contact-street"
-          type="text"
+          label="Street"
           name="street"
           value={contact.street}
           autocomplete="street-address"
-          class={INPUT_CLASS}
           required
         />
-      </div>
 
-      <!-- City / State / ZIP -->
-      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
-        <span
-          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
-          >City / State / ZIP</span
-        >
-        <div class="flex flex-wrap gap-2 flex-1 min-w-0">
-          <input
-            type="text"
-            name="city"
-            value={contact.city}
-            placeholder="City"
-            aria-label="City"
-            autocomplete="address-level2"
-            class={`${INPUT_CLASS} flex-1 min-w-32`}
-            required
-          />
-          <input
-            type="text"
-            name="state"
-            value={contact.state}
-            placeholder="State"
-            aria-label="State"
-            autocomplete="address-level1"
-            maxlength="2"
-            class={`${INPUT_CLASS} w-16`}
-            required
-          />
-          <input
-            type="text"
-            name="zip"
-            value={contact.zip}
-            placeholder="ZIP"
-            aria-label="ZIP"
-            autocomplete="postal-code"
-            maxlength="10"
-            class={`${INPUT_CLASS} w-24`}
-            required
-          />
+        <!-- City / State / ZIP: three controls on one row, so not a single Field -->
+        <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
+          <span
+            class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
+            >City / State / ZIP</span
+          >
+          <div class="flex flex-wrap gap-2 flex-1 min-w-0">
+            <input
+              type="text"
+              name="city"
+              value={contact.city}
+              placeholder="City"
+              aria-label="City"
+              autocomplete="address-level2"
+              class={`${inputClasses()} flex-1 min-w-32`}
+              required
+            />
+            <input
+              type="text"
+              name="state"
+              value={contact.state}
+              placeholder="State"
+              aria-label="State"
+              autocomplete="address-level1"
+              maxlength="2"
+              class={`${inputClasses({ block: false })} w-16`}
+              required
+            />
+            <input
+              type="text"
+              name="zip"
+              value={contact.zip}
+              placeholder="ZIP"
+              aria-label="ZIP"
+              autocomplete="postal-code"
+              maxlength="10"
+              class={`${inputClasses({ block: false })} w-24`}
+              required
+            />
+          </div>
         </div>
-      </div>
 
-      <!-- Phone -->
-      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
-        <label
-          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
-          for="contact-phone"
-        >
-          Phone
-        </label>
-        <input
+        <Field
           id="contact-phone"
+          label="Phone"
           type="tel"
           name="phone"
           value={contact.phone}
           placeholder="(715) 912-1169"
           autocomplete="tel"
-          class={INPUT_CLASS}
           required
         />
-      </div>
 
-      <!-- Email -->
-      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
-        <label
-          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
-          for="contact-email"
-        >
-          Email
-        </label>
-        <input
+        <Field
           id="contact-email"
+          label="Email"
           type="email"
           name="email"
           value={contact.email}
           autocomplete="email"
-          class={INPUT_CLASS}
           required
         />
       </div>
-    </div>
 
-    <!-- Footer actions -->
-    <div
-      class="flex items-center justify-end px-4 py-3 bg-(--surface-primary) border-t border-(--border-primary)"
-    >
-      <button type="submit" class={BTN_CLASS}>Save Contact Info</button>
-    </div>
-  </AccentCard>
+      <div
+        class="flex items-center justify-end px-4 py-3 bg-(--surface-primary) border-t border-(--border-primary)"
+      >
+        <Button type="submit">Save Contact Info</Button>
+      </div>
+    </AccentCard>
+
+    <!-- Current links -->
+    <AccentCard tone="highlight">
+      <AccentCardHeader
+        title="Active Profiles"
+        subtitle="Edit a URL or remove a profile."
+      />
+
+      {
+        links.length === 0 ? (
+          <EmptyState
+            title="No social links configured yet."
+            hint="Add a profile below and it appears in the site footer."
+          />
+        ) : (
+          <div class="divide-y divide-(--border-primary)">
+            {links.map((link) => (
+              <div class="flex flex-wrap items-center gap-3 px-4 py-3.5">
+                <span class="w-28 shrink-0 capitalize text-sm font-semibold text-(--content-heading)">
+                  {link.platform}
+                </span>
+
+                <form
+                  method="POST"
+                  action="/api/admin/social"
+                  class="flex flex-1 min-w-56 items-center gap-2"
+                >
+                  <input type="hidden" name="action" value="update-url" />
+                  <input type="hidden" name="platform" value={link.platform} />
+                  <input
+                    type="url"
+                    name="url"
+                    value={link.url}
+                    required
+                    class={`${inputClasses()} flex-1 min-w-0`}
+                    aria-label={`${link.platform} URL`}
+                  />
+                  <Button type="submit">Save</Button>
+                </form>
+
+                <form method="POST" action="/api/admin/social">
+                  <input type="hidden" name="action" value="remove" />
+                  <input type="hidden" name="platform" value={link.platform} />
+                  <Button
+                    type="submit"
+                    variant="quiet-danger"
+                    size="sm"
+                    aria-label={`Remove ${link.platform}`}
+                  >
+                    Remove
+                  </Button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )
+      }
+    </AccentCard>
+
+    <!-- Add new link -->
+    <AccentCard tone="highlight">
+      <AccentCardHeader title="Add a Profile" />
+
+      <form
+        method="POST"
+        action="/api/admin/social"
+        class="flex flex-wrap items-end gap-4 px-4 py-4"
+      >
+        <input type="hidden" name="action" value="add" />
+
+        <Field
+          as="select"
+          layout="stacked"
+          id="add-platform"
+          label="Platform"
+          name="platform"
+          required
+          block={false}
+        >
+          <option value="" disabled selected>Choose…</option>
+          {
+            Object.keys(KNOWN_PLATFORMS).map((p) => {
+              const alreadyAdded = links.some((l) => l.platform === p);
+              return (
+                <option value={p} disabled={alreadyAdded}>
+                  {p.charAt(0).toUpperCase() + p.slice(1)}
+                  {alreadyAdded ? ' (added)' : ''}
+                </option>
+              );
+            })
+          }
+        </Field>
+
+        <Field
+          layout="stacked"
+          id="add-url"
+          label="Profile URL"
+          type="url"
+          name="url"
+          placeholder="https://www.instagram.com/elcaminoskateshop/"
+          required
+          class="flex-1 min-w-[16rem]"
+        />
+
+        <Button type="submit">Add Profile</Button>
+      </form>
+    </AccentCard>
+  </div>
 </AdminLayout>
-
-<script>
-  const banner = document.querySelector<HTMLElement>('.saved-banner');
-  if (banner) {
-    setTimeout(() => {
-      banner.style.transition = 'opacity 0.5s ease';
-      banner.style.opacity = '0';
-      setTimeout(() => banner.remove(), 500);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('saved');
-      history.replaceState(null, '', url.toString());
-    }, 4000);
-  }
-</script>

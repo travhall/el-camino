@@ -17,21 +17,22 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 
   <div class="space-y-4">
     <AccentCard tone="neutral">
-      <AccentCardHeader title="Settings → Hours" />
+      <AccentCardHeader title="Storefront → Hours and status" />
       <div class="px-4 py-4 text-sm text-(--content-body) space-y-1">
         <p>
-          Your regular weekly schedule — this is what the open/closed badge and
-          hours table follow automatically every day, unless overridden.
+          Your regular weekly schedule, then an override for a few days closed
+          (or open), then holiday closures. The open/closed badge follows them
+          in that order.
         </p>
         <p class="text-(--content-meta)">
-          For a single closed day (holiday, staff event), use Notifications →
-          Shop Status instead.
+          For a single closed day (holiday, staff event), use Holiday closures
+          on the same page, or Close shop for today on Today.
         </p>
       </div>
     </AccentCard>
 
     <AccentCard tone="neutral">
-      <AccentCardHeader title="Settings → Contact" />
+      <AccentCardHeader title="Storefront → Shop info (contact)" />
       <div class="px-4 py-4 text-sm text-(--content-body)">
         <p>
           Business name, address, phone, and email — shown in the site footer.
@@ -41,7 +42,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
     </AccentCard>
 
     <AccentCard tone="neutral">
-      <AccentCardHeader title="Settings → Social" />
+      <AccentCardHeader title="Storefront → Shop info (social links)" />
       <div class="px-4 py-4 text-sm text-(--content-body) space-y-1">
         <p>
           Each active profile has its own Save and Remove button — no
@@ -55,7 +56,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
     </AccentCard>
 
     <AccentCard tone="warning">
-      <AccentCardHeader title="Settings → Navigation" />
+      <AccentCardHeader title="Storefront → Navigation links" />
       <div class="px-4 py-4 text-sm text-(--content-body) space-y-2">
         <p>
           Two on/off switches: <strong class="text-(--content-heading)"

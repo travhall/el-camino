@@ -11,6 +11,10 @@
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { squareClient } from '@/lib/square/client';
+import {
+  actionResult,
+  unauthenticatedResult,
+} from '@/lib/admin/actionResponse';
 import type { Fulfillment, SquareError } from 'square-legacy';
 
 const PICKUP_STATES = [
@@ -22,7 +26,11 @@ const PICKUP_STATES = [
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect('/admin/login?from=/admin/orders/pickups');
+    return unauthenticatedResult(
+      request,
+      redirect,
+      '/admin/login?from=/admin/orders/pickups'
+    );
   }
 
   const body = await parseAdminFormData(request);
@@ -54,7 +62,17 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     currentState = fulfillment.state ?? 'PROPOSED';
   } catch (err) {
     console.error(`[mark-pickedup] Failed to retrieve order ${orderId}:`, err);
-    return redirect('/admin/orders/pickups?error=fetch');
+    return actionResult(
+      request,
+      redirect,
+      '/admin/orders/pickups?error=fetch',
+      502,
+      {
+        ok: false,
+        error: 'fetch',
+        message: 'Could not retrieve that order from Square. Try again.',
+      }
+    );
   }
 
   // Walk through each required intermediate state to reach COMPLETED.
@@ -93,10 +111,25 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       `[mark-pickedup] Square update failed for ${orderId}:`,
       JSON.stringify(err, null, 2)
     );
-    return redirect(
-      `/admin/orders/pickups?error=update&detail=${encodeURIComponent(detail)}`
+    return actionResult(
+      request,
+      redirect,
+      `/admin/orders/pickups?error=update&detail=${encodeURIComponent(detail)}`,
+      502,
+      {
+        ok: false,
+        error: 'update',
+        message: `Square rejected the update. ${detail}`,
+        detail,
+      }
     );
   }
 
-  return redirect(`/admin/orders/pickups?completed=1&completedId=${orderId}`);
+  return actionResult(
+    request,
+    redirect,
+    `/admin/orders/pickups?completed=1&completedId=${orderId}`,
+    200,
+    { ok: true, orderId }
+  );
 };

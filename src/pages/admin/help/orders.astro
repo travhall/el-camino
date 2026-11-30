@@ -8,7 +8,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 
 <AdminLayout
   title="Fulfilling Orders"
-  description="Reference for the Orders section: shipping, pick ups, and archive."
+  description="Reference for the Orders section: to ship, pick ups, and completed orders."
 >
   <p class="text-(--content-body) mb-6 max-w-2xl">
     The Orders section is a live queue straight from Square — every action here
@@ -18,7 +18,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 
   <div class="space-y-4">
     <AccentCard tone="info">
-      <AccentCardHeader title="Orders → Shipping" />
+      <AccentCardHeader title="Orders → To ship" />
       <div class="px-4 py-4 space-y-2 text-sm text-(--content-body)">
         <p>
           Lists every order waiting to ship, oldest first, with customer,
@@ -50,7 +50,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
     </AccentCard>
 
     <AccentCard tone="info">
-      <AccentCardHeader title="Orders → Pick Ups" />
+      <AccentCardHeader title="Orders → Pick ups" />
       <div class="px-4 py-4 space-y-2 text-sm text-(--content-body)">
         <p>
           Same layout, for in-store pickup. Shows "Ready by" if the customer
@@ -75,13 +75,53 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
     </AccentCard>
 
     <AccentCard tone="neutral">
-      <AccentCardHeader title="Orders → Archive" />
-      <div class="px-4 py-4 text-sm text-(--content-body)">
+      <AccentCardHeader title="Hiding an order" />
+      <div class="px-4 py-4 space-y-2 text-sm text-(--content-body)">
         <p>
-          Read-only history of the last 50 completed orders, shipped and picked
-          up together, labeled. Filter by type, search, or sort by date and
-          total.
+          <strong class="text-(--content-heading)">Hide</strong> (on To ship and Pick
+          ups) takes an order off the list without changing anything in Square. Use
+          it for test orders, or orders that can't be processed.
         </p>
+        <p>
+          Hidden orders are kept under Orders → Completed → Hidden orders. Press
+          <strong class="text-(--content-heading)">Show again</strong> to bring one
+          back; it returns to To ship or Pick ups if it is still open in Square.
+        </p>
+      </div>
+    </AccentCard>
+
+    <AccentCard tone="neutral">
+      <AccentCardHeader title="Orders → Completed" />
+      <div class="px-4 py-4 space-y-2 text-sm text-(--content-body)">
+        <p>
+          History of the last 50 completed orders, shipped and picked up
+          together, labeled. Filter by type, search, or sort by date and total.
+        </p>
+        <p>
+          Each shipped order shows its tracking number.
+          <strong class="text-(--content-heading)">Edit tracking</strong> fixes it
+          in Square; the customer is not emailed again.
+        </p>
+      </div>
+    </AccentCard>
+
+    <AccentCard tone="warning">
+      <AccentCardHeader title="Orders → Email issues" />
+      <div class="px-4 py-4 space-y-2 text-sm text-(--content-body)">
+        <p>
+          Lists customer emails that did not send, with the reason in plain
+          words. The tab shows a red number when something is waiting.
+        </p>
+        <ul class="list-disc list-inside space-y-1">
+          <li>
+            <strong class="text-(--content-heading)">Try again</strong> — sends it
+            now; the card disappears when it works
+          </li>
+          <li>
+            <strong class="text-(--content-heading)">Mark as handled</strong> — clears
+            it without sending, for when you've contacted the customer another way
+          </li>
+        </ul>
       </div>
     </AccentCard>
 
@@ -104,8 +144,8 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
                 >Email failed</td
               ><td class="py-2 text-(--content-body)"
                 >Square updated, order is really shipped/picked-up, but the
-                email didn't send — worth a manual follow-up, check Resend's
-                logs.</td
+                email didn't send. Open Orders → Email issues and press Try
+                again.</td
               ></tr
             >
             <tr

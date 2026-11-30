@@ -5,6 +5,8 @@ import { robotsTagFor } from '@/lib/canonical';
 
 // Matches /admin and /admin/* but NOT /admin/login or /admin/login/*
 const ADMIN_PATH = /^\/admin($|\/(?!login($|\/))).*/;
+// Everything under /admin and /api/admin, login included, for response headers
+const ADMIN_RESPONSE = /^\/(api\/)?admin($|\/)/;
 
 export const onRequest = defineMiddleware(
   async ({ url, cookies, redirect, locals }, next) => {
@@ -34,6 +36,17 @@ export const onRequest = defineMiddleware(
       'Content-Security-Policy',
       `default-src 'self'; img-src 'self' https: data: *.wordpress.com; script-src 'self' 'nonce-${nonce}' https://sandbox.web.squarecdn.com https://web.squarecdn.com; style-src 'self' 'unsafe-inline'; font-src 'self' https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'self'; form-action 'self'`
     );
+
+    // Admin pages and endpoints are per-person and change as Tyler works: never
+    // stored by a CDN or the browser (plan 247). Login is included; it carries a
+    // `from` target. Set only when nothing else chose a policy, and with no
+    // Netlify-CDN-Cache-Control, so there is no `durable` to add here.
+    if (
+      ADMIN_RESPONSE.test(url.pathname) &&
+      !response.headers.has('Cache-Control')
+    ) {
+      response.headers.set('Cache-Control', 'private, no-store');
+    }
 
     // Only the production host may be indexed; staging and previews are not.
     const robots = robotsTagFor(url.hostname);

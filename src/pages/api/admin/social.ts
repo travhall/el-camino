@@ -10,7 +10,7 @@ import {
   type SocialLink,
 } from '@/lib/socialLinks';
 
-const REDIRECT_BASE = '/admin/settings/social';
+const REDIRECT_BASE = '/admin/storefront/info';
 const ALLOWED_URL_SCHEMES = ['https:', 'http:'];
 
 function hasAllowedScheme(url: string): boolean {

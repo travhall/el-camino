@@ -6,6 +6,8 @@
 import AdminHeader from '@/components/admin/AdminHeader.astro';
 import '@/styles/global.css';
 import AdminFooter from '@/components/admin/AdminFooter.astro';
+import SectionNav from '@/components/admin/SectionNav.astro';
+import { activeSection, pageTitle } from '@/lib/admin/navigation';
 
 // Auth guard — redirect to login if session cookie is absent, expired, or tampered.
 // Middleware also enforces this for /admin/*; this layout-level check is a defense
@@ -23,13 +25,15 @@ if (secret) {
 
 interface Props {
   title: string;
-  activeSection?: string;
   description?: string;
 }
 
 const { title, description = '' } = Astro.props;
 
-const adminTitle = `${title} - El Camino Admin`;
+// "Page - Section - El Camino Admin"; the section's pages show as tabs under
+// the header when it has more than one (src/lib/admin/navigation.ts).
+const section = activeSection(Astro.url.pathname);
+const adminTitle = pageTitle(title, Astro.url.pathname);
 const adminDescription =
   description || 'El Camino Skate Shop administration tools';
 
@@ -74,14 +78,18 @@ const nonce = Astro.locals.nonce;
     <!-- Admin Header with Logo and Navigation -->
     <AdminHeader />
 
+    {section && section.items.length > 1 && <SectionNav section={section} />}
+
     <!-- Page Header -->
-    <div class="my-6 p-3">
-      <h1 class="text-4xl font-bold text-(--content-heading) mb-4">
+    <div class="mt-5 mb-3 px-3">
+      <h1 class="text-2xl sm:text-3xl font-bold text-(--content-heading)">
         {title}
       </h1>
       {
         description && (
-          <p class="text-lg text-(--content-body) max-w-2xl">{description}</p>
+          <p class="mt-1 text-sm sm:text-base text-(--content-body) max-w-2xl">
+            {description}
+          </p>
         )
       }
     </div>
@@ -99,32 +107,94 @@ const nonce = Astro.locals.nonce;
 
     <!-- Page-level panels (rendered outside main to avoid stacking context issues) -->
     <slot name="panels" />
+
+    <!--
+      Shared confirmation dialog, driven by src/scripts/adminConfirm.ts for any
+      form or button with data-confirm (plan 243). A native <dialog>: the
+      platform traps focus and Escape cancels. Cancel has the initial focus so
+      a stray Enter does not send an email.
+    -->
+    <dialog
+      id="admin-confirm"
+      aria-labelledby="admin-confirm-message"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+    >
+      <div class="p-5">
+        <p
+          id="admin-confirm-message"
+          class="text-base font-semibold text-(--content-heading)"
+        >
+        </p>
+        <p
+          id="admin-confirm-warning"
+          class="hidden mt-3 rounded-sm border border-(--status-warning-border) bg-(--status-warning-bg) px-3 py-2 text-sm text-(--status-warning-text)"
+        >
+        </p>
+        <div class="mt-5 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            id="admin-confirm-cancel"
+            autofocus
+            class="font-sans font-semibold border-2 rounded-sm border-(--border-primary) text-(--content-body) hover:bg-(--surface-secondary) focus-visible:ring outline-0 focus-visible:ring-offset-2 text-sm py-1.5 px-4"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="admin-confirm-ok"
+            class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!--
+      Shared toast (plan 245), driven by src/scripts/adminToast.ts: a page calls
+      showToast({ message, actionLabel, onAction }). Hidden until then.
+    -->
+    <div
+      id="admin-toast"
+      role="status"
+      style="display:none;opacity:0"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-3 px-4 py-3 bg-(--surface-secondary) border border-(--border-primary) rounded-md shadow-lg text-sm min-w-72 max-w-sm w-[calc(100%-2rem)] transition-opacity duration-200"
+    >
+      <span
+        id="admin-toast-message"
+        class="flex-1 text-(--content-body) truncate min-w-0"></span>
+      <div class="flex items-center gap-3 shrink-0">
+        <button
+          id="admin-toast-action"
+          type="button"
+          class="font-semibold underline underline-offset-2 text-(--content-emphasis) hover:opacity-75 transition-opacity cursor-pointer min-h-11 px-1"
+        >
+        </button>
+        <button
+          id="admin-toast-close"
+          type="button"
+          class="text-(--content-meta) hover:text-(--content-body) transition-colors leading-none min-h-11 min-w-8"
+          aria-label="Dismiss"
+        >
+          ✕
+        </button>
+      </div>
+      <div
+        id="admin-toast-progress"
+        class="absolute bottom-0 left-0 h-0.5 bg-(--content-emphasis) opacity-40 rounded-b-md"
+        style="width:100%"
+      >
+      </div>
+    </div>
+
+    <script>
+      import { init as initConfirm } from '@/scripts/adminConfirm';
+      import { init as initToast } from '@/scripts/adminToast';
+      initConfirm();
+      initToast();
+    </script>
   </body>
 </html>
-
-<style>
-  /* Consistent entry animation for all admin pages */
-  main {
-    animation: fadeInUp 0.4s ease-out both;
-  }
-
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  /* Respect reduced-motion preferences */
-  @media (prefers-reduced-motion: reduce) {
-    main {
-      animation: none;
-    }
-  }
-</style>
 
 <style is:global>
   /* CWV badge — shared across all admin performance pages */

@@ -9,7 +9,7 @@ import {
   type AnnouncementBanner,
 } from '@/lib/announcementBanner';
 
-const REDIRECT_BASE = '/admin/notifications/banner';
+const REDIRECT_BASE = '/admin/storefront/banner';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {

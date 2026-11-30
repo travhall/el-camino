@@ -22,7 +22,7 @@ function toAbsoluteUrl(url: string, origin: string): string {
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect('/admin/login?from=/admin/notifications/back-in-stock');
+    return redirect('/admin/login?from=/admin/orders/back-in-stock');
   }
 
   const body = await parseAdminFormData(request);
@@ -33,7 +33,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const subscribers = await getSubscriptionsForProduct(productId);
   if (subscribers.length === 0) {
-    return redirect('/admin/notifications/back-in-stock?error=none');
+    return redirect('/admin/orders/back-in-stock?error=none');
   }
 
   const siteOrigin = new URL(request.url).origin;
@@ -64,5 +64,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const params = new URLSearchParams({ sent: String(sent) });
   if (failed > 0) params.set('failed', String(failed));
-  return redirect(`/admin/notifications/back-in-stock?${params}`);
+  return redirect(`/admin/orders/back-in-stock?${params}`);
 };

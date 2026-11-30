@@ -56,9 +56,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         f.type === 'PICKUP' && f.state !== 'COMPLETED' && f.state !== 'CANCELED'
     );
     if (!fulfillment) {
-      return new Response(JSON.stringify({ error: 'no_active_pickup' }), {
-        status: 422,
-      });
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'no_active_pickup',
+          message: 'This order is no longer an open pick up.',
+        }),
+        { status: 422 }
+      );
     }
 
     const recipient = fulfillment.pickupDetails?.recipient;
@@ -67,9 +72,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       console.error(
         `[send-pickup-reminder] No email on fulfillment recipient for order ${orderId}`
       );
-      return new Response(JSON.stringify({ error: 'no_email' }), {
-        status: 422,
-      });
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'no_email',
+          message:
+            'No customer email on this order. Check Square for contact details.',
+        }),
+        { status: 422 }
+      );
     }
 
     const customerName = recipient.displayName ?? 'Customer';
@@ -98,7 +109,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[send-pickup-reminder] Error:', message, err);
     return new Response(
-      JSON.stringify({ error: 'send_failed', detail: message }),
+      JSON.stringify({
+        ok: false,
+        error: 'send_failed',
+        detail: message,
+        message: `The reminder email did not send. ${message}`,
+      }),
       { status: 500 }
     );
   }

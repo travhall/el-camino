@@ -24,9 +24,16 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   numbers change
 - `pnpm test:e2e` — Playwright e2e tests (separate from vitest)
 - `pnpm test:e2e:stub` — Playwright specs (`e2e/*.stub.spec.ts`) that run the
-  real PDP/QuickView against a stubbed Square catalog (`e2e/fixtures/`,
-  `playwright.stub.config.ts`); no credentials needed, runs in CI after the
-  e2e gate. The default config ignores these specs
+  real PDP/QuickView and the admin pages (`e2e/admin.stub.spec.ts`) against a
+  stubbed Square API (catalog, inventory and four fixed orders in
+  `e2e/fixtures/`, `playwright.stub.config.ts`) and a stubbed Resend (no spec
+  can send real mail; a `FAILONCE-`/`FAILALWAYS-` token in a tracking number
+  makes that send fail, and a `FAILUPDATE-` token makes Square refuse the order
+  update; see `square-stub.mjs`); no credentials needed (the
+  admin password is a test value set in that config), runs in CI after the
+  e2e gate. The default config ignores these specs. Netlify Blobs works in the
+  stub dev server (a local store under `.netlify/`, which persists between
+  runs), so specs that write to it must clean up after themselves
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lint` — ESLint (flat config in `eslint.config.mjs`, covers
   `.ts`/`.tsx`/`.astro`)
@@ -39,7 +46,9 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
 - `src/lib/product/` — PDP controller/UI logic (`pdpController.ts`, `pdpUI.ts`)
 - `src/lib/wordpress/` — headless WordPress content integration (blog/news)
 - `src/lib/cache/` — Netlify Blobs cache layer (`blobCache.ts`)
-- `src/lib/admin/` — admin auth helpers (HMAC session tokens, CSRF checks)
+- `src/lib/admin/` — admin auth helpers (HMAC session tokens, CSRF checks) and
+  `navigation.ts`, the one tree behind the admin top bar, section tabs and
+  browser-tab titles
 - `src/lib/email/` — Resend email sending
 - `src/pages/api/` — route handlers
 - `src/pages/admin/` — admin UI (protected by `src/middleware.ts`)
@@ -57,10 +66,74 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
 
 ## Gotchas
 
+- Admin actions that email a customer or change a Square order must ask first:
+  put `data-confirm="..."` (plus `data-confirm-action`, and optionally
+  `data-confirm-warn-if-empty` / `data-confirm-warning`) on the `<form>`, or on a
+  `type="button"` that does its own `fetch`. `src/scripts/adminConfirm.ts`
+  (loaded by `AdminLayout.astro`, dialog markup there too) intercepts it, shows
+  the native dialog and blocks a double submit. An e2e that clicks one of these
+  must then click `#admin-confirm-ok`. Write the message from what the endpoint
+  really does (read it; `mark-pickedup` sends no email).
+- `BlobCache` (`src/lib/cache/blobCache.ts`) is a cache, not a store for admin
+  state: it is switched off in development (memory only), swallows write errors
+  (a failed save looks like success), and its in-memory tier trusts an entry for
+  the whole TTL by default, so another warm instance can serve a stale value. For
+  state that must persist, be visible in the stub e2e, and report a failed write,
+  use `getStore` from `@netlify/blobs` directly, as `failedEmails.ts` and
+  `dismissedOrders.ts` do (one record per key, `consistency: 'strong'`).
+- Square SDK money amounts (`totalMoney.amount` and the like) are `bigint`.
+  `JSON.stringify`, and so Netlify Blobs `setJSON`, throws on them ("Do not know
+  how to serialize a BigInt"). Convert before storing a Square object, as
+  `toJsonSafe` does in `src/lib/email/failedEmails.ts`. Until plan 242 that
+  threw inside `storeFailedEmail`, where callers log and swallow the error, so
+  no retry record for a failed customer email was ever saved.
 - `square-legacy` in `package.json` is an npm alias pointing at
   `npm:square@^44.1.0` — the *current* SDK version, not an old one. The name
   is a historical holdover from an earlier migration. All Square imports use
   `from "square-legacy"`.
+- A new admin page must be added to `src/lib/admin/navigation.ts`, or
+  `src/lib/admin/__tests__/navigation.test.ts` fails (it lists every non-redirect
+  page under `src/pages/admin`). Sections are Tyler's jobs, not URL folders:
+  Back in stock lives under `/admin/notifications` but is an Orders tab. The
+  layout draws the tabs and the `Page - Section` title from that tree; pages do
+  not render their own sub-nav.
+- Admin pages use the kit in `src/components/admin/` (`Button`, `Field`, `Flash`,
+  `EmptyState`, plus the toast in `AdminLayout`), not pasted class strings; bare
+  controls use `buttonClasses()` / `inputClasses()` from `src/lib/admin/ui.ts`. Show
+  "it worked" with `<Flash tone="success">` and a `?saved=1` redirect: it clears
+  itself and strips the parameter, and a `danger` flash stays. Never write
+  `type="button"` next to a spread that may carry `type="submit"`: both are
+  emitted and the browser keeps the first (this silently broke every Save button
+  once). The Content pages and Performance overview still have local buttons.
+- The three order pages (`src/pages/admin/orders/{shipping,pickups,archive}.astro`)
+  share `OrderCard`, `OrdersToolbar`, `src/lib/admin/orders.ts` (mapping, tested)
+  and `src/scripts/adminOrderList.ts`. Their actions (mark shipped, picked up,
+  hide, send reminder) run in place with `fetch`: `mark-shipped`,
+  `mark-pickedup` and `dismiss-order` answer JSON when the request has
+  `Accept: application/json` (`src/lib/admin/actionResponse.ts`) and still
+  redirect to a banner otherwise, so the forms work without JavaScript. Keep both
+  paths when changing one of those routes. A failed `mark-shipped` email is
+  `ok: true, emailSent: false`: the order is shipped, so the card leaves.
+  Line items without a catalog id (custom charges) are listed as "Custom item".
+- Today (`src/pages/admin/index.astro`) is built from bands whose data starts
+  before the page renders and is read in `src/lib/admin/today.ts`, which never
+  rejects: a source that fails is `{ ok: false }` and shows a plain message in
+  its own card, so one outage cannot blank the page. Keep new bands that way. To
+  see it, start the stub with `SQUARE_STUB_ORDERS_FAIL=1` or
+  `SQUARE_STUB_ORDERS_DELAY_MS=3000`. `src/middleware.ts` marks `/admin/*` and
+  `/api/admin/*` `Cache-Control: private, no-store`; do not add a CDN header there.
+- A spec that reaches a `data-confirm` form by a redirect or a link must wait for
+  `page.waitForLoadState('load')` before clicking: the URL changes before the
+  page's scripts run, and a click before `adminConfirm` is wired posts without
+  asking (this made two specs flaky).
+- The old admin URLs under `/admin/settings/*` and `/admin/notifications/*` (and
+  `/admin/back-in-stock`) are 301 stubs to `/admin/storefront/*` and
+  `/admin/orders/back-in-stock`: an email already sent links to the old
+  back-in-stock address, so do not delete them. Open/closed lives on one page
+  (`/admin/storefront/hours`). Holiday, hours and banner rules are pure functions
+  in `src/lib/admin/storefront.ts`, shared by the page, its script and the server
+  route; change a rule there, not in one place. The shop-status blob is saved
+  whole (read, change, write), so two saves in the same instant can drop one.
 - Admin routes (`/admin/*`) are protected by `src/middleware.ts`, which
   verifies an HMAC session cookie via `src/lib/admin/auth.ts`. Login is at
   `src/pages/api/admin-auth.ts`.

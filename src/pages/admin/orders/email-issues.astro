@@ -1,0 +1,291 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import {
+  listFailedEmails,
+  countFailedEmails,
+  type FailedEmailRecord,
+} from '@/lib/email/failedEmails';
+import {
+  explainEmailError,
+  emailTypeLabel,
+} from '@/lib/email/failedEmailDisplay';
+
+// Each record is a separate Blobs read, so show a bounded page of them.
+const LIMIT = 100;
+
+function shortId(id: string) {
+  return id.slice(-8).toUpperCase();
+}
+function formatDateTime(iso: string | undefined) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+let records: FailedEmailRecord[] = [];
+let total = 0;
+let loadError = false;
+
+try {
+  records = await listFailedEmails({ limit: LIMIT });
+  total = records.length;
+  if (records.length === LIMIT) total = await countFailedEmails();
+  // Newest failure first
+  records.sort((a, b) => (b.failedAt ?? '').localeCompare(a.failedAt ?? ''));
+} catch (err) {
+  console.error('[admin/orders/email-issues] Failed to load:', err);
+  loadError = true;
+}
+
+const count = records.length;
+---
+
+<AdminLayout
+  title="Email issues"
+  description="Customer emails that did not send. Try them again, or clear them once you've dealt with it another way."
+>
+  <!-- Screen-reader live region for retry / discard results -->
+  <div
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+    id="issue-status"
+  >
+  </div>
+
+  {
+    loadError && (
+      <div
+        role="alert"
+        class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)"
+      >
+        Could not load the list of email problems. Refresh to try again.
+      </div>
+    )
+  }
+
+  <div
+    id="issue-empty"
+    class:list={[
+      'bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center',
+      { hidden: loadError || count > 0 },
+    ]}
+  >
+    <p class="text-(--content-heading) font-semibold mb-1">
+      No email problems.
+    </p>
+    <p class="text-(--content-meta) text-sm">
+      Every order and shipping email has gone out.
+    </p>
+  </div>
+
+  {
+    count > 0 && (
+      <p class="text-sm text-(--content-meta) mb-3">
+        <span id="issue-count">{count}</span> {count === 1 ? 'email' : 'emails'}{' '}
+        did not send. The customer has not received{' '}
+        {count === 1 ? 'it' : 'these'}.
+        {total > count && (
+          <span>
+            {' '}
+            Showing {count} of {total}.
+          </span>
+        )}
+      </p>
+    )
+  }
+
+  <div id="issue-list" class="space-y-2">
+    {
+      records.map((r) => (
+        <div
+          class="issue-card bg-(--surface-secondary) border border-(--border-primary) rounded-sm overflow-hidden"
+          data-order-id={r.orderId}
+          data-customer={r.contact?.name ?? ''}
+        >
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 border-b border-(--border-primary)">
+            <h2 class="text-base font-semibold text-(--content-heading)">
+              {r.contact?.name || 'Unknown customer'}
+            </h2>
+            <span class="text-sm text-(--content-meta) break-all">
+              {r.contact?.email}
+            </span>
+            <span class="text-xs font-semibold px-1.5 py-0.5 rounded-sm shrink-0 bg-(--status-danger-bg) text-(--status-danger-text)">
+              {emailTypeLabel(r.emailType)}
+            </span>
+            <span class="ml-auto flex items-center gap-2 shrink-0 text-xs text-(--content-meta)">
+              <span class="font-mono font-semibold">
+                #{shortId(r.order?.id ?? r.orderId)}
+              </span>
+              <span>Failed {formatDateTime(r.failedAt)}</span>
+            </span>
+          </div>
+          <div class="px-4 py-3 bg-(--surface-primary,#fff)">
+            <p class="text-sm text-(--content-body)">
+              {explainEmailError(r.error)}
+            </p>
+            {r.emailType === 'shipping-confirmation' &&
+              (r.trackingNumber || r.carrier) && (
+                <p class="mt-1 text-xs text-(--content-meta)">
+                  Tracking:{' '}
+                  <span class="font-mono">
+                    {[r.carrier, r.trackingNumber].filter(Boolean).join(' ')}
+                  </span>
+                </p>
+              )}
+            <details class="mt-2">
+              <summary class="cursor-pointer select-none text-xs font-semibold text-(--content-meta)">
+                Details
+              </summary>
+              <pre class="mt-1 whitespace-pre-wrap break-all text-xs text-(--content-meta) font-mono">
+                {r.error}
+              </pre>
+            </details>
+            <p
+              class="issue-error hidden mt-2 text-sm text-(--status-danger-text)"
+              role="alert"
+            />
+          </div>
+          <div class="px-4 py-2.5 flex flex-wrap items-center gap-2 bg-(--surface-secondary) border-t border-(--border-primary)">
+            <button
+              type="button"
+              data-action="retry"
+              class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap shrink-0 disabled:opacity-50"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              data-action="discard"
+              data-confirm={`Mark ${r.contact?.name || 'this customer'}'s ${emailTypeLabel(r.emailType).toLowerCase()} email as handled? It is removed from this list without being sent, so they will not get it unless you contact them yourself.`}
+              data-confirm-action="Mark as handled"
+              class="text-sm font-semibold text-(--content-meta) hover:text-(--content-body) underline underline-offset-2 px-2 py-1.5 disabled:opacity-50"
+            >
+              Mark as handled
+            </button>
+            <span class="text-xs text-(--content-meta)">
+              "Mark as handled" removes this without sending anything.
+            </span>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</AdminLayout>
+
+<script>
+  import { explainEmailError } from '@/lib/email/failedEmailDisplay';
+
+  const list = document.getElementById('issue-list');
+  const status = document.getElementById('issue-status');
+  const emptyEl = document.getElementById('issue-empty');
+  const countEl = document.getElementById('issue-count');
+  const badge = document.getElementById('email-issues-badge');
+
+  const ENDPOINT = '/api/admin/retry-failed-emails';
+
+  function announce(message: string) {
+    if (status) status.textContent = message;
+  }
+
+  function remaining() {
+    return list ? list.querySelectorAll('.issue-card').length : 0;
+  }
+
+  function refreshCounts() {
+    const n = remaining();
+    if (countEl) countEl.textContent = String(n);
+    // The nav only renders the badge when something is waiting; drop it when
+    // the last one clears (not a `hidden` class: its inline-block would win).
+    if (badge) {
+      if (n === 0) badge.remove();
+      else {
+        const num = badge.querySelector('.badge-count');
+        if (num) num.textContent = String(n);
+      }
+    }
+    if (n === 0) {
+      emptyEl?.classList.remove('hidden');
+      countEl?.closest('p')?.classList.add('hidden');
+    }
+  }
+
+  async function run(card: HTMLElement, action: 'retry' | 'discard') {
+    const orderId = card.dataset.orderId;
+    if (!orderId) return;
+    const who = card.dataset.customer || 'the customer';
+    const errorEl = card.querySelector<HTMLElement>('.issue-error');
+    const buttons = card.querySelectorAll<HTMLButtonElement>(
+      'button[data-action]'
+    );
+    const clicked = card.querySelector<HTMLButtonElement>(
+      `button[data-action="${action}"]`
+    );
+    const label = clicked?.textContent ?? '';
+
+    buttons.forEach((b) => {
+      b.disabled = true;
+    });
+    if (clicked)
+      clicked.textContent = action === 'retry' ? 'Sending…' : 'Clearing…';
+    errorEl?.classList.add('hidden');
+
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: action === 'retry' ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.success) {
+        card.remove();
+        announce(
+          action === 'retry'
+            ? `Email sent to ${who}.`
+            : `Marked as handled for ${who}.`
+        );
+        refreshCounts();
+        return;
+      }
+      const raw = typeof body.error === 'string' ? body.error : '';
+      showError(
+        errorEl,
+        action === 'retry'
+          ? explainEmailError(raw)
+          : 'That could not be cleared. Refresh and try again.'
+      );
+    } catch {
+      showError(
+        errorEl,
+        'Could not reach the server. Check your connection and try again.'
+      );
+    }
+
+    buttons.forEach((b) => {
+      b.disabled = false;
+    });
+    if (clicked) clicked.textContent = label;
+  }
+
+  function showError(el: HTMLElement | null, message: string) {
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    announce(message);
+  }
+
+  list?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      'button[data-action]'
+    );
+    const card = button?.closest<HTMLElement>('.issue-card');
+    if (!button || !card) return;
+    run(card, button.dataset.action === 'retry' ? 'retry' : 'discard');
+  });
+</script>

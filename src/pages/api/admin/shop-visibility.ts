@@ -5,7 +5,7 @@ import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { setShopPageVisible } from '@/lib/shopVisibility';
 
-const REDIRECT_BASE = '/admin/settings/navigation';
+const REDIRECT_BASE = '/admin/storefront/navigation';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {

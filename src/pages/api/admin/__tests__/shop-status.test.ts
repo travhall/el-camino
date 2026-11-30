@@ -49,6 +49,37 @@ beforeEach(() => {
 });
 
 describe('POST /api/admin/shop-status', () => {
+  it('returns to Today after a save when the post came from Today', async () => {
+    const res = await POST(
+      makeContext({
+        action: 'save-override',
+        mode: 'closed',
+        until: '2026-11-23',
+        from: '/admin',
+      })
+    );
+    expect(res.headers.get('Location')).toBe('/admin?saved=override');
+    expect(saveShopStatusConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'closed', until: '2026-11-23' })
+    );
+  });
+
+  it('only ever returns to /admin or the status page, whatever "from" says', async () => {
+    for (const from of [
+      '/admin/orders',
+      'https://evil.test/',
+      '//evil.test',
+      '',
+    ]) {
+      const res = await POST(
+        makeContext({ action: 'save-override', mode: 'auto', from })
+      );
+      expect(res.headers.get('Location')).toBe(
+        '/admin/storefront/hours?saved=override'
+      );
+    }
+  });
+
   it('redirects to login when not authenticated', async () => {
     vi.mocked(isAdminAuthenticated).mockReturnValue(false);
     const res = await POST(
@@ -154,6 +185,88 @@ describe('POST /api/admin/shop-status', () => {
       );
       expect(res.status).toBe(302);
       expect(res.headers.get('Location')).toContain('error=invalid-date');
+    });
+
+    it('adds a yearly holiday from the month and day pickers', async () => {
+      const res = await POST(
+        makeContext({
+          action: 'add-holiday',
+          label: 'Christmas',
+          type: 'recurring',
+          recurringMonth: '12',
+          recurringDay: '25',
+        })
+      );
+      expect(saveShopStatusConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          holidays: [
+            expect.objectContaining({
+              label: 'Christmas',
+              recurring: '12-25',
+            }),
+          ],
+        })
+      );
+      expect(res.headers.get('Location')).toContain('saved=holiday');
+    });
+
+    it('pads a single-digit month and day', async () => {
+      await POST(
+        makeContext({
+          action: 'add-holiday',
+          label: 'July 4th',
+          type: 'recurring',
+          recurringMonth: '7',
+          recurringDay: '4',
+        })
+      );
+      expect(saveShopStatusConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          holidays: [expect.objectContaining({ recurring: '07-04' })],
+        })
+      );
+    });
+
+    it('still accepts "MM-DD" typed as before', async () => {
+      await POST(
+        makeContext({
+          action: 'add-holiday',
+          label: 'Xmas',
+          type: 'recurring',
+          recurring: '12-25',
+        })
+      );
+      expect(saveShopStatusConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          holidays: [expect.objectContaining({ recurring: '12-25' })],
+        })
+      );
+    });
+
+    it('rejects a day the month does not have, and a missing day or month', async () => {
+      const cases: Record<string, string>[] = [
+        { recurringMonth: '2', recurringDay: '30' },
+        { recurringMonth: '4', recurringDay: '31' },
+        { recurringMonth: '13', recurringDay: '1' },
+        { recurringMonth: '12', recurringDay: '' },
+        { recurringMonth: '', recurringDay: '25' },
+        { recurring: '13-45' },
+      ];
+      for (const fields of cases) {
+        vi.mocked(saveShopStatusConfig).mockClear();
+        const res = await POST(
+          makeContext({
+            action: 'add-holiday',
+            label: 'Xmas',
+            type: 'recurring',
+            ...fields,
+          })
+        );
+        expect(res.headers.get('Location'), JSON.stringify(fields)).toContain(
+          'error=invalid-date'
+        );
+        expect(saveShopStatusConfig).not.toHaveBeenCalled();
+      }
     });
 
     it('adds a valid one-time holiday and redirects', async () => {

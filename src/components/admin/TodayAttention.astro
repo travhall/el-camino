@@ -1,0 +1,78 @@
+---
+// src/components/admin/TodayAttention.astro (plan 247)
+// The "needs attention" band of Today. Its data is already on its way (the page
+// started it before rendering), so this only waits for it: the page shell above
+// is on screen while Square answers, and a failure here stays here.
+import AttentionCard from './AttentionCard.astro';
+import type { Attention } from '@/lib/admin/today';
+
+interface Props {
+  data: Promise<Attention>;
+}
+
+const { shipping, pickups, backInStock, emailIssues } = await Astro.props.data;
+
+const products = backInStock.ok ? backInStock.value.products : 0;
+const SQUARE_DOWN = 'Could not reach Square. Reload to try again.';
+---
+
+<section class="mb-10" aria-labelledby="today-attention">
+  <h2
+    id="today-attention"
+    class="text-sm font-semibold uppercase tracking-widest text-(--content-meta) mb-3"
+  >
+    Needs attention
+  </h2>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <AttentionCard
+      href="/admin/orders/shipping"
+      tone="info"
+      icon="uil:box"
+      label="To ship"
+      band={shipping}
+      one="order waiting to ship"
+      many="orders waiting to ship"
+      calm="All caught up"
+      cta="View orders"
+      failure={SQUARE_DOWN}
+    />
+    <AttentionCard
+      href="/admin/orders/pickups"
+      tone="success"
+      icon="uil:shopping-cart"
+      label="Pick ups"
+      band={pickups}
+      one="customer ready to pick up"
+      many="customers ready to pick up"
+      calm="All caught up"
+      cta="View pick ups"
+      failure={SQUARE_DOWN}
+    />
+    <AttentionCard
+      href="/admin/orders/back-in-stock"
+      tone="warning"
+      icon="uil:bell"
+      label="Back in stock"
+      band={backInStock}
+      one="subscriber waiting"
+      many="subscribers waiting"
+      calm="All caught up"
+      cta="View subscribers"
+      extra={products > 0
+        ? `Across ${products} ${products === 1 ? 'product' : 'products'}`
+        : undefined}
+    />
+    <AttentionCard
+      href="/admin/orders/email-issues"
+      tone="danger"
+      icon="uil:envelope-exclamation"
+      label="Email issues"
+      band={emailIssues}
+      one="customer email did not send"
+      many="customer emails did not send"
+      calm="All caught up"
+      cta="Fix emails"
+      hideWhenEmpty
+    />
+  </div>
+</section>

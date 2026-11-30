@@ -1,42 +1,25 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
-import AccentCard from "@/components/admin/AccentCard.astro";
-import OrdersSubNav from "@/components/admin/OrdersSubNav.astro";
+import OrderCard from "@/components/admin/OrderCard.astro";
+import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
+import Button from "@/components/admin/Button.astro";
+import EmptyState from "@/components/admin/EmptyState.astro";
+import Flash from "@/components/admin/Flash.astro";
 import { squareClient } from "@/lib/square/client";
 import { filterDismissed } from "@/lib/admin/dismissedOrders";
-
-function formatMoney(amount: bigint | number | undefined | null): string {
-  if (amount == null) return "$0.00";
-  const cents = typeof amount === "bigint" ? Number(amount) : amount;
-  return `$${(cents / 100).toFixed(2)}`;
-}
-function toTotalCents(amount: bigint | number | undefined | null): number {
-  if (amount == null) return 0;
-  return typeof amount === "bigint" ? Number(amount) : amount;
-}
-function shortId(id: string) { return id.slice(-8).toUpperCase(); }
-function formatDate(iso: string | undefined) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-interface PickupOrder {
-  orderId: string; shortId: string;
-  createdAt: string; createdAtIso: string;
-  customerName: string; customerEmail: string; customerPhone: string;
-  items: { name: string; qty: string }[];
-  total: string; totalCents: number; note: string;
-  pickupAt: string; // formatted ready-by time, empty string if not set
-}
+import { isPaid, toAdminOrder, type AdminOrder } from "@/lib/admin/orders";
 
 const params = Astro.url.searchParams;
-const successId = params.get("completed");
+const completed = params.get("completed");
+// Square's search can lag behind an update, so a just-completed order is
+// filtered out by id on the redirect that follows it (JavaScript off; with it
+// the card is removed in place and this never runs).
 const completedId = params.get("completedId");
 const dismissedOne = params.get("dismissed");
 const errorType = params.get("error");
 const errorDetail = params.get("detail");
 
-let orders: PickupOrder[] = [];
+let orders: AdminOrder[] = [];
 let fetchError = false;
 
 try {
@@ -52,37 +35,9 @@ try {
   });
 
   for (const order of searchResult.orders ?? []) {
-    if (!order.tenders?.length) continue;
-
-    const f = order.fulfillments?.find((f) => f.type === "PICKUP");
-    if (!f) continue;
-    const pd = f.pickupDetails;
-    const recipient = pd?.recipient;
-    const rawNote = pd?.note ?? "";
-    const customerNotesMatch = rawNote.match(/Customer Notes:\s*(.+)$/s);
-    const note = customerNotesMatch?.[1]?.trim() ?? "";
-    const pickupAtIso = pd?.pickupAt ?? "";
-    const pickupAt = pickupAtIso
-      ? new Date(pickupAtIso).toLocaleString("en-US", {
-          weekday: "short", month: "short", day: "numeric",
-          hour: "numeric", minute: "2-digit",
-          timeZone: "America/Chicago", timeZoneName: "short",
-        })
-      : "";
-    const items = (order.lineItems ?? [])
-      .filter((li) => li.catalogObjectId)
-      .map((li) => ({ name: li.name ?? "Item", qty: li.quantity ?? "1" }));
-
-    orders.push({
-      orderId: order.id ?? "", shortId: shortId(order.id ?? ""),
-      createdAt: formatDate(order.createdAt), createdAtIso: order.createdAt ?? "",
-      customerName: recipient?.displayName ?? "Unknown",
-      customerEmail: recipient?.emailAddress ?? "",
-      customerPhone: recipient?.phoneNumber ?? "",
-      items, total: formatMoney(order.totalMoney?.amount),
-      totalCents: toTotalCents(order.totalMoney?.amount),
-      note, pickupAt,
-    });
+    if (!isPaid(order)) continue;
+    const mapped = toAdminOrder(order, "pickup");
+    if (mapped) orders.push(mapped);
   }
 } catch (err) {
   console.error("[admin/orders/pickups] Failed to fetch:", err);
@@ -95,266 +50,83 @@ const count = orders.length;
 ---
 
 <AdminLayout
-  title="Orders"
+  title="Pick ups"
   description="Mark orders as picked up and notify customers that their order is ready."
 >
-  <OrdersSubNav activeTab="pickups" />
-
   <!-- Screen-reader live region for copy-to-clipboard feedback -->
   <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="copy-status"></div>
 
-  {successId && (
-    <div role="status" class="mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text) font-medium">
-      Order marked as picked up.
-    </div>
-  )}
+  {completed && <Flash tone="success">Order marked as picked up.</Flash>}
   {dismissedOne && (
-    <div role="status" class="mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
-      Order dismissed and hidden from this list.
-    </div>
+    <Flash tone="info">
+      Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Completed → Hidden orders</a>.
+    </Flash>
   )}
-  {errorType === "fetch" && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
-      Could not retrieve that order from Square. Try again.
-    </div>
-  )}
+  {errorType === "dismiss" && <Flash tone="danger">That order could not be hidden. Try again.</Flash>}
+  {errorType === "fetch" && <Flash tone="danger">Could not retrieve that order from Square. Try again.</Flash>}
   {errorType === "update" && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
+    <Flash tone="danger">
       <strong>Square rejected the update.</strong>
       {errorDetail && <span class="block mt-1 font-mono text-xs">{errorDetail}</span>}
-    </div>
+    </Flash>
   )}
-  {fetchError && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
-      Could not load orders from Square. Check credentials and refresh.
-    </div>
-  )}
+  {fetchError && <Flash tone="danger">Could not load orders from Square. Check credentials and refresh.</Flash>}
 
-  {!fetchError && count === 0 && (
-    <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center">
-      <p class="text-(--content-heading) font-semibold mb-1">No pending pick ups</p>
-      <p class="text-(--content-meta) text-sm">All pickup orders have been collected.</p>
-    </div>
-  )}
+  <!-- Shown when the list is empty, or when the last card is acted on -->
+  <div id="orders-empty" class:list={["bg-(--surface-secondary) border border-(--border-primary) rounded-sm", (count > 0 || fetchError) && "hidden"]}>
+    <EmptyState title="No pending pick ups" hint="All pickup orders have been collected." />
+  </div>
 
-  {count > 0 && (
-    <>
-      <!-- Toolbar -->
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <p class="text-sm text-(--content-meta) mr-auto">
-          <span id="order-count">{count}</span> pending {count === 1 ? "pick up" : "pick ups"}
-        </p>
-        <label for="order-search" class="sr-only">Search orders</label>
-        <input id="order-search" type="search" placeholder="Search customer or order…"
-               class="border border-(--border-primary) rounded-sm px-3 py-1.5 text-sm bg-(--surface-primary) text-(--content-body) w-56 focus:outline-none focus:ring-2 focus:ring-(--fig-leaf-500,#4d7a2e)" />
-        <label for="order-sort" class="sr-only">Sort orders by</label>
-        <select id="order-sort"
-                class="border border-(--border-primary) rounded-sm px-2 py-1.5 text-sm bg-(--surface-primary) text-(--content-body) focus:outline-none focus:ring-2 focus:ring-(--fig-leaf-500,#4d7a2e)">
-          <option value="oldest">Oldest first</option>
-          <option value="newest">Newest first</option>
-          <option value="total-high">Total: high → low</option>
-          <option value="total-low">Total: low → high</option>
-        </select>
-      </div>
+  <div id="orders-body" class:list={[count === 0 && "hidden"]}>
+    <OrdersToolbar count={count} one="pick up" many="pick ups" adjective="pending" />
 
-      <!-- Orders list -->
-      <div id="orders-list" class="space-y-2">
-        {orders.map((order) => (
-          <AccentCard
-               tone="success"
-               class="order-row"
-               data-customer={order.customerName.toLowerCase()}
-               data-order-id={order.shortId.toLowerCase()}
-               data-items={order.items.map(i => i.name).join(" ").toLowerCase()}
-               data-date={order.createdAtIso}
-               data-total={order.totalCents}>
-            <!-- Row 1: customer / contact / meta / total -->
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-3 bg-(--surface-secondary) border-b border-(--border-primary)">
-              <div class="flex flex-col min-w-0">
-                <h2 class="text-base font-semibold text-(--content-heading) leading-tight">{order.customerName}</h2>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                  {order.customerEmail && (
-                    <button class="copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
-                            data-copy={order.customerEmail}
-                            aria-label={`Copy email address for ${order.customerName}`}>{order.customerEmail}</button>
-                  )}
-                  {order.customerPhone && (
-                    <button class="copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
-                            data-copy={order.customerPhone}
-                            aria-label={`Copy phone number for ${order.customerName}`}>{order.customerPhone}</button>
-                  )}
-                </div>
-              </div>
-              <div class="flex flex-col items-end gap-1 ml-auto shrink-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs text-(--content-meta)">{order.createdAt}</span>
-                  <button class="copy-btn font-mono text-xs font-semibold text-(--content-meta) bg-(--surface-primary) border border-(--border-primary) rounded px-1.5 py-0.5 hover:text-(--content-body) transition-colors"
-                          data-copy={order.shortId}
-                          aria-label={`Copy order ID ${order.shortId}`}>#{order.shortId}</button>
-                  <span class="text-base font-bold text-(--content-heading)">{order.total}</span>
-                </div>
-                {order.pickupAt && (
-                  <span class="text-xs font-medium text-(--status-success-strong)">Ready by {order.pickupAt}</span>
-                )}
-              </div>
-            </div>
-            <!-- Row 2: item pills -->
-            <div class="px-4 py-2.5 flex flex-wrap gap-1.5 bg-(--status-success-bg) border-b border-(--border-primary)">
-              {order.items.map((item) => (
-                <span class="inline-flex items-center gap-1 text-sm px-2.5 py-0.5 rounded-full border border-(--status-success-border) bg-(--surface-primary) text-(--status-success-text) font-medium">
-                  {Number(item.qty) > 1 && <span class="text-(--status-success-strong) font-semibold">{item.qty}×</span>}
-                  {item.name}
-                </span>
-              ))}
-            </div>
-            <!-- Row 3: customer note (only when present) -->
-            {order.note && (
-              <div class="px-4 py-2 flex items-start gap-2 bg-(--surface-primary) border-b border-(--border-primary)">
-                <span class="shrink-0 text-xs font-semibold text-(--status-success-strong) uppercase tracking-wide mt-0.5">Customer note</span>
-                <span class="text-sm text-(--content-body) italic">{order.note}</span>
-              </div>
-            )}
-            <!-- Row 4: action -->
-            <div class="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-(--surface-secondary)">
-              <form method="POST" action="/api/admin/mark-pickedup">
+    <div id="orders-list" class="space-y-2">
+      {orders.map((order) => (
+        <OrderCard order={order} kind="pickup">
+          <Fragment slot="actions">
+            <div class="flex flex-wrap items-center gap-3">
+              <form method="POST" action="/api/admin/mark-pickedup"
+                    data-order-action="pickedup"
+                    data-confirm={`Mark ${order.customerName}'s order #${order.shortId} as picked up? This completes the order in Square and can't be undone. No email is sent.`}
+                    data-confirm-action="Mark as picked up">
                 <input type="hidden" name="orderId" value={order.orderId} />
-                <button type="submit"
-                        class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap">
-                  Mark as Picked Up
-                </button>
+                <Button type="submit">Mark as Picked Up</Button>
               </form>
-              <button
-                type="button"
-                class="reminder-btn font-sans font-medium transition-all ease-in-out duration-200 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--status-success-text) border-(--status-success-strong) hover:bg-(--status-success-strong)/10 focus-visible:ring-(--status-success-strong) text-sm py-1.5 px-4 whitespace-nowrap"
+              <Button
+                variant="secondary"
+                data-order-reminder
                 data-order-id={order.orderId}
+                data-confirm={`Email ${order.customerName} a reminder that their order #${order.shortId} is ready for pickup?`}
+                data-confirm-action="Send reminder"
                 aria-label={`Send pickup reminder to ${order.customerName}`}
               >
                 Send Reminder
-              </button>
+              </Button>
+              <!-- Hide: takes the order off this list; Square is not changed -->
+              <form method="POST" action="/api/admin/dismiss-order"
+                    class="ml-auto flex flex-wrap items-center gap-2"
+                    data-order-action="hide"
+                    data-confirm={`Hide ${order.customerName}'s order #${order.shortId}? It is removed from this list. Square is not changed, and you can show it again from Completed → Hidden orders.`}
+                    data-confirm-action="Hide order">
+                <input type="hidden" name="orderId" value={order.orderId} />
+                <input type="hidden" name="customerName" value={order.customerName} />
+                <input type="hidden" name="from" value="/admin/orders/pickups" />
+                <span class="text-xs text-(--content-meta)">Hides this order from the list. Square is not changed.</span>
+                <Button type="submit" variant="quiet-danger" size="sm">Hide</Button>
+              </form>
             </div>
-          </AccentCard>
-        ))}
-      </div>
+          </Fragment>
+        </OrderCard>
+      ))}
+    </div>
 
-      <p id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
-        No orders match your search.
-      </p>
-    </>
-  )}
+    <p id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
+      No orders match your search.
+    </p>
+  </div>
 </AdminLayout>
 
 <script>
-  const searchEl = document.getElementById("order-search") as HTMLInputElement;
-  const sortEl = document.getElementById("order-sort") as HTMLSelectElement;
-  const list = document.getElementById("orders-list");
-  const countEl = document.getElementById("order-count");
-  const noResults = document.getElementById("no-results");
-  const copyStatus = document.getElementById("copy-status");
-
-  if (searchEl && sortEl && list) {
-    function rows() {
-      return [...list!.querySelectorAll<HTMLElement>(".order-row")];
-    }
-
-    function applySort() {
-      const val = sortEl.value;
-      const sorted = rows().sort((a, b) => {
-        if (val === "oldest") return (a.dataset.date ?? "").localeCompare(b.dataset.date ?? "");
-        if (val === "newest") return (b.dataset.date ?? "").localeCompare(a.dataset.date ?? "");
-        if (val === "total-high") return Number(b.dataset.total ?? 0) - Number(a.dataset.total ?? 0);
-        if (val === "total-low") return Number(a.dataset.total ?? 0) - Number(b.dataset.total ?? 0);
-        return 0;
-      });
-      sorted.forEach((r) => list!.appendChild(r));
-    }
-
-    function applySearch() {
-      const q = searchEl.value.toLowerCase().trim();
-      let visible = 0;
-      rows().forEach((row) => {
-        const match = !q ||
-          (row.dataset.customer ?? "").includes(q) ||
-          (row.dataset.orderId ?? "").includes(q) ||
-          (row.dataset.items ?? "").includes(q);
-        row.style.display = match ? "" : "none";
-        if (match) visible++;
-      });
-      if (countEl) countEl.textContent = String(visible);
-      if (noResults) noResults.classList.toggle("hidden", visible > 0);
-    }
-
-    searchEl.addEventListener("input", applySearch);
-    sortEl.addEventListener("change", () => { applySort(); applySearch(); });
-  }
-
-  // Send reminder — fetch-based, no page reload
-  document.querySelectorAll<HTMLButtonElement>(".reminder-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const orderId = btn.dataset.orderId!;
-      const orig = btn.textContent!;
-      btn.textContent = "Sending…";
-      btn.disabled = true;
-
-      try {
-        const fd = new FormData();
-        fd.append("orderId", orderId);
-        const res = await fetch("/api/admin/send-pickup-reminder", {
-          method: "POST",
-          body: fd,
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          console.error("[reminder] failed:", res.status, body);
-          const detail = body?.detail ?? body?.error ?? `HTTP ${res.status}`;
-          throw new Error(detail);
-        }
-
-        btn.textContent = "Sent!";
-        btn.classList.add("text-(--status-success-strong)", "border-(--status-success-strong)");
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error("[reminder] error:", msg);
-        btn.textContent = "Failed";
-        btn.title = msg; // hover to see error
-        // Also show inline so it's visible without devtools
-        const row = btn.closest(".order-row");
-        if (row) {
-          let errEl = row.querySelector<HTMLElement>(".reminder-error");
-          if (!errEl) {
-            errEl = document.createElement("p");
-            errEl.className = "reminder-error text-xs text-(--status-danger-strong) font-mono mt-1 px-4 pb-2";
-            btn.closest(".flex")?.after(errEl);
-          }
-          errEl.textContent = msg;
-          setTimeout(() => errEl?.remove(), 8000);
-        }
-        btn.classList.add("text-(--status-danger-strong)", "border-(--status-danger-strong)");
-      } finally {
-        btn.disabled = false;
-        setTimeout(() => {
-          btn.textContent = orig;
-          btn.classList.remove("text-(--status-success-strong)", "border-(--status-success-strong)", "text-(--status-danger-strong)", "border-(--status-danger-strong)");
-        }, 2500);
-      }
-    });
-  });
-
-  // Click-to-copy with screen-reader announcement
-  document.querySelectorAll<HTMLButtonElement>(".copy-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const text = btn.dataset.copy ?? btn.textContent?.trim() ?? "";
-      await navigator.clipboard.writeText(text);
-      const orig = btn.textContent;
-      btn.textContent = "Copied!";
-      btn.classList.add("text-(--status-success-strong)");
-      if (copyStatus) {
-        copyStatus.textContent = "Copied to clipboard";
-        setTimeout(() => { copyStatus.textContent = ""; }, 1500);
-      }
-      setTimeout(() => {
-        btn.textContent = orig;
-        btn.classList.remove("text-(--status-success-strong)");
-      }, 1500);
-    });
-  });
+  import { init } from "@/scripts/adminOrderList";
+  init();
 </script>

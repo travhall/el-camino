@@ -1,4 +1,5 @@
 ---
-// Permanent redirect — Back in Stock moved to /admin/notifications/back-in-stock
-return Astro.redirect('/admin/notifications/back-in-stock', 301);
+// Moved (plan 248). Kept as a permanent redirect so old bookmarks and emails
+// still land on the right page; the query string comes along.
+return Astro.redirect(`/admin/orders/back-in-stock${Astro.url.search}`, 301);
 ---

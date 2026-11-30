@@ -5,15 +5,21 @@
 // Playwright without credentials or network. Only requests to Square hosts are
 // intercepted; everything else passes through. Real Square is never reached.
 //
-// Covers just the endpoints the product pages use:
+// Also answers Resend (POST api.resend.com/emails) so no spec can send real mail.
+// Covers just the endpoints the product pages and the admin use:
 //   GET  /v2/catalog/list?types=ITEM|CATEGORY   (flat categories, no hierarchy)
 //   GET  /v2/catalog/object/{id}            (items and images)
 //   POST /v2/catalog/batch-retrieve         (images)
 //   POST /v2/inventory/counts/batch-retrieve
+//   POST /v2/orders/search                  (admin lists; see square-orders.mjs)
+//   GET  /v2/orders/{id}
+//   PUT  /v2/orders/{id}                    (answers with the updated order;
+//                                            nothing is persisted between calls)
 // Anything else is logged and answered with an empty object.
 //
 // Wire format is Square's REST JSON (snake_case); the SDK deserializes it.
 import { CATEGORIES, PRODUCTS, imageUrl } from './square-catalog.mjs';
+import { ORDERS, searchOrders } from './square-orders.mjs';
 
 const LOCATION_ID = process.env.PUBLIC_SQUARE_LOCATION_ID || 'LOC1';
 const money = (amount) => ({ amount, currency: 'USD' });
@@ -79,6 +85,37 @@ const json = (body, status = 200) =>
 
 const realFetch = globalThis.fetch;
 
+// Resend (outbound email). Never reaches the network, so a real API key in a
+// developer's .env can never send mail from a test. Every send succeeds, except
+// that a message containing a `FAILONCE-<token>` (a tracking number a spec
+// typed in) is rejected the first time that token is seen and accepted after,
+// and one containing `FAILALWAYS-<token>` is rejected every time. That drives
+// the failed-email flow end to end (fail, show in Email issues, retry succeeds
+// or fails again). Tokens must be unique per run: this set outlives a run when
+// the dev server is reused.
+const failedOnce = new Set();
+
+async function resendStub(method, path, init, input, isRequest) {
+  if (method !== 'POST' || path !== '/emails') {
+    console.error(`[square-stub] unhandled resend ${method} ${path}`);
+    return json({});
+  }
+  const raw = init.body ?? (isRequest ? await input.clone().text() : '');
+  const token = String(raw).match(/FAIL(?:ONCE|ALWAYS)-[A-Za-z0-9]+/)?.[0];
+  if (token && (token.startsWith('FAILALWAYS') || !failedOnce.has(token))) {
+    failedOnce.add(token);
+    return json(
+      {
+        statusCode: 422,
+        name: 'validation_error',
+        message: 'Invalid `to` field. The email address needs to be valid.',
+      },
+      422
+    );
+  }
+  return json({ id: 'stub-email-id' });
+}
+
 globalThis.fetch = async (input, init = {}) => {
   // The SDK passes a Request object; method and body live on it, not on init.
   const isRequest =
@@ -88,7 +125,8 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(
     typeof input === 'string' ? input : isRequest ? input.url : String(input)
   );
-  if (!/(^|\.)squareup(sandbox)?\.com$/.test(url.hostname)) {
+  const isResend = url.hostname === 'api.resend.com';
+  if (!isResend && !/(^|\.)squareup(sandbox)?\.com$/.test(url.hostname)) {
     return realFetch(input, init);
   }
 
@@ -105,6 +143,8 @@ globalThis.fetch = async (input, init = {}) => {
     }
   }
   const path = url.pathname;
+
+  if (isResend) return resendStub(method, path, init, input, isRequest);
 
   if (path === '/v2/catalog/list') {
     const types = url.searchParams.get('types');
@@ -150,6 +190,89 @@ globalThis.fetch = async (input, init = {}) => {
         quantity: String(STOCK.get(id)),
       }));
     return json({ counts });
+  }
+
+  if (path === '/v2/orders/search') {
+    // Switches for trying the admin by hand against a slow or broken Square
+    // (not used by the specs, which share one server): start the server with
+    //   SQUARE_STUB_ORDERS_DELAY_MS=3000   answer order searches after a delay
+    //   SQUARE_STUB_ORDERS_FAIL=1          refuse order searches (a 400, which
+    //                                      the SDK does not retry)
+    const delay = Number(process.env.SQUARE_STUB_ORDERS_DELAY_MS || 0);
+    if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+    if (process.env.SQUARE_STUB_ORDERS_FAIL) {
+      return json(
+        {
+          errors: [
+            {
+              category: 'INVALID_REQUEST_ERROR',
+              code: 'BAD_REQUEST',
+              detail: 'Stub: order search is switched off',
+            },
+          ],
+        },
+        400
+      );
+    }
+    return json({ orders: searchOrders(body) });
+  }
+
+  if (path.startsWith('/v2/orders/')) {
+    const id = decodeURIComponent(path.split('/').pop());
+    const order = ORDERS.find((o) => o.id === id);
+    if (!order) {
+      return json(
+        { errors: [{ category: 'INVALID_REQUEST_ERROR', code: 'NOT_FOUND' }] },
+        404
+      );
+    }
+    if (method === 'PUT') {
+      // Apply the fulfillment changes the admin sends, on a copy.
+      const updates = body.order?.fulfillments ?? [];
+      // A tracking number containing `FAILUPDATE-<token>` makes Square refuse the
+      // update (a 400, which the SDK does not retry), so a spec can see an order
+      // action fail while the order stays listed.
+      if (
+        updates.some((u) =>
+          String(u.shipment_details?.tracking_number ?? '').includes(
+            'FAILUPDATE-'
+          )
+        )
+      ) {
+        return json(
+          {
+            errors: [
+              {
+                category: 'INVALID_REQUEST_ERROR',
+                code: 'BAD_REQUEST',
+                detail: 'Stub refused this update',
+              },
+            ],
+          },
+          400
+        );
+      }
+      const fulfillments = order.fulfillments.map((f) => {
+        const u = updates.find((x) => x.uid === f.uid);
+        if (!u) return f;
+        return {
+          ...f,
+          ...(u.state ? { state: u.state } : {}),
+          ...(u.shipment_details
+            ? {
+                shipment_details: {
+                  ...f.shipment_details,
+                  ...u.shipment_details,
+                },
+              }
+            : {}),
+        };
+      });
+      return json({
+        order: { ...order, version: order.version + 1, fulfillments },
+      });
+    }
+    return json({ order });
   }
 
   console.error(`[square-stub] unhandled ${method} ${path}${url.search}`);

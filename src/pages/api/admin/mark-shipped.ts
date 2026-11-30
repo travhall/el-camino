@@ -12,6 +12,11 @@
 import type { APIRoute } from 'astro';
 import { createHash } from 'node:crypto';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { returnPage } from '@/lib/admin/returnPage';
+import {
+  actionResult,
+  unauthenticatedResult,
+} from '@/lib/admin/actionResponse';
 import { squareClient } from '@/lib/square/client';
 import { sendShippingConfirmation } from '@/lib/email/sender';
 import { storeFailedEmail } from '@/lib/email/failedEmails';
@@ -40,13 +45,18 @@ function amendIdempotencyKey(
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   // ── Auth check ────────────────────────────────────────────────────────────
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect('/admin/login?from=/admin/orders');
+    return unauthenticatedResult(
+      request,
+      redirect,
+      '/admin/login?from=/admin/orders'
+    );
   }
 
   // ── Parse form body ───────────────────────────────────────────────────────
   const body = await parseAdminFormData(request);
   if (!body) return new Response('Invalid form data', { status: 400 });
 
+  const from = returnPage(body.get('from'));
   const orderId = (body.get('orderId') as string)?.trim();
   const trackingNumber =
     (body.get('trackingNumber') as string)?.trim() || undefined;
@@ -90,9 +100,18 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     console.error(`[mark-shipped] Failed to retrieve order ${orderId}:`, err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('No customer email')) {
-      return redirect('/admin/orders/shipping?error=no-email');
+      return actionResult(request, redirect, `${from}?error=no-email`, 422, {
+        ok: false,
+        error: 'no-email',
+        message:
+          'No customer email on this order. Check Square for contact details.',
+      });
     }
-    return redirect('/admin/orders/shipping?error=fetch');
+    return actionResult(request, redirect, `${from}?error=fetch`, 502, {
+      ok: false,
+      error: 'fetch',
+      message: 'Could not retrieve that order from Square. Try again.',
+    });
   }
 
   const contact: PendingOrderContact = {
@@ -141,12 +160,29 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         `[mark-shipped] Square amend failed for ${orderId}:`,
         JSON.stringify(err, null, 2)
       );
-      return redirect(
-        `/admin/orders/shipping?error=update&detail=${encodeURIComponent(detail)}`
+      return actionResult(
+        request,
+        redirect,
+        `${from}?error=update&detail=${encodeURIComponent(detail)}`,
+        502,
+        {
+          ok: false,
+          error: 'update',
+          message: `Square rejected the update. ${detail}`,
+          detail,
+        }
       );
     }
 
-    return redirect(`/admin/orders/shipping?shipped=1&shippedId=${orderId}`);
+    // Not `shipped=1`: that banner says a confirmation email went out, and
+    // this path sends none.
+    return actionResult(request, redirect, `${from}?tracking=updated`, 200, {
+      ok: true,
+      orderId,
+      tracking: 'updated',
+      emailSent: false,
+      message: 'Tracking updated in Square. The customer was not emailed.',
+    });
   }
 
   // ── Walk the state machine to COMPLETED ───────────────────────────────────
@@ -203,8 +239,17 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       `[mark-shipped] Square update failed for ${orderId}:`,
       JSON.stringify(err, null, 2)
     );
-    return redirect(
-      `/admin/orders/shipping?error=update&detail=${encodeURIComponent(detail)}`
+    return actionResult(
+      request,
+      redirect,
+      `${from}?error=update&detail=${encodeURIComponent(detail)}`,
+      502,
+      {
+        ok: false,
+        error: 'update',
+        message: `Square rejected the update. ${detail}`,
+        detail,
+      }
     );
   }
 
@@ -215,7 +260,6 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       `[mark-shipped] Shipping confirmation sent for order ${orderId}`
     );
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
     console.error(`[mark-shipped] Failed to send shipping confirmation:`, err);
     await storeFailedEmail(orderId, order, contact, err, {
       emailType: 'shipping-confirmation',
@@ -227,10 +271,25 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         blobErr
       );
     });
-    return redirect(
-      `/admin/orders/shipping?error=email&detail=${encodeURIComponent(detail)}`
-    );
+    // No raw error in the URL: the retry record holds it, and the Email issues
+    // page shows it in plain words.
+    // The order IS shipped here, so this is a success with a warning (ok: true,
+    // emailSent: false): the list removes the card and says where to retry.
+    return actionResult(request, redirect, `${from}?error=email`, 200, {
+      ok: true,
+      orderId,
+      emailSent: false,
+      error: 'email',
+      message:
+        "The order was marked shipped, but the customer's email did not send. Try it again from Email issues.",
+    });
   }
 
-  return redirect(`/admin/orders/shipping?shipped=1&shippedId=${orderId}`);
+  return actionResult(
+    request,
+    redirect,
+    `${from}?shipped=1&shippedId=${orderId}`,
+    200,
+    { ok: true, orderId, emailSent: true }
+  );
 };

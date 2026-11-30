@@ -15,7 +15,7 @@ let fetchError = false;
 try {
   summaries = await getAllProductSummaries();
 } catch (err) {
-  console.error("[admin/notifications/back-in-stock] Failed to load subscriptions:", err);
+  console.error("[admin/orders/back-in-stock] Failed to load subscriptions:", err);
   fetchError = true;
 }
 ---
@@ -95,7 +95,9 @@ try {
           <!-- Action row -->
           <div class="px-4 py-3 bg-(--surface-primary) flex flex-wrap items-center gap-3">
             <!-- Send -->
-            <form method="POST" action="/api/admin/send-back-in-stock">
+            <form method="POST" action="/api/admin/send-back-in-stock"
+                  data-confirm={`Email ${product.count} ${product.count === 1 ? "subscriber" : "subscribers"} that ${product.productTitle} is back in stock? ${product.count === 1 ? "The subscriber is" : "They are all"} removed from the list after sending.`}
+                  data-confirm-action={`Send ${product.count} ${product.count === 1 ? "email" : "emails"}`}>
               <input type="hidden" name="productId" value={product.productId} />
               <button type="submit"
                       class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap">
@@ -120,56 +122,12 @@ try {
     </div>
   )}
 
-  <!-- Undo toast (hidden until a discontinue fires) -->
-  <div
-    id="bis-undo-toast"
-    role="status"
-    style="display:none"
-    class="opacity-0 fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 bg-(--surface-secondary) border border-(--border-primary) rounded-md shadow-lg text-sm min-w-72 max-w-sm transition-opacity duration-200"
-  >
-    <span id="bis-undo-message" class="flex-1 text-(--content-body) truncate min-w-0">Subscribers removed</span>
-    <div class="flex items-center gap-3 shrink-0">
-      <button
-        id="bis-undo-btn"
-        type="button"
-        class="font-semibold underline underline-offset-2 text-(--content-emphasis) hover:opacity-75 transition-opacity cursor-pointer"
-      >Undo</button>
-      <button
-        id="bis-undo-dismiss"
-        type="button"
-        class="text-(--content-meta) hover:text-(--content-body) transition-colors leading-none"
-        aria-label="Dismiss"
-      >✕</button>
-    </div>
-    <!-- Progress bar -->
-    <div
-      id="bis-undo-progress"
-      class="absolute bottom-0 left-0 h-0.5 bg-(--content-emphasis) opacity-40 rounded-b-md"
-      style="width: 100%"
-    ></div>
-  </div>
-
 <script>
-  // ─── Click-to-copy emails ─────────────────────────────────────────────────
-  const copyStatus = document.getElementById("copy-status");
+  import { showToast } from "@/scripts/adminToast";
+  import { init as initCopy } from "@/scripts/adminCopy";
 
-  document.querySelectorAll<HTMLButtonElement>(".copy-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const text = btn.dataset.copy ?? btn.textContent?.trim() ?? "";
-      await navigator.clipboard.writeText(text);
-      const orig = btn.textContent;
-      btn.textContent = "Copied!";
-      btn.classList.add("text-(--status-warning-strong)");
-      if (copyStatus) {
-        copyStatus.textContent = "Copied to clipboard";
-        setTimeout(() => { copyStatus.textContent = ""; }, 1500);
-      }
-      setTimeout(() => {
-        btn.textContent = orig;
-        btn.classList.remove("text-(--status-warning-strong)");
-      }, 1500);
-    });
-  });
+  // ─── Click-to-copy emails ─────────────────────────────────────────────────
+  initCopy();
 
   // ─── Auto-dismiss redirect banners ────────────────────────────────────────
   const banners = document.querySelectorAll<HTMLElement>(".bis-banner");
@@ -187,58 +145,8 @@ try {
   }
 
   // ─── Discontinue / undo toast ─────────────────────────────────────────────
-  const toast       = document.getElementById("bis-undo-toast") as HTMLElement;
-  const toastMsg    = document.getElementById("bis-undo-message") as HTMLElement;
-  const toastUndo   = document.getElementById("bis-undo-btn") as HTMLButtonElement;
-  const toastClose  = document.getElementById("bis-undo-dismiss") as HTMLButtonElement;
-  const toastBar    = document.getElementById("bis-undo-progress") as HTMLElement;
-
-  const TOAST_MS = 6000;
-
-  let undoTimer: ReturnType<typeof setTimeout> | null = null;
-  let pendingRestoreData: { productId: string; subscriptions: unknown[] } | null = null;
-  let pendingCard: HTMLElement | null = null;
-
-  function showToast(productId: string, subscriptions: unknown[], card: HTMLElement) {
-    if (undoTimer) clearTimeout(undoTimer);
-
-    pendingRestoreData = { productId, subscriptions };
-    pendingCard = card;
-
-    const count = subscriptions.length;
-    toastMsg.textContent = `${count} subscriber${count !== 1 ? "s" : ""} removed`;
-
-    // Reset + show
-    toast.style.display = "flex";
-    toastBar.style.transition = "none";
-    toastBar.style.width = "100%";
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        toast.style.opacity = "1";
-        toastBar.style.transition = `width ${TOAST_MS}ms linear`;
-        toastBar.style.width = "0%";
-      });
-    });
-
-    undoTimer = setTimeout(dismissToast, TOAST_MS);
-  }
-
-  function dismissToast() {
-    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
-    toast.style.opacity = "0";
-    setTimeout(() => { toast.style.display = "none"; }, 200);
-    pendingRestoreData = null;
-    pendingCard = null;
-  }
-
-  async function handleUndo() {
-    if (!pendingRestoreData || !pendingCard) return;
-
-    const { subscriptions } = pendingRestoreData;
-    const card = pendingCard;
-    dismissToast();
-
+  // The toast itself is shared (AdminLayout + src/scripts/adminToast.ts).
+  async function restore(subscriptions: unknown[], card: HTMLElement) {
     try {
       const res = await fetch("/api/admin/restore-back-in-stock", {
         method: "POST",
@@ -258,9 +166,6 @@ try {
       window.location.reload();
     }
   }
-
-  toastUndo.addEventListener("click", handleUndo);
-  toastClose.addEventListener("click", dismissToast);
 
   // Wire up all Discontinue buttons
   document.querySelectorAll<HTMLButtonElement>(".bis-discontinue-btn").forEach((btn) => {
@@ -290,7 +195,12 @@ try {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
         const { removed } = await res.json();
-        showToast(productId, removed, card);
+        const count = removed.length;
+        showToast({
+          message: `${count} subscriber${count !== 1 ? "s" : ""} removed`,
+          actionLabel: "Undo",
+          onAction: () => restore(removed, card),
+        });
       } catch (err) {
         console.error("[bis] Remove failed:", err);
         // Reveal card again on error
