@@ -19,6 +19,7 @@ vi.mock('@/lib/shopHours', async (orig) => ({
   ...(await orig<typeof import('@/lib/shopHours')>()),
   getShopHoursRaw: vi.fn(),
 }));
+vi.mock('@/lib/admin/activityLog', () => ({ listActivity: vi.fn() }));
 vi.mock('@/lib/announcementBanner', async (orig) => ({
   ...(await orig<typeof import('@/lib/announcementBanner')>()),
   getAnnouncementBanner: vi.fn(),
@@ -35,7 +36,12 @@ import {
   loadEmailIssues,
   loadAttention,
   loadStorefront,
+  loadActivity,
+  recentActions,
+  TODAY_ACTIVITY_COUNT,
 } from '../today';
+import { listActivity } from '@/lib/admin/activityLog';
+import type { Activity } from '@/lib/admin/activityLog';
 import { squareClient } from '@/lib/square/client';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
 import { getAllProductSummaries } from '@/lib/backInStock';
@@ -252,6 +258,53 @@ describe('describeBanner', () => {
         '2026-11-23'
       ).state
     ).toBe('off');
+  });
+});
+
+const entry = (action: string, n = 0): Activity => ({
+  at: `2026-11-29T1${n % 10}:00:00.000Z`,
+  who: 'Tyler',
+  action,
+  summary: `${action} ${n}`,
+});
+
+describe('recent activity band (plan 253)', () => {
+  beforeEach(() => {
+    // Braces matter: a function returned from beforeEach is run as its cleanup
+    vi.mocked(listActivity).mockReset();
+  });
+
+  it('leaves out sign-ins and keeps the newest five of the rest', () => {
+    const entries = [
+      entry('login', 1),
+      entry('hours.save', 2),
+      entry('login', 3),
+      ...Array.from({ length: 8 }, (_, i) => entry('order.ship', i + 4)),
+    ];
+    const shown = recentActions(entries);
+    expect(shown).toHaveLength(TODAY_ACTIVITY_COUNT);
+    expect(shown.some((e) => e.action === 'login')).toBe(false);
+    expect(shown[0].action).toBe('hours.save');
+  });
+
+  it('reads past a run of sign-ins to find real actions', async () => {
+    vi.mocked(listActivity).mockResolvedValue([
+      ...Array.from({ length: 30 }, (_, i) => entry('login', i)),
+      entry('banner.save', 1),
+    ]);
+    expect(await loadActivity()).toEqual({
+      ok: true,
+      value: [expect.objectContaining({ action: 'banner.save' })],
+    });
+    expect(listActivity).toHaveBeenCalledWith(40);
+  });
+
+  it('says it failed instead of rejecting when the log cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(listActivity).mockImplementation(async () => {
+      throw new Error('blobs down');
+    });
+    expect(await loadActivity()).toEqual({ ok: false });
   });
 });
 

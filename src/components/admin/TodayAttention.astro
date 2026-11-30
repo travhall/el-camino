@@ -13,6 +13,14 @@ interface Props {
 const { shipping, pickups, backInStock, emailIssues } = await Astro.props.data;
 
 const products = backInStock.ok ? backInStock.value.products : 0;
+
+// Email issues only has a card when something failed. Without it the row is
+// three cards wide, so let them fill it instead of leaving a gap where a
+// fourth would go.
+const showEmailIssues = emailIssues.ok && emailIssues.value.count > 0;
+const columns = showEmailIssues
+  ? 'sm:grid-cols-2 xl:grid-cols-4'
+  : 'md:grid-cols-3';
 const SQUARE_DOWN = 'Could not reach Square. Reload to try again.';
 ---
 
@@ -23,7 +31,7 @@ const SQUARE_DOWN = 'Could not reach Square. Reload to try again.';
   >
     Needs attention
   </h2>
-  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+  <div class:list={['grid grid-cols-1 gap-4', columns]} data-attention-grid>
     <AttentionCard
       href="/admin/orders/shipping"
       tone="info"

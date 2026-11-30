@@ -3,7 +3,7 @@
  * Today: the first screen Tyler sees (plan 247). What needs him, what customers
  * see right now, and the way to everything else. No developer tooling here.
  *
- * Both bands' data is started here, before anything renders, and runs at the
+ * Every band's data is started here, before anything renders, and runs at the
  * same time; each band component only waits for its own. The page shell is
  * already streaming to the browser while Square answers, and a band that
  * cannot load says so by itself (src/lib/admin/today.ts never rejects).
@@ -11,13 +11,15 @@
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import Flash from '@/components/admin/Flash.astro';
 import TodayAttention from '@/components/admin/TodayAttention.astro';
+import TodayActivity from '@/components/admin/TodayActivity.astro';
 import TodayStorefront from '@/components/admin/TodayStorefront.astro';
 import { Icon } from 'astro-icon/components';
 import { adminSections, sectionHref } from '@/lib/admin/navigation';
-import { loadAttention, loadStorefront } from '@/lib/admin/today';
+import { loadActivity, loadAttention, loadStorefront } from '@/lib/admin/today';
 
 const attention = loadAttention();
 const storefront = loadStorefront();
+const activity = loadActivity();
 
 const statusSaved = Astro.url.searchParams.get('saved') === 'override';
 
@@ -39,6 +41,7 @@ const dev = adminSections.find((s) => s.quiet);
   {statusSaved && <Flash tone="success">Shop status updated.</Flash>}
 
   <TodayAttention data={attention} />
+  <TodayActivity data={activity} />
   <TodayStorefront data={storefront} />
 
   <section aria-labelledby="today-links">

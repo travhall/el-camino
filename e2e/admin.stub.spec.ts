@@ -711,6 +711,59 @@ test.describe('admin: signed in', () => {
       await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
     });
 
+    test('a card with nothing waiting still says where it goes', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      // No back-in-stock sign-ups in the stub: calm, but still a link
+      const calm = page.getByRole('link', { name: /Back in stock/ });
+      await expect(calm).toContainText('All caught up');
+      await expect(calm).toContainText('View subscribers');
+      await calm.click();
+      await expect(page).toHaveURL(/\/admin\/orders\/back-in-stock$/);
+    });
+
+    test('the cards fill the row, with or without an Email issues card', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.goto('/admin');
+      const grid = page.locator('[data-attention-grid]');
+      const cards = grid.getByRole('link');
+      // Three, or four when another spec has a failed email on file right now
+      const count = await cards.count();
+      expect([3, 4]).toContain(count);
+      const box = (await grid.boundingBox())!;
+      const last = (await cards.last().boundingBox())!;
+      // The last card reaches the row's right edge: no empty column
+      expect(Math.abs(last.x + last.width - (box.x + box.width))).toBeLessThan(
+        2
+      );
+    });
+
+    test('Recent activity shows the latest few actions, never sign-ins, and links to the rest', async ({
+      page,
+      baseURL,
+    }) => {
+      // The shop's default banner saved again: an action with no visible effect
+      await page.request.post('/api/admin/banner', {
+        form: { text: '', expiresAt: '', linkUrl: '' },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      await page.goto('/admin');
+      const band = page.locator('[data-today-activity]');
+      // Other specs write to the same log at the same time, so which five
+      // are shown is not fixed; that there are some, and are not sign-ins, is.
+      const rows = band.locator('li');
+      expect(await rows.count()).toBeGreaterThan(0);
+      expect(await rows.count()).toBeLessThanOrEqual(5);
+      await expect(band).not.toContainText('Signed in');
+      await expect(
+        page.getByRole('link', { name: 'See all activity' })
+      ).toHaveAttribute('href', '/admin/activity');
+    });
+
     test('jumps to the four jobs and Help, with developer tools as a small link', async ({
       page,
     }) => {
