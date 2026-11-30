@@ -1,140 +1,145 @@
 ---
-// src/components/admin/AdminHeader.astro - Following established Header.astro patterns
-import AdminNav from '@/components/admin/AdminNav.astro';
+// src/components/admin/AdminHeader.astro
+// Top bar: logo, the sections (plan 244) and the utility links. The sections
+// come from src/lib/admin/navigation.ts; the active section's pages are shown as
+// tabs by SectionNav. No hover menus. Below `lg` the list is one "Menu"
+// disclosure (src/scripts/adminMenu.ts).
 import { Icon } from 'astro-icon/components';
+import {
+  adminSections,
+  sectionHref,
+  activeSection,
+} from '@/lib/admin/navigation';
+
+const current = activeSection(Astro.url.pathname);
+const mainSections = adminSections.filter((s) => !s.quiet);
+const quietSections = adminSections.filter((s) => s.quiet);
+
+const LINK =
+  'flex items-center gap-2 px-3 py-3 lg:py-2 text-sm font-semibold border-l-4 lg:border-l-0 lg:border-b-2 transition-colors outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
+const ACTIVE = 'border-(--content-heading) text-(--content-heading)';
+const IDLE =
+  'border-transparent text-(--ui-nav-text) hover:text-(--ui-nav-hover)';
+const QUIET =
+  'border-transparent text-(--content-meta) hover:text-(--ui-nav-hover)';
 ---
 
-<header
-  class="flex flex-row items-center justify-between -mb-1 sticky top-0 z-50 border-4 border-(--border-secondary) bg-(--surface-secondary)"
+<a
+  href="#main-content"
+  class="skip-link font-bold bg-(--surface-secondary) border border-(--border-primary) rounded absolute left-2 -top-16 focus-visible:top-2 focus:z-9999 p-2 z-50 transition-all"
+  >Skip to main content</a
 >
-  <a
-    href="/admin"
-    class="flex self-center justify-start hover:opacity-60 transition-opacity rounded-sm focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-secondary) outline-none"
-    aria-label="Admin Home Link"
-  >
-    <Icon
-      name="Logo"
-      class="w-48 xl:w-56 h-auto p-1 m-4 text-(--content-heading)"
-      title="Go to Admin Dashboard"
-    />
-  </a>
 
-  <AdminNav />
-
-  <div class="utility-menu self-center justify-end lg:order-last flex">
+<header
+  class="sticky top-0 z-50 border-4 border-(--border-secondary) bg-(--surface-secondary)"
+>
+  <div class="flex flex-wrap items-center gap-x-4 px-3 lg:flex-nowrap">
     <a
-      href="/"
-      class="p-2 text-(--content-body) hover:text-(--content-emphasis) transition-colors m-1"
-      title="Go to main site"
-      aria-label="Home - Go to main site"
+      href="/admin"
+      class="flex self-center hover:opacity-60 transition-opacity rounded-sm focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-secondary) outline-none"
+      aria-label="Admin Home Link"
     >
-      <svg
-        class="w-6 h-6"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-        ></path>
-      </svg>
+      <Icon
+        name="Logo"
+        class="w-36 xl:w-44 h-auto py-3 text-(--content-heading)"
+        title="Go to Admin Dashboard"
+      />
     </a>
 
-    <form method="POST" action="/api/admin-logout" class="flex items-center">
-      <button
-        type="submit"
-        class="p-2 text-(--content-body) hover:text-(--content-emphasis) transition-colors m-1"
-        title="Sign out"
-        aria-label="Sign out of admin"
-      >
-        <svg
-          class="w-6 h-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-          ></path>
-        </svg>
-      </button>
-    </form>
-
     <button
-      id="mobile-admin-menu-toggle"
-      class="p-2 lg:hidden text-(--content-body)"
-      aria-label="Toggle admin menu"
+      type="button"
+      id="admin-menu-toggle"
       aria-expanded="false"
+      aria-controls="admin-menu"
+      class="ml-auto lg:hidden flex items-center gap-2 px-3 py-2 text-sm font-semibold text-(--content-body) border-2 border-(--border-primary) rounded-sm outline-0 focus-visible:ring-2 focus-visible:ring-(--content-body)"
     >
-      <Icon name="uil:bars" class="w-6 h-6" id="admin-menu-icon" />
-      <Icon name="uil:times" class="w-6 h-6 hidden" id="admin-close-icon" />
+      <Icon name="uil:bars" class="w-5 h-5" aria-hidden="true" />
+      Menu
     </button>
+
+    <nav
+      id="admin-menu"
+      aria-label="Admin navigation"
+      class="hidden w-full max-h-[calc(100dvh-5.5rem)] overflow-y-auto pb-3 lg:flex lg:w-auto lg:flex-1 lg:items-center lg:max-h-none lg:overflow-visible lg:pb-0"
+    >
+      <ul class="flex flex-col lg:flex-row lg:items-center">
+        {
+          mainSections.map((section) => (
+            <li>
+              <a
+                href={sectionHref(section)}
+                aria-current={current?.id === section.id ? 'true' : undefined}
+                class:list={[LINK, current?.id === section.id ? ACTIVE : IDLE]}
+              >
+                {section.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <ul
+        class="flex flex-col mt-2 pt-2 border-t border-(--border-primary) lg:flex-row lg:items-center lg:ml-auto lg:mt-0 lg:pt-0 lg:border-t-0"
+      >
+        {
+          quietSections.map((section) => (
+            <li>
+              <a
+                href={sectionHref(section)}
+                aria-current={current?.id === section.id ? 'true' : undefined}
+                class:list={[LINK, current?.id === section.id ? ACTIVE : QUIET]}
+              >
+                {section.label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href="/" class:list={[LINK, QUIET]}>
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+              ></path>
+            </svg>
+            View site
+          </a>
+        </li>
+        <li>
+          <form method="POST" action="/api/admin-logout" class="flex">
+            <button type="submit" class:list={[LINK, QUIET, 'w-full']}>
+              <svg
+                class="w-4 h-4 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                ></path>
+              </svg>
+              Sign out
+            </button>
+          </form>
+        </li>
+      </ul>
+    </nav>
   </div>
 </header>
 
 <script>
-  // Mobile admin menu functionality - following main site patterns
-  function setupAdminMobileMenu() {
-    const toggleButton = document.getElementById(
-      'mobile-admin-menu-toggle'
-    ) as HTMLButtonElement;
-    const menuIcon = document.getElementById('admin-menu-icon') as HTMLElement;
-    const closeIcon = document.getElementById(
-      'admin-close-icon'
-    ) as HTMLElement;
-    const nav = document.querySelector('nav') as HTMLElement;
-
-    if (!toggleButton || !menuIcon || !closeIcon || !nav) return;
-
-    function handleToggle(e: MouseEvent) {
-      e.stopPropagation();
-      const isExpanded = toggleButton.getAttribute('aria-expanded') === 'true';
-
-      toggleButton.setAttribute('aria-expanded', (!isExpanded).toString());
-      menuIcon.classList.toggle('hidden');
-      closeIcon.classList.toggle('hidden');
-      nav.classList.toggle('nav-open');
-      document.body.style.overflow = isExpanded ? '' : 'hidden';
-    }
-
-    toggleButton.removeEventListener('click', handleToggle);
-    toggleButton.addEventListener('click', handleToggle);
-
-    // Close menu when clicking outside
-    document.addEventListener('click', (e: MouseEvent) => {
-      const isExpanded = toggleButton.getAttribute('aria-expanded') === 'true';
-      const clickTarget = e.target as Node;
-      if (
-        isExpanded &&
-        !nav.contains(clickTarget) &&
-        !toggleButton.contains(clickTarget)
-      ) {
-        toggleButton.click();
-      }
-    });
-
-    // Close menu on escape key
-    document.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        toggleButton.getAttribute('aria-expanded') === 'true'
-      ) {
-        toggleButton.click();
-      }
-    });
-  }
-
-  // Initialize mobile menu
-  setupAdminMobileMenu();
-
-  // Handle view transitions
-  document.addEventListener('astro:after-swap', () => {
-    setupAdminMobileMenu();
-  });
+  import { init } from '@/scripts/adminMenu';
+  init();
 </script>

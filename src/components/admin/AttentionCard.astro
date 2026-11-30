@@ -1,0 +1,146 @@
+---
+// src/components/admin/AttentionCard.astro (plan 247)
+// One "needs attention" card on Today: a count, how long the oldest has been
+// waiting, and a link to the list. Zero reads as calm ("All caught up"), a
+// failed source says so in plain words with a way to try again, and a card for
+// something that is only worth showing when it is non-zero (email issues) can
+// hide itself.
+import { Icon } from 'astro-icon/components';
+import AccentCard from './AccentCard.astro';
+import type { AccentTone } from './AccentCard.astro';
+import type { Band, Queue } from '@/lib/admin/today';
+import { ageLabel } from '@/lib/admin/today';
+
+interface Props {
+  href: string;
+  tone: Extract<AccentTone, 'info' | 'success' | 'warning' | 'danger'>;
+  icon: string;
+  label: string;
+  band: Band<Queue>;
+  /** "order waiting to ship" / "orders waiting to ship" */
+  one: string;
+  many: string;
+  /** Said when there is nothing waiting. */
+  calm: string;
+  /** Link text at the foot of the card. */
+  cta: string;
+  /** Said when the source could not be read. */
+  failure?: string;
+  /** Show nothing at all for zero or a failed read. */
+  hideWhenEmpty?: boolean;
+  /** An extra line under the age, e.g. "Across 3 products". */
+  extra?: string;
+}
+
+const {
+  href,
+  tone,
+  icon,
+  label,
+  band,
+  one,
+  many,
+  calm,
+  cta,
+  failure = 'Could not load this. Reload to try again.',
+  hideWhenEmpty = false,
+  extra,
+} = Astro.props;
+
+// Full class names, so Tailwind sees them.
+const TEXT = {
+  info: 'text-(--status-info-strong)',
+  success: 'text-(--status-success-strong)',
+  warning: 'text-(--status-warning-strong)',
+  danger: 'text-(--status-danger-strong)',
+}[tone];
+
+const count = band.ok ? band.value.count : 0;
+const hidden = hideWhenEmpty && (!band.ok || count === 0);
+const age = band.ok ? ageLabel(band.value.oldestIso) : '';
+---
+
+{
+  !hidden &&
+    (band.ok ? (
+      <AccentCard
+        as="a"
+        href={href}
+        tone={tone}
+        class="group flex flex-col bg-(--surface-secondary) hover:shadow-md transition-shadow no-underline"
+      >
+        <div class="flex items-center gap-2 px-5 pt-4 pb-2">
+          <Icon name={icon} class={`w-5 h-5 shrink-0 ${TEXT}`} />
+          <span
+            class={`text-sm font-semibold uppercase tracking-wider ${TEXT}`}
+          >
+            {label}
+          </span>
+        </div>
+        {count > 0 ? (
+          <>
+            <div class="px-5 pb-3">
+              <p class={`text-5xl font-bold leading-none tabular-nums ${TEXT}`}>
+                {count}
+              </p>
+              <p class="text-base text-(--content-body) mt-1.5">
+                {count === 1 ? one : many}
+              </p>
+              <div class="flex flex-wrap gap-x-4 gap-y-0.5 mt-2 text-sm text-(--content-meta)">
+                {age && (
+                  <span>
+                    Oldest:{' '}
+                    <strong class="text-(--content-body) font-medium">
+                      {age}
+                    </strong>
+                  </span>
+                )}
+                {extra && <span>{extra}</span>}
+              </div>
+            </div>
+            <div class="mt-auto border-t border-(--border-primary) px-5 py-2.5 flex justify-end">
+              <span
+                class={`text-sm flex items-center font-semibold group-hover:opacity-80 transition-opacity ${TEXT}`}
+              >
+                {cta} <Icon class="h-4 w-4" name="uil:arrow-right" />
+              </span>
+            </div>
+          </>
+        ) : (
+          <div class="px-5 pb-5 flex items-center gap-2.5">
+            <Icon
+              name="uil:check-circle"
+              class={`w-5 h-5 shrink-0 opacity-70 ${TEXT}`}
+            />
+            <p class="text-sm text-(--content-meta)">{calm}</p>
+          </div>
+        )}
+      </AccentCard>
+    ) : (
+      // Could not read it: not a link to the list (that would fail the same
+      // way), but a plain card with a real way to try again.
+      <AccentCard
+        tone={tone}
+        class="flex flex-col bg-(--surface-secondary)"
+        data-attention-failed
+      >
+        <div class="flex items-center gap-2 px-5 pt-4 pb-2">
+          <Icon name={icon} class={`w-5 h-5 shrink-0 ${TEXT}`} />
+          <span
+            class={`text-sm font-semibold uppercase tracking-wider ${TEXT}`}
+          >
+            {label}
+          </span>
+        </div>
+        <div class="px-5 pb-5">
+          <p class="text-sm text-(--status-danger-text)">{failure}</p>
+          <a
+            href="/admin"
+            class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+          >
+            Reload
+          </a>
+        </div>
+      </AccentCard>
+    ))
+}

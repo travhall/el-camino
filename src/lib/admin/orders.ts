@@ -1,0 +1,171 @@
+/**
+ * Square order to the one shape the admin order lists show (plan 246). Shipping,
+ * pick ups and completed orders used to each carry their own copy of these
+ * helpers and their own mapping; they differ in only a few fields.
+ *
+ * Pure: no fetching, so it is unit tested with plain objects. Square SDK money
+ * amounts are `bigint`; they are turned into numbers here, never stored raw.
+ */
+import type { Address, Order } from 'square-legacy';
+
+export type OrderKind = 'shipping' | 'pickup' | 'completed';
+
+export interface AdminOrderItem {
+  name: string;
+  qty: string;
+}
+
+export interface AdminOrder {
+  /** Square's id, what the action routes take. */
+  orderId: string;
+  /** Last 8 characters, upper case: what the admin shows and searches as "#ID". */
+  shortId: string;
+  createdAt: string;
+  createdAtIso: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  /** One line, shipments only; "No address" when Square has none. */
+  address: string;
+  items: AdminOrderItem[];
+  /** Delivery instructions (shipping) or customer notes (pickup). */
+  note: string;
+  total: string;
+  totalCents: number;
+  /** Formatted ready-by time in store time; empty when the customer set none. */
+  pickupAt: string;
+  trackingNumber: string;
+  carrier: string;
+  type: 'SHIPMENT' | 'PICKUP';
+}
+
+const STORE_TIMEZONE = 'America/Chicago';
+
+type Money = bigint | number | undefined | null;
+
+export function toTotalCents(amount: Money): number {
+  if (amount == null) return 0;
+  return typeof amount === 'bigint' ? Number(amount) : amount;
+}
+
+export function formatMoney(amount: Money): string {
+  return `$${(toTotalCents(amount) / 100).toFixed(2)}`;
+}
+
+export function shortId(id: string): string {
+  return id.slice(-8).toUpperCase();
+}
+
+export function formatDate(iso: string | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatPickupAt(iso: string | null | undefined): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: STORE_TIMEZONE,
+    timeZoneName: 'short',
+  });
+}
+
+/** Paid orders only: an order with no tender is an abandoned checkout. */
+export function isPaid(order: Order): boolean {
+  return !!order.tenders?.length;
+}
+
+/**
+ * Every line item, including ones with no catalog id. Those are items rung up
+ * by hand in Square (a custom charge, a repair); the lists used to drop them
+ * silently, so an order could show no items at all.
+ */
+export function itemsOf(order: Order): AdminOrderItem[] {
+  return (order.lineItems ?? []).map((li) => ({
+    name: li.name?.trim() || 'Custom item',
+    qty: li.quantity ?? '1',
+  }));
+}
+
+/**
+ * Square keeps the checkout's note inside a prefixed string. Shipments say
+ * "Delivery Instructions: ...", pick ups say "Customer Notes: ...". Anything
+ * without the prefix is not the customer's words, so it is not shown.
+ */
+export function parseNote(
+  raw: string | null | undefined,
+  kind: OrderKind
+): string {
+  const text = raw ?? '';
+  const match =
+    kind === 'pickup'
+      ? text.match(/Customer Notes:\s*(.+)$/s)
+      : text.match(/^Delivery Instructions:\s*(.+)$/s);
+  return match?.[1]?.trim() ?? '';
+}
+
+function addressLine(address: Address | undefined): string {
+  if (!address) return '';
+  return [
+    address.addressLine1,
+    address.addressLine2,
+    `${address.locality}, ${address.administrativeDistrictLevel1} ${address.postalCode}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * Map one Square order for a list. Returns null when the order has no
+ * fulfillment of the right type, so a caller can skip it.
+ */
+export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
+  const fulfillment = order.fulfillments?.find((f) =>
+    kind === 'shipping'
+      ? f.type === 'SHIPMENT'
+      : kind === 'pickup'
+        ? f.type === 'PICKUP'
+        : f.type === 'SHIPMENT' || f.type === 'PICKUP'
+  );
+  if (!fulfillment) return null;
+
+  const type = fulfillment.type === 'PICKUP' ? 'PICKUP' : 'SHIPMENT';
+  const shipment = fulfillment.shipmentDetails;
+  const pickup = fulfillment.pickupDetails;
+  const recipient =
+    type === 'SHIPMENT' ? shipment?.recipient : pickup?.recipient;
+
+  const id = order.id ?? '';
+  return {
+    orderId: id,
+    shortId: shortId(id),
+    createdAt: formatDate(order.createdAt),
+    createdAtIso: order.createdAt ?? '',
+    customerName: recipient?.displayName ?? 'Unknown',
+    customerEmail: recipient?.emailAddress ?? '',
+    customerPhone: recipient?.phoneNumber ?? '',
+    address:
+      type === 'SHIPMENT'
+        ? addressLine(shipment?.recipient?.address) || 'No address'
+        : '',
+    items: itemsOf(order),
+    note: parseNote(
+      type === 'SHIPMENT' ? shipment?.shippingNote : pickup?.note,
+      type === 'SHIPMENT' ? 'shipping' : 'pickup'
+    ),
+    total: formatMoney(order.totalMoney?.amount),
+    totalCents: toTotalCents(order.totalMoney?.amount),
+    pickupAt: type === 'PICKUP' ? formatPickupAt(pickup?.pickupAt) : '',
+    trackingNumber: shipment?.trackingNumber ?? '',
+    carrier: shipment?.carrier ?? '',
+    type,
+  };
+}

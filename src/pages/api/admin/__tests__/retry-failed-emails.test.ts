@@ -20,7 +20,7 @@ vi.mock('@/lib/email/sender', () => ({
   sendShippingConfirmation: vi.fn(),
 }));
 
-import { GET, POST } from '../retry-failed-emails';
+import { GET, POST, DELETE } from '../retry-failed-emails';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import {
   listFailedEmails,
@@ -37,9 +37,9 @@ const URL_BASE = 'https://example.com/api/admin/retry-failed-emails';
 
 type Context = Parameters<typeof GET>[0];
 
-function makeContext(body?: object): Context {
+function makeContext(body?: object, method?: string): Context {
   const request = new Request(URL_BASE, {
-    method: body ? 'POST' : 'GET',
+    method: method ?? (body ? 'POST' : 'GET'),
     ...(body
       ? {
           body: JSON.stringify(body),
@@ -145,5 +145,47 @@ describe('POST /api/admin/retry-failed-emails', () => {
     });
     expect(sendOrderConfirmation).not.toHaveBeenCalled();
     expect(deleteFailedEmail).toHaveBeenCalledWith('order-1');
+  });
+});
+
+describe('DELETE /api/admin/retry-failed-emails (mark as handled)', () => {
+  const del = (body: object) => DELETE(makeContext(body, 'DELETE'));
+
+  it('returns 401 when not authenticated, and deletes nothing', async () => {
+    vi.mocked(isAdminAuthenticated).mockReturnValue(false);
+    const res = await del({ orderId: 'order-1' });
+    expect(res.status).toBe(401);
+    expect(deleteFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when orderId is missing', async () => {
+    const res = await del({});
+    expect(res.status).toBe(400);
+    expect(deleteFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when no matching record exists', async () => {
+    vi.mocked(getFailedEmail).mockResolvedValue(null);
+    const res = await del({ orderId: 'unknown' });
+    expect(res.status).toBe(404);
+    expect(deleteFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('deletes the record without sending any email', async () => {
+    vi.mocked(getFailedEmail).mockResolvedValue(record);
+    const res = await del({ orderId: 'order-1' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(deleteFailedEmail).toHaveBeenCalledWith('order-1');
+    expect(sendOrderConfirmation).not.toHaveBeenCalled();
+    expect(sendShippingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when the delete itself fails', async () => {
+    vi.mocked(getFailedEmail).mockResolvedValue(record);
+    vi.mocked(deleteFailedEmail).mockRejectedValue(new Error('blobs down'));
+    const res = await del({ orderId: 'order-1' });
+    expect(res.status).toBe(500);
+    expect((await res.json()).success).toBe(false);
   });
 });

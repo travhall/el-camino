@@ -1,0 +1,123 @@
+---
+// src/components/admin/Field.astro (plan 245)
+// A labelled form control: label, control, optional hint and error, with
+// `for`/`id` and `aria-describedby` wired so a page cannot forget them.
+//
+//   <Field id="contact-email" label="Email" type="email" name="email" value={x} required />
+//   <Field as="textarea" id="t" label="Message" name="text" value={x} rows={2} />
+//   <Field as="select" id="p" label="Platform" name="platform"><option>..</option></Field>
+//
+// `layout="row"` is the settings-page row (label left, control right, one row per
+// field); "stacked" puts the label above. Anything not listed here (type, name,
+// value, placeholder, required, autocomplete, maxlength, min, step, rows, ...) is
+// passed to the control. A group of several controls on one row (city, state, ZIP)
+// is not a Field: use `inputClasses()` from src/lib/admin/ui.ts for the inputs.
+import type { HTMLAttributes } from 'astro/types';
+import { inputClasses, type InputSize } from '@/lib/admin/ui';
+
+type Props = Omit<HTMLAttributes<'input'>, 'class' | 'id' | 'value'> & {
+  id: string;
+  label: string;
+  as?: 'input' | 'select' | 'textarea';
+  layout?: 'row' | 'stacked';
+  hint?: string;
+  error?: string;
+  /** Fill the available width (default) or size to the content (a date). */
+  block?: boolean;
+  size?: InputSize;
+  value?: string | number | null;
+  rows?: number;
+  class?: string;
+};
+
+const {
+  id,
+  label,
+  as: control = 'input',
+  layout = 'row',
+  hint,
+  error,
+  block = true,
+  size,
+  value,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const hintId = hint ? `${id}-hint` : undefined;
+const errorId = error ? `${id}-error` : undefined;
+const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+const controlClass = inputClasses({ size, block });
+// The control's own attributes (type, name, required, ...). Typed loosely on
+// purpose: one set is spread onto an <input>, <select> or <textarea>, whose
+// attribute types differ.
+const controlProps: Record<string, string | number | boolean | undefined> = {
+  ...(rest as Record<string, string | number | boolean | undefined>),
+  'aria-describedby': describedBy,
+  'aria-invalid': error ? 'true' : undefined,
+};
+
+const isRow = layout === 'row';
+// (A textarea's content is set with set:text: written as children, the line
+// breaks a formatter adds around it become part of the saved message.)
+// A textarea's label lines up with its first line, not the middle of the box.
+const alignTop = control === 'textarea' || !!hint || !!error;
+---
+
+<div
+  class:list={[
+    isRow
+      ? `flex flex-wrap gap-4 px-4 py-3.5 ${alignTop ? 'items-start' : 'items-center'}`
+      : 'flex flex-col gap-1.5',
+    className,
+  ]}
+>
+  <label
+    for={id}
+    class:list={[
+      'text-sm font-semibold text-(--content-heading)',
+      isRow && 'w-36 shrink-0',
+      isRow && alignTop && control !== 'select' && 'pt-2',
+    ]}
+  >
+    {label}
+  </label>
+  <div
+    class:list={[
+      'flex flex-col gap-1',
+      isRow && 'flex-1 min-w-0',
+      !block && 'items-start',
+    ]}
+  >
+    {
+      control === 'select' ? (
+        <select id={id} class={controlClass} {...controlProps}>
+          <slot />
+        </select>
+      ) : control === 'textarea' ? (
+        <textarea
+          id={id}
+          class={controlClass}
+          {...controlProps}
+          set:text={String(value ?? '')}
+        />
+      ) : (
+        <input id={id} class={controlClass} value={value} {...controlProps} />
+      )
+    }
+    {
+      hint && (
+        <p id={hintId} class="text-xs text-(--content-meta)">
+          {hint}
+        </p>
+      )
+    }
+    {
+      error && (
+        <p id={errorId} class="text-xs text-(--status-danger-text)">
+          {error}
+        </p>
+      )
+    }
+  </div>
+</div>

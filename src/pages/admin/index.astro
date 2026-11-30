@@ -1,798 +1,90 @@
 ---
 /**
- * Admin Dashboard Landing Page
- * Main entry point for all admin tools and performance monitoring.
+ * Today: the first screen Tyler sees (plan 247). What needs him, what customers
+ * see right now, and the way to everything else. No developer tooling here.
+ *
+ * Both bands' data is started here, before anything renders, and runs at the
+ * same time; each band component only waits for its own. The page shell is
+ * already streaming to the browser while Square answers, and a band that
+ * cannot load says so by itself (src/lib/admin/today.ts never rejects).
  */
-
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import AccentCard from '@/components/admin/AccentCard.astro';
+import Flash from '@/components/admin/Flash.astro';
+import TodayAttention from '@/components/admin/TodayAttention.astro';
+import TodayStorefront from '@/components/admin/TodayStorefront.astro';
 import { Icon } from 'astro-icon/components';
-import { squareClient } from '@/lib/square/client';
-import { getAllProductSummaries } from '@/lib/backInStock';
+import { adminSections, sectionHref } from '@/lib/admin/navigation';
+import { loadAttention, loadStorefront } from '@/lib/admin/today';
 
-const pageTitle = 'Dashboard';
-const pageDescription =
-  'Admin tools for performance monitoring and content management.';
+const attention = loadAttention();
+const storefront = loadStorefront();
 
-// ── Attention summary — fetch all three sources in parallel ──────────────────
-interface ShippingSummary {
-  count: number;
-  oldestDate: string | null;
-  totalCents: number;
-}
-interface PickupSummary {
-  count: number;
-  oldestDate: string | null;
-}
-interface BisSummary {
-  products: number;
-  subscribers: number;
-}
+const statusSaved = Astro.url.searchParams.get('saved') === 'override';
 
-const [shippingResult, pickupResult, bisResult] = await Promise.allSettled([
-  // Pending shipments
-  (async (): Promise<ShippingSummary> => {
-    const searchResult = await squareClient.orders.search({
-      locationIds: [import.meta.env.PUBLIC_SQUARE_LOCATION_ID],
-      query: {
-        filter: {
-          fulfillmentFilter: {
-            fulfillmentTypes: ['SHIPMENT'],
-            fulfillmentStates: ['PROPOSED'],
-          },
-          stateFilter: { states: ['OPEN'] },
-        },
-        sort: { sortField: 'CREATED_AT', sortOrder: 'ASC' },
-      },
-    });
-    const paid = (searchResult.orders ?? []).filter((o) => o.tenders?.length);
-    const totalCents = paid.reduce((sum: number, o) => {
-      const v = o.totalMoney?.amount;
-      return sum + (v != null ? (typeof v === 'bigint' ? Number(v) : v) : 0);
-    }, 0);
-    const oldest = paid[0]?.createdAt ?? null;
-    return { count: paid.length, oldestDate: oldest, totalCents };
-  })(),
-
-  // Pending pick ups
-  (async (): Promise<PickupSummary> => {
-    const searchResult = await squareClient.orders.search({
-      locationIds: [import.meta.env.PUBLIC_SQUARE_LOCATION_ID],
-      query: {
-        filter: {
-          fulfillmentFilter: {
-            fulfillmentTypes: ['PICKUP'],
-            fulfillmentStates: ['PROPOSED', 'RESERVED', 'PREPARED'],
-          },
-          stateFilter: { states: ['OPEN'] },
-        },
-        sort: { sortField: 'CREATED_AT', sortOrder: 'ASC' },
-      },
-    });
-    const paid = (searchResult.orders ?? []).filter((o) => o.tenders?.length);
-    const oldest = paid[0]?.createdAt ?? null;
-    return { count: paid.length, oldestDate: oldest };
-  })(),
-
-  // Back-in-stock subscribers
-  (async (): Promise<BisSummary> => {
-    const summaries = await getAllProductSummaries();
-    const subscribers = summaries.reduce((n, p) => n + p.count, 0);
-    return { products: summaries.length, subscribers };
-  })(),
-]);
-
-const shipping: ShippingSummary =
-  shippingResult.status === 'fulfilled'
-    ? shippingResult.value
-    : { count: 0, oldestDate: null, totalCents: 0 };
-const pickup: PickupSummary =
-  pickupResult.status === 'fulfilled'
-    ? pickupResult.value
-    : { count: 0, oldestDate: null };
-const bis: BisSummary =
-  bisResult.status === 'fulfilled'
-    ? bisResult.value
-    : { products: 0, subscribers: 0 };
-
-const shippingError = shippingResult.status === 'rejected';
-const pickupError = pickupResult.status === 'rejected';
-const bisError = bisResult.status === 'rejected';
-
-function formatMoney(cents: number) {
-  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-function relativeDate(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const now = new Date();
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
-  if (diffDays === 0) return 'today';
-  if (diffDays === 1) return 'yesterday';
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
+const BLURB: Record<string, string> = {
+  orders: 'Ship, pick up, fix tracking, answer back-in-stock requests',
+  storefront: 'Hours, open status, banner, navigation, contact',
+  content: 'SKU reference and event generator for WordPress articles',
+  performance: 'Core Web Vitals and how fast the site feels',
+  help: 'How each part of the admin works',
+};
+const links = adminSections.filter((s) => !s.quiet && s.id !== 'today');
+const dev = adminSections.find((s) => s.quiet);
 ---
 
 <AdminLayout
-  title={pageTitle}
-  description={pageDescription}
-  activeSection="overview"
+  title="Today"
+  description="What needs you, and what customers see right now."
 >
-  <!-- ── Needs Attention ────────────────────────────────────────────────── -->
-  <section class="mb-10">
+  {statusSaved && <Flash tone="success">Shop status updated.</Flash>}
+
+  <TodayAttention data={attention} />
+  <TodayStorefront data={storefront} />
+
+  <section aria-labelledby="today-links">
     <h2
+      id="today-links"
       class="text-sm font-semibold uppercase tracking-widest text-(--content-meta) mb-3"
     >
-      Needs Attention
+      Jump to
     </h2>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Shipping -->
-      <AccentCard
-        as="a"
-        href="/admin/orders/shipping"
-        tone="info"
-        class="group flex flex-col bg-(--surface-secondary) hover:shadow-md transition-shadow no-underline"
-      >
-        <!-- Label bar -->
-        <div class="flex items-center gap-2 px-5 pt-4 pb-2">
-          <Icon
-            name="uil:box"
-            class="w-5 h-5 text-(--status-info-strong) shrink-0"
-          />
-          <span
-            class="text-sm font-semibold uppercase tracking-wider text-(--status-info-strong)"
-            >Shipping</span
-          >
-        </div>
-        <!-- Content -->
-        {
-          shippingError ? (
-            <p class="px-5 pb-4 text-xs text-(--status-danger-strong)">
-              Could not load data
-            </p>
-          ) : shipping.count > 0 ? (
-            <>
-              <div class="px-5 pb-3">
-                <p class="text-5xl font-bold text-(--status-info-strong) leading-none tabular-nums">
-                  {shipping.count}
-                </p>
-                <p class="text-base text-(--content-body) mt-1.5">
-                  {shipping.count === 1 ? 'order' : 'orders'} waiting to ship
-                </p>
-                <div class="flex flex-wrap gap-x-4 gap-y-0.5 mt-2 text-sm text-(--content-meta)">
-                  {shipping.oldestDate && (
-                    <span>
-                      Oldest:{' '}
-                      <strong class="text-(--content-body) font-medium">
-                        {relativeDate(shipping.oldestDate)}
-                      </strong>
-                    </span>
-                  )}
-                  {shipping.totalCents > 0 && (
-                    <span>
-                      Value:{' '}
-                      <strong class="text-(--content-body) font-medium">
-                        {formatMoney(shipping.totalCents)}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div class="mt-auto border-t border-(--border-primary) px-5 py-2.5 flex justify-end">
-                <span class="text-sm flex items-center font-semibold text-(--status-info-strong) group-hover:opacity-80 transition-opacity">
-                  View orders{' '}
-                  <Icon
-                    class="h-4 w-4 text-(--status-info-strong)"
-                    name="uil:arrow-right"
-                  />
+    <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {
+        links.map((section) => (
+          <li>
+            <a
+              href={sectionHref(section)}
+              class="group flex h-full items-center justify-between gap-3 rounded-sm border border-(--border-primary) bg-(--surface-secondary) px-4 py-3 hover:shadow-md transition-shadow"
+            >
+              <span>
+                <span class="block font-semibold text-(--content-heading)">
+                  {section.label}
                 </span>
-              </div>
-            </>
-          ) : (
-            <div class="px-5 pb-5 flex items-center gap-2.5">
-              <Icon
-                name="uil:check-circle"
-                class="w-5 h-5 text-(--status-info-strong) shrink-0 opacity-70"
-              />
-              <p class="text-sm text-(--content-meta)">No pending shipments</p>
-            </div>
-          )
-        }
-      </AccentCard>
-
-      <!-- Pick Ups -->
-      <AccentCard
-        as="a"
-        href="/admin/orders/pickups"
-        tone="success"
-        class="group flex flex-col bg-(--surface-secondary) hover:shadow-md transition-shadow no-underline"
-      >
-        <!-- Label bar -->
-        <div class="flex items-center gap-2 px-5 pt-4 pb-2">
-          <Icon
-            name="uil:shopping-cart"
-            class="w-5 h-5 text-(--status-success-strong) shrink-0"
-          />
-          <span
-            class="text-sm font-semibold uppercase tracking-wider text-(--status-success-strong)"
-            >Pick Ups</span
-          >
-        </div>
-        <!-- Content -->
-        {
-          pickupError ? (
-            <p class="px-5 pb-4 text-xs text-(--status-danger-strong)">
-              Could not load data
-            </p>
-          ) : pickup.count > 0 ? (
-            <>
-              <div class="px-5 pb-3">
-                <p class="text-5xl font-bold text-(--status-success-strong) leading-none tabular-nums">
-                  {pickup.count}
-                </p>
-                <p class="text-base text-(--content-body) mt-1.5">
-                  {pickup.count === 1 ? 'customer' : 'customers'} ready to pick
-                  up
-                </p>
-                <div class="flex flex-wrap gap-x-4 gap-y-0.5 mt-2 text-sm text-(--content-meta)">
-                  {pickup.oldestDate && (
-                    <span>
-                      Oldest:{' '}
-                      <strong class="text-(--content-body) font-medium">
-                        {relativeDate(pickup.oldestDate)}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div class="mt-auto border-t border-(--border-primary) px-5 py-2.5 flex justify-end">
-                <span class="text-sm flex items-center font-semibold text-(--status-success-strong) group-hover:opacity-80 transition-opacity">
-                  View pick ups{' '}
-                  <Icon
-                    class="h-4 w-4 text-(--status-success-strong)"
-                    name="uil:arrow-right"
-                  />
+                <span class="block text-sm text-(--content-meta)">
+                  {BLURB[section.id]}
                 </span>
-              </div>
-            </>
-          ) : (
-            <div class="px-5 pb-5 flex items-center gap-2.5">
+              </span>
               <Icon
-                name="uil:check-circle"
-                class="w-5 h-5 text-(--status-success-strong) shrink-0 opacity-70"
+                class="h-4 w-4 shrink-0 text-(--content-meta) group-hover:text-(--content-body)"
+                name="uil:arrow-right"
               />
-              <p class="text-sm text-(--content-meta)">No pending pick ups</p>
-            </div>
-          )
-        }
-      </AccentCard>
-
-      <!-- Back in Stock -->
-      <AccentCard
-        as="a"
-        href="/admin/notifications/back-in-stock"
-        tone="warning"
-        class="group flex flex-col bg-(--surface-secondary) hover:shadow-md transition-shadow no-underline"
-      >
-        <!-- Label bar -->
-        <div class="flex items-center gap-2 px-5 pt-4 pb-2">
-          <Icon
-            name="uil:bell"
-            class="w-5 h-5 text-(--status-warning-strong) shrink-0"
-          />
-          <span
-            class="text-sm font-semibold uppercase tracking-wider text-(--status-warning-strong)"
-            >Back in Stock</span
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    {
+      dev && (
+        <p class="mt-4 text-sm text-(--content-meta)">
+          Developer tools:{' '}
+          <a
+            href={sectionHref(dev)}
+            class="underline underline-offset-2 hover:text-(--content-body)"
           >
-        </div>
-        <!-- Content -->
-        {
-          bisError ? (
-            <p class="px-5 pb-4 text-xs text-(--status-danger-strong)">
-              Could not load data
-            </p>
-          ) : bis.products > 0 ? (
-            <>
-              <div class="px-5 pb-3">
-                <p class="text-5xl font-bold text-(--status-warning-strong) leading-none tabular-nums">
-                  {bis.subscribers}
-                </p>
-                <p class="text-base text-(--content-body) mt-1.5">
-                  {bis.subscribers === 1 ? 'subscriber' : 'subscribers'} waiting
-                </p>
-                <div class="flex flex-wrap gap-x-4 gap-y-0.5 mt-2 text-sm text-(--content-meta)">
-                  <span>
-                    Across{' '}
-                    <strong class="text-(--content-body) font-medium">
-                      {bis.products}{' '}
-                      {bis.products === 1 ? 'product' : 'products'}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-              <div class="mt-auto border-t border-(--border-primary) px-5 py-2.5 flex justify-end">
-                <span class="text-sm flex items-center font-semibold text-(--status-warning-strong) group-hover:opacity-80 transition-opacity">
-                  View subscribers{' '}
-                  <Icon
-                    class="h-4 w-4 text-(--content-emphasis)"
-                    name="uil:arrow-right"
-                  />
-                </span>
-              </div>
-            </>
-          ) : (
-            <div class="px-5 pb-5 flex items-center gap-2.5">
-              <Icon
-                name="uil:check-circle"
-                class="w-5 h-5 text-(--status-warning-strong) shrink-0 opacity-70"
-              />
-              <p class="text-sm text-(--content-meta)">
-                No pending subscribers
-              </p>
-            </div>
-          )
-        }
-      </AccentCard>
-    </div>
-  </section>
-
-  <!-- Core Web Vitals summary (loaded client-side from /api/crux-data) -->
-  <section class="mb-12">
-    <div
-      class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary)"
-    >
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-2xl font-semibold text-(--content-heading)">
-          Core Web Vitals
-        </h2>
-        <a
-          href="/admin/performance"
-          class="text-sm flex items-center text-(--content-meta) hover:text-(--content-body) transition-colors"
-          >View full report <Icon
-            class="h-4 w-4 text-(--content-emphasis)"
-            name="uil:arrow-right"
-          /></a
-        >
-      </div>
-
-      <!-- Loading state -->
-      <div
-        id="cwv-loading"
-        class="py-4 text-center text-(--content-meta) text-sm"
-      >
-        Loading field data…
-      </div>
-
-      <!-- No data state (hidden by default) -->
-      <div id="cwv-no-data" class="hidden py-6 text-center">
-        <p class="text-(--content-meta) text-sm">
-          No Chrome UX Report data yet for this origin.
+            {dev.items.map((i) => i.label).join(', ')}
+          </a>
         </p>
-        <p class="text-xs text-(--content-meta) mt-1">
-          Field data becomes available once the site has sufficient real-user
-          traffic (~1,000 visits).
-        </p>
-      </div>
-
-      <!-- No API key state (hidden by default) -->
-      <div id="cwv-no-key" class="hidden py-6 text-center">
-        <p class="text-(--content-meta) text-sm">
-          Set the <code
-            class="font-mono text-xs bg-(--surface-tertiary) px-1 rounded"
-            >CRUX_API_KEY</code
-          > environment variable to enable field data.
-        </p>
-        <p class="text-xs text-(--content-meta) mt-1">
-          Get a free key at <span class="font-mono text-xs"
-            >console.cloud.google.com</span
-          > → APIs &amp; Services → Chrome UX Report API.
-        </p>
-      </div>
-
-      <!-- Metrics grid (hidden until data loads) -->
-      <div
-        id="cwv-metrics"
-        style="display:none"
-        class="grid grid-cols-1 md:grid-cols-3 gap-6"
-      >
-        <!-- LCP -->
-        <div class="text-center">
-          <div
-            id="lcp-value"
-            class="text-4xl font-bold mb-1 text-(--content-heading)"
-          >
-            —
-          </div>
-          <div class="text-sm text-(--content-meta)">LCP (p75)</div>
-          <div id="lcp-status" class="text-xs mt-1"></div>
-        </div>
-        <!-- INP -->
-        <div class="text-center">
-          <div
-            id="inp-value"
-            class="text-4xl font-bold mb-1 text-(--content-heading)"
-          >
-            —
-          </div>
-          <div class="text-sm text-(--content-meta)">INP (p75)</div>
-          <div id="inp-status" class="text-xs mt-1"></div>
-        </div>
-        <!-- CLS -->
-        <div class="text-center">
-          <div
-            id="cls-value"
-            class="text-4xl font-bold mb-1 text-(--content-heading)"
-          >
-            —
-          </div>
-          <div class="text-sm text-(--content-meta)">CLS (p75)</div>
-          <div id="cls-status" class="text-xs mt-1"></div>
-        </div>
-      </div>
-
-      <p class="text-xs text-(--content-meta) mt-4">
-        Source: Chrome UX Report (real-user field data, p75)
-      </p>
-    </div>
-  </section>
-
-  <!-- Admin Tools Grid -->
-  <section>
-    <h2 class="text-2xl font-semibold text-(--content-heading) mb-6">
-      Admin Tools
-    </h2>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <!-- Performance Monitoring -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-info-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-info-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">
-              Performance Monitor
-            </h3>
-            <p class="text-sm text-(--content-meta)">
-              Core Web Vitals field data
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/performance"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          View Dashboard
-        </a>
-      </div>
-
-      <!-- SKU Reference -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-success-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-success-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">
-              SKU Reference
-            </h3>
-            <p class="text-sm text-(--content-meta)">
-              Product reference for content creators
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/content/sku-reference"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          Browse SKUs
-        </a>
-      </div>
-
-      <!-- Style Guide -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-highlight-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-highlight-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">Style Guide</h3>
-            <p class="text-sm text-(--content-meta)">
-              Design tokens and component reference
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/content/styleguide"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          View Style Guide
-        </a>
-      </div>
-
-      <!-- Event Reference -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-warning-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-warning-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">
-              Event Reference
-            </h3>
-            <p class="text-sm text-(--content-meta)">
-              Analytics events and tracking guide
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/content/event-reference"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          View Events
-        </a>
-      </div>
-
-      <!-- Pending Shipments -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-success-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-success-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M10 12h4"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">
-              Pending Shipments
-            </h3>
-            <p class="text-sm text-(--content-meta)">
-              Mark orders shipped, send tracking to customers
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/orders/shipping"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          View Orders
-        </a>
-      </div>
-
-      <!-- WordPress Demo -->
-      <div
-        class="bg-(--surface-secondary) p-6 rounded-sm border border-(--border-primary) hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center mb-4">
-          <div
-            class="w-12 h-12 bg-(--status-info-bg) rounded-lg flex items-center justify-center mr-4"
-          >
-            <svg
-              class="w-6 h-6 text-(--status-info-strong)"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-              ></path>
-            </svg>
-          </div>
-          <div>
-            <h3 class="font-semibold text-(--content-heading)">
-              WordPress Demo
-            </h3>
-            <p class="text-sm text-(--content-meta)">
-              Block component reference and examples
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/admin/content/wordpress-demo"
-          class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4 w-full text-center block"
-        >
-          View Demo
-        </a>
-      </div>
-    </div>
+      )
+    }
   </section>
 </AdminLayout>
-
-<script>
-  type CruxStatus =
-    | { status: 'no_data'; origin: string }
-    | { status: 'no_key'; origin: string }
-    | {
-        status: 'ok';
-        origin: string;
-        lcp: number | null;
-        inp: number | null;
-        cls: number | null;
-        fcp: number | null;
-        ttfb: number | null;
-        lcpGoodPercent: number | null;
-        inpGoodPercent: number | null;
-        clsGoodPercent: number | null;
-      };
-
-  function vitalClass(good: boolean | null): string {
-    if (good === null) return 'text-(--content-meta)';
-    return good
-      ? 'text-(--status-success-strong)'
-      : 'text-(--status-warning-strong)';
-  }
-
-  function lcpStatus(ms: number | null): {
-    label: string;
-    good: boolean | null;
-  } {
-    if (ms === null) return { label: '—', good: null };
-    if (ms <= 2500) return { label: 'Good', good: true };
-    if (ms <= 4000) return { label: 'Needs improvement', good: false };
-    return { label: 'Poor', good: false };
-  }
-
-  function inpStatus(ms: number | null): {
-    label: string;
-    good: boolean | null;
-  } {
-    if (ms === null) return { label: '—', good: null };
-    if (ms <= 200) return { label: 'Good', good: true };
-    if (ms <= 500) return { label: 'Needs improvement', good: false };
-    return { label: 'Poor', good: false };
-  }
-
-  function clsStatus(score: number | null): {
-    label: string;
-    good: boolean | null;
-  } {
-    if (score === null) return { label: '—', good: null };
-    if (score <= 0.1) return { label: 'Good', good: true };
-    if (score <= 0.25) return { label: 'Needs improvement', good: false };
-    return { label: 'Poor', good: false };
-  }
-
-  async function loadCrux() {
-    const loading = document.getElementById('cwv-loading')!;
-    const noData = document.getElementById('cwv-no-data')!;
-    const noKey = document.getElementById('cwv-no-key')!;
-    const metrics = document.getElementById('cwv-metrics')!;
-
-    try {
-      const res = await fetch('/api/crux-data');
-      const data: CruxStatus = await res.json();
-
-      loading.classList.add('hidden');
-
-      if (data.status === 'no_key') {
-        noKey.classList.remove('hidden');
-        return;
-      }
-
-      if (data.status === 'no_data') {
-        noData.classList.remove('hidden');
-        return;
-      }
-
-      // LCP
-      const lcpMs = data.lcp;
-      const lcpSt = lcpStatus(lcpMs);
-      document.getElementById('lcp-value')!.textContent =
-        lcpMs !== null ? (lcpMs / 1000).toFixed(1) + 's' : '—';
-      const lcpStatusEl = document.getElementById('lcp-status')!;
-      lcpStatusEl.textContent = lcpSt.label;
-      lcpStatusEl.className = `text-xs mt-1 ${vitalClass(lcpSt.good)}`;
-
-      // INP
-      const inpMs = data.inp;
-      const inpSt = inpStatus(inpMs);
-      document.getElementById('inp-value')!.textContent =
-        inpMs !== null ? Math.round(inpMs) + 'ms' : '—';
-      const inpStatusEl = document.getElementById('inp-status')!;
-      inpStatusEl.textContent = inpSt.label;
-      inpStatusEl.className = `text-xs mt-1 ${vitalClass(inpSt.good)}`;
-
-      // CLS
-      const clsScore = data.cls;
-      const clsSt = clsStatus(clsScore);
-      document.getElementById('cls-value')!.textContent =
-        clsScore !== null ? clsScore.toFixed(2) : '—';
-      const clsStatusEl = document.getElementById('cls-status')!;
-      clsStatusEl.textContent = clsSt.label;
-      clsStatusEl.className = `text-xs mt-1 ${vitalClass(clsSt.good)}`;
-
-      metrics.style.display = 'grid';
-    } catch {
-      loading.textContent = 'Could not load field data.';
-    }
-  }
-
-  loadCrux();
-</script>

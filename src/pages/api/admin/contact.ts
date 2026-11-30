@@ -5,7 +5,7 @@ import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { saveContactInfo, type ContactInfo } from '@/lib/contactInfo';
 
-const REDIRECT_BASE = '/admin/settings/contact';
+const REDIRECT_BASE = '/admin/storefront/info';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {

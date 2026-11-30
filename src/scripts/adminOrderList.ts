@@ -1,0 +1,325 @@
+/**
+ * The admin order lists (plan 246): To ship, Pick ups and Completed share this
+ * one script. It does what each page used to do for itself (search, sort, a type
+ * filter, the count, "no results", copy, carrier-from-tracking) and runs the
+ * order actions in place, so Tyler keeps his search, sort and scroll position
+ * and the list shrinks as he works through it.
+ *
+ * Actions are plain forms (`form[data-order-action]`) or, for the reminder, a
+ * button (`[data-order-reminder]`). With JavaScript they are sent with `fetch`
+ * asking for JSON; without it a form still posts and redirects to a banner. The
+ * plan 243 confirm dialog (adminConfirm) sits in front of each: it holds the
+ * action back and replays it once confirmed, and this script only ever sees the
+ * confirmed one.
+ *
+ * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
+ */
+import { detectCarrier } from '@/lib/admin/carrier';
+import { showToast } from './adminToast';
+import { unlockForm } from './adminConfirm';
+import { init as initCopy } from './adminCopy';
+
+export type OrderAction = 'shipped' | 'pickedup' | 'hide' | 'reminder';
+
+export interface ActionContext {
+  name: string;
+  short: string;
+}
+
+/** What the order routes answer when asked for JSON. */
+export interface ActionBody {
+  ok?: boolean;
+  message?: string;
+  error?: string;
+  emailSent?: boolean;
+}
+
+export interface ActionOutcome {
+  message: string;
+  /** Take the card off the list: the order has left it. */
+  removeCard: boolean;
+  durationMs: number;
+}
+
+const who = (ctx: ActionContext) => `${ctx.name}, #${ctx.short}`;
+
+/** The confirmation Tyler sees, naming the customer and the order. */
+export function describeSuccess(
+  action: OrderAction,
+  ctx: ActionContext,
+  body: ActionBody | null
+): ActionOutcome {
+  switch (action) {
+    case 'shipped':
+      // The order IS shipped even when only the email failed.
+      if (body?.emailSent === false) {
+        return {
+          message: `Marked shipped: ${who(ctx)}. ${body.message ?? "The customer's email did not send."}`,
+          removeCard: true,
+          durationMs: 12000,
+        };
+      }
+      return {
+        message: `Marked shipped: ${who(ctx)}. Email sent.`,
+        removeCard: true,
+        durationMs: 6000,
+      };
+    case 'pickedup':
+      return {
+        message: `Marked picked up: ${who(ctx)}.`,
+        removeCard: true,
+        durationMs: 6000,
+      };
+    case 'hide':
+      return {
+        message: `Hidden: ${who(ctx)}. Show it again from Completed → Hidden orders.`,
+        removeCard: true,
+        durationMs: 8000,
+      };
+    case 'reminder':
+      return {
+        message: `Reminder sent to ${who(ctx)}.`,
+        removeCard: false,
+        durationMs: 5000,
+      };
+  }
+}
+
+/** Why it failed, in words. Never the raw response. */
+export function failureMessage(
+  body: ActionBody | null,
+  status: number
+): string {
+  if (body?.message) return body.message;
+  if (status === 401) return 'You are signed out. Reload the page and sign in.';
+  return 'Something went wrong. Nothing was changed on this card; try again.';
+}
+
+export function nounFor(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
+type SortKey = 'oldest' | 'newest' | 'total-high' | 'total-low';
+
+export function sortRows(rows: HTMLElement[], key: string): HTMLElement[] {
+  const date = (r: HTMLElement) => r.dataset.date ?? '';
+  const total = (r: HTMLElement) => Number(r.dataset.total ?? 0);
+  const compare: Record<SortKey, (a: HTMLElement, b: HTMLElement) => number> = {
+    oldest: (a, b) => date(a).localeCompare(date(b)),
+    newest: (a, b) => date(b).localeCompare(date(a)),
+    'total-high': (a, b) => total(b) - total(a),
+    'total-low': (a, b) => total(a) - total(b),
+  };
+  const fn = compare[key as SortKey];
+  return fn ? [...rows].sort(fn) : [...rows];
+}
+
+export function rowMatches(
+  row: HTMLElement,
+  query: string,
+  type: string
+): boolean {
+  const q = query.toLowerCase().trim();
+  const matchesText =
+    !q ||
+    (row.dataset.customer ?? '').includes(q) ||
+    (row.dataset.orderId ?? '').includes(q) ||
+    (row.dataset.items ?? '').includes(q);
+  const matchesType = !type || type === 'all' || row.dataset.type === type;
+  return matchesText && matchesType;
+}
+
+export function init(doc: Document = document): () => void {
+  const win = doc.defaultView!;
+  const searchEl = doc.getElementById(
+    'order-search'
+  ) as HTMLInputElement | null;
+  const sortEl = doc.getElementById('order-sort') as HTMLSelectElement | null;
+  const typeEl = doc.getElementById('order-type') as HTMLSelectElement | null;
+  const list = doc.getElementById('orders-list');
+  const countEl = doc.getElementById('order-count');
+  const nounEl = doc.getElementById('order-noun');
+  const noResults = doc.getElementById('no-results');
+  const body = doc.getElementById('orders-body');
+  const empty = doc.getElementById('orders-empty');
+
+  const cleanups: (() => void)[] = [initCopy(doc)];
+  const timers: ReturnType<typeof setTimeout>[] = [];
+
+  const rows = () =>
+    list ? [...list.querySelectorAll<HTMLElement>('.order-row')] : [];
+
+  function applyFilters() {
+    const query = searchEl?.value ?? '';
+    const type = typeEl?.value ?? 'all';
+    let visible = 0;
+    for (const row of rows()) {
+      const show = rowMatches(row, query, type);
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    }
+    if (countEl) countEl.textContent = String(visible);
+    if (nounEl) {
+      nounEl.textContent = nounFor(
+        visible,
+        nounEl.dataset.one ?? '',
+        nounEl.dataset.many ?? ''
+      );
+    }
+    noResults?.classList.toggle('hidden', visible > 0 || rows().length === 0);
+  }
+
+  function applySort() {
+    if (!list || !sortEl) return;
+    for (const row of sortRows(rows(), sortEl.value)) list.appendChild(row);
+  }
+
+  function removeCard(row: HTMLElement) {
+    row.style.transition = 'opacity 0.25s ease';
+    row.style.opacity = '0';
+    timers.push(
+      setTimeout(() => {
+        row.remove();
+        applyFilters();
+        if (rows().length === 0) {
+          body?.classList.add('hidden');
+          empty?.classList.remove('hidden');
+        }
+      }, 250)
+    );
+  }
+
+  function showError(row: HTMLElement | null, message: string) {
+    const slot = row?.querySelector<HTMLElement>('[data-order-error]');
+    if (!slot) return;
+    slot.textContent = message;
+    slot.classList.remove('hidden');
+  }
+
+  function clearError(row: HTMLElement | null) {
+    const slot = row?.querySelector<HTMLElement>('[data-order-error]');
+    if (!slot) return;
+    slot.textContent = '';
+    slot.classList.add('hidden');
+  }
+
+  async function run(
+    action: OrderAction,
+    url: string,
+    payload: FormData,
+    row: HTMLElement | null,
+    release: () => void
+  ) {
+    const ctx: ActionContext = {
+      name: row?.dataset.name ?? 'this customer',
+      short: row?.dataset.short ?? '',
+    };
+    clearError(row);
+    row?.setAttribute('aria-busy', 'true');
+    try {
+      const res = await win.fetch(url, {
+        method: 'POST',
+        body: payload,
+        headers: { Accept: 'application/json' },
+      });
+      const json = (await res.json().catch(() => null)) as ActionBody | null;
+      if (!res.ok || json?.ok === false) {
+        showError(row, failureMessage(json, res.status));
+        release();
+        return;
+      }
+      const outcome = describeSuccess(action, ctx, json);
+      showToast(
+        {
+          message: outcome.message,
+          durationMs: outcome.durationMs,
+        },
+        doc
+      );
+      if (outcome.removeCard && row) removeCard(row);
+      else release();
+    } catch {
+      showError(
+        row,
+        'Could not reach the server. Check your connection and try again.'
+      );
+      release();
+    } finally {
+      row?.removeAttribute('aria-busy');
+    }
+  }
+
+  const onSubmit = (event: Event) => {
+    const form = event.target;
+    if (!(form instanceof win.HTMLFormElement)) return;
+    const action = form.dataset.orderAction as OrderAction | undefined;
+    if (!action) return;
+    event.preventDefault();
+    void run(
+      action,
+      form.action,
+      new FormData(form),
+      form.closest<HTMLElement>('.order-row'),
+      () => unlockForm(form)
+    );
+  };
+
+  const onClick = (event: Event) => {
+    const target = event.target;
+    if (!(target instanceof win.Element)) return;
+    const button = target.closest<HTMLButtonElement>('[data-order-reminder]');
+    if (!button || button.disabled) return;
+    const payload = new FormData();
+    payload.append('orderId', button.dataset.orderId ?? '');
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    void run(
+      'reminder',
+      '/api/admin/send-pickup-reminder',
+      payload,
+      button.closest<HTMLElement>('.order-row'),
+      () => {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    );
+  };
+
+  // Pick the carrier from the tracking number's shape as it is typed
+  const onInput = (event: Event) => {
+    const input = event.target;
+    if (
+      !(input instanceof win.HTMLInputElement) ||
+      input.name !== 'trackingNumber'
+    )
+      return;
+    const select = input
+      .closest('form')
+      ?.querySelector<HTMLSelectElement>("select[name='carrier']");
+    const detected = detectCarrier(input.value);
+    if (select && detected) select.value = detected;
+  };
+
+  if (searchEl) searchEl.addEventListener('input', applyFilters);
+  if (typeEl) typeEl.addEventListener('change', applyFilters);
+  if (sortEl)
+    sortEl.addEventListener('change', () => {
+      applySort();
+      applyFilters();
+    });
+  doc.addEventListener('submit', onSubmit);
+  doc.addEventListener('click', onClick);
+  doc.addEventListener('input', onInput);
+
+  cleanups.push(() => {
+    searchEl?.removeEventListener('input', applyFilters);
+    typeEl?.removeEventListener('change', applyFilters);
+    doc.removeEventListener('submit', onSubmit);
+    doc.removeEventListener('click', onClick);
+    doc.removeEventListener('input', onInput);
+    timers.forEach(clearTimeout);
+  });
+
+  return () => cleanups.forEach((fn) => fn());
+}

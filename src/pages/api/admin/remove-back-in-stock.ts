@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
       });
-    return redirect('/admin/login?from=/admin/notifications/back-in-stock');
+    return redirect('/admin/login?from=/admin/orders/back-in-stock');
   }
 
   const isJson = request.headers.get('accept')?.includes('application/json');
@@ -37,7 +37,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     });
   }
 
-  return redirect(
-    `/admin/notifications/back-in-stock?removed=${removed.length}`
-  );
+  return redirect(`/admin/orders/back-in-stock?removed=${removed.length}`);
 };

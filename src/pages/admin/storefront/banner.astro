@@ -1,0 +1,138 @@
+---
+// src/pages/admin/storefront/banner.astro
+// The site-wide announcement banner (plan 248): says whether it is actually
+// showing, previews what is typed, and counts characters.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AccentCard from '@/components/admin/AccentCard.astro';
+import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
+import Button from '@/components/admin/Button.astro';
+import Field from '@/components/admin/Field.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { getAnnouncementBanner } from '@/lib/announcementBanner';
+import { bannerStatus } from '@/lib/admin/storefront';
+import { storeClock } from '@/lib/admin/today';
+import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
+
+const saved = Astro.url.searchParams.has('saved');
+const banner = await getAnnouncementBanner();
+const today = storeClock(new Date()).date;
+const status = bannerStatus(banner, today);
+
+const STATE_CLASS = {
+  live: 'text-(--status-success-text)',
+  expired: 'text-(--status-warning-text)',
+  off: 'text-(--content-meta)',
+}[status.state];
+---
+
+<AdminLayout
+  title="Announcement banner"
+  description="Show a message across the top of the site, for sales, events or closures."
+>
+  {saved && <Flash tone="success">Banner saved successfully.</Flash>}
+
+  <p class="mb-4 text-sm">
+    <span class="text-(--content-meta)">On the site right now: </span>
+    <span
+      id="banner-state"
+      data-today={today}
+      class={`font-semibold ${STATE_CLASS}`}>{status.label}</span
+    >
+  </p>
+
+  <AccentCard
+    as="form"
+    tone="highlight"
+    method="POST"
+    action="/api/admin/banner"
+  >
+    <AccentCardHeader
+      title="Banner settings"
+      subtitle="Shown above the navigation on every page while it is on."
+    />
+
+    <div class="divide-y divide-(--border-primary)">
+      <div class="flex flex-wrap items-center gap-4 px-4 py-3.5">
+        <span
+          class="w-36 shrink-0 text-sm font-semibold text-(--content-heading)"
+          >Show it</span
+        >
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            name="active"
+            id="banner-active"
+            class="w-4 h-4 accent-(--content-heading) cursor-pointer"
+            checked={banner.active}
+          />
+          <span class="text-sm text-(--content-body)">Show on the site</span>
+        </label>
+      </div>
+
+      <Field
+        as="textarea"
+        id="banner-text"
+        label="Message"
+        name="text"
+        value={banner.text}
+        rows={2}
+        placeholder="Grand reopening this Saturday — come ride with us!"
+        maxlength={MAX_BANNER_CHARS}
+      />
+
+      <Field
+        id="banner-link"
+        label="Link URL"
+        type="url"
+        name="linkUrl"
+        value={banner.linkUrl ?? ''}
+        placeholder="https://... or /path"
+        hint="Optional. Clicking the banner will go here. Must start with / or https://."
+      />
+
+      <Field
+        id="banner-expires"
+        label="Stops showing on"
+        type="date"
+        name="expiresAt"
+        value={banner.expiresAt ?? ''}
+        block={false}
+        hint="It stops on this date. Leave blank to keep showing it until you switch it off."
+      />
+    </div>
+
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-(--surface-primary) border-t border-(--border-primary)"
+    >
+      <p class="text-xs text-(--content-meta)">
+        <span id="banner-count" class="font-mono"
+          >{banner.text.length} / {MAX_BANNER_CHARS}</span
+        >
+        · Links and formatting are not supported.
+      </p>
+      <Button type="submit">Save banner</Button>
+    </div>
+  </AccentCard>
+
+  <!-- Preview: follows the message as it is typed; hidden when there is none -->
+  <div
+    id="banner-preview"
+    class:list={['mt-6', !banner.text.trim() && 'hidden']}
+  >
+    <p
+      class="text-xs font-semibold text-(--content-meta) uppercase tracking-wide mb-2"
+    >
+      Preview
+    </p>
+    <div
+      class="w-full px-4 py-2.5 text-sm text-center font-medium bg-(--content-heading) text-(--surface-primary)"
+    >
+      <span id="banner-preview-text">{banner.text.trim()}</span>
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  import { init } from '@/scripts/adminBanner';
+  init();
+</script>

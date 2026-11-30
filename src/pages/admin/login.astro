@@ -5,6 +5,9 @@
  */
 
 import { Icon } from 'astro-icon/components';
+import Button from '@/components/admin/Button.astro';
+import Field from '@/components/admin/Field.astro';
+import Flash from '@/components/admin/Flash.astro';
 
 function safeRedirectDest(raw: string | null, fallback = '/admin'): string {
   if (!raw) return fallback;
@@ -79,40 +82,26 @@ const nonce = Astro.locals.nonce;
 
         {
           hasError && (
-            <div class="mb-4 px-3 py-2 bg-(--status-danger-bg) border border-(--status-danger-border) rounded text-sm text-(--status-danger-text)">
-              Incorrect password. Please try again.
-            </div>
+            <Flash tone="danger">Incorrect password. Please try again.</Flash>
           )
         }
 
         <form method="POST" action="/api/admin-auth" class="space-y-4">
           <input type="hidden" name="from" value={from} />
 
-          <div>
-            <label
-              for="password"
-              class="block text-sm font-medium text-(--content-body) mb-1"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              autocomplete="current-password"
-              autofocus
-              class="w-full px-3 py-2 border border-(--border-primary) rounded-sm bg-(--surface-primary) text-(--content-body) placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) focus:border-transparent text-sm"
-              placeholder="••••••••"
-            />
-          </div>
+          <Field
+            layout="stacked"
+            id="password"
+            label="Password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            autofocus
+            placeholder="••••••••"
+          />
 
-          <button
-            type="submit"
-            class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-4"
-          >
-            Sign in
-          </button>
+          <Button type="submit" fullWidth>Sign in</Button>
         </form>
       </div>
 

@@ -28,10 +28,7 @@ src/components/wordpress/blocks/WPEmbed.astro
 src/components/wordpress/blocks/WPGallery.astro
 src/pages/admin/content/event-reference.astro
 src/pages/admin/content/sku-reference.astro
-src/pages/admin/notifications/back-in-stock.astro
-src/pages/admin/orders/archive.astro
+src/pages/admin/orders/back-in-stock.astro
 src/pages/admin/orders/pickups.astro
 src/pages/admin/orders/shipping.astro
-src/pages/admin/settings/hours.astro
-src/pages/admin/settings/social.astro
 src/pages/news/index.astro

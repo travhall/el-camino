@@ -74,3 +74,34 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
   }
 };
+
+// DELETE: discard a failed email record without sending anything ("Mark as
+// handled": the customer was emailed by hand, or the address was wrong).
+export const DELETE: APIRoute = async ({ request, cookies }) => {
+  if (!isAdminAuthenticated(request, cookies)) {
+    return unauthorizedResponse();
+  }
+  const json = (body: object, status: number) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  const { orderId } = await request.json().catch(() => ({}));
+  if (!orderId) return json({ error: 'Missing orderId' }, 400);
+
+  try {
+    const record = await getFailedEmail(orderId);
+    if (!record) return json({ error: 'Not found' }, 404);
+    await deleteFailedEmail(orderId);
+    return json({ success: true }, 200);
+  } catch (err) {
+    return json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      },
+      500
+    );
+  }
+};

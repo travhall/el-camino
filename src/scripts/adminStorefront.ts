@@ -1,0 +1,127 @@
+/**
+ * Behaviour for the Hours and status page (plan 248). Every control still works
+ * as a plain form without this; the script only makes them kinder:
+ *
+ *  - the override's "back to the regular schedule after" date shows only when
+ *    the override is on
+ *  - a holiday is one day or yearly, and a yearly one picks a month, then a day
+ *    that month has
+ *  - an open day can hand its times to the other open days
+ *  - a day that closes at or before it opens says so before saving (the server
+ *    checks again, and is the one that counts)
+ *
+ * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
+ */
+import { daysInMonth } from '@/lib/admin/storefront';
+
+export const CLOSE_BEFORE_OPEN_MESSAGE =
+  'Closing time must be after opening time';
+
+/** Rebuild a day <select> so it offers only the days this month has. */
+export function fillDays(select: HTMLSelectElement, month: number): void {
+  const max = daysInMonth(month) || 31;
+  const chosen = Number(select.value);
+  select.replaceChildren();
+  const blank = select.ownerDocument.createElement('option');
+  blank.value = '';
+  blank.textContent = 'Day';
+  select.append(blank);
+  for (let day = 1; day <= max; day++) {
+    const option = select.ownerDocument.createElement('option');
+    option.value = String(day);
+    option.textContent = String(day);
+    select.append(option);
+  }
+  // Keep the choice if the new month still has that day
+  select.value = chosen >= 1 && chosen <= max ? String(chosen) : '';
+}
+
+export function init(doc: Document = document): () => void {
+  const off: (() => void)[] = [];
+  const on = (el: Element | null, type: string, handler: () => void) => {
+    if (!el) return;
+    el.addEventListener(type, handler);
+    off.push(() => el.removeEventListener(type, handler));
+  };
+
+  // ── Override: the "until" row only matters when it is on ─────────────────
+  const syncOverride = () => {
+    const mode = doc.querySelector<HTMLInputElement>(
+      'input[name="mode"]:checked'
+    )?.value;
+    doc
+      .getElementById('until-row')
+      ?.classList.toggle('hidden', !mode || mode === 'auto');
+  };
+  doc
+    .querySelectorAll<HTMLInputElement>('input[name="mode"]')
+    .forEach((radio) => on(radio, 'change', syncOverride));
+
+  // ── Holiday: one day, or every year ──────────────────────────────────────
+  const syncHolidayType = () => {
+    const type = doc.querySelector<HTMLInputElement>(
+      'input[name="type"]:checked'
+    )?.value;
+    doc
+      .getElementById('specific-date-row')
+      ?.classList.toggle('hidden', type === 'recurring');
+    doc
+      .getElementById('recurring-date-row')
+      ?.classList.toggle('hidden', type !== 'recurring');
+  };
+  doc
+    .querySelectorAll<HTMLInputElement>('input[name="type"]')
+    .forEach((radio) => on(radio, 'change', syncHolidayType));
+
+  const month = doc.getElementById('holiday-month') as HTMLSelectElement | null;
+  const day = doc.getElementById('holiday-day') as HTMLSelectElement | null;
+  on(month, 'change', () => {
+    if (month && day) fillDays(day, Number(month.value));
+  });
+
+  // ── Weekly hours ─────────────────────────────────────────────────────────
+  const rows = () =>
+    [...doc.querySelectorAll<HTMLElement>('.hours-row')].map((row) => ({
+      row,
+      toggle: row.querySelector<HTMLInputElement>('.hours-toggle'),
+      open: row.querySelector<HTMLInputElement>('.hours-open'),
+      close: row.querySelector<HTMLInputElement>('.hours-close'),
+      copy: row.querySelector<HTMLButtonElement>('.copy-day'),
+    }));
+
+  const validate = () => {
+    for (const { toggle, open, close } of rows()) {
+      if (!close) continue;
+      const backwards =
+        !!toggle?.checked &&
+        !!open?.value &&
+        !!close.value &&
+        close.value <= open.value;
+      close.setCustomValidity(backwards ? CLOSE_BEFORE_OPEN_MESSAGE : '');
+    }
+  };
+
+  for (const { row, toggle, open, close, copy } of rows()) {
+    const sync = () => {
+      const isOpen = !!toggle?.checked;
+      if (open) open.disabled = !isOpen;
+      if (close) close.disabled = !isOpen;
+      if (copy) copy.disabled = !isOpen;
+      validate();
+    };
+    on(toggle, 'change', sync);
+    on(open, 'input', validate);
+    on(close, 'input', validate);
+    on(copy, 'click', () => {
+      for (const other of rows()) {
+        if (other.row === row || !other.toggle?.checked) continue;
+        if (other.open && open) other.open.value = open.value;
+        if (other.close && close) other.close.value = close.value;
+      }
+      validate();
+    });
+  }
+  validate();
+
+  return () => off.forEach((fn) => fn());
+}

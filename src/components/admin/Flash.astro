@@ -1,0 +1,31 @@
+---
+// src/components/admin/Flash.astro (plan 245)
+// A banner that says what just happened. One look per tone and one timer for
+// all of them (src/scripts/adminFlash.ts): confirmations fade after a few
+// seconds and take their `?saved=1` style parameter out of the URL; an error
+// (tone="danger") stays until the page is left. A warning or error is announced
+// at once (role="alert"), a confirmation politely (role="status").
+import { flashClasses, flashRole, type FlashTone } from '@/lib/admin/ui';
+
+interface Props {
+  tone: FlashTone;
+  title?: string;
+  class?: string;
+}
+
+const { tone, title, class: className } = Astro.props;
+---
+
+<div
+  role={flashRole(tone)}
+  data-flash={tone}
+  class:list={[flashClasses(tone), className]}
+>
+  {title && <p class="font-semibold">{title}</p>}
+  <slot />
+</div>
+
+<script>
+  import { init } from '@/scripts/adminFlash';
+  init();
+</script>

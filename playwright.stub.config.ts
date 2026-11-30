@@ -58,6 +58,14 @@ export default defineConfig({
       SQUARE_ACCESS_TOKEN: 'e2e-stub',
       PUBLIC_SQUARE_LOCATION_ID: 'LOC1',
       PUBLIC_SQUARE_ENVIRONMENT: 'sandbox',
+      /* Test-only admin credentials so /admin/* can be exercised (without
+         them the middleware answers 503). Mirrored in e2e/helpers/admin.ts. */
+      ADMIN_SECRET: 'e2e-admin-secret',
+      ADMIN_PASSWORD: 'e2e-admin-password',
+      /* A dummy key, set explicitly so a real one in a developer's .env is
+         never used; the stub answers api.resend.com itself (see
+         e2e/fixtures/square-stub.mjs) and nothing leaves the machine. */
+      RESEND_API_KEY: 're_e2e_stub',
     },
   },
 });

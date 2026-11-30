@@ -261,7 +261,84 @@ describe('POST /api/admin/mark-shipped', () => {
       });
       expect(sendShippingConfirmation).not.toHaveBeenCalled();
       expect(res.status).toBe(302);
-      expect(res.headers.get('Location')).toContain('shipped=1');
+      // Truthful banner: no email went out, so this must not be shipped=1
+      // (the shipping page words that "confirmation sent to customer").
+      const location = res.headers.get('Location')!;
+      expect(location).toBe('/admin/orders/shipping?tracking=updated');
+      expect(location).not.toContain('shipped=1');
+    });
+
+    it('redirects back to the archive when from is /admin/orders/archive', async () => {
+      vi.mocked(squareClient.orders.get).mockResolvedValue(
+        orderWithFulfillment('COMPLETED') as unknown as GetOrderResult
+      );
+      vi.mocked(squareClient.orders.update).mockResolvedValue(
+        {} as unknown as UpdateOrderResult
+      );
+
+      const res = await POST(
+        makeContext({
+          orderId: 'order-1',
+          trackingNumber: 'BBB',
+          from: '/admin/orders/archive',
+        })
+      );
+      expect(res.headers.get('Location')).toBe(
+        '/admin/orders/archive?tracking=updated'
+      );
+    });
+
+    it.each([
+      ['an external URL', 'https://evil.example/admin/orders/'],
+      ['a path outside /admin/orders/', '/admin/settings/hours'],
+      ['a protocol-relative URL', '//evil.example/admin/orders/'],
+    ])('ignores a from that is %s', async (_label, from) => {
+      vi.mocked(squareClient.orders.get).mockResolvedValue(
+        orderWithFulfillment('COMPLETED') as unknown as GetOrderResult
+      );
+      vi.mocked(squareClient.orders.update).mockResolvedValue(
+        {} as unknown as UpdateOrderResult
+      );
+
+      const res = await POST(
+        makeContext({ orderId: 'order-1', trackingNumber: 'BBB', from })
+      );
+      expect(res.headers.get('Location')).toBe(
+        '/admin/orders/shipping?tracking=updated'
+      );
+    });
+
+    it('sends an amend error back to the page it came from', async () => {
+      vi.mocked(squareClient.orders.get).mockResolvedValue(
+        orderWithFulfillment('COMPLETED') as unknown as GetOrderResult
+      );
+      vi.mocked(squareClient.orders.update).mockRejectedValue(
+        new Error('Square update failed')
+      );
+
+      const res = await POST(
+        makeContext({
+          orderId: 'order-1',
+          trackingNumber: 'BBB',
+          from: '/admin/orders/archive',
+        })
+      );
+      expect(res.headers.get('Location')).toMatch(
+        /^\/admin\/orders\/archive\?error=update&detail=/
+      );
+    });
+
+    it('sends a fetch error back to the page it came from', async () => {
+      vi.mocked(squareClient.orders.get).mockRejectedValue(
+        new Error('not found')
+      );
+
+      const res = await POST(
+        makeContext({ orderId: 'order-1', from: '/admin/orders/archive' })
+      );
+      expect(res.headers.get('Location')).toBe(
+        '/admin/orders/archive?error=fetch'
+      );
     });
 
     it('produces a different idempotency key for a different tracking number', async () => {

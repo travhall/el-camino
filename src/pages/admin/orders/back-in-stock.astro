@@ -1,0 +1,214 @@
+---
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AccentCard from "@/components/admin/AccentCard.astro";
+import { getAllProductSummaries } from "@/lib/backInStock";
+
+const params = Astro.url.searchParams;
+const sent = params.get("sent");
+const failed = params.get("failed");
+const removed = params.get("removed");
+const errorType = params.get("error");
+
+let summaries: Awaited<ReturnType<typeof getAllProductSummaries>> = [];
+let fetchError = false;
+
+try {
+  summaries = await getAllProductSummaries();
+} catch (err) {
+  console.error("[admin/orders/back-in-stock] Failed to load subscriptions:", err);
+  fetchError = true;
+}
+---
+
+<AdminLayout title="Back in Stock" description="Manage back-in-stock notification subscribers by product.">
+  {sent && (
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)">
+      {failed
+        ? `Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""}. ${failed} failed — check logs.`
+        : `Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""} successfully.`
+      }
+    </div>
+  )}
+  {removed && (
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-neutral-bg) border border-(--status-neutral-border) rounded-sm text-sm text-(--status-neutral-text)">
+      Removed {removed} subscriber{Number(removed) !== 1 ? "s" : ""} without sending notifications.
+    </div>
+  )}
+  {errorType === "none" && (
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
+      No subscribers found for that product.
+    </div>
+  )}
+  {fetchError && (
+    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
+      Could not load subscriptions. Check Netlify Blobs configuration.
+    </div>
+  )}
+
+  <!-- Screen-reader live region for copy-to-clipboard feedback -->
+  <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="copy-status"></div>
+
+  {!fetchError && summaries.length === 0 && (
+    <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center">
+      <p class="text-(--content-heading) font-semibold mb-1">No pending subscriptions</p>
+      <p class="text-(--content-meta) text-sm">Customers who request back-in-stock alerts will appear here.</p>
+    </div>
+  )}
+
+  {summaries.length > 0 && (
+    <div class="space-y-3">
+      <p class="text-sm text-(--content-meta)">
+        {summaries.length} {summaries.length === 1 ? "product" : "products"} with pending subscribers
+      </p>
+
+      {summaries.map((product) => (
+        <AccentCard
+          tone="warning"
+          class="bis-card"
+          data-product-id={product.productId}
+        >
+          <!-- Header -->
+          <div class="flex flex-wrap items-center gap-4 px-4 py-3 bg-(--surface-secondary) border-b border-(--border-primary)">
+            <p class="text-base font-semibold text-(--content-heading) flex-1 min-w-0">{product.productTitle}</p>
+            <span class="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-1">
+              {product.count} {product.count === 1 ? "subscriber" : "subscribers"}
+            </span>
+          </div>
+          <!-- Subscriber list -->
+          <div class="px-4 py-2.5 border-b border-(--border-primary)">
+            <ol class="space-y-0.5">
+              {product.subscribers.map((sub, i) => (
+                <li class="flex items-baseline gap-1 text-sm">
+                  <span class="text-(--status-warning-strong) font-mono text-xs shrink-0 text-right">{i + 1}.</span>
+                  <button
+                    class="copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
+                    data-copy={sub.email}
+                    aria-label={`Copy email address ${sub.email}`}
+                  >{sub.email}</button>
+                  <span class="text-xs text-(--content-meta) ml-auto shrink-0">
+                    {new Date(sub.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <!-- Action row -->
+          <div class="px-4 py-3 bg-(--surface-primary) flex flex-wrap items-center gap-3">
+            <!-- Send -->
+            <form method="POST" action="/api/admin/send-back-in-stock"
+                  data-confirm={`Email ${product.count} ${product.count === 1 ? "subscriber" : "subscribers"} that ${product.productTitle} is back in stock? ${product.count === 1 ? "The subscriber is" : "They are all"} removed from the list after sending.`}
+                  data-confirm-action={`Send ${product.count} ${product.count === 1 ? "email" : "emails"}`}>
+              <input type="hidden" name="productId" value={product.productId} />
+              <button type="submit"
+                      class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap">
+                Send Notifications
+              </button>
+            </form>
+            <p class="text-xs text-(--content-meta) flex-1">
+              Emails all {product.count} {product.count === 1 ? "subscriber" : "subscribers"} and removes them from this list.
+            </p>
+            <!-- Discontinue — pushed to the right -->
+            <button
+              type="button"
+              class="bis-discontinue-btn ml-auto font-sans font-medium transition-all ease-in-out duration-200 border border-dashed rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--content-meta) border-(--border-primary) hover:text-(--status-danger-strong) hover:border-(--status-danger-border) hover:bg-(--status-danger-bg) focus-visible:ring-(--status-danger-border) text-xs py-1.5 px-3 whitespace-nowrap"
+              data-product-id={product.productId}
+              aria-label={`Discontinue notifications for ${product.productTitle}`}
+            >
+              Discontinue
+            </button>
+          </div>
+        </AccentCard>
+      ))}
+    </div>
+  )}
+
+<script>
+  import { showToast } from "@/scripts/adminToast";
+  import { init as initCopy } from "@/scripts/adminCopy";
+
+  // ─── Click-to-copy emails ─────────────────────────────────────────────────
+  initCopy();
+
+  // ─── Auto-dismiss redirect banners ────────────────────────────────────────
+  const banners = document.querySelectorAll<HTMLElement>(".bis-banner");
+  if (banners.length) {
+    setTimeout(() => {
+      banners.forEach((el) => {
+        el.style.transition = "opacity 0.5s ease";
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 500);
+      });
+      const url = new URL(window.location.href);
+      ["sent", "failed", "removed", "error"].forEach((p) => url.searchParams.delete(p));
+      history.replaceState(null, "", url.toString());
+    }, 5000);
+  }
+
+  // ─── Discontinue / undo toast ─────────────────────────────────────────────
+  // The toast itself is shared (AdminLayout + src/scripts/adminToast.ts).
+  async function restore(subscriptions: unknown[], card: HTMLElement) {
+    try {
+      const res = await fetch("/api/admin/restore-back-in-stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ subscriptions }),
+      });
+      if (res.ok) {
+        // Restore the card to the list
+        card.style.transition = "opacity 0.2s ease";
+        card.style.opacity = "1";
+        card.style.display = "";
+        card.removeAttribute("aria-hidden");
+      }
+    } catch (err) {
+      console.error("[bis] Undo failed:", err);
+      // Reload as fallback so admin sees accurate state
+      window.location.reload();
+    }
+  }
+
+  // Wire up all Discontinue buttons
+  document.querySelectorAll<HTMLButtonElement>(".bis-discontinue-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const productId = btn.dataset.productId!;
+      const card = btn.closest<HTMLElement>(".bis-card");
+      if (!card) return;
+
+      // Optimistically hide the card
+      card.style.transition = "opacity 0.2s ease";
+      card.style.opacity = "0";
+      setTimeout(() => {
+        card.style.display = "none";
+        card.setAttribute("aria-hidden", "true");
+      }, 200);
+
+      try {
+        const fd = new FormData();
+        fd.append("productId", productId);
+
+        const res = await fetch("/api/admin/remove-back-in-stock", {
+          method: "POST",
+          headers: { "Accept": "application/json" },
+          body: fd,
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const { removed } = await res.json();
+        const count = removed.length;
+        showToast({
+          message: `${count} subscriber${count !== 1 ? "s" : ""} removed`,
+          actionLabel: "Undo",
+          onAction: () => restore(removed, card),
+        });
+      } catch (err) {
+        console.error("[bis] Remove failed:", err);
+        // Reveal card again on error
+        card.style.display = "";
+        card.style.opacity = "1";
+        card.removeAttribute("aria-hidden");
+      }
+    });
+  });
+</script>
+</AdminLayout>

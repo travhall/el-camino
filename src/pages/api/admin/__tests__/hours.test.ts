@@ -101,4 +101,50 @@ describe('POST /api/admin/hours', () => {
     const tuesday = entries.find((e: ShopHoursEntry) => e.day === 'tuesday');
     expect(tuesday?.isOpen).toBe(false);
   });
+
+  describe('a day that closes before it opens', () => {
+    const day = (name: string, open: string, close: string) => ({
+      [`isOpen_${name}`]: 'on',
+      [`open_${name}`]: open,
+      [`close_${name}`]: close,
+    });
+
+    it('saves nothing and says which days', async () => {
+      const res = await POST(
+        makeContext({
+          ...day('monday', '11:00', '19:00'),
+          ...day('tuesday', '19:00', '11:00'),
+          ...day('friday', '12:00', '12:00'),
+        })
+      );
+      expect(saveShopHours).not.toHaveBeenCalled();
+      expect(res.status).toBe(302);
+      const location = res.headers.get('Location')!;
+      expect(location).toContain('error=close-before-open');
+      expect(decodeURIComponent(location)).toContain('days=tuesday,friday');
+      expect(location).not.toContain('saved=1');
+    });
+
+    it('does not mind a day that is closed, whatever times were left in it', async () => {
+      vi.mocked(saveShopHours).mockResolvedValue(undefined);
+      const res = await POST(
+        makeContext({
+          ...day('monday', '11:00', '19:00'),
+          open_tuesday: '19:00',
+          close_tuesday: '11:00', // isOpen_tuesday absent: closed
+        })
+      );
+      expect(saveShopHours).toHaveBeenCalledOnce();
+      expect(res.headers.get('Location')).toContain('saved=1');
+    });
+
+    it('still saves hours that open before they close', async () => {
+      vi.mocked(saveShopHours).mockResolvedValue(undefined);
+      await POST(makeContext(day('monday', '10:30', '17:45')));
+      const [entries] = vi.mocked(saveShopHours).mock.calls[0]!;
+      expect(
+        entries.find((e: ShopHoursEntry) => e.day === 'monday')
+      ).toMatchObject({ isOpen: true, open: '10:30', close: '17:45' });
+    });
+  });
 });

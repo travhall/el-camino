@@ -1,0 +1,1469 @@
+import { test, expect, type Cookie, type Page } from '@playwright/test';
+import { loginAsAdmin, uniqueClientIp } from './helpers/admin';
+
+/**
+ * The admin section against the Square stub (see playwright.stub.config.ts).
+ *
+ * The stub serves three fixed orders (e2e/fixtures/square-orders.mjs): a
+ * shipment awaiting shipping (Ada Shipper), a pickup (Pat Pickup) and a
+ * completed shipment (Cory Complete). Settings pages read Netlify Blobs, which
+ * do not exist in dev, so they render their defaults; no admin state is
+ * written by these specs.
+ *
+ * This is the regression net for the admin rework (plans 240-248): login,
+ * every page renders, and the three order lists show the right orders.
+ */
+
+/**
+ * Every admin page that renders content, i.e. all of `src/pages/admin` except
+ * `login` and the redirect stubs (`OLD_URLS` below). Keep in step with the files
+ * there; the navigation unit test checks the same set against the nav tree.
+ */
+const ADMIN_PAGES = [
+  '/admin',
+  '/admin/orders/shipping',
+  '/admin/orders/pickups',
+  '/admin/orders/archive',
+  '/admin/orders/email-issues',
+  '/admin/orders/back-in-stock',
+  '/admin/storefront/hours',
+  '/admin/storefront/banner',
+  '/admin/storefront/info',
+  '/admin/storefront/navigation',
+  '/admin/content/sku-reference',
+  '/admin/content/event-reference',
+  '/admin/content/wordpress-demo',
+  '/admin/content/styleguide',
+  '/admin/help/products',
+  '/admin/help/orders',
+  '/admin/help/notifications',
+  '/admin/help/settings',
+  '/admin/help/square',
+  '/admin/help/wordpress',
+  '/admin/performance',
+  '/admin/performance/core-vitals',
+  '/admin/performance/resources',
+  '/admin/performance/business-impact',
+  '/admin/performance/competitive',
+];
+
+/**
+ * Pages that already render more than one <h1> (recorded 2026-11-29 at commit
+ * aece013). A ratchet, not a goal: the smoke test requires exactly one <h1>
+ * everywhere else, and at least one on these. Remove an entry when its page is
+ * fixed.
+ */
+const MULTIPLE_H1 = new Set([
+  '/admin/content/event-reference',
+  '/admin/content/wordpress-demo',
+  '/admin/performance',
+]);
+
+/**
+ * The page must not scroll sideways. On failure the message names the elements
+ * that stick out past the right edge (those inside an `overflow-x-auto` row are
+ * expected and clipped; the ones that are not clipped are the culprit).
+ */
+async function expectNoSidewaysScroll(page: Page) {
+  const { overflow, wide } = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+    wide: [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > window.innerWidth)
+      .slice(0, 8)
+      .map(
+        (el) =>
+          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`
+      ),
+  }));
+  expect(
+    overflow,
+    `wider than the screen: ${wide.join(' | ')}`
+  ).toBeLessThanOrEqual(0);
+}
+
+test.describe('admin: signing in', () => {
+  test('an unauthenticated visit is sent to login and remembers where it was going', async ({
+    page,
+  }) => {
+    await page.goto('/admin/orders/shipping');
+    await expect(page).toHaveURL(
+      /\/admin\/login\?from=%2Fadmin%2Forders%2Fshipping/
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Admin Access' })
+    ).toBeVisible();
+  });
+
+  test('a wrong password shows an error and stays on login', async ({
+    page,
+  }) => {
+    await page.context().setExtraHTTPHeaders({
+      'x-nf-client-connection-ip': uniqueClientIp(),
+    });
+    await page.goto('/admin/login');
+    await page.getByLabel('Password').fill('not-the-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await expect(page.getByText('Incorrect password')).toBeVisible();
+  });
+
+  test('the right password lands on the dashboard', async ({ page }) => {
+    await page.context().setExtraHTTPHeaders({
+      'x-nf-client-connection-ip': uniqueClientIp(),
+    });
+    await page.goto('/admin/login');
+    await page.getByLabel('Password').fill('e2e-admin-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Today' })
+    ).toBeVisible();
+  });
+});
+
+test.describe('admin: signed in', () => {
+  // One login for the describe (the endpoint rate-limits attempts); each test
+  // gets the session cookie in its own fresh context.
+  let cookies: Cookie[];
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+    await loginAsAdmin(page, baseURL!);
+    cookies = await context.cookies();
+    await context.close();
+  });
+
+  test.beforeEach(async ({ context }) => {
+    await context.addCookies(cookies);
+  });
+
+  test('every admin page renders with a heading and no console errors', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+
+    const problems: string[] = [];
+    let current = '';
+    page.on('pageerror', (err) =>
+      problems.push(`${current}: pageerror: ${err.message}`)
+    );
+    page.on('console', (msg) => {
+      if (msg.type() === 'error')
+        problems.push(`${current}: console: ${msg.text()}`);
+    });
+
+    for (const path of ADMIN_PAGES) {
+      current = path;
+      const response = await page.goto(path);
+      expect(response?.status(), `${path} status`).toBe(200);
+      await expect(page, `${path} stayed signed in`).toHaveURL(
+        new RegExp(`${path}$`)
+      );
+
+      const h1s = await page.locator('h1').count();
+      if (MULTIPLE_H1.has(path)) {
+        expect(h1s, `${path} <h1> count`).toBeGreaterThanOrEqual(1);
+      } else {
+        expect(h1s, `${path} <h1> count`).toBe(1);
+      }
+    }
+
+    expect(problems, 'console errors').toEqual([]);
+  });
+
+  test('shipping lists the shipment order and search filters it', async ({
+    page,
+  }) => {
+    await page.goto('/admin/orders/shipping');
+    const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+    await expect(ada).toBeVisible();
+    await expect(ada).toContainText('Leave on the porch');
+    await expect(page.getByText('Pat Pickup')).toHaveCount(0);
+    await expect(page.getByText('Cory Complete')).toHaveCount(0);
+
+    await page.getByLabel('Search orders').fill('zzz-no-such-customer');
+    await expect(ada).toBeHidden();
+    await expect(page.getByText('No orders match your search.')).toBeVisible();
+
+    await page.getByLabel('Search orders').fill('ada');
+    await expect(ada).toBeVisible();
+  });
+
+  test('pickups lists the pickup order with its action', async ({ page }) => {
+    await page.goto('/admin/orders/pickups');
+    const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+    await expect(pat).toBeVisible();
+    await expect(pat).toContainText('Coming after work');
+    await expect(
+      pat.getByRole('button', { name: 'Mark as Picked Up' })
+    ).toBeVisible();
+    await expect(page.getByText('Ada Shipper')).toHaveCount(0);
+  });
+
+  test('archive lists the completed order only', async ({ page }) => {
+    await page.goto('/admin/orders/archive');
+    await expect(
+      page.locator('.order-row').filter({ hasText: 'Cory Complete' })
+    ).toBeVisible();
+    await expect(page.getByText('Ada Shipper')).toHaveCount(0);
+    await expect(page.getByText('Pat Pickup')).toHaveCount(0);
+  });
+
+  test('archive shows the tracking on file and lets it be corrected in place (plan 240)', async ({
+    page,
+  }) => {
+    await page.goto('/admin/orders/archive');
+    const cory = page
+      .locator('.order-row')
+      .filter({ hasText: 'Cory Complete' });
+    await expect(cory.locator('.tracking-on-file')).toHaveText(
+      'USPS 9400111899223344556677'
+    );
+
+    await cory.getByText('Edit tracking').click();
+    const tracking = cory.getByLabel(/^Tracking number for order/);
+    await expect(tracking).toHaveValue('9400111899223344556677');
+    await expect(cory.getByLabel(/^Carrier for order/)).toHaveValue('USPS');
+    await expect(
+      cory.getByText('Updates Square only. The customer is not emailed again.')
+    ).toBeVisible();
+
+    // Typing a UPS-shaped number switches the carrier
+    await tracking.fill('1Z999AA10123456784');
+    await expect(cory.getByLabel(/^Carrier for order/)).toHaveValue('UPS');
+
+    await cory.getByRole('button', { name: 'Update tracking' }).click();
+    await expect(page).toHaveURL(/\/admin\/orders\/archive\?tracking=updated$/);
+    await expect(
+      page.getByText(
+        'Tracking updated in Square. The customer was not emailed.'
+      )
+    ).toBeVisible();
+    // No claim that an email went out
+    await expect(page.getByText('confirmation sent')).toHaveCount(0);
+  });
+
+  test.describe('failed customer emails (plan 242)', () => {
+    // They share one Blobs store (and clear it), so they must not overlap.
+    test.describe.configure({ mode: 'serial' });
+
+    async function clearEmailIssues(page: Page, baseURL: string) {
+      const list = await page.request.get('/api/admin/retry-failed-emails');
+      const { failed } = (await list.json()) as {
+        failed: { orderId: string }[];
+      };
+      for (const f of failed) {
+        await page.request.delete('/api/admin/retry-failed-emails', {
+          data: { orderId: f.orderId },
+          headers: { Origin: new URL(baseURL).origin },
+        });
+      }
+    }
+
+    /** Mark Ada Shipper's order shipped with this tracking number. */
+    async function shipAda(page: Page, tracking: string) {
+      await page.goto('/admin/orders/shipping');
+      const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await ada.getByLabel(/^Tracking number for order/).fill(tracking);
+      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      // Plan 243: it now asks first
+      await page.locator('#admin-confirm-ok').click();
+      // Plan 246: it runs in place. The toast means the request has finished, so
+      // a following goto cannot interrupt the POST.
+      await expect(page.locator('#admin-toast')).toBeVisible();
+    }
+
+    test.beforeEach(async ({ page, baseURL }) => {
+      await clearEmailIssues(page, baseURL!);
+    });
+    test.afterEach(async ({ page, baseURL }) => {
+      await clearEmailIssues(page, baseURL!);
+    });
+
+    test('with nothing wrong it says so, and the tab has no badge', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/email-issues');
+      await expect(page.getByText('No email problems.')).toBeVisible();
+      await expect(page.locator('#email-issues-badge')).toHaveCount(0);
+    });
+
+    test('Today has no Email issues card when nothing failed, and one when something did', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      const card = page
+        .locator('main')
+        .getByRole('link', { name: /Email issues/ });
+      await expect(card).toHaveCount(0);
+
+      await shipAda(page, `FAILALWAYS-${Date.now()}`);
+      await page.goto('/admin');
+      await expect(card).toContainText('1');
+      await expect(card).toContainText('customer email did not send');
+      await expect(card).toContainText('Oldest: today');
+      await card.click();
+      await expect(page).toHaveURL(/\/admin\/orders\/email-issues$/);
+    });
+
+    test('a shipping email that fails appears in Email issues; Try again sends it and clears it', async ({
+      page,
+    }) => {
+      const token = `FAILONCE-${Date.now()}`;
+      await shipAda(page, token);
+
+      // The order is shipped, so the card leaves; the toast says what happened
+      // and where to go, with no raw error
+      const toast = page.locator('#admin-toast');
+      await expect(toast).toContainText('Marked shipped: Ada Shipper');
+      await expect(toast).toContainText("customer's email did not send");
+      await expect(toast).toContainText('Email issues');
+      await expect(toast).not.toContainText('Resend');
+      await expect(toast).not.toContainText('validation_error');
+      await expect(
+        page.locator('.order-row').filter({ hasText: 'Ada Shipper' })
+      ).toHaveCount(0);
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+
+      await page.goto('/admin/orders/email-issues');
+      const card = page
+        .locator('.issue-card')
+        .filter({ hasText: 'Ada Shipper' });
+      await expect(card).toContainText('Shipping confirmation');
+      await expect(card).toContainText('ada.shipper@example.com');
+      await expect(card).toContainText("email address isn't valid");
+      await expect(card).toContainText(token);
+      await expect(page.locator('#email-issues-badge')).toBeVisible();
+      // The raw error is behind a disclosure, not the default view
+      await expect(card.locator('pre')).toBeHidden();
+      await card.getByText('Details').click();
+      await expect(card.locator('pre')).toContainText('validation_error');
+
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await expect(card).toHaveCount(0);
+      await expect(page.getByText('No email problems.')).toBeVisible();
+      await expect(page.locator('#email-issues-badge')).toHaveCount(0);
+
+      // Gone for good, not just hidden
+      await page.reload();
+      await expect(page.locator('.issue-card')).toHaveCount(0);
+    });
+
+    test('the Email issues badge does not make the page scroll sideways on a phone', async ({
+      page,
+    }) => {
+      await shipAda(page, `FAILALWAYS-${Date.now()}`);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/admin/orders/email-issues');
+      await expect(page.locator('#email-issues-badge')).toBeVisible();
+      await expectNoSidewaysScroll(page);
+    });
+
+    test('a retry that fails again keeps the card and says why; Mark as handled clears it without sending', async ({
+      page,
+    }) => {
+      await shipAda(page, `FAILALWAYS-${Date.now()}`);
+      await page.goto('/admin/orders/email-issues');
+      const card = page
+        .locator('.issue-card')
+        .filter({ hasText: 'Ada Shipper' });
+      await expect(card).toBeVisible();
+
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await expect(card.getByRole('alert')).toContainText(
+        "email address isn't valid"
+      );
+      await expect(card).toBeVisible();
+      await expect(
+        card.getByRole('button', { name: 'Try again' })
+      ).toBeEnabled();
+
+      // It asks first: Cancel keeps the record, confirming clears it
+      await card.getByRole('button', { name: 'Mark as handled' }).click();
+      await expect(page.locator('#admin-confirm')).toContainText(
+        'removed from this list without being sent'
+      );
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(card).toBeVisible();
+
+      await card.getByRole('button', { name: 'Mark as handled' }).click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(card).toHaveCount(0);
+      await expect(page.getByText('No email problems.')).toBeVisible();
+    });
+  });
+
+  test.describe('admin kit (plan 245)', () => {
+    test('a saved confirmation clears itself and leaves the URL', async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.goto('/admin/storefront/info?saved=1');
+      const flash = page.getByRole('status').filter({ hasText: 'saved' });
+      await expect(flash).toBeVisible();
+
+      await page.clock.fastForward(5000);
+      await expect(flash).toHaveCount(0);
+      await expect(page).toHaveURL(/\/admin\/storefront\/info$/);
+    });
+
+    test('an error stays, with its URL, however long the page is open', async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.goto('/admin/storefront/info?error=duplicate');
+      const flash = page.getByRole('alert').filter({
+        hasText: 'already listed',
+      });
+      await expect(flash).toBeVisible();
+
+      await page.clock.fastForward(60_000);
+      await expect(flash).toBeVisible();
+      await expect(page).toHaveURL(/error=duplicate$/);
+    });
+
+    test('a labelled field is wired to its label and its hint', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/banner');
+      const link = page.getByLabel('Link URL');
+      await expect(link).toHaveAttribute('type', 'url');
+      const hintId = await link.getAttribute('aria-describedby');
+      expect(hintId).toBe('banner-link-hint');
+      await expect(page.locator(`#${hintId}`)).toContainText('Optional');
+      // The message box is a textarea behind the same component
+      await expect(page.getByLabel('Message')).toHaveJSProperty(
+        'tagName',
+        'TEXTAREA'
+      );
+    });
+
+    test('the shared toast shows, runs its action once, and closes', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      await page.waitForLoadState('load');
+      await expect(page.locator('#admin-toast')).toBeHidden();
+
+      await page.evaluate(async () => {
+        const w = window as unknown as { __undone: number };
+        w.__undone = 0;
+        const toast = await import('/src/scripts/adminToast.ts');
+        toast.showToast({
+          message: '2 subscribers removed',
+          actionLabel: 'Undo',
+          onAction: () => {
+            w.__undone += 1;
+          },
+        });
+      });
+      const toast = page.locator('#admin-toast');
+      await expect(toast).toBeVisible();
+      await expect(toast).toContainText('2 subscribers removed');
+
+      await toast.getByRole('button', { name: 'Undo' }).click();
+      await expect(toast).toBeHidden();
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __undone: number }).__undone
+        )
+      ).toBe(1);
+    });
+
+    test('a Save button is a submit button, once', async ({ page }) => {
+      // A literal type="button" ahead of the caller's type="submit" would make
+      // the browser ignore the second one and the form would never submit.
+      await page.goto('/admin/storefront/info');
+      const html = await page
+        .getByRole('button', { name: 'Save Contact Info' })
+        .evaluate((el) => el.outerHTML);
+      expect(html.match(/\btype=/g)).toHaveLength(1);
+      expect(html).toContain('type="submit"');
+    });
+
+    test('buttons are at least 44px tall on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/admin/storefront/info');
+      const save = page.getByRole('button', { name: 'Save Contact Info' });
+      const box = await save.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    });
+  });
+
+  test.describe('Storefront (plan 248)', () => {
+    test('every old URL is a permanent redirect to its new home, query string included', async ({
+      page,
+    }) => {
+      const moved: Record<string, string> = {
+        '/admin/settings/hours': '/admin/storefront/hours',
+        '/admin/settings/contact': '/admin/storefront/info',
+        '/admin/settings/social': '/admin/storefront/info',
+        '/admin/settings/navigation': '/admin/storefront/navigation',
+        '/admin/notifications/shop-status': '/admin/storefront/hours',
+        '/admin/notifications/banner': '/admin/storefront/banner',
+        '/admin/notifications/back-in-stock': '/admin/orders/back-in-stock',
+        '/admin/notifications': '/admin/orders/back-in-stock',
+        '/admin/back-in-stock': '/admin/orders/back-in-stock',
+      };
+      for (const [from, to] of Object.entries(moved)) {
+        const res = await page.request.get(`${from}?saved=1`, {
+          maxRedirects: 0,
+        });
+        expect(res.status(), from).toBe(301);
+        expect(res.headers()['location'], from).toBe(`${to}?saved=1`);
+      }
+    });
+
+    test('Hours and status is one page: what customers see, hours, override, holidays', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/hours');
+      await expect(page.locator('#storefront-live-status')).toContainText(
+        /Open now|Closed|Forced/
+      );
+      // The three sections, in the order Tyler thinks about them
+      const titles = [
+        'Weekly hours',
+        'Override: closed (or open) for a few days',
+        'Holiday closures',
+      ];
+      const tops: number[] = [];
+      for (const title of titles) {
+        const el = page.getByText(title, { exact: true });
+        await expect(el).toBeVisible();
+        tops.push((await el.boundingBox())!.y);
+      }
+      expect([...tops].sort((x, y) => x - y)).toEqual(tops);
+    });
+
+    test('hours: a day that closes before it opens is stopped, and the server says which', async ({
+      page,
+      baseURL,
+    }) => {
+      await page.goto('/admin/storefront/hours');
+      // Monday and Tuesday are closed in the seed schedule: take a day that is open
+      const row = page
+        .locator('.hours-row')
+        .filter({ has: page.locator('.hours-toggle:checked') })
+        .first();
+      await row.locator('.hours-open').fill('18:00');
+      await row.locator('.hours-close').fill('09:00');
+      const posts: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST') posts.push(r.url());
+      });
+      await page.getByRole('button', { name: 'Save hours' }).click();
+      // The browser stops it before any request
+      await expect(page).toHaveURL(/\/admin\/storefront\/hours$/);
+      expect(posts).toHaveLength(0);
+      await expect(
+        await row
+          .locator('.hours-close')
+          .evaluate((el) => (el as HTMLInputElement).validationMessage)
+      ).toBe('Closing time must be after opening time');
+
+      // And the server refuses the same thing sent without a browser's help
+      const res = await page.request.post('/api/admin/hours', {
+        form: {
+          isOpen_Tuesday: 'on',
+          open_Tuesday: '19:00',
+          close_Tuesday: '11:00',
+        },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      expect(res.status()).toBe(302);
+      const location = res.headers()['location'];
+      expect(location).toContain('error=close-before-open');
+      await page.goto(location);
+      await expect(
+        page.getByRole('alert').filter({ hasText: 'Hours not saved' })
+      ).toContainText('Tuesday');
+    });
+
+    test("copy to open days hands one day's times to the others", async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/hours');
+      const rows = page.locator('.hours-row');
+      const first = rows
+        .filter({ has: page.locator('.hours-toggle:checked') })
+        .first();
+      await first.locator('.hours-open').fill('08:15');
+      await first.locator('.hours-close').fill('16:45');
+      await first.getByRole('button', { name: 'Copy to open days' }).click();
+      const count = await rows.count();
+      let copied = 0;
+      for (let i = 0; i < count; i++) {
+        const r = rows.nth(i);
+        if (
+          (await r.getAttribute('data-day')) ===
+          (await first.getAttribute('data-day'))
+        )
+          continue;
+        if (await r.locator('.hours-toggle').isChecked()) {
+          await expect(r.locator('.hours-open')).toHaveValue('08:15');
+          await expect(r.locator('.hours-close')).toHaveValue('16:45');
+          copied++;
+        }
+      }
+      expect(copied).toBeGreaterThan(0);
+    });
+
+    test('the banner page says whether it is showing, previews, and counts', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/banner');
+      const state = page.locator('#banner-state');
+      await expect(state).toContainText(/Live now|Not showing/);
+      const text = page.getByLabel('Message');
+      // Nothing saved yet: truly empty, not a few spaces and a line break
+      await expect(text).toHaveValue('');
+      await expect(page.locator('#banner-count')).toHaveText('0 / 200');
+      await text.fill('');
+      await expect(page.locator('#banner-preview')).toBeHidden();
+      await expect(page.locator('#banner-count')).toHaveText('0 / 200');
+
+      await text.fill('Open late on Friday');
+      await expect(page.locator('#banner-preview')).toBeVisible();
+      await expect(page.locator('#banner-preview-text')).toHaveText(
+        'Open late on Friday'
+      );
+      await expect(page.locator('#banner-count')).toHaveText('19 / 200');
+
+      const show = page.getByLabel('Show on the site');
+      await show.uncheck();
+      await expect(state).toHaveText('Not showing: switched off');
+      await show.check();
+      await expect(state).toHaveText('Live now');
+
+      await page.getByLabel('Stops showing on').fill('2020-01-01');
+      await expect(state).toHaveText('Not showing: expired on January 1');
+    });
+
+    test('Shop info has the contact card and the social card on one page', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/info');
+      await expect(page.getByText('Shop Details')).toBeVisible();
+      await expect(page.getByText('Active Profiles')).toBeVisible();
+      await expect(page.getByText('Add a Profile')).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Save Contact Info' })
+      ).toBeVisible();
+    });
+  });
+
+  test.describe('Today (plan 247)', () => {
+    test('answers what needs attention, and shows no developer tooling', async ({
+      page,
+    }) => {
+      const response = await page.goto('/admin');
+      // Admin is per person and changes as Tyler works: never cached
+      expect(response?.headers()['cache-control']).toBe('private, no-store');
+      expect(response?.headers()['netlify-cdn-cache-control']).toBeUndefined();
+
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Today' })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Needs attention' })
+      ).toBeVisible();
+      const main = page.locator('main');
+      await expect(main).toContainText('To ship');
+      await expect(main).toContainText('waiting to ship');
+      await expect(main).toContainText('ready to pick up');
+      await expect(main).toContainText('Back in stock');
+
+      // Gone from this page: field data and the tool grid
+      await expect(
+        page.getByRole('heading', { name: 'Core Web Vitals' })
+      ).toHaveCount(0);
+      await expect(main).not.toContainText('Admin Tools');
+      await expect(main).not.toContainText('Style Guide');
+      await expect(page.locator('#cwv-metrics')).toHaveCount(0);
+    });
+
+    test('an order card says how long the oldest has waited and opens its list', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      const card = page.getByRole('link', { name: /To ship/ });
+      await expect(card).toContainText('Oldest:');
+      await card.click();
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+    });
+
+    test('jumps to the four jobs and Help, with developer tools as a small link', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      const jump = page.getByRole('region', { name: 'Jump to' });
+      for (const name of [
+        'Orders',
+        'Storefront',
+        'Content',
+        'Performance',
+        'Help',
+      ]) {
+        await expect(jump.getByRole('link', { name })).toBeVisible();
+      }
+      await expect(
+        jump.getByRole('link', { name: /WordPress demo, Style guide/ })
+      ).toBeVisible();
+    });
+
+    // Shop status specs are in their own serial group below: they change what
+    // every visitor to the site sees, so they must not overlap each other.
+    test.describe('storefront band', () => {
+      test.describe.configure({ mode: 'serial' });
+
+      const reset = async (page: Page, baseURL: string) => {
+        await page.request.post('/api/admin/shop-status', {
+          form: { action: 'save-override', mode: 'auto' },
+          headers: { Origin: new URL(baseURL).origin },
+          maxRedirects: 0,
+        });
+      };
+      test.beforeEach(async ({ page, baseURL }) => reset(page, baseURL!));
+      test.afterEach(async ({ page, baseURL }) => reset(page, baseURL!));
+
+      test('says whether the shop is open and why, and whether the banner is live', async ({
+        page,
+      }) => {
+        await page.goto('/admin');
+        const status = page.locator('#today-shop-status');
+        await expect(status).toContainText('(regular hours)');
+        await expect(status).toContainText(/Open now|Closed/);
+        await expect(page.locator('#today-banner-status')).toHaveText('Off');
+        await expect(
+          page.getByRole('link', { name: 'Set a banner' })
+        ).toBeVisible();
+      });
+
+      test('Close shop for today asks first, then closes and comes back to Today; Back to regular hours undoes it', async ({
+        page,
+        baseURL,
+      }) => {
+        // Start from a known state whatever the time or day: forced open
+        await page.request.post('/api/admin/shop-status', {
+          form: { action: 'save-override', mode: 'open' },
+          headers: { Origin: new URL(baseURL!).origin },
+          maxRedirects: 0,
+        });
+        await page.goto('/admin');
+        const status = page.locator('#today-shop-status');
+        await expect(status).toHaveText('Forced open with no end date');
+
+        // It asks first; Cancel changes nothing
+        const close = page.getByRole('button', {
+          name: 'Close shop for today',
+        });
+        await close.click();
+        await expect(page.locator('#admin-confirm')).toContainText(
+          'Close the shop for today?'
+        );
+        await page.locator('#admin-confirm-cancel').click();
+        await expect(status).toHaveText('Forced open with no end date');
+
+        await close.click();
+        await page.locator('#admin-confirm-ok').click();
+        await expect(page).toHaveURL(/\/admin\?saved=override$/);
+        // Reached by a redirect: the URL changes before the page's scripts have
+        // run, and a click before the confirm dialog is wired would post unasked.
+        await page.waitForLoadState('load');
+        await expect(
+          page.getByRole('status').filter({ hasText: 'Shop status updated' })
+        ).toBeVisible();
+        await expect(status).toContainText(/^Forced closed until /);
+        // Closing for today is not an open-ended closure
+        await expect(status).not.toContainText('no end date');
+        await expect(
+          page.getByRole('button', { name: 'Close shop for today' })
+        ).toHaveCount(0);
+
+        await page
+          .getByRole('button', { name: 'Back to regular hours' })
+          .click();
+        await page.locator('#admin-confirm-ok').click();
+        await expect(status).toContainText('(regular hours)');
+        await expect(
+          page.getByRole('button', { name: 'Back to regular hours' })
+        ).toHaveCount(0);
+      });
+
+      // The holiday specs also write the shared shop-status blob, and so does the
+      // override above (it saves the whole config): they must not overlap or one
+      // can drop the other's change, so they live in this one serial group.
+      test.describe('holidays', () => {
+        // Holidays are stored for the whole site, so these run one at a time and
+        // take out what they add.
+        test.describe.configure({ mode: 'serial' });
+
+        const clean = async (page: Page) => {
+          await page.goto('/admin/storefront/hours');
+          for (;;) {
+            const mine = page
+              .locator('.holiday-row')
+              .filter({ hasText: 'E2E ' })
+              .first();
+            if ((await mine.count()) === 0) return;
+            // A past one sits inside the collapsed group
+            const past = page.locator('#past-holidays summary');
+            if ((await past.count()) > 0 && (await mine.isHidden())) {
+              await past.click();
+            }
+            await mine
+              .getByRole('button', { name: /^Remove/ })
+              .click({ force: true });
+            await page.waitForLoadState('load');
+          }
+        };
+        test.beforeEach(async ({ page }) => clean(page));
+        test.afterEach(async ({ page }) => clean(page));
+
+        test('a yearly holiday is a month and a day that exists', async ({
+          page,
+        }) => {
+          await page.goto('/admin/storefront/hours');
+          await page.getByLabel('Every year').check();
+          const month = page.getByLabel('Month');
+          const day = page.getByLabel('Day', { exact: true });
+          const days = () => day.locator('option:not([value=""])').count();
+
+          await month.selectOption('April');
+          expect(await days()).toBe(30);
+          await month.selectOption('February');
+          expect(await days()).toBe(29);
+          await month.selectOption('December');
+          expect(await days()).toBe(31);
+
+          // A day far from today, so the shop is not closed for it right now
+          const when = new Date(Date.now() + 100 * 86_400_000);
+          await month.selectOption(String(when.getMonth() + 1));
+          await day.selectOption(String(when.getDate()));
+          await page.getByLabel('Holiday name').fill('E2E yearly');
+          await page.getByRole('button', { name: 'Add holiday' }).click();
+
+          await expect(page).toHaveURL(/saved=holiday/);
+          const row = page
+            .locator('.holiday-row')
+            .filter({ hasText: 'E2E yearly' });
+          await expect(row).toContainText('Every ');
+          await expect(row).toContainText('Annual');
+          await expect(row).toContainText('next');
+        });
+
+        test('past one-time holidays are tucked away, upcoming ones come soonest first', async ({
+          page,
+          baseURL,
+        }) => {
+          const add = (label: string, date: string) =>
+            page.request.post('/api/admin/shop-status', {
+              form: { action: 'add-holiday', label, type: 'specific', date },
+              headers: { Origin: new URL(baseURL!).origin },
+              maxRedirects: 0,
+            });
+          const year = new Date().getFullYear();
+          await add('E2E later', `${year + 2}-03-01`);
+          await add('E2E sooner', `${year + 1}-03-01`);
+          await add('E2E long gone', '2020-03-01');
+
+          await page.goto('/admin/storefront/hours');
+          const upcoming = page.locator('#holiday-list .holiday-row');
+          const names = await upcoming
+            .locator('p.font-semibold')
+            .allTextContents();
+          const mine = names.filter((n) => n.startsWith('E2E'));
+          expect(mine).toEqual(['E2E sooner', 'E2E later']);
+
+          const past = page.locator('#past-holidays');
+          await expect(past.locator('summary')).toContainText(/Past \(\d+\)/);
+          await expect(past.getByText('E2E long gone')).toBeHidden();
+          await past.locator('summary').click();
+          await expect(past.getByText('E2E long gone')).toBeVisible();
+          await expect(
+            page.locator('#holiday-list').getByText('E2E long gone')
+          ).toHaveCount(0);
+        });
+      });
+    });
+  });
+
+  test.describe('navigation (plan 244)', () => {
+    test('each page has its own browser-tab title, "Page - Section"', async ({
+      page,
+    }) => {
+      const titles: Record<string, string> = {
+        '/admin': 'Today - El Camino Admin',
+        '/admin/orders/shipping': 'To ship - Orders - El Camino Admin',
+        '/admin/orders/pickups': 'Pick ups - Orders - El Camino Admin',
+        '/admin/orders/archive': 'Completed orders - Orders - El Camino Admin',
+        '/admin/orders/email-issues': 'Email issues - Orders - El Camino Admin',
+        '/admin/storefront/hours':
+          'Hours and status - Storefront - El Camino Admin',
+      };
+      for (const [path, title] of Object.entries(titles)) {
+        await page.goto(path);
+        await expect(page, path).toHaveTitle(title);
+      }
+    });
+
+    test('the section is marked in the top bar and its pages show as tabs', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/pickups');
+      const bar = page.getByRole('navigation', { name: 'Admin navigation' });
+      await expect(bar.getByRole('link', { name: 'Orders' })).toHaveAttribute(
+        'aria-current',
+        'true'
+      );
+      await expect(bar.getByRole('link', { name: 'Help' })).not.toHaveAttribute(
+        'aria-current'
+      );
+
+      const tabs = page.getByRole('navigation', { name: 'Orders pages' });
+      await expect(
+        tabs.getByRole('link', { name: 'Pick ups' })
+      ).toHaveAttribute('aria-current', 'page');
+      for (const name of [
+        'To ship',
+        'Completed',
+        'Email issues',
+        'Back in stock',
+      ]) {
+        await expect(tabs.getByRole('link', { name })).toBeVisible();
+      }
+
+      // Back in Stock keeps its URL but belongs to Orders
+      await tabs.getByRole('link', { name: 'Back in stock' }).click();
+      await expect(page).toHaveURL(/\/admin\/orders\/back-in-stock$/);
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Admin navigation' })
+          .getByRole('link', { name: 'Orders' })
+      ).toHaveAttribute('aria-current', 'true');
+    });
+
+    test('Today has no tabs, and nothing opens on hover', async ({ page }) => {
+      await page.goto('/admin');
+      await expect(
+        page.getByRole('navigation', { name: /pages$/ })
+      ).toHaveCount(0);
+      await page
+        .getByRole('navigation', { name: 'Admin navigation' })
+        .getByRole('link', { name: 'Storefront' })
+        .hover();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(
+        page.getByRole('link', { name: 'Announcement banner' })
+      ).toHaveCount(0);
+    });
+
+    test('on a phone the nav is one Menu button: opens, Escape closes', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/admin/orders/shipping');
+      await page.waitForLoadState('load');
+
+      const menu = page.getByRole('button', { name: 'Menu' });
+      const list = page.getByRole('navigation', { name: 'Admin navigation' });
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(list).toBeHidden();
+
+      await menu.click();
+      await expect(menu).toHaveAttribute('aria-expanded', 'true');
+      for (const name of ['Today', 'Orders', 'Storefront', 'Sign out']) {
+        await expect(
+          list
+            .getByRole('link', { name })
+            .or(list.getByRole('button', { name }))
+        ).toBeVisible();
+      }
+
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(list).toBeHidden();
+      await expect(menu).toBeFocused();
+
+      // No sideways scrolling, even with the tab row wider than the screen
+      await expectNoSidewaysScroll(page);
+    });
+
+    test('on a desktop the full bar shows with no Menu button', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/admin');
+      await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
+      const bar = page.getByRole('navigation', { name: 'Admin navigation' });
+      for (const name of [
+        'Today',
+        'Orders',
+        'Storefront',
+        'Content',
+        'Performance',
+        'Help',
+        'Dev tools',
+      ]) {
+        await expect(bar.getByRole('link', { name })).toBeVisible();
+      }
+    });
+  });
+
+  test.describe('order lists act in place (plan 246)', () => {
+    const adaRow = (page: Page) =>
+      page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+
+    test('a failing action keeps the card, what was typed, and a working button, and says why', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/shipping');
+      const ada = adaRow(page);
+      // Whatever else is listed (the Hide specs may have hidden Hana), the
+      // count must not move when the action fails
+      const countBefore = await page.locator('#order-count').textContent();
+      const tracking = ada.getByLabel(/^Tracking number for order/);
+      await tracking.fill(`FAILUPDATE-${Date.now()}`);
+      const typed = await tracking.inputValue();
+
+      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await page.locator('#admin-confirm-ok').click();
+
+      const error = ada.getByRole('alert');
+      await expect(error).toContainText('Square rejected the update');
+      await expect(error).toContainText('Stub refused this update');
+      await expect(ada).toBeVisible();
+      await expect(tracking).toHaveValue(typed);
+      await expect(page.locator('#order-count')).toHaveText(countBefore!);
+      await expect(page.locator('#admin-toast')).toBeHidden();
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+
+      // The button works again: correct the number and it goes through
+      const button = ada.getByRole('button', { name: 'Mark as Shipped' });
+      await expect(button).toBeEnabled();
+      await tracking.fill('1Z999AA10123456784');
+      await button.click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Marked shipped: Ada Shipper'
+      );
+      await expect(ada).toHaveCount(0);
+    });
+
+    test('the last pick up leaves and the empty state takes its place', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/pickups');
+      const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+      await expect(pat).toContainText('Ready by');
+      await pat.getByRole('button', { name: 'Mark as Picked Up' }).click();
+      await page.locator('#admin-confirm-ok').click();
+
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Marked picked up: Pat Pickup'
+      );
+      await expect(pat).toHaveCount(0);
+      await expect(page.getByText('No pending pick ups')).toBeVisible();
+      await expect(page.locator('#order-search')).toBeHidden();
+    });
+
+    test('Completed filters by type and keeps its newest-first order', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/archive');
+      await expect(page.locator('#order-sort')).toHaveValue('newest');
+      await expect(page.getByText(/^Showing 1 of 1 order$/)).toBeVisible();
+      await page.locator('#order-type').selectOption('PICKUP');
+      await expect(page.locator('#order-count')).toHaveText('0');
+      await expect(
+        page.getByText('No orders match your search.')
+      ).toBeVisible();
+      await page.locator('#order-type').selectOption('SHIPMENT');
+      await expect(page.locator('#order-count')).toHaveText('1');
+    });
+
+    test('a copy button copies, says so, and puts its label back', async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.goto('/admin/orders/shipping');
+      const email = adaRow(page).getByRole('button', {
+        name: /Copy email address for Ada Shipper/,
+      });
+      await email.click();
+      await expect(email).toHaveText('Copied!');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        'ada.shipper@example.com'
+      );
+      await expect(email).toHaveText('ada.shipper@example.com');
+    });
+  });
+
+  test.describe('confirm before customer-facing actions (plan 243)', () => {
+    const dialog = (page: Page) => page.locator('#admin-confirm');
+
+    /** Requests to a path, counted from now on. */
+    function countPosts(page: Page, pathPart: string) {
+      const seen: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && r.url().includes(pathPart))
+          seen.push(r.url());
+      });
+      return seen;
+    }
+
+    test('Mark as Shipped asks first, names the order, warns about missing tracking, and Cancel changes nothing', async ({
+      page,
+    }) => {
+      const posts = countPosts(page, '/api/admin/mark-shipped');
+      await page.goto('/admin/orders/shipping');
+      const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText("Mark Ada Shipper's order #");
+      await expect(dialog(page)).toContainText('email the customer');
+      await expect(dialog(page)).toContainText(
+        'No tracking number. The email will not include tracking.'
+      );
+      // Cancel has the initial focus, so a stray Enter cannot send an email
+      await expect(page.locator('#admin-confirm-cancel')).toBeFocused();
+
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(dialog(page)).toBeHidden();
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+      await expect(ada).toBeVisible();
+      expect(posts).toHaveLength(0);
+
+      // Escape cancels too
+      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await expect(dialog(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog(page)).toBeHidden();
+      expect(posts).toHaveLength(0);
+    });
+
+    test('with a tracking number there is no warning, and confirming posts exactly once and locks the button', async ({
+      page,
+    }) => {
+      const posts = countPosts(page, '/api/admin/mark-shipped');
+      // Slow the response so the page is still there to be inspected
+      await page.route('**/api/admin/mark-shipped', async (route) => {
+        await new Promise((r) => setTimeout(r, 800));
+        await route.continue();
+      });
+
+      await page.goto('/admin/orders/shipping');
+      const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await ada
+        .getByLabel(/^Tracking number for order/)
+        .fill('1Z999AA10123456784');
+      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).not.toContainText('No tracking number');
+
+      // Confirm, then look at the button from inside the page: Playwright
+      // cannot query a document that is mid-navigation. Then try to submit
+      // again the way a second click would.
+      const afterConfirm = await page.evaluate(
+        () =>
+          new Promise<{ lockedBefore: boolean; secondAsksAgain: boolean }>(
+            (resolve) => {
+              const form =
+                document.querySelector<HTMLFormElement>('form[data-confirm]')!;
+              const button = form.querySelector<HTMLButtonElement>(
+                'button[type="submit"]'
+              )!;
+              document.getElementById('admin-confirm-ok')!.click();
+              setTimeout(() => {
+                const lockedBefore = button.disabled;
+                // A second submit attempt must ask again, not send
+                const event = new Event('submit', {
+                  bubbles: true,
+                  cancelable: true,
+                });
+                form.dispatchEvent(event);
+                resolve({
+                  lockedBefore,
+                  secondAsksAgain: event.defaultPrevented,
+                });
+              }, 20);
+            }
+          )
+      );
+      expect(afterConfirm).toEqual({
+        lockedBefore: true,
+        secondAsksAgain: true,
+      });
+
+      // In place (plan 246): same page, the card leaves, the toast names it
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Marked shipped: Ada Shipper'
+      );
+      await expect(ada).toHaveCount(0);
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+      expect(posts).toHaveLength(1);
+    });
+
+    test('Mark as Picked Up asks first and says no email is sent', async ({
+      page,
+    }) => {
+      const posts = countPosts(page, '/api/admin/mark-pickedup');
+      await page.goto('/admin/orders/pickups');
+      const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+      await pat.getByRole('button', { name: 'Mark as Picked Up' }).click();
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText("Mark Pat Pickup's order #");
+      await expect(dialog(page)).toContainText('No email is sent');
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(pat).toBeVisible();
+      expect(posts).toHaveLength(0);
+    });
+
+    test('Send Reminder asks first; nothing is sent until confirmed, then it is sent once', async ({
+      page,
+    }) => {
+      const posts = countPosts(page, '/api/admin/send-pickup-reminder');
+      await page.goto('/admin/orders/pickups');
+      const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+      const reminder = pat.getByRole('button', {
+        name: /Send pickup reminder/,
+      });
+
+      await reminder.click();
+      await expect(dialog(page)).toContainText('Email Pat Pickup a reminder');
+      await page.locator('#admin-confirm-cancel').click();
+      expect(posts).toHaveLength(0);
+      await expect(reminder).toHaveText('Send Reminder');
+
+      await reminder.click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Reminder sent to Pat Pickup'
+      );
+      await expect(reminder).toHaveText('Send Reminder');
+      await expect(reminder).toBeEnabled();
+      await expect(pat).toBeVisible();
+      expect(posts).toHaveLength(1);
+    });
+
+    test('forms and buttons without data-confirm are not interrupted', async ({
+      page,
+    }) => {
+      // The archive tracking correction is idempotent and sends no email
+      await page.goto('/admin/orders/archive');
+      const cory = page
+        .locator('.order-row')
+        .filter({ hasText: 'Cory Complete' });
+      await cory.getByText('Edit tracking').click();
+      await cory.getByRole('button', { name: 'Update tracking' }).click();
+      await expect(page).toHaveURL(
+        /\/admin\/orders\/archive\?tracking=updated/
+      );
+      await expect(dialog(page)).toBeHidden();
+    });
+  });
+
+  test.describe('hiding orders (plan 241)', () => {
+    // Hidden state lives in the stub server's local Blobs store, which outlives
+    // a run, so every test starts and ends with the order shown.
+    test.describe.configure({ mode: 'serial' });
+
+    const HANA = 'ORDERHIDEDDDD4444';
+    const showAgain = async (page: Page, baseURL: string) => {
+      await page.request.post('/api/admin/undismiss-order', {
+        form: { orderId: HANA },
+        headers: { Origin: new URL(baseURL).origin },
+        maxRedirects: 0,
+      });
+    };
+    test.beforeEach(async ({ page, baseURL }) => {
+      await showAgain(page, baseURL!);
+    });
+    test.afterEach(async ({ page, baseURL }) => {
+      await showAgain(page, baseURL!);
+    });
+
+    test('Hide asks first, then the order leaves Shipping and the dashboard count; Show again brings it back', async ({
+      page,
+    }) => {
+      // Two pending shipments to start (Ada and Hana)
+      await page.goto('/admin');
+      await expect(page.locator('main')).toContainText(
+        /2\s*orders waiting to ship/
+      );
+
+      await page.goto('/admin/orders/shipping');
+      const hana = page
+        .locator('.order-row')
+        .filter({ hasText: 'Hana Hideable' });
+      const hide = hana.getByRole('button', { name: 'Hide', exact: true });
+      await expect(hana).toContainText(
+        'Hides this order from the list. Square is not changed.'
+      );
+
+      // It asks first; Cancel changes nothing
+      await hide.click();
+      const dialog = page.locator('#admin-confirm');
+      await expect(dialog).toContainText("Hide Hana Hideable's order #");
+      await expect(dialog).toContainText('Square is not changed');
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(hana).toBeVisible();
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+
+      // Confirm: hidden in place, with a toast that names it and says how to
+      // undo it
+      await hide.click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Hidden: Hana Hideable'
+      );
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Completed → Hidden orders'
+      );
+      await expect(hana).toHaveCount(0);
+      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+      await expect(
+        page.locator('.order-row').filter({ hasText: 'Ada Shipper' })
+      ).toBeVisible();
+
+      // The dashboard now agrees with the list
+      await page.goto('/admin');
+      await expect(page.locator('main')).toContainText(
+        /1\s*order waiting to ship/
+      );
+
+      // Archive keeps it, with a way back
+      await page.goto('/admin/orders/archive');
+      const section = page.locator('#hidden-orders');
+      await expect(section.locator('summary')).toHaveText(
+        /Hidden orders \(1\)/
+      );
+      await section.locator('summary').click();
+      const row = section
+        .locator('.hidden-row')
+        .filter({ hasText: 'Hana Hideable' });
+      await expect(row).toContainText('Shipping');
+      await row.getByRole('button', { name: 'Show again' }).click();
+
+      await expect(page).toHaveURL(/\/admin\/orders\/archive\?restored=1$/);
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Order shown again' })
+      ).toBeVisible();
+      await expect(page.locator('#hidden-orders')).toHaveCount(0);
+
+      await page.goto('/admin/orders/shipping');
+      await expect(hana).toBeVisible();
+      await page.goto('/admin');
+      await expect(page.locator('main')).toContainText(
+        /2\s*orders waiting to ship/
+      );
+    });
+
+    test('Hide on Pick Ups is offered too, and its Cancel leaves the order listed', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/pickups');
+      const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+      await pat.getByRole('button', { name: 'Hide', exact: true }).click();
+      await expect(page.locator('#admin-confirm')).toContainText(
+        "Hide Pat Pickup's order #"
+      );
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(pat).toBeVisible();
+    });
+
+    test('Archive shows no Hidden orders section when nothing is hidden', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/archive');
+      await expect(page.locator('#hidden-orders')).toHaveCount(0);
+    });
+
+    // These need Hana listed alongside Ada, and the Hide specs hide her, so they
+    // run here, one at a time with those, with her shown again around each.
+    test.describe('order lists with two shipments (plan 246)', () => {
+      const adaRow = (page: Page) =>
+        page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+
+      test('search and sort survive an action, and the count and noun follow it', async ({
+        page,
+      }) => {
+        await page.goto('/admin/orders/shipping');
+        await expect(page.locator('#order-count')).toHaveText('2');
+        await expect(page.locator('#order-noun')).toHaveText('shipments');
+        // Read as a sentence: the pieces are inline, so a lost space would show
+        await expect(page.getByText(/^2 pending shipments$/)).toBeVisible();
+
+        await page.locator('#order-sort').selectOption('newest');
+        await page.locator('#order-search').fill('a'); // Ada and Hana both match
+        await expect(page.locator('.order-row').first()).toContainText(
+          'Hana Hideable'
+        );
+
+        await adaRow(page)
+          .getByRole('button', { name: 'Mark as Shipped' })
+          .click();
+        await page.locator('#admin-confirm-ok').click();
+
+        await expect(page.locator('#admin-toast')).toContainText(
+          'Marked shipped: Ada Shipper'
+        );
+        await expect(adaRow(page)).toHaveCount(0);
+        await expect(page.locator('#order-search')).toHaveValue('a');
+        await expect(page.locator('#order-sort')).toHaveValue('newest');
+        await expect(page.locator('#order-count')).toHaveText('1');
+        await expect(page.locator('#order-noun')).toHaveText('shipment');
+      });
+
+      test('items rung up by hand are listed, not dropped', async ({
+        page,
+      }) => {
+        await page.goto('/admin/orders/shipping');
+        const hana = page
+          .locator('.order-row')
+          .filter({ hasText: 'Hana Hideable' });
+        await expect(hana).toContainText('Test Stickers');
+        await expect(hana).toContainText('Deck regrip');
+        await expect(hana).toContainText('Custom item');
+      });
+    });
+
+    test.describe('order actions without JavaScript (plan 246)', () => {
+      // No script, so Hide is a plain form post that redirects to a banner.
+      // Nested in the Hide describe: both act on Hana, so they must not overlap,
+      // and its setup shows her again around each test.
+      test.use({ javaScriptEnabled: false });
+
+      test('Hide still posts and redirects to a banner that says how to undo it', async ({
+        page,
+      }) => {
+        await page.goto('/admin/orders/shipping');
+        const hana = page
+          .locator('.order-row')
+          .filter({ hasText: 'Hana Hideable' });
+        await hana.getByRole('button', { name: 'Hide', exact: true }).click();
+
+        await expect(page).toHaveURL(/\/admin\/orders\/shipping\?dismissed=1$/);
+        await expect(
+          page.getByRole('status').filter({ hasText: 'Order hidden' })
+        ).toContainText('Completed → Hidden orders');
+        await expect(hana).toHaveCount(0);
+      });
+    });
+  });
+
+  test('shipping no longer carries the old order-id form', async ({ page }) => {
+    await page.goto('/admin/orders/shipping');
+    await expect(
+      page.getByText('Correct tracking on a shipped order')
+    ).toHaveCount(0);
+    // Exact: the copy buttons are labelled "Copy order ID …"
+    await expect(page.getByLabel('Order ID', { exact: true })).toHaveCount(0);
+  });
+});

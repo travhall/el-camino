@@ -58,9 +58,48 @@ describe('POST /api/admin/dismiss-order', () => {
     const res = await POST(
       makeContext({ orderId: 'order-1', from: '/admin/orders/pickups' })
     );
-    expect(dismissOrder).toHaveBeenCalledWith('order-1');
+    expect(dismissOrder).toHaveBeenCalledWith('order-1', {
+      customerName: undefined,
+      from: 'pickups',
+    });
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toContain('dismissed=1');
+  });
+
+  it('records the customer name and which list it was hidden from', async () => {
+    vi.mocked(dismissOrder).mockResolvedValue(undefined);
+    await POST(
+      makeContext({
+        orderId: 'order-1',
+        customerName: '  Ada Shipper ',
+        from: '/admin/orders/shipping',
+      })
+    );
+    expect(dismissOrder).toHaveBeenCalledWith('order-1', {
+      customerName: 'Ada Shipper',
+      from: 'shipping',
+    });
+  });
+
+  it('does not allow a query string or fragment to be smuggled into the redirect', async () => {
+    vi.mocked(dismissOrder).mockResolvedValue(undefined);
+    const res = await POST(
+      makeContext({ orderId: 'order-1', from: '/admin/orders/shipping?x=1#y' })
+    );
+    expect(res.headers.get('Location')).toBe(
+      '/admin/orders/pickups?dismissed=1'
+    );
+  });
+
+  it('redirects with an error, not a success banner, when hiding fails', async () => {
+    vi.mocked(dismissOrder).mockRejectedValue(new Error('blobs down'));
+    const res = await POST(
+      makeContext({ orderId: 'order-1', from: '/admin/orders/shipping' })
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe(
+      '/admin/orders/shipping?error=dismiss'
+    );
   });
 
   it('redirects to the provided from path when it starts with /admin/orders/', async () => {

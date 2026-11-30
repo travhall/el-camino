@@ -1,0 +1,88 @@
+---
+// src/components/admin/OrdersToolbar.astro (plan 246)
+// The count, search and sort (and, for Completed, a type filter) above an order
+// list. src/scripts/adminOrderList.ts wires it by id and keeps the count and its
+// noun ("1 shipment", "2 shipments") true as cards are filtered or acted on.
+import { inputClasses } from '@/lib/admin/ui';
+
+interface Props {
+  count: number;
+  /** Singular and plural noun: "shipment", "shipments". */
+  one: string;
+  many: string;
+  /** Before the number: "Showing". */
+  lead?: string;
+  /** After the number: "of 50". */
+  trail?: string;
+  /** Between the number and the noun: "pending". */
+  adjective?: string;
+  defaultSort?: 'oldest' | 'newest';
+  /** Completed only: all / shipped / picked up. */
+  typeFilter?: boolean;
+}
+
+const {
+  count,
+  one,
+  many,
+  lead,
+  trail,
+  adjective,
+  defaultSort = 'oldest',
+  typeFilter = false,
+} = Astro.props;
+
+// Words around the number, spelled out so no space is lost between inline
+// pieces: "Showing 1 of 1 order", "2 pending shipments".
+const before = lead ? `${lead} ` : '';
+const middle = [trail, adjective].filter(Boolean).join(' ');
+const middleText = middle ? `${middle} ` : '';
+const control = inputClasses({ size: 'sm', block: false });
+const SORTS = [
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'newest', label: 'Newest first' },
+  { value: 'total-high', label: 'Total: high → low' },
+  { value: 'total-low', label: 'Total: low → high' },
+];
+---
+
+<div class="flex flex-wrap items-center gap-2 mb-3">
+  <p class="text-sm text-(--content-meta) mr-auto">
+    {before}<span id="order-count">{count}</span>{' '}{middleText}<span
+      id="order-noun"
+      data-one={one}
+      data-many={many}>{count === 1 ? one : many}</span
+    >
+  </p>
+  <label for="order-search" class="sr-only">Search orders</label>
+  <input
+    id="order-search"
+    type="search"
+    placeholder="Search customer or order…"
+    class:list={[control, 'w-56']}
+  />
+  {
+    typeFilter && (
+      <>
+        <label for="order-type" class="sr-only">
+          Filter by order type
+        </label>
+        <select id="order-type" class={control}>
+          <option value="all">All types</option>
+          <option value="SHIPMENT">Shipped</option>
+          <option value="PICKUP">Picked Up</option>
+        </select>
+      </>
+    )
+  }
+  <label for="order-sort" class="sr-only">Sort orders by</label>
+  <select id="order-sort" class={control}>
+    {
+      SORTS.map((s) => (
+        <option value={s.value} selected={s.value === defaultSort}>
+          {s.label}
+        </option>
+      ))
+    }
+  </select>
+</div>

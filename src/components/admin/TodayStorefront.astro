@@ -1,0 +1,146 @@
+---
+// src/components/admin/TodayStorefront.astro (plan 247)
+// "What customers see right now": is the shop open, and is the announcement
+// banner showing. Two small Blobs reads, so this answers quickly. The one
+// action here, "Close shop for today", posts the existing override and comes
+// back to Today (it asks first: plan 243).
+import Button from './Button.astro';
+import AccentCard from './AccentCard.astro';
+import type { Band, Storefront } from '@/lib/admin/today';
+import { formatMonthDay } from '@/lib/shopStatus';
+
+interface Props {
+  data: Promise<Band<Storefront>>;
+}
+
+const band = await Astro.props.data;
+
+const BANNER_LABEL = { live: 'Live', expired: 'Expired', off: 'Off' } as const;
+---
+
+<section class="mb-10" aria-labelledby="today-storefront">
+  <h2
+    id="today-storefront"
+    class="text-sm font-semibold uppercase tracking-widest text-(--content-meta) mb-3"
+  >
+    Storefront right now
+  </h2>
+
+  {
+    !band.ok ? (
+      <p class="text-sm text-(--status-danger-text)">
+        Could not load the shop status. Reload to try again.
+      </p>
+    ) : (
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <AccentCard
+          tone={band.value.status.isOpen ? 'success' : 'neutral'}
+          class="bg-(--surface-secondary)"
+        >
+          <div class="px-5 py-4">
+            <p class="text-sm font-semibold uppercase tracking-wider text-(--content-meta)">
+              Shop
+            </p>
+            <p
+              id="today-shop-status"
+              class="mt-1 text-lg font-semibold text-(--content-heading)"
+            >
+              {band.value.status.text}
+            </p>
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {band.value.status.canCloseToday && (
+                <form
+                  method="POST"
+                  action="/api/admin/shop-status"
+                  data-confirm="Close the shop for today? The website will say Closed until tomorrow. You can reopen it any time from Open status."
+                  data-confirm-action="Close for today"
+                >
+                  <input type="hidden" name="action" value="save-override" />
+                  <input type="hidden" name="mode" value="closed" />
+                  <input
+                    type="hidden"
+                    name="until"
+                    value={band.value.status.today}
+                  />
+                  <input type="hidden" name="from" value="/admin" />
+                  <Button type="submit" variant="secondary">
+                    Close shop for today
+                  </Button>
+                </form>
+              )}
+              {band.value.status.override && (
+                <form
+                  method="POST"
+                  action="/api/admin/shop-status"
+                  data-confirm="Go back to the regular schedule? The website will follow your weekly hours again."
+                  data-confirm-action="Use regular hours"
+                >
+                  <input type="hidden" name="action" value="save-override" />
+                  <input type="hidden" name="mode" value="auto" />
+                  <input type="hidden" name="from" value="/admin" />
+                  <Button type="submit" variant="secondary">
+                    Back to regular hours
+                  </Button>
+                </form>
+              )}
+              <a
+                href="/admin/storefront/hours"
+                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+              >
+                Hours
+              </a>
+              <a
+                href="/admin/storefront/hours#override"
+                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+              >
+                Open status and holidays
+              </a>
+            </div>
+          </div>
+        </AccentCard>
+
+        <AccentCard
+          tone={band.value.banner.state === 'live' ? 'highlight' : 'neutral'}
+          class="bg-(--surface-secondary)"
+        >
+          <div class="px-5 py-4">
+            <p class="text-sm font-semibold uppercase tracking-wider text-(--content-meta)">
+              Announcement banner
+            </p>
+            <p
+              id="today-banner-status"
+              class="mt-1 text-lg font-semibold text-(--content-heading)"
+            >
+              {BANNER_LABEL[band.value.banner.state]}
+              {band.value.banner.state === 'expired' &&
+                band.value.banner.expiresAt &&
+                ` on ${formatMonthDay(band.value.banner.expiresAt.slice(5))}`}
+            </p>
+            {band.value.banner.state !== 'off' && (
+              <p class="mt-1 text-sm text-(--content-body) break-words">
+                “{band.value.banner.text}”
+              </p>
+            )}
+            {band.value.banner.state === 'live' &&
+              band.value.banner.expiresAt && (
+                <p class="mt-1 text-sm text-(--content-meta)">
+                  Stops showing on{' '}
+                  {formatMonthDay(band.value.banner.expiresAt.slice(5))}
+                </p>
+              )}
+            <div class="mt-3">
+              <a
+                href="/admin/storefront/banner"
+                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+              >
+                {band.value.banner.state === 'off'
+                  ? 'Set a banner'
+                  : 'Edit banner'}
+              </a>
+            </div>
+          </div>
+        </AccentCard>
+      </div>
+    )
+  }
+</section>

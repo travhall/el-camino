@@ -1,0 +1,49 @@
+---
+// src/components/admin/Button.astro (plan 245)
+// The one admin button. Renders an <a> when given an `href`, otherwise a
+// <button> (type="button" unless the caller says "submit", so a stray button
+// inside a form never submits it). Classes come from src/lib/admin/ui.ts.
+import type { HTMLAttributes } from 'astro/types';
+import {
+  buttonClasses,
+  type ButtonVariant,
+  type ButtonSize,
+} from '@/lib/admin/ui';
+
+type Common = {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  fullWidth?: boolean;
+};
+type AnchorProps = Common & HTMLAttributes<'a'> & { href: string };
+type ButtonProps = Common & HTMLAttributes<'button'> & { href?: undefined };
+type Props = AnchorProps | ButtonProps;
+
+const {
+  variant,
+  size,
+  fullWidth,
+  class: className,
+  // Pulled out of the spread: a literal type="button" followed by the caller's
+  // type="submit" would be emitted twice, and the browser keeps the first.
+  type = 'button',
+  ...rest
+} = Astro.props as Props & { type?: 'button' | 'submit' | 'reset' };
+const classes = buttonClasses({ variant, size, fullWidth });
+---
+
+{
+  'href' in rest && rest.href ? (
+    <a class:list={[classes, className]} {...(rest as HTMLAttributes<'a'>)}>
+      <slot />
+    </a>
+  ) : (
+    <button
+      type={type}
+      class:list={[classes, className]}
+      {...(rest as HTMLAttributes<'button'>)}
+    >
+      <slot />
+    </button>
+  )
+}

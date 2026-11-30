@@ -1,0 +1,200 @@
+---
+// src/components/admin/OrderCard.astro (plan 246)
+// One order in a list. To ship and Pick ups show the full card (contact, items,
+// note, then the page's actions in the `actions` slot); Completed shows a
+// compact one whose slot holds the tracking editor. The `data-*` attributes are
+// what src/scripts/adminOrderList.ts searches, sorts and labels toasts with.
+import AccentCard from './AccentCard.astro';
+import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+
+interface Props {
+  order: AdminOrder;
+  kind: OrderKind;
+}
+
+const { order, kind } = Astro.props;
+const hasActions = Astro.slots.has('actions');
+
+const rowData = {
+  'data-customer': order.customerName.toLowerCase(),
+  'data-order-id': order.shortId.toLowerCase(),
+  'data-items': order.items
+    .map((i) => i.name)
+    .join(' ')
+    .toLowerCase(),
+  'data-date': order.createdAtIso,
+  'data-total': order.totalCents,
+  'data-type': order.type,
+  // Shown back to Tyler in the toast ("Marked shipped: Ada Shipper, #AB12CD34")
+  'data-name': order.customerName,
+  'data-short': order.shortId,
+};
+
+// Full class names, so Tailwind sees them.
+const TONES = {
+  shipping: {
+    card: 'info' as const,
+    pillsBg: 'bg-(--status-info-bg)',
+    pill: 'border-(--status-info-border) text-(--status-info-text)',
+    qty: 'text-(--status-info-strong)',
+    noteLabel: 'text-(--status-info-strong)',
+    noteName: 'Delivery note',
+  },
+  pickup: {
+    card: 'success' as const,
+    pillsBg: 'bg-(--status-success-bg)',
+    pill: 'border-(--status-success-border) text-(--status-success-text)',
+    qty: 'text-(--status-success-strong)',
+    noteLabel: 'text-(--status-success-strong)',
+    noteName: 'Customer note',
+  },
+};
+
+const COPY_BTN =
+  'copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left';
+const itemsLine = order.items
+  .map((i) => `${Number(i.qty) > 1 ? `${i.qty}× ` : ''}${i.name}`)
+  .join(' · ');
+---
+
+{
+  kind === 'completed' ? (
+    <div
+      class="order-row bg-(--surface-secondary) border border-(--border-primary) rounded-sm overflow-hidden"
+      {...rowData}
+    >
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 border-b border-(--border-primary) opacity-75">
+        <span class="font-mono text-xs font-bold text-(--content-heading) shrink-0">
+          #{order.shortId}
+        </span>
+        <span class="text-xs text-(--content-meta) shrink-0">
+          {order.createdAt}
+        </span>
+        <h2 class="text-sm font-semibold text-(--content-heading)">
+          {order.customerName}
+        </h2>
+        <span
+          class:list={[
+            'text-xs font-semibold px-1.5 py-0.5 rounded-sm shrink-0',
+            order.type === 'SHIPMENT'
+              ? 'bg-(--status-info-bg) text-(--status-info-strong)'
+              : 'bg-(--status-success-bg) text-(--status-success-strong)',
+          ]}
+        >
+          {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked Up'}
+        </span>
+        <span class="ml-auto text-sm font-bold text-(--content-heading) shrink-0">
+          {order.total}
+        </span>
+      </div>
+      <div class="px-4 py-1.5 text-xs text-(--content-meta) bg-(--surface-primary) opacity-75">
+        {itemsLine || <span class="italic">No items</span>}
+      </div>
+      {hasActions && <slot name="actions" />}
+    </div>
+  ) : (
+    <AccentCard tone={TONES[kind].card} class="order-row" {...rowData}>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-3 bg-(--surface-secondary) border-b border-(--border-primary)">
+        <div class="flex flex-col min-w-0">
+          <h2 class="text-base font-semibold text-(--content-heading) leading-tight">
+            {order.customerName}
+          </h2>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+            {order.customerEmail && (
+              <button
+                type="button"
+                class={COPY_BTN}
+                data-copy={order.customerEmail}
+                aria-label={`Copy email address for ${order.customerName}`}
+              >
+                {order.customerEmail}
+              </button>
+            )}
+            {order.customerPhone && (
+              <button
+                type="button"
+                class={COPY_BTN}
+                data-copy={order.customerPhone}
+                aria-label={`Copy phone number for ${order.customerName}`}
+              >
+                {order.customerPhone}
+              </button>
+            )}
+            {order.address && (
+              <span class="text-sm text-(--content-body)">{order.address}</span>
+            )}
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1 ml-auto shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-(--content-meta)">{order.createdAt}</span>
+            <button
+              type="button"
+              class="copy-btn font-mono text-xs font-semibold text-(--content-meta) bg-(--surface-primary) border border-(--border-primary) rounded px-1.5 py-0.5 hover:text-(--content-body) transition-colors"
+              data-copy={order.shortId}
+              aria-label={`Copy order ID ${order.shortId}`}
+            >
+              #{order.shortId}
+            </button>
+            <span class="text-base font-bold text-(--content-heading)">
+              {order.total}
+            </span>
+          </div>
+          {order.pickupAt && (
+            <span class="text-xs font-medium text-(--status-success-strong)">
+              Ready by {order.pickupAt}
+            </span>
+          )}
+        </div>
+      </div>
+      <div
+        class:list={[
+          'px-4 py-2.5 flex flex-wrap gap-1.5 border-b border-(--border-primary)',
+          TONES[kind].pillsBg,
+        ]}
+      >
+        {order.items.length === 0 && (
+          <span class="text-sm italic text-(--content-meta)">No items</span>
+        )}
+        {order.items.map((item) => (
+          <span
+            class:list={[
+              'inline-flex items-center gap-1 text-sm px-2.5 py-0.5 rounded-full border bg-(--surface-primary) font-medium',
+              TONES[kind].pill,
+            ]}
+          >
+            {Number(item.qty) > 1 && (
+              <span class:list={[TONES[kind].qty, 'font-semibold']}>
+                {item.qty}×
+              </span>
+            )}
+            {item.name}
+          </span>
+        ))}
+      </div>
+      {order.note && (
+        <div class="px-4 py-2 flex items-start gap-2 bg-(--surface-primary) border-b border-(--border-primary)">
+          <span
+            class:list={[
+              'shrink-0 text-xs font-semibold uppercase tracking-wide mt-0.5',
+              TONES[kind].noteLabel,
+            ]}
+          >
+            {TONES[kind].noteName}
+          </span>
+          <span class="text-sm text-(--content-body) italic">{order.note}</span>
+        </div>
+      )}
+      {hasActions && (
+        <div class="px-4 py-2.5 bg-(--surface-secondary)">
+          <slot name="actions" />
+        </div>
+      )}
+      <p
+        data-order-error
+        role="alert"
+        class="hidden px-4 py-2 text-sm bg-(--status-danger-bg) text-(--status-danger-text) border-t border-(--status-danger-border)"
+      />
+    </AccentCard>
+  )
+}

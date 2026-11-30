@@ -20,6 +20,7 @@ import {
   storeFailedEmail,
   getFailedEmail,
   listFailedEmails,
+  countFailedEmails,
   deleteFailedEmail,
 } from './failedEmails';
 
@@ -99,6 +100,34 @@ describe('failedEmails', () => {
       expect(record.emailType).toBe('order-confirmation');
       expect(record.trackingNumber).toBeUndefined();
       expect(record.carrier).toBeUndefined();
+    });
+
+    it('stores an order whose money amounts are BigInt (the Square SDK returns them that way)', async () => {
+      mockBlobStore.setJSON.mockResolvedValue(undefined);
+
+      const order = {
+        id: 'order-money',
+        totalMoney: { amount: 12500n, currency: 'USD' },
+        lineItems: [
+          { name: 'Deck', totalMoney: { amount: 6000n, currency: 'USD' } },
+        ],
+      } as unknown as Order;
+      const contact = {
+        email: 'buyer@example.com',
+        name: 'Buyer',
+        fulfillmentMethod: 'shipping' as const,
+      };
+
+      await storeFailedEmail('order-money', order, contact, new Error('boom'));
+
+      const [, record] = mockBlobStore.setJSON.mock.calls[0];
+      // The real Blobs client calls JSON.stringify on this; BigInt makes that throw
+      expect(() => JSON.stringify(record)).not.toThrow();
+      expect(record.order.totalMoney.amount).toBe(12500);
+      expect(record.order.lineItems[0].totalMoney.amount).toBe(6000);
+      // Everything else is untouched
+      expect(record.order.id).toBe('order-money');
+      expect(record.order.totalMoney.currency).toBe('USD');
     });
 
     it('stores emailType, trackingNumber, and carrier when options is provided', async () => {
@@ -185,6 +214,38 @@ describe('failedEmails', () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual(record);
+    });
+  });
+
+  describe('listFailedEmails with a limit', () => {
+    it('reads only that many records', async () => {
+      mockBlobStore.list.mockResolvedValue({
+        blobs: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+      });
+      mockBlobStore.get.mockImplementation(async (key: string) =>
+        makeRecord({ orderId: key })
+      );
+
+      const result = await listFailedEmails({ limit: 2 });
+
+      expect(result).toHaveLength(2);
+      expect(mockBlobStore.get).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('countFailedEmails', () => {
+    it('counts keys without reading any record', async () => {
+      mockBlobStore.list.mockResolvedValue({
+        blobs: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+      });
+
+      expect(await countFailedEmails()).toBe(3);
+      expect(mockBlobStore.get).not.toHaveBeenCalled();
+    });
+
+    it('is 0 for an empty store', async () => {
+      mockBlobStore.list.mockResolvedValue({ blobs: [] });
+      expect(await countFailedEmails()).toBe(0);
     });
   });
 
