@@ -19,6 +19,8 @@ import type { ShopHoursEntry } from '@/lib/shopHours';
 import { getAnnouncementBanner } from '@/lib/announcementBanner';
 import { bannerStatus } from '@/lib/admin/storefront';
 import type { AnnouncementBanner } from '@/lib/announcementBanner';
+import { listActivity } from '@/lib/admin/activityLog';
+import type { Activity } from '@/lib/admin/activityLog';
 
 const STORE_TIMEZONE = 'America/Chicago';
 
@@ -33,6 +35,26 @@ export async function settle<T>(work: () => Promise<T>): Promise<Band<T>> {
     console.error('[admin/today] band failed:', err);
     return { ok: false };
   }
+}
+
+// ── Recent activity ───────────────────────────────────────────────────────────
+
+export const TODAY_ACTIVITY_COUNT = 5;
+
+/**
+ * The few latest actions worth a glance on Today. Sign-ins are left out: they are
+ * in the full log, but one every visit would crowd out what was actually changed.
+ */
+export function recentActions(
+  entries: Activity[],
+  count = TODAY_ACTIVITY_COUNT
+): Activity[] {
+  return entries.filter((e) => e.action !== 'login').slice(0, count);
+}
+
+/** Reads past a few sign-ins to find five real actions; never rejects. */
+export function loadActivity(): Promise<Band<Activity[]>> {
+  return settle(async () => recentActions(await listActivity(40)));
 }
 
 // ── Needs attention ───────────────────────────────────────────────────────────

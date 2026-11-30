@@ -1,0 +1,71 @@
+---
+// src/components/admin/TodayActivity.astro (plan 253)
+// The last few things done in admin, so Tyler can see at a glance that the
+// hours were changed or the shipping emails went out, and by whom. The full log
+// is /admin/activity. Like every Today band its data is already on its way and
+// a failure stays inside this card.
+import type { Band } from '@/lib/admin/today';
+import type { Activity } from '@/lib/admin/activityLog';
+
+interface Props {
+  data: Promise<Band<Activity[]>>;
+}
+
+const band = await Astro.props.data;
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Chicago',
+  });
+---
+
+<section class="mb-10" aria-labelledby="today-activity">
+  <div class="flex items-baseline justify-between gap-3 mb-3">
+    <h2
+      id="today-activity"
+      class="text-sm font-semibold uppercase tracking-widest text-(--content-meta)"
+    >
+      Recent activity
+    </h2>
+    <a
+      href="/admin/activity"
+      class="text-sm font-semibold text-(--content-heading) underline underline-offset-2 hover:opacity-80"
+    >
+      See all activity
+    </a>
+  </div>
+
+  <div
+    class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm"
+  >
+    {
+      !band.ok ? (
+        <p class="px-4 py-4 text-sm text-(--status-danger-text)">
+          Could not load recent activity. Reload to try again.
+        </p>
+      ) : band.value.length === 0 ? (
+        <p class="px-4 py-4 text-sm text-(--content-meta)">
+          Nothing yet. Changes to orders and settings will show here.
+        </p>
+      ) : (
+        <ul class="divide-y divide-(--border-primary)" data-today-activity>
+          {band.value.map((entry) => (
+            <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5">
+              <span class="text-xs text-(--content-meta) shrink-0 w-36">
+                {when(entry.at)}
+              </span>
+              <span class="text-sm font-semibold text-(--content-heading) shrink-0">
+                {entry.who}
+              </span>
+              <span class="text-sm text-(--content-body)">{entry.summary}</span>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</section>

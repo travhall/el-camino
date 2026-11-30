@@ -122,6 +122,10 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   see it, start the stub with `SQUARE_STUB_ORDERS_FAIL=1` or
   `SQUARE_STUB_ORDERS_DELAY_MS=3000`. `src/middleware.ts` marks `/admin/*` and
   `/api/admin/*` `Cache-Control: private, no-store`; do not add a CDN header there.
+  The "Needs attention" row is three columns wide unless an Email issues card is
+  showing (it hides itself at zero), so the cards fill the row either way; every
+  card links to its list even when calm. "Recent activity" is a band like the others
+  (`loadActivity`, never rejects, sign-ins left out).
 - A spec that reaches a `data-confirm` form by a redirect or a link must wait for
   `page.waitForLoadState('load')` before clicking: the URL changes before the
   page's scripts run, and a click before `adminConfirm` is wired posts without
