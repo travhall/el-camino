@@ -3,6 +3,7 @@
 // The site-wide announcement banner (plan 248): says whether it is actually
 // showing, previews what is typed, and counts characters.
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
@@ -29,6 +30,7 @@ const STATE_CLASS = {
   title="Announcement banner"
   description="Show a message across the top of the site, for sales, events or closures."
 >
+  <LastChanged page="banner" />
   {saved && <Flash tone="success">Banner saved successfully.</Flash>}
 
   <p class="mb-4 text-sm">

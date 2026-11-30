@@ -3,6 +3,7 @@
 // Admin UI for toggling the Sale page link in the site navigation.
 
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
@@ -19,6 +20,7 @@ const shopPageVisible = await getShopPageVisible();
   title="Navigation"
   description="Control which links appear in the site navigation."
 >
+  <LastChanged page="navigation" />
   {saved && <Flash tone="success">Navigation settings saved.</Flash>}
 
   <AccentCard tone="highlight">

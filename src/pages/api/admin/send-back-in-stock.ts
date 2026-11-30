@@ -4,6 +4,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import {
   getSubscriptionsForProduct,
   removeSubscription,
@@ -62,6 +63,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     }
   }
 
+  await recordActivity(cookies, {
+    action: 'back-in-stock.send',
+    summary: `Emailed ${sent} back-in-stock sign-up${sent === 1 ? '' : 's'} for ${subscribers[0].productTitle}${failed > 0 ? ` (${failed} failed)` : ''}`,
+  });
   const params = new URLSearchParams({ sent: String(sent) });
   if (failed > 0) params.set('failed', String(failed));
   return redirect(`/admin/orders/back-in-stock?${params}`);

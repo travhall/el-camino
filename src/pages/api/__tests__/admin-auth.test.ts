@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { POST } from '../admin-auth';
-import { ADMIN_COOKIE_NAME } from '@/lib/admin/auth';
+import { ADMIN_COOKIE_NAME, sessionUser } from '@/lib/admin/auth';
 
 // happy-dom's `Request` constructor silently drops forbidden header names
 // (Origin) per the Fetch spec, even though real request objects in Astro/Node
@@ -143,5 +143,83 @@ describe('POST /api/admin-auth', () => {
       lastRes = await POST(ctx);
     }
     expect(lastRes!.status).toBe(429);
+    expect(Number(lastRes!.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
+  it('counts only wrong passwords: eight correct logins do not block the ninth', async () => {
+    const ip = '203.0.113.50';
+    for (let i = 0; i < 9; i++) {
+      const res = await POST(
+        makeContext({
+          formData: { password: 'correct-password' },
+          origin: ORIGIN,
+          ip,
+        })
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.get('Location')).toBe('/admin');
+    }
+  });
+
+  it('a correct password clears earlier failures', async () => {
+    const ip = '203.0.113.51';
+    for (let i = 0; i < 7; i++)
+      await POST(
+        makeContext({ formData: { password: 'wrong' }, origin: ORIGIN, ip })
+      );
+    await POST(
+      makeContext({
+        formData: { password: 'correct-password' },
+        origin: ORIGIN,
+        ip,
+      })
+    );
+    // Seven failures were cleared, so seven more still get through to a 302
+    for (let i = 0; i < 7; i++) {
+      const res = await POST(
+        makeContext({ formData: { password: 'wrong' }, origin: ORIGIN, ip })
+      );
+      expect(res.status).toBe(302);
+    }
+  });
+
+  describe('one password per person (plan 254)', () => {
+    beforeEach(() => {
+      vi.stubEnv(
+        'ADMIN_ACCOUNTS',
+        JSON.stringify({ Tyler: 'tyler-pass', Travis: 'travis-pass' })
+      );
+    });
+
+    it('signs Tyler in as Tyler, from his password alone', async () => {
+      const ctx = makeContext({
+        formData: { password: 'tyler-pass' },
+        origin: ORIGIN,
+      });
+      const res = await POST(ctx);
+      expect(res.headers.get('Location')).toBe('/admin');
+      const cookie = ctx._cookieStore.get(ADMIN_COOKIE_NAME)!.value;
+      expect(sessionUser(process.env.ADMIN_SECRET!, cookie)).toBe('Tyler');
+    });
+
+    it('still lets the shared password in, as Admin', async () => {
+      const ctx = makeContext({
+        formData: { password: 'correct-password' },
+        origin: ORIGIN,
+      });
+      await POST(ctx);
+      const cookie = ctx._cookieStore.get(ADMIN_COOKIE_NAME)!.value;
+      expect(sessionUser(process.env.ADMIN_SECRET!, cookie)).toBe('Admin');
+    });
+
+    it('turns away a password that belongs to nobody', async () => {
+      const ctx = makeContext({
+        formData: { password: 'travis-pass-but-wrong' },
+        origin: ORIGIN,
+      });
+      const res = await POST(ctx);
+      expect(res.headers.get('Location')).toContain('error=1');
+      expect(ctx._cookieStore.has(ADMIN_COOKIE_NAME)).toBe(false);
+    });
   });
 });

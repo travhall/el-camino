@@ -6,12 +6,15 @@ import { expect, type Page } from '@playwright/test';
  */
 export const ADMIN_TEST_PASSWORD = 'e2e-admin-password';
 
+/** A named account (ADMIN_ACCOUNTS in the same config), who signs in as "Tyler". */
+export const ADMIN_TEST_TYLER_PASSWORD = 'e2e-tyler-password';
+
 /**
- * A client address nobody else shares. The login endpoint allows 8 attempts per
- * 15 minutes per client IP (`x-nf-client-connection-ip` is read first), in the
- * memory of a dev server that `reuseExistingServer` keeps alive between runs.
- * A fresh value per login keeps one test's attempts from counting against the
- * next test or the next run.
+ * A client address nobody else shares. The login endpoint blocks a client after
+ * 8 wrong passwords in 15 minutes (`x-nf-client-connection-ip` is read first),
+ * counted in a Blobs store that outlives the dev server and the run. A fresh
+ * value per login keeps one test's failures from counting against the next test
+ * or the next run.
  */
 export function uniqueClientIp(): string {
   return `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -29,10 +32,11 @@ export function uniqueClientIp(): string {
 export async function loginAsAdmin(
   page: Page,
   baseURL: string,
-  from = '/admin'
+  from = '/admin',
+  password = ADMIN_TEST_PASSWORD
 ): Promise<void> {
   const response = await page.request.post('/api/admin-auth', {
-    form: { password: ADMIN_TEST_PASSWORD, from },
+    form: { password, from },
     headers: {
       Origin: new URL(baseURL).origin,
       'x-nf-client-connection-ip': uniqueClientIp(),

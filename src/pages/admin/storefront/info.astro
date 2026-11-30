@@ -4,6 +4,7 @@
 // site footer, as two cards on one page. Each posts to its own route.
 
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
@@ -31,6 +32,7 @@ const errorMessages: Record<string, string> = {
   title="Shop info"
   description="The shop's name, address, phone, email and social profiles. They appear in the site footer straight away."
 >
+  <LastChanged page="info" />
   {saved && <Flash tone="success">Saved.</Flash>}
   {
     error && (

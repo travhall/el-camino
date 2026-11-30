@@ -4,6 +4,8 @@ import {
   ADMIN_COOKIE_NAME,
   issueSessionToken,
   verifySessionToken,
+  sessionUser,
+  adminUserName,
   assertSameOrigin,
   isAuthenticated,
   isAdminAuthenticated,
@@ -247,5 +249,90 @@ describe('unauthorizedResponse', () => {
     expect(res.headers.get('Content-Type')).toBe('application/json');
     const body = await res.json();
     expect(body).toEqual({ error: 'Unauthorized' });
+  });
+});
+
+describe('named sessions (plan 254)', () => {
+  beforeEach(() => {
+    vi.stubEnv('ADMIN_SECRET', 'test-secret');
+    vi.stubEnv('ADMIN_PASSWORD', 'shared-pass');
+    vi.stubEnv(
+      'ADMIN_ACCOUNTS',
+      JSON.stringify({ Tyler: 'tyler-pass', Travis: 'travis-pass' })
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('carries the name: a session for Tyler is Tyler', () => {
+    const token = issueSessionToken('test-secret', undefined, 'Tyler');
+    expect(sessionUser('test-secret', token)).toBe('Tyler');
+    expect(verifySessionToken('test-secret', token)).toBe(true);
+  });
+
+  it('reads the old unnamed token as the shared "Admin"', () => {
+    const legacy = issueSessionToken('test-secret');
+    expect(legacy.split('.')).toHaveLength(3);
+    expect(sessionUser('test-secret', legacy)).toBe('Admin');
+  });
+
+  it("changing one person's password signs out only that person", () => {
+    const tyler = issueSessionToken('test-secret', undefined, 'Tyler');
+    const travis = issueSessionToken('test-secret', undefined, 'Travis');
+    vi.stubEnv(
+      'ADMIN_ACCOUNTS',
+      JSON.stringify({ Tyler: 'a-new-tyler-pass', Travis: 'travis-pass' })
+    );
+    expect(sessionUser('test-secret', tyler)).toBeNull();
+    expect(sessionUser('test-secret', travis)).toBe('Travis');
+  });
+
+  it('removing an account ends its sessions', () => {
+    const tyler = issueSessionToken('test-secret', undefined, 'Tyler');
+    vi.stubEnv('ADMIN_ACCOUNTS', JSON.stringify({ Travis: 'travis-pass' }));
+    expect(sessionUser('test-secret', tyler)).toBeNull();
+  });
+
+  it('changing the shared password signs out the shared sessions, not the named ones', () => {
+    const shared = issueSessionToken('test-secret');
+    const tyler = issueSessionToken('test-secret', undefined, 'Tyler');
+    vi.stubEnv('ADMIN_PASSWORD', 'a-new-shared-pass');
+    expect(sessionUser('test-secret', shared)).toBeNull();
+    expect(sessionUser('test-secret', tyler)).toBe('Tyler');
+  });
+
+  it("cannot pass one person's session off as another's by editing the name", () => {
+    const tyler = issueSessionToken('test-secret', undefined, 'Tyler');
+    const [, iat, exp, sig] = tyler.split('.');
+    const asTravis = `${Buffer.from('Travis').toString('base64url')}.${iat}.${exp}.${sig}`;
+    expect(sessionUser('test-secret', asTravis)).toBeNull();
+  });
+
+  it('refuses to issue a session for an account that does not exist', () => {
+    expect(() =>
+      issueSessionToken('test-secret', undefined, 'Nobody')
+    ).toThrow();
+  });
+
+  it('still expires', () => {
+    vi.useFakeTimers();
+    try {
+      const token = issueSessionToken('test-secret', 60, 'Tyler');
+      vi.setSystemTime(Date.now() + 61_000);
+      expect(sessionUser('test-secret', token)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('adminUserName gives the name from the cookie, and "Admin" when there is none', () => {
+    const token = issueSessionToken('test-secret', undefined, 'Travis');
+    const cookies = (value?: string) =>
+      ({
+        get: () => (value ? { value } : undefined),
+      }) as unknown as AstroCookies;
+    expect(adminUserName(cookies(token))).toBe('Travis');
+    expect(adminUserName(cookies())).toBe('Admin');
   });
 });

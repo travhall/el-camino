@@ -2,6 +2,8 @@
 // Admin endpoint to list and retry failed webhook email deliveries.
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, unauthorizedResponse } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import {
   listFailedEmails,
   getFailedEmail,
@@ -60,6 +62,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       });
     }
     await deleteFailedEmail(orderId);
+    await recordActivity(cookies, {
+      action: 'email.retry',
+      target: shortId(orderId),
+      summary: `Re-sent the failed email for order #${shortId(orderId)}`,
+    });
     return new Response(JSON.stringify({ success: true }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
@@ -94,6 +101,11 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
     const record = await getFailedEmail(orderId);
     if (!record) return json({ error: 'Not found' }, 404);
     await deleteFailedEmail(orderId);
+    await recordActivity(cookies, {
+      action: 'email.handled',
+      target: shortId(orderId),
+      summary: `Marked the failed email for order #${shortId(orderId)} as handled`,
+    });
     return json({ success: true }, 200);
   } catch (err) {
     return json(

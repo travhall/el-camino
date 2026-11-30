@@ -3,6 +3,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { saveContactInfo, type ContactInfo } from '@/lib/contactInfo';
 
 const REDIRECT_BASE = '/admin/storefront/info';
@@ -32,5 +33,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   };
 
   await saveContactInfo(info);
+  await recordActivity(cookies, {
+    action: 'contact.save',
+    page: 'info',
+    summary: 'Saved the shop contact details',
+  });
   return redirect(`${REDIRECT_BASE}?saved=1`);
 };

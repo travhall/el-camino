@@ -10,6 +10,8 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import { squareClient } from '@/lib/square/client';
 import {
   actionResult,
@@ -125,6 +127,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     );
   }
 
+  await recordActivity(cookies, {
+    action: 'order.pickup',
+    target: shortId(orderId),
+    summary: `Marked order #${shortId(orderId)} picked up`,
+  });
   return actionResult(
     request,
     redirect,

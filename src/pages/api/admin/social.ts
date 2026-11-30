@@ -3,6 +3,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import {
   getSocialLinks,
   saveSocialLinks,
@@ -54,9 +55,19 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
     const newLink: SocialLink = { platform, url, icon };
     await saveSocialLinks([...links, newLink]);
+    await recordActivity(cookies, {
+      action: 'social.add',
+      page: 'info',
+      summary: `Added the ${platform} link`,
+    });
   } else if (action === 'remove') {
     const platform = ((body.get('platform') as string) ?? '').trim();
     await saveSocialLinks(links.filter((l) => l.platform !== platform));
+    await recordActivity(cookies, {
+      action: 'social.remove',
+      page: 'info',
+      summary: `Removed the ${platform} link`,
+    });
   } else if (action === 'update-url') {
     const platform = ((body.get('platform') as string) ?? '').trim();
     const url = ((body.get('url') as string) ?? '').trim();
@@ -69,6 +80,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       l.platform === platform ? { ...l, url } : l
     );
     await saveSocialLinks(updated);
+    await recordActivity(cookies, {
+      action: 'social.update',
+      page: 'info',
+      summary: `Changed the ${platform} link`,
+    });
   } else {
     return new Response('Unknown action', { status: 400 });
   }

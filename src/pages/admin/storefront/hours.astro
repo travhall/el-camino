@@ -4,6 +4,7 @@
 // the weekly hours, a short override ("closed for a few days"), and holiday
 // closures. Each form posts to its existing route (hours, shop-status).
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
@@ -55,6 +56,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   title="Hours and status"
   description="When the shop is open, and what the website says about it."
 >
+  <LastChanged page="hours" />
   {saved === '1' && <Flash tone="success">Hours saved successfully.</Flash>}
   {saved === 'override' && <Flash tone="success">Override saved.</Flash>}
   {saved === 'holiday' && <Flash tone="success">Holiday added.</Flash>}

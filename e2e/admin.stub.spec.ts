@@ -1,5 +1,9 @@
 import { test, expect, type Cookie, type Page } from '@playwright/test';
-import { loginAsAdmin, uniqueClientIp } from './helpers/admin';
+import {
+  ADMIN_TEST_TYLER_PASSWORD,
+  loginAsAdmin,
+  uniqueClientIp,
+} from './helpers/admin';
 
 /**
  * The admin section against the Square stub (see playwright.stub.config.ts).
@@ -21,6 +25,7 @@ import { loginAsAdmin, uniqueClientIp } from './helpers/admin';
  */
 const ADMIN_PAGES = [
   '/admin',
+  '/admin/activity',
   '/admin/orders/shipping',
   '/admin/orders/pickups',
   '/admin/orders/archive',
@@ -908,6 +913,7 @@ test.describe('admin: signed in', () => {
     }) => {
       const titles: Record<string, string> = {
         '/admin': 'Today - El Camino Admin',
+        '/admin/activity': 'Recent activity - Today - El Camino Admin',
         '/admin/orders/shipping': 'To ship - Orders - El Camino Admin',
         '/admin/orders/pickups': 'Pick ups - Orders - El Camino Admin',
         '/admin/orders/archive': 'Completed orders - Orders - El Camino Admin',
@@ -957,11 +963,15 @@ test.describe('admin: signed in', () => {
       ).toHaveAttribute('aria-current', 'true');
     });
 
-    test('Today has no tabs, and nothing opens on hover', async ({ page }) => {
+    test('Today has two tabs, Today and Recent activity, and nothing opens on hover', async ({
+      page,
+    }) => {
       await page.goto('/admin');
-      await expect(
-        page.getByRole('navigation', { name: /pages$/ })
-      ).toHaveCount(0);
+      const tabs = page.getByRole('navigation', { name: /pages$/ });
+      await expect(tabs.getByRole('link')).toHaveText([
+        'Today',
+        'Recent activity',
+      ]);
       await page
         .getByRole('navigation', { name: 'Admin navigation' })
         .getByRole('link', { name: 'Storefront' })
@@ -1466,6 +1476,89 @@ test.describe('admin: signed in', () => {
         ).toContainText('Completed → Hidden orders');
         await expect(hana).toHaveCount(0);
       });
+    });
+  });
+
+  test.describe('who did what (plans 253-255)', () => {
+    test('a named sign-in is recorded, and the log and the page say who changed the banner', async ({
+      page,
+      baseURL,
+    }) => {
+      await loginAsAdmin(page, baseURL!, '/admin', ADMIN_TEST_TYLER_PASSWORD);
+      // Saving the banner switched off and empty is the shop's default, so this
+      // records an action without changing what the site shows.
+      const save = await page.request.post('/api/admin/banner', {
+        form: { text: '', expiresAt: '', linkUrl: '' },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      expect(save.status()).toBe(302);
+
+      await page.goto('/admin/storefront/banner');
+      await expect(page.locator('[data-last-changed]')).toContainText(
+        /Last changed .* by Tyler\./
+      );
+
+      await page.goto('/admin/activity');
+      const row = page
+        .locator('.activity-row')
+        .filter({ hasText: 'Saved the announcement banner (off)' })
+        .first();
+      await expect(row).toContainText('Tyler');
+      await expect(
+        page.locator('.activity-row').filter({ hasText: 'Signed in' }).first()
+      ).toContainText('Tyler');
+    });
+
+    test('the shared password still works, and is recorded as Admin', async ({
+      page,
+    }) => {
+      // beforeEach signed in with the shared password
+      await page.request.post('/api/admin/banner', {
+        form: { text: '', expiresAt: '', linkUrl: '' },
+        headers: { Origin: 'http://localhost:4322' },
+        maxRedirects: 0,
+      });
+      await page.goto('/admin/activity');
+      await expect(
+        page
+          .locator('.activity-row')
+          .filter({ hasText: 'Saved the announcement banner (off)' })
+          .first()
+      ).toContainText('Admin');
+    });
+
+    test('eight wrong passwords block that client for everyone, and Retry-After says how long', async ({
+      page,
+      baseURL,
+    }) => {
+      const ip = uniqueClientIp();
+      const attempt = () =>
+        page.request.post('/api/admin-auth', {
+          form: { password: 'not-a-password', from: '/admin' },
+          headers: {
+            Origin: new URL(baseURL!).origin,
+            'x-nf-client-connection-ip': ip,
+          },
+          maxRedirects: 0,
+        });
+      for (let i = 0; i < 8; i++) expect((await attempt()).status()).toBe(302);
+      const blocked = await attempt();
+      expect(blocked.status()).toBe(429);
+      expect(Number(blocked.headers()['retry-after'])).toBeGreaterThan(0);
+
+      // The right password does not get past a block...
+      const right = await page.request.post('/api/admin-auth', {
+        form: { password: 'e2e-admin-password', from: '/admin' },
+        headers: {
+          Origin: new URL(baseURL!).origin,
+          'x-nf-client-connection-ip': ip,
+        },
+        maxRedirects: 0,
+      });
+      expect(right.status()).toBe(429);
+      // ...but someone else on another address is unaffected
+      await loginAsAdmin(page, baseURL!);
     });
   });
 

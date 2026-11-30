@@ -8,6 +8,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { removeAllSubscriptionsForProduct } from '@/lib/backInStock';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
@@ -29,6 +30,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!productId) return new Response('Missing productId', { status: 400 });
 
   const removed = await removeAllSubscriptionsForProduct(productId);
+  await recordActivity(cookies, {
+    action: 'back-in-stock.remove',
+    summary: `Cleared ${removed.length} back-in-stock sign-up${removed.length === 1 ? '' : 's'} for one product`,
+  });
 
   if (isJson) {
     return new Response(JSON.stringify({ removed }), {

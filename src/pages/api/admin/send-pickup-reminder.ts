@@ -12,6 +12,8 @@ import {
 } from '@/lib/admin/auth';
 import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import type { Fulfillment, OrderLineItem } from 'square-legacy';
 
 const STORE_TIMEZONE = 'America/Chicago';
@@ -102,6 +104,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       pickupAt,
     });
 
+    await recordActivity(cookies, {
+      action: 'order.pickup-reminder',
+      target: shortId(orderId),
+      summary: `Sent a pickup reminder for order #${shortId(orderId)}`,
+    });
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'Content-Type': 'application/json' },
     });

@@ -3,6 +3,7 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { recordActivity } from '@/lib/admin/activityLog';
 import {
   saveAnnouncementBanner,
   sanitizeLinkUrl,
@@ -28,6 +29,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const banner: AnnouncementBanner = { text, active, expiresAt, linkUrl };
   await saveAnnouncementBanner(banner);
+  await recordActivity(cookies, {
+    action: 'banner.save',
+    page: 'banner',
+    summary: `Saved the announcement banner (${active ? 'on' : 'off'})`,
+  });
 
   return redirect(`${REDIRECT_BASE}?saved=1`);
 };

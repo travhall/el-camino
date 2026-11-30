@@ -134,6 +134,24 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   in `src/lib/admin/storefront.ts`, shared by the page, its script and the server
   route; change a rule there, not in one place. The shop-status blob is saved
   whole (read, change, write), so two saves in the same instant can drop one.
+- Who is signed in, and what they did (plans 253-256). `ADMIN_ACCOUNTS` (a JSON
+  object of name to password, `src/lib/admin/accounts.ts`) gives each person their
+  own password; the login form still asks for a password only and the password
+  names the person. The old shared `ADMIN_PASSWORD` keeps working as "Admin", and
+  sessions signed before accounts existed are read as "Admin". A session's key is
+  made from its own account's password, so changing one person's password signs out
+  only that person. Every handler in `src/pages/api/admin/` must call
+  `isAdminAuthenticated` before doing any work and `recordActivity` after it succeeds
+  (`__tests__/auth-coverage.test.ts` fails otherwise); the middleware does not guard
+  `/api/admin/*`. `recordActivity` (`src/lib/admin/activityLog.ts`) never throws,
+  writes one sentence per action (what, and an order's short id, never a customer's
+  name or email), keeps the newest 500 up to 90 days, and feeds `/admin/activity` and
+  each settings page's `<LastChanged page="...">`. Failed logins are counted in the
+  `admin-login-attempts` Blobs store (`loginAttempts.ts`), not in memory, so the 8
+  per 15 minutes limit holds across function instances; if Blobs is down it falls
+  back to memory rather than locking anyone out. The stub e2e keeps both stores in
+  `.netlify/` between runs, so a spec that logs in or saves leaves entries (the log
+  prunes itself when listed).
 - Admin routes (`/admin/*`) are protected by `src/middleware.ts`, which
   verifies an HMAC session cookie via `src/lib/admin/auth.ts`. Login is at
   `src/pages/api/admin-auth.ts`.

@@ -19,6 +19,8 @@ import {
 } from '@/lib/admin/actionResponse';
 import { squareClient } from '@/lib/square/client';
 import { sendShippingConfirmation } from '@/lib/email/sender';
+import { recordActivity } from '@/lib/admin/activityLog';
+import { shortId } from '@/lib/admin/orders';
 import { storeFailedEmail } from '@/lib/email/failedEmails';
 import type { PendingOrderContact } from '@/lib/email/pendingOrders';
 import type { Fulfillment, SquareError } from 'square-legacy';
@@ -176,6 +178,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
     // Not `shipped=1`: that banner says a confirmation email went out, and
     // this path sends none.
+    await recordActivity(cookies, {
+      action: 'order.tracking',
+      target: shortId(orderId),
+      summary: `Updated the tracking on order #${shortId(orderId)} (no email sent)`,
+    });
     return actionResult(request, redirect, `${from}?tracking=updated`, 200, {
       ok: true,
       orderId,
@@ -271,6 +278,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         blobErr
       );
     });
+    await recordActivity(cookies, {
+      action: 'order.ship',
+      target: shortId(orderId),
+      summary: `Marked order #${shortId(orderId)} shipped; the customer email failed`,
+    });
     // No raw error in the URL: the retry record holds it, and the Email issues
     // page shows it in plain words.
     // The order IS shipped here, so this is a success with a warning (ok: true,
@@ -285,6 +297,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     });
   }
 
+  await recordActivity(cookies, {
+    action: 'order.ship',
+    target: shortId(orderId),
+    summary: `Marked order #${shortId(orderId)} shipped and emailed the customer`,
+  });
   return actionResult(
     request,
     redirect,

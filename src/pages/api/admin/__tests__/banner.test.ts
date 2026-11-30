@@ -16,7 +16,10 @@ vi.mock('@/lib/announcementBanner', () => ({
   sanitizeLinkUrl: vi.fn((url: string) => url.trim()),
 }));
 
+vi.mock('@/lib/admin/activityLog', () => ({ recordActivity: vi.fn() }));
+
 import { POST } from '../banner';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { saveAnnouncementBanner } from '@/lib/announcementBanner';
 
@@ -42,6 +45,23 @@ beforeEach(() => {
 });
 
 describe('POST /api/admin/banner', () => {
+  it('records who saved it, and not when it was refused (plan 253)', async () => {
+    vi.mocked(isAdminAuthenticated).mockReturnValue(false);
+    await POST(makeContext({ text: 'Sale!' }));
+    expect(recordActivity).not.toHaveBeenCalled();
+
+    vi.mocked(isAdminAuthenticated).mockReturnValue(true);
+    await POST(makeContext({ text: 'Sale!', active: 'on' }));
+    expect(recordActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'banner.save',
+        page: 'banner',
+        summary: 'Saved the announcement banner (on)',
+      })
+    );
+  });
+
   it('redirects to login when not authenticated', async () => {
     vi.mocked(isAdminAuthenticated).mockReturnValue(false);
     const res = await POST(makeContext({ text: 'Sale!' }));

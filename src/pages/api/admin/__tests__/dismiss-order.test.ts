@@ -15,7 +15,10 @@ vi.mock('@/lib/admin/dismissedOrders', () => ({
   dismissOrder: vi.fn(),
 }));
 
+vi.mock('@/lib/admin/activityLog', () => ({ recordActivity: vi.fn() }));
+
 import { POST } from '../dismiss-order';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { dismissOrder } from '@/lib/admin/dismissedOrders';
 
@@ -41,6 +44,23 @@ beforeEach(() => {
 });
 
 describe('POST /api/admin/dismiss-order', () => {
+  it('records the hide by short order id, with no customer name (plan 253)', async () => {
+    vi.mocked(dismissOrder).mockResolvedValue(undefined);
+    await POST(
+      makeContext({
+        orderId: 'ORDERABCDEFGH12345678',
+        customerName: 'Ada Shipper',
+      })
+    );
+    const entry = vi.mocked(recordActivity).mock.calls[0][1];
+    expect(entry).toMatchObject({
+      action: 'order.hide',
+      target: '12345678',
+      summary: 'Hid order #12345678 from the lists',
+    });
+    expect(JSON.stringify(entry)).not.toContain('Ada');
+  });
+
   it('redirects to login when not authenticated', async () => {
     vi.mocked(isAdminAuthenticated).mockReturnValue(false);
     const res = await POST(makeContext({ orderId: 'order-1' }));
