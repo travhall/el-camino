@@ -2,8 +2,8 @@
 // src/pages/the-shop/index.astro
 import Layout from '@/layouts/Layout.astro';
 import Button from '@/components/Button.astro';
+import ShopPhoto from '@/components/ShopPhoto.astro';
 import { Icon } from 'astro-icon/components';
-import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { getSiteContext } from '@/lib/siteContext';
 import CategoryStrip from '@/components/CategoryStrip.astro';
 import ArticleCard from '@/components/ArticleCard.astro';
@@ -28,14 +28,6 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
   .slice(0, 3);
 
 const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`;
-
-// The source photos are 1080x720 and the image CDN does not upscale, so never
-// ask for more than 1080 wide. Three widths let the browser pick by `sizes`.
-const PHOTO_WIDTHS = [540, 800, 1080];
-const photoSrcset = (file: string, format: 'avif' | 'webp') =>
-  PHOTO_WIDTHS.map(
-    (w) => `/.netlify/images?url=/${file}&fm=${format}&w=${w}&q=75 ${w}w`
-  ).join(', ');
 
 // The page is mostly static, so let the CDN serve it. The window is short on
 // purpose: hours and the open/closed override are edited in the admin, and the
@@ -103,41 +95,13 @@ Astro.response.headers.set(
         class="aspect-4/3 md:aspect-3/4 lg:aspect-square border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative basis-1/2 self-center w-full"
       >
         <div class="relative w-full h-full">
-          <div
-            class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-100 to-gray-200"
-            id="article-hero-placeholder"
-          >
-            <div
-              class="absolute inset-0 flex items-center justify-center opacity-70"
-              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
-            >
-            </div>
-          </div>
-
-          <picture>
-            <source
-              srcset={photoSrcset('the-shop-01.png', 'avif')}
-              sizes="(min-width: 768px) 50vw, 100vw"
-              type="image/avif"
-            />
-            <source
-              srcset={photoSrcset('the-shop-01.png', 'webp')}
-              sizes="(min-width: 768px) 50vw, 100vw"
-              type="image/webp"
-            />
-            <img
-              src="/the-shop-01.png"
-              alt="El Camino Skate Shop storefront"
-              class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
-              loading="eager"
-              fetchpriority="high"
-              width="1080"
-              height="720"
-              data-shimmer-placeholder="article-hero-placeholder"
-              data-shimmer-load-opacity="0.9"
-              data-shimmer-error-add="opacity-100"
-            />
-          </picture>
+          <ShopPhoto
+            file="the-shop-01.png"
+            alt="El Camino Skate Shop storefront"
+            sizes="(min-width: 768px) 50vw, 100vw"
+            placeholderId="article-hero-placeholder"
+            priority
+          />
         </div>
       </div>
     </header>
@@ -150,7 +114,7 @@ Astro.response.headers.set(
       <div class="relative lg:basis-1/2 px-4 lg:p-8 xl:p-12 my-8">
         <div class="w-full md:max-w-lg mx-auto">
           <h2
-            class="flex flex-col-reverse font-display font-black leading-none text-4xl md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
+            class="font-display font-black leading-none text-4xl md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
           >
             Our Story
           </h2>
@@ -193,113 +157,32 @@ Astro.response.headers.set(
         <div
           class="col-span-2 relative overflow-hidden bg-(--surface-secondary)"
         >
-          <div
-            class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-100 to-gray-200"
-            id="story-placeholder-1"
-          >
-            <div
-              class="absolute inset-0 flex items-center justify-center opacity-70"
-              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
-            >
-            </div>
-          </div>
-          <picture>
-            <source
-              srcset={photoSrcset('the-shop-02.png', 'avif')}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              type="image/avif"
-            />
-            <source
-              srcset={photoSrcset('the-shop-02.png', 'webp')}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              type="image/webp"
-            />
-            <img
-              src="/the-shop-02.png"
-              alt="El Camino owners inside the shop"
-              class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
-              loading="lazy"
-              width="1080"
-              height="720"
-              data-shimmer-placeholder="story-placeholder-1"
-              data-shimmer-load-opacity="0.9"
-              data-shimmer-error-add="opacity-100 error"
-            />
-          </picture>
+          <ShopPhoto
+            file="the-shop-02.png"
+            alt="El Camino owners inside the shop"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            placeholderId="story-placeholder-1"
+          />
         </div>
 
         <!-- Image 2: bottom-left -->
         <div class="relative overflow-hidden bg-(--surface-secondary)">
-          <div
-            class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-100 to-gray-200"
-            id="story-placeholder-2"
-          >
-            <div
-              class="absolute inset-0 flex items-center justify-center opacity-70"
-              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
-            >
-            </div>
-          </div>
-          <picture>
-            <source
-              srcset={photoSrcset('the-shop-03.png', 'avif')}
-              sizes="(min-width: 1024px) 25vw, 50vw"
-              type="image/avif"
-            />
-            <source
-              srcset={photoSrcset('the-shop-03.png', 'webp')}
-              sizes="(min-width: 1024px) 25vw, 50vw"
-              type="image/webp"
-            />
-            <img
-              src="/the-shop-03.png"
-              alt="El Camino shop interior with apparel"
-              class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
-              loading="lazy"
-              width="1080"
-              height="720"
-              data-shimmer-placeholder="story-placeholder-2"
-              data-shimmer-load-opacity="0.9"
-              data-shimmer-error-add="opacity-100 error"
-            />
-          </picture>
+          <ShopPhoto
+            file="the-shop-03.png"
+            alt="El Camino shop interior with apparel"
+            sizes="(min-width: 1024px) 25vw, 50vw"
+            placeholderId="story-placeholder-2"
+          />
         </div>
 
         <!-- Image 3: bottom-right -->
         <div class="relative overflow-hidden bg-(--surface-secondary)">
-          <div
-            class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-100 to-gray-200"
-            id="story-placeholder-3"
-          >
-            <div
-              class="absolute inset-0 flex items-center justify-center opacity-70"
-              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
-            >
-            </div>
-          </div>
-          <picture>
-            <source
-              srcset={photoSrcset('the-shop-04.png', 'avif')}
-              sizes="(min-width: 1024px) 25vw, 50vw"
-              type="image/avif"
-            />
-            <source
-              srcset={photoSrcset('the-shop-04.png', 'webp')}
-              sizes="(min-width: 1024px) 25vw, 50vw"
-              type="image/webp"
-            />
-            <img
-              src="/the-shop-04.png"
-              alt="Skate decks on display at El Camino"
-              class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
-              loading="lazy"
-              width="1080"
-              height="720"
-              data-shimmer-placeholder="story-placeholder-3"
-              data-shimmer-load-opacity="0.9"
-              data-shimmer-error-add="opacity-100 error"
-            />
-          </picture>
+          <ShopPhoto
+            file="the-shop-04.png"
+            alt="Skate decks on display at El Camino"
+            sizes="(min-width: 1024px) 25vw, 50vw"
+            placeholderId="story-placeholder-3"
+          />
         </div>
       </div>
     </div>
@@ -313,47 +196,19 @@ Astro.response.headers.set(
         class="aspect-video lg:aspect-square border-4 border-(--surface-primary) overflow-hidden bg-(--surface-secondary) relative lg:basis-1/2 self-center w-full"
       >
         <div class="relative w-full h-full">
-          <div
-            class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-100 to-gray-200"
-            id="location-placeholder"
-          >
-            <div
-              class="absolute inset-0 flex items-center justify-center opacity-70"
-              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
-            >
-            </div>
-          </div>
-
-          <picture>
-            <source
-              srcset={photoSrcset('the-shop-01.png', 'avif')}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              type="image/avif"
-            />
-            <source
-              srcset={photoSrcset('the-shop-01.png', 'webp')}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              type="image/webp"
-            />
-            <img
-              src="/the-shop-01.png"
-              alt="The El Camino storefront on Water Street"
-              class="w-full h-full sepia-50 object-cover opacity-0 transition-opacity duration-300"
-              loading="lazy"
-              width="1080"
-              height="720"
-              data-shimmer-placeholder="location-placeholder"
-              data-shimmer-load-opacity="0.9"
-              data-shimmer-error-add="opacity-100 error"
-            />
-          </picture>
+          <ShopPhoto
+            file="the-shop-01.png"
+            alt="The El Camino storefront on Water Street"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            placeholderId="location-placeholder"
+          />
         </div>
       </div>
 
       <div class="relative w-full lg:basis-1/2 px-4 py-8 lg:p-8 xl:p-12 my-8">
         <div class="w-full max-w-xl mx-auto">
           <h2
-            class="flex flex-col-reverse font-display font-black text-4xl leading-none md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
+            class="font-display font-black text-4xl leading-none md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
           >
             Visit El Camino
           </h2>

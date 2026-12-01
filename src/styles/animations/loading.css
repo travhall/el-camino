@@ -27,6 +27,7 @@
   --shimmer-duration: 2s;
   --fade-duration: 300ms;
   --loading-color-shimmer: rgba(255, 255, 255, 0.3);
+  --loading-color-secondary: var(--surface-tertiary);
   --loading-radius: 0.25rem;
 }
 
