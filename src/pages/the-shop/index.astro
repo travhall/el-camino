@@ -47,38 +47,33 @@ Astro.response.headers.set(
       </style>
     </noscript>
     <header
-      class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 md:gap-8 mb-8 md:mb-0"
+      class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 md:gap-8 mb-6 md:mb-0"
     >
-      <div class="basis-1/2 p-4 w-full">
+      <div class="basis-1/2 px-4 pt-5 pb-2 md:p-4 w-full">
         <div class="max-w-lg lg:mx-auto">
-          <div class="flex flex-row items-center">
-            <h1
-              class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-none text-(--content-heading) text-balance mb-2"
-            >
-              The Shop
-            </h1>
-          </div>
-          <div class="min-h-7 mb-2">
+          <h1
+            class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.85] text-(--content-heading) text-balance mb-3"
+          >
+            El Camino Skate Shop
+          </h1>
+          <div class="min-h-7 mb-5">
             <OpenStatusBadge detail />
           </div>
           <p
-            class="font-semibold text-sm uppercase tracking-wide text-(--content-meta) mb-3"
+            class="font-semibold text-sm uppercase tracking-wide text-(--content-meta) mb-2"
           >
             Eau Claire's skater-owned skate shop — downtown since 2023
           </p>
-          <p class="text-pretty mb-4">
+          <p class="text-pretty mb-5">
             Boards, gear and a place to hang for the Chippewa Valley, whether
             it's your first push or your thousandth.
           </p>
           <p class="font-semibold text-(--content-heading)">
             {contact.street}, {contact.city}
           </p>
-          <p class="text-(--content-meta) mb-2" id="hero-today-hours">
-            <a
-              href="#contact"
-              class="underline underline-offset-4 hover:text-(--content-heading)"
-              >Hours and directions below</a
-            >
+          <!-- Only an admin override (holiday, special hours) fills this, with
+               what the badge cannot say. The badge already gives the schedule. -->
+          <p class="hidden text-(--content-meta) mt-1" id="hero-today-hours">
           </p>
           <div class="flex flex-row flex-wrap items-center gap-3 mt-6">
             <Button
@@ -120,10 +115,10 @@ Astro.response.headers.set(
       id="our-story"
       class="bg-(--surface-secondary) flex flex-col lg:flex-row items-start lg:items-center relative scroll-mt-20"
     >
-      <div class="relative lg:basis-1/2 px-4 lg:p-8 xl:p-12 my-8">
+      <div class="relative lg:basis-1/2 px-4 py-10 lg:p-8 xl:p-12">
         <div class="w-full md:max-w-lg mx-auto">
           <h2
-            class="font-display font-black leading-none text-4xl md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
+            class="font-display font-black leading-[0.85] text-4xl md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-5"
           >
             Our Story
           </h2>
@@ -147,7 +142,7 @@ Astro.response.headers.set(
               after years, this place is for you.
             </p>
           </div>
-          <div class="flex flex-row flex-wrap items-center gap-3 mt-8">
+          <div class="flex flex-row flex-wrap items-center gap-3 mt-6">
             <Button variant="primary" href="#contact" class="min-h-11"
               >Come Say Hi</Button
             >
@@ -210,15 +205,15 @@ Astro.response.headers.set(
         </div>
       </div>
 
-      <div class="relative w-full lg:basis-1/2 px-4 py-8 lg:p-8 xl:p-12 my-8">
+      <div class="relative w-full lg:basis-1/2 px-4 py-10 lg:p-8 xl:p-12">
         <div class="w-full max-w-xl mx-auto">
           <h2
-            class="font-display font-black text-4xl leading-none md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-2"
+            class="font-display font-black text-4xl leading-[0.85] md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-5"
           >
             Visit El Camino
           </h2>
 
-          <div class="grid gap-6 mt-6 w-full">
+          <div class="grid gap-6 w-full">
             <div class="flex flex-col sm:flex-row justify-between gap-6">
               <!-- ADDRESS -->
               <div
@@ -329,13 +324,13 @@ Astro.response.headers.set(
             </div>
 
             <script>
+              import { shopClock } from '@/lib/openStatus';
+
               // Runs on every page-load, not once per document: a soft
               // navigation to another page and back re-renders these rows.
               function highlightToday() {
-                const now = new Date();
-                const todayName = new Intl.DateTimeFormat('en-US', {
-                  weekday: 'long',
-                }).format(now);
+                // Today at the shop (Eau Claire), not on the visitor's clock.
+                const todayName = shopClock(new Date()).weekday;
 
                 // Highlight today's row
                 const rows = document.querySelectorAll<HTMLElement>(
@@ -344,16 +339,6 @@ Astro.response.headers.set(
                 rows.forEach((row) => {
                   if (row.dataset.day !== todayName) return;
 
-                  // Hero line: today's hours, set here because the page is
-                  // cached for everyone and only the visitor's browser knows
-                  // what day it is. Without JS the link to the hours stays.
-                  const heroHours = document.getElementById('hero-today-hours');
-                  if (heroHours) {
-                    heroHours.textContent =
-                      row.dataset.isOpen === 'true'
-                        ? `Today ${row.children[1]?.textContent?.trim() ?? ''}`
-                        : 'Closed today';
-                  }
                   row.classList.add(
                     '-mx-2',
                     'px-2',
@@ -383,19 +368,16 @@ Astro.response.headers.set(
             </script>
 
             <script>
+              import { shopClock } from '@/lib/openStatus';
+
               // Show a contextual notice when an admin override changes today's status.
               // Runs on every page-load (see highlightToday above).
               async function showOverrideNotice() {
                 const notice = document.getElementById('hours-override-notice');
                 if (!notice) return;
 
-                const now = new Date();
-                const todayStr = [
-                  now.getFullYear(),
-                  String(now.getMonth() + 1).padStart(2, '0'),
-                  String(now.getDate()).padStart(2, '0'),
-                ].join('-');
-                const monthDay = todayStr.slice(5); // "MM-DD"
+                // Dates in an override mean that day at the shop.
+                const { date: todayStr, monthDay } = shopClock(new Date());
 
                 try {
                   const res = await fetch('/api/shop-status');
@@ -403,13 +385,18 @@ Astro.response.headers.set(
                   const override = await res.json();
 
                   let message: string | null = null;
+                  // What the hero adds to the badge. A plain "Closed today"
+                  // only repeats the red badge, so it stays out of the hero.
+                  let heroMessage: string | null = null;
 
                   if (override.mode !== 'auto') {
                     if (!override.until || override.until >= todayStr) {
-                      message =
-                        override.mode === 'closed'
-                          ? 'Closed today'
-                          : 'Open today — special hours';
+                      if (override.mode === 'closed') {
+                        message = 'Closed today';
+                      } else {
+                        message = 'Open today — special hours';
+                        heroMessage = message;
+                      }
                     }
                   } else {
                     for (const h of override.holidays ?? []) {
@@ -418,6 +405,7 @@ Astro.response.headers.set(
                         (h.recurring && h.recurring === monthDay)
                       ) {
                         message = `Closed today — ${h.label}`;
+                        heroMessage = message;
                         break;
                       }
                     }
@@ -425,11 +413,12 @@ Astro.response.headers.set(
 
                   if (message) {
                     notice.textContent = `* ${message}`;
-                    // An override beats the schedule line in the hero too.
-                    const heroHours =
-                      document.getElementById('hero-today-hours');
-                    if (heroHours) heroHours.textContent = message;
                     notice.classList.remove('hidden');
+                  }
+                  const heroHours = document.getElementById('hero-today-hours');
+                  if (heroHours && heroMessage) {
+                    heroHours.textContent = heroMessage;
+                    heroHours.classList.remove('hidden');
                   }
                 } catch {
                   // Fail silently — notice just won't appear

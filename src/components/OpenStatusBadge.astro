@@ -26,6 +26,7 @@ const { class: className = '', detail = false } = Astro.props;
     isOpenBySchedule,
     closesAt,
     nextOpening,
+    shopClock,
     type HoursRow,
   } from '@/lib/openStatus';
 
@@ -40,24 +41,17 @@ const { class: className = '', detail = false } = Astro.props;
     }>;
   }
 
-  /** Returns "YYYY-MM-DD" for the given Date using local (browser) time. */
-  function toDateString(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
   /**
-   * Resolves admin override/holiday against the current local date.
-   * Returns "open" | "closed" if an override applies, null to fall back to
-   * the regular schedule.
+   * Resolves admin override/holiday against today's date AT THE SHOP (an
+   * override saved as "until 2026-12-24" means that day in Eau Claire, not in
+   * the visitor's timezone). Returns "open" | "closed" if an override applies,
+   * null to fall back to the regular schedule.
    */
   function resolveOverride(
     override: ShopOverride,
     now: Date
   ): 'open' | 'closed' | null {
-    const todayStr = toDateString(now);
+    const { date: todayStr, monthDay } = shopClock(now);
 
     if (override.mode !== 'auto') {
       if (!override.until || override.until >= todayStr) {
@@ -66,7 +60,6 @@ const { class: className = '', detail = false } = Astro.props;
       // "until" has expired — fall through
     }
 
-    const monthDay = todayStr.slice(5); // "MM-DD"
     for (const h of override.holidays) {
       if (
         (h.date && h.date === todayStr) ||
