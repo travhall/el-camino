@@ -1,6 +1,13 @@
 // src/lib/openStatus.ts
 // Pure open/closed helpers for the status badge. No imports, so the browser
-// script in OpenStatusBadge.astro can use them (shopHours.ts pulls in Blobs).
+// scripts in OpenStatusBadge.astro and the Shop page can use them
+// (shopHours.ts pulls in Blobs).
+//
+// Everything is evaluated on the SHOP's clock (America/Chicago), never the
+// visitor's: someone in Pacific time planning a trip to Eau Claire has to see
+// whether the shop is open there, not at their own wall clock.
+
+export const SHOP_TIMEZONE = 'America/Chicago';
 
 export interface HoursRow {
   day: string;
@@ -16,6 +23,18 @@ export interface HoursRange {
   closeLabel: string;
 }
 
+/** What time it is at the shop, as plain fields. */
+export interface ShopClock {
+  /** "Tuesday" */
+  weekday: string;
+  /** Minutes since midnight at the shop. */
+  minutes: number;
+  /** "YYYY-MM-DD" at the shop. */
+  date: string;
+  /** "MM-DD" at the shop (recurring holidays). */
+  monthDay: string;
+}
+
 const RANGE = /(\d+)(?::(\d+))?(am|pm)\s*-\s*(\d+)(?::(\d+))?(am|pm)/i;
 
 const WEEKDAYS = [
@@ -27,6 +46,32 @@ const WEEKDAYS = [
   'Friday',
   'Saturday',
 ] as const;
+
+/** The shop's weekday, minutes and date at the instant `now`. */
+export function shopClock(
+  now: Date,
+  timeZone: string = SHOP_TIMEZONE
+): ShopClock {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'long',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const month = get('month');
+  const day = get('day');
+  return {
+    weekday: get('weekday'),
+    minutes: Number(get('hour')) * 60 + Number(get('minute')),
+    date: `${get('year')}-${month}-${day}`,
+    monthDay: `${month}-${day}`,
+  };
+}
 
 function toMinutes(hour: number, min: number, period: string): number {
   let h = hour % 12;
@@ -52,18 +97,19 @@ export function parseRange(text: string): HoursRange | null {
 
 /** Is the shop open at `now` by the regular schedule (no overrides)? */
 export function isOpenBySchedule(rows: HoursRow[], now: Date): boolean {
-  const today = rows.find((r) => r.day === WEEKDAYS[now.getDay()]);
+  const clock = shopClock(now);
+  const today = rows.find((r) => r.day === clock.weekday);
   if (!today?.isOpen) return false;
   const range = parseRange(today.hours);
   if (!range) return false;
-  const nowMins = now.getHours() * 60 + now.getMinutes();
-  return nowMins >= range.openMins && nowMins < range.closeMins;
+  return clock.minutes >= range.openMins && clock.minutes < range.closeMins;
 }
 
 /** Closing time today ("7pm") when open by the schedule, else null. */
 export function closesAt(rows: HoursRow[], now: Date): string | null {
   if (!isOpenBySchedule(rows, now)) return null;
-  const today = rows.find((r) => r.day === WEEKDAYS[now.getDay()]);
+  const clock = shopClock(now);
+  const today = rows.find((r) => r.day === clock.weekday);
   return today ? (parseRange(today.hours)?.closeLabel ?? null) : null;
 }
 
@@ -72,15 +118,19 @@ export function closesAt(rows: HoursRow[], now: Date): string | null {
  * "Wed 11am". Null when no open day parses within the next week.
  */
 export function nextOpening(rows: HoursRow[], now: Date): string | null {
-  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const clock = shopClock(now);
+  const todayIndex = WEEKDAYS.indexOf(
+    clock.weekday as (typeof WEEKDAYS)[number]
+  );
+  if (todayIndex < 0) return null;
   for (let offset = 0; offset <= 7; offset++) {
-    const dayName = WEEKDAYS[(now.getDay() + offset) % 7];
+    const dayName = WEEKDAYS[(todayIndex + offset) % 7];
     const row = rows.find((r) => r.day === dayName);
     if (!row?.isOpen) continue;
     const range = parseRange(row.hours);
     if (!range) continue;
     if (offset === 0) {
-      if (range.openMins > nowMins) return range.openLabel;
+      if (range.openMins > clock.minutes) return range.openLabel;
       continue;
     }
     if (offset === 1) return `tomorrow ${range.openLabel}`;

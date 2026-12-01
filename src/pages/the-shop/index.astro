@@ -55,7 +55,7 @@ Astro.response.headers.set(
             <h1
               class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-none text-(--content-heading) text-balance mb-2"
             >
-              The Shop
+              El Camino Skate Shop
             </h1>
           </div>
           <div class="min-h-7 mb-2">
@@ -329,13 +329,13 @@ Astro.response.headers.set(
             </div>
 
             <script>
+              import { shopClock } from '@/lib/openStatus';
+
               // Runs on every page-load, not once per document: a soft
               // navigation to another page and back re-renders these rows.
               function highlightToday() {
-                const now = new Date();
-                const todayName = new Intl.DateTimeFormat('en-US', {
-                  weekday: 'long',
-                }).format(now);
+                // Today at the shop (Eau Claire), not on the visitor's clock.
+                const todayName = shopClock(new Date()).weekday;
 
                 // Highlight today's row
                 const rows = document.querySelectorAll<HTMLElement>(
@@ -383,19 +383,16 @@ Astro.response.headers.set(
             </script>
 
             <script>
+              import { shopClock } from '@/lib/openStatus';
+
               // Show a contextual notice when an admin override changes today's status.
               // Runs on every page-load (see highlightToday above).
               async function showOverrideNotice() {
                 const notice = document.getElementById('hours-override-notice');
                 if (!notice) return;
 
-                const now = new Date();
-                const todayStr = [
-                  now.getFullYear(),
-                  String(now.getMonth() + 1).padStart(2, '0'),
-                  String(now.getDate()).padStart(2, '0'),
-                ].join('-');
-                const monthDay = todayStr.slice(5); // "MM-DD"
+                // Dates in an override mean that day at the shop.
+                const { date: todayStr, monthDay } = shopClock(new Date());
 
                 try {
                   const res = await fetch('/api/shop-status');
