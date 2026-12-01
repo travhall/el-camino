@@ -5,27 +5,13 @@ import Button from '@/components/Button.astro';
 import ShopPhoto from '@/components/ShopPhoto.astro';
 import { Icon } from 'astro-icon/components';
 import { getSiteContext } from '@/lib/siteContext';
-import CategoryStrip from '@/components/CategoryStrip.astro';
-import ArticleCard from '@/components/ArticleCard.astro';
 import OpenStatusBadge from '@/components/OpenStatusBadge.astro';
-import { getPosts, getPostsByCategory } from '@/lib/wordpress/api';
-import {
-  extractEmbeddedData,
-  generateFallbackContent,
-} from '@/lib/wordpress/types';
 
 const {
   hours: shopHours,
   contact,
   social,
 } = await getSiteContext(Astro.locals);
-
-// Fetch "Shop News" category posts, fall back to most recent posts if empty
-const shopNewsPosts = await getPostsByCategory('shop-news');
-const fallbackPosts = shopNewsPosts.length === 0 ? await getPosts() : [];
-const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
-  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  .slice(0, 3);
 
 const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`;
 
@@ -456,48 +442,5 @@ Astro.response.headers.set(
         </div>
       </div>
     </div>
-
-    <!-- FROM THE SHOP (News Teasers) -->
-    {
-      newsToShow.length > 0 && (
-        <div class="bg-(--surface-secondary) px-4 sm:px-6 lg:px-8 py-8">
-          <div class="flex items-end justify-between mb-6 lg:mb-8">
-            <div>
-              <h2 class="text-2xl lg:text-3xl font-display font-bold text-(--content-heading) leading-none">
-                The Latest News
-              </h2>
-            </div>
-            <Button variant="outline" href="/news" class="min-h-11">
-              See all news
-            </Button>
-          </div>
-
-          <div
-            class:list={[
-              'grid grid-cols-1 gap-1',
-              newsToShow.length === 1 && 'max-w-3xl mx-auto',
-              newsToShow.length === 2 && 'sm:grid-cols-2',
-              newsToShow.length > 2 && 'sm:grid-cols-2 lg:grid-cols-3',
-            ]}
-          >
-            {newsToShow.map((post) => {
-              const embeddedData = extractEmbeddedData(post);
-              const fallbackContent = generateFallbackContent(post);
-              return (
-                <ArticleCard
-                  post={post}
-                  variant="teaser"
-                  embeddedData={embeddedData}
-                  fallbackContent={fallbackContent}
-                />
-              );
-            })}
-          </div>
-        </div>
-      )
-    }
-
-    <!-- CATEGORY STRIP -->
-    <CategoryStrip title="Shop by Category" />
   </section>
 </Layout>
