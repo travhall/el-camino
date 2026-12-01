@@ -1,7 +1,6 @@
 ---
 // src/pages/the-shop/index.astro
 import Layout from '@/layouts/Layout.astro';
-import { siteConfig } from '@/lib/site-config';
 import Button from '@/components/Button.astro';
 import { Icon } from 'astro-icon/components';
 import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
@@ -28,6 +27,8 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
   .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   .slice(0, 3);
 
+const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`;
+
 // The source photos are 1080x720 and the image CDN does not upscale, so never
 // ask for more than 1080 wide. Three widths let the browser pick by `sizes`.
 const PHOTO_WIDTHS = [540, 800, 1080];
@@ -51,7 +52,10 @@ Astro.response.headers.set(
 );
 ---
 
-<Layout title="The Shop | El Camino">
+<Layout
+  title="Skate Shop in Eau Claire, WI | El Camino Skate Shop"
+  description="Eau Claire's skater-owned skate shop on Water Street. See our hours, get directions, and read how a 1979 El Camino turned into a storefront."
+>
   <section class="p-1 pb-0 flex flex-col gap-1">
     {
       /* No-JS fallback: photos start `opacity-0` and a script reveals them as
@@ -75,7 +79,9 @@ Astro.response.headers.set(
             >
               The Shop
             </h1>
-            <OpenStatusBadge class="self-start" />
+          </div>
+          <div class="min-h-7 mb-2">
+            <OpenStatusBadge detail />
           </div>
           <p
             class="font-semibold text-sm uppercase tracking-wide text-(--content-meta) mb-3"
@@ -83,14 +89,12 @@ Astro.response.headers.set(
             Eau Claire's skater-owned skate shop — downtown since 2023
           </p>
           <p class="text-pretty mb-4">
-            More than a skate shop. We're here to build and uplift our
-            community, friends, and fellow skaters in the Chippewa Valley. {
-              siteConfig.tagline
-            }.
+            Boards, gear and a place to hang for the Chippewa Valley, whether
+            it's your first push or your thousandth.
           </p>
           <div class="flex flex-row flex-wrap items-center gap-3 mt-8">
-            <Button variant="primary" href="#our-story">Read Our Story</Button>
-            <Button variant="outline" href="/shop/all">Shop Now</Button>
+            <Button variant="primary" href="#contact">Visit Us</Button>
+            <Button variant="outline" href="/shop/all">Shop the Store</Button>
           </div>
         </div>
       </div>
@@ -151,7 +155,9 @@ Astro.response.headers.set(
             Our Story
           </h2>
           <div class="space-y-4 text-pretty">
-            <blockquote class="text-pretty text-(--content-meta)">
+            <blockquote
+              class="font-display text-2xl md:text-3xl leading-tight text-(--content-heading) text-balance"
+            >
               "It was all a dream, I used to read Big Brother magazine."
             </blockquote>
             <p class="text-pretty">
@@ -170,7 +176,12 @@ Astro.response.headers.set(
           </div>
           <div class="flex flex-row flex-wrap items-center gap-3 mt-8">
             <Button variant="primary" href="#contact">Come Say Hi</Button>
-            <Button variant="outline" href="/shop/all">Shop Now</Button>
+            <Button
+              variant="outline"
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer">Get Directions</Button
+            >
           </div>
         </div>
       </div>
@@ -293,16 +304,13 @@ Astro.response.headers.set(
       </div>
     </div>
 
-    <!-- CATEGORY STRIP -->
-    <CategoryStrip title="Shop by Category" />
-
     <!-- CONTACT -->
     <div
       id="contact"
-      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-stretch relative scroll-mt-20"
+      class="bg-(--surface-primary) flex flex-col lg:flex-row items-stretch relative scroll-mt-20"
     >
       <div
-        class="hidden lg:block aspect-square border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative lg:basis-1/2 self-center w-full"
+        class="aspect-video lg:aspect-square border-4 border-(--surface-primary) overflow-hidden bg-(--surface-secondary) relative lg:basis-1/2 self-center w-full"
       >
         <div class="relative w-full h-full">
           <div
@@ -318,19 +326,19 @@ Astro.response.headers.set(
 
           <picture>
             <source
-              srcset={photoSrcset('the-shop-04.png', 'avif')}
+              srcset={photoSrcset('the-shop-01.png', 'avif')}
               sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/avif"
             />
             <source
-              srcset={photoSrcset('the-shop-04.png', 'webp')}
+              srcset={photoSrcset('the-shop-01.png', 'webp')}
               sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/webp"
             />
             <img
-              src="/the-shop-04.png"
-              alt="Water Street location"
-              class="w-full h-full mix-blend-luminosity object-cover opacity-0 transition-opacity duration-300"
+              src="/the-shop-01.png"
+              alt="The El Camino storefront on Water Street"
+              class="w-full h-full sepia-50 object-cover opacity-0 transition-opacity duration-300"
               loading="lazy"
               width="1080"
               height="720"
@@ -366,7 +374,7 @@ Astro.response.headers.set(
                   {`${contact.city}, ${contact.state} ${contact.zip}`}
                 </p>
                 <a
-                  href={`https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`}
+                  href={mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-(--content-body) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all block mt-3"
@@ -424,7 +432,7 @@ Astro.response.headers.set(
                 >
                   Store Hours
                 </h3>
-                <OpenStatusBadge />
+                <OpenStatusBadge detail />
               </div>
               <!-- Shown by JS when an admin override is active for today -->
               <p
@@ -564,7 +572,7 @@ Astro.response.headers.set(
     <!-- FROM THE SHOP (News Teasers) -->
     {
       newsToShow.length > 0 && (
-        <div class="bg-(--surface-primary) px-4 sm:px-6 lg:px-8 py-8">
+        <div class="bg-(--surface-primary) border-t-4 border-(--surface-secondary) px-4 sm:px-6 lg:px-8 py-8">
           <div class="flex items-end justify-between mb-6 lg:mb-8">
             <div>
               <p class="text-xs uppercase tracking-widest text-(--content-meta)">
@@ -586,7 +594,14 @@ Astro.response.headers.set(
             </a>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
+          <div
+            class:list={[
+              'grid grid-cols-1 gap-1',
+              newsToShow.length === 1 && 'max-w-3xl',
+              newsToShow.length === 2 && 'sm:grid-cols-2',
+              newsToShow.length > 2 && 'sm:grid-cols-2 lg:grid-cols-3',
+            ]}
+          >
             {newsToShow.map((post) => {
               const embeddedData = extractEmbeddedData(post);
               const fallbackContent = generateFallbackContent(post);
@@ -616,5 +631,10 @@ Astro.response.headers.set(
         </div>
       )
     }
+
+    <!-- CATEGORY STRIP -->
+    <div class="border-t-4 border-(--surface-secondary)">
+      <CategoryStrip title="Shop by Category" />
+    </div>
   </section>
 </Layout>

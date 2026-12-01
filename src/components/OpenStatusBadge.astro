@@ -5,19 +5,29 @@
 // Uses a data attribute so multiple instances can coexist on the same page.
 interface Props {
   class?: string;
+  /** Add when it opens next ("Closed · opens Wed 11am") or when it closes. */
+  detail?: boolean;
 }
 
-const { class: className = '' } = Astro.props;
+const { class: className = '', detail = false } = Astro.props;
 ---
 
 <span
   data-open-status-badge
+  data-open-status-detail={detail ? '' : undefined}
   class:list={[
     'hidden text-xs font-semibold px-2 py-0.5 rounded-full border-2 text-nowrap',
     className,
   ]}></span>
 
 <script>
+  import {
+    isOpenBySchedule,
+    closesAt,
+    nextOpening,
+    type HoursRow,
+  } from '@/lib/openStatus';
+
   interface ShopOverride {
     mode: 'auto' | 'open' | 'closed';
     until: string | null;
@@ -72,11 +82,19 @@ const { class: className = '' } = Astro.props;
   // plain text, not a live region: a polite region filled at load is announced
   // unreliably, and three of them on one page repeat each other. The hidden
   // prefix gives a bare "Closed" its subject.
-  function setStatusText(badge: HTMLElement, text: string): void {
+  function setStatusText(
+    badge: HTMLElement,
+    text: string,
+    detail: string | null
+  ): void {
     const prefix = document.createElement('span');
     prefix.className = 'sr-only';
     prefix.textContent = 'Shop status: ';
-    badge.replaceChildren(prefix, text);
+    const wantsDetail = badge.hasAttribute('data-open-status-detail');
+    badge.replaceChildren(
+      prefix,
+      wantsDetail && detail ? `${text} · ${detail}` : text
+    );
   }
 
   async function updateOpenStatusBadges() {
@@ -103,17 +121,16 @@ const { class: className = '' } = Astro.props;
 
     // ── 2. Determine open/closed ─────────────────────────────────────────────
     let isOpenNow = false;
+    // Extra text for badges that ask for detail: "opens Wed 11am" / "until 7pm".
+    // Only from the regular schedule; an admin override (holiday, closed
+    // today) makes the schedule's next opening unreliable, so say nothing.
+    let detail: string | null = null;
 
     if (overrideStatus !== null) {
       isOpenNow = overrideStatus === 'open';
     } else {
-      // Fall back to regular schedule logic
-      const todayName = new Intl.DateTimeFormat('en-US', {
-        weekday: 'long',
-      }).format(now);
-
       const hoursEl = document.getElementById('site-hours-data');
-      let hours: { day: string; isOpen: boolean; hours: string }[] = [];
+      let hours: HoursRow[] = [];
       if (hoursEl) {
         try {
           hours = JSON.parse(hoursEl.textContent || '[]');
@@ -122,23 +139,13 @@ const { class: className = '' } = Astro.props;
         }
       }
 
-      const todayEntry = hours.find((h) => h.day === todayName);
-
-      if (todayEntry?.isOpen) {
-        const match = todayEntry.hours.match(
-          /(\d+)(am|pm)\s*-\s*(\d+)(am|pm)/i
-        );
-        if (match) {
-          const toMinutes = (h: number, period: string) => {
-            let hrs = h % 12;
-            if (period.toLowerCase() === 'pm') hrs += 12;
-            return hrs * 60;
-          };
-          const openMins = toMinutes(parseInt(match[1]), match[2]);
-          const closeMins = toMinutes(parseInt(match[3]), match[4]);
-          const nowMins = now.getHours() * 60 + now.getMinutes();
-          isOpenNow = nowMins >= openMins && nowMins < closeMins;
-        }
+      isOpenNow = isOpenBySchedule(hours, now);
+      if (isOpenNow) {
+        const until = closesAt(hours, now);
+        detail = until ? `until ${until}` : null;
+      } else {
+        const next = nextOpening(hours, now);
+        detail = next ? `opens ${next}` : null;
       }
     }
 
@@ -146,7 +153,7 @@ const { class: className = '' } = Astro.props;
     badges.forEach((badge) => {
       badge.classList.remove('hidden');
       if (isOpenNow) {
-        setStatusText(badge, 'Open Now');
+        setStatusText(badge, 'Open Now', detail);
         badge.classList.add(
           'bg-state-success-surface',
           'text-state-success-text',
@@ -158,7 +165,7 @@ const { class: className = '' } = Astro.props;
           'border-state-error-surface'
         );
       } else {
-        setStatusText(badge, 'Closed');
+        setStatusText(badge, 'Closed', detail);
         badge.classList.add(
           'bg-state-error-surface',
           'text-state-error-text',
