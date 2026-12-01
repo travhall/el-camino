@@ -53,7 +53,7 @@ export const siteConfig: SiteConfig = {
       display: '310 Water Street, Eau Claire, WI 54703',
     },
     phone: {
-      number: '+7159121169',
+      number: '+17159121169',
       display: '(715) 912-1169',
     },
     email: 'elco@elcaminoskateshop.com',

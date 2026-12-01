@@ -75,13 +75,13 @@ describe('POST /api/admin/contact', () => {
     expect(res.headers.get('Location')).toContain('saved=1');
   });
 
-  it('strips non-digits from phone and prepends + for phoneRaw', async () => {
+  it('builds phoneRaw with the +1 country code for a 10-digit number', async () => {
     vi.mocked(saveContactInfo).mockResolvedValue(undefined);
     await POST(makeContext({ ...validFields, phone: '(512) 555-1234' }));
     expect(saveContactInfo).toHaveBeenCalledWith(
       expect.objectContaining({
         phone: '(512) 555-1234',
-        phoneRaw: '+5125551234',
+        phoneRaw: '+15125551234',
       })
     );
   });

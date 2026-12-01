@@ -27,6 +27,20 @@ const fallbackPosts = shopNewsPosts.length === 0 ? await getPosts() : [];
 const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
   .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   .slice(0, 3);
+
+// The page is mostly static, so let the CDN serve it. The window is short on
+// purpose: hours and the open/closed override are edited in the admin, and the
+// open/closed badge reads them from this render, so a "closed today" change
+// should show within about two minutes, not the 5+30 the home page allows.
+// `durable` is what makes Netlify actually reuse the page (plan 236).
+Astro.response.headers.set(
+  'Cache-Control',
+  'public, s-maxage=60, stale-while-revalidate=60'
+);
+Astro.response.headers.set(
+  'Netlify-CDN-Cache-Control',
+  'public, s-maxage=60, stale-while-revalidate=60, durable'
+);
 ---
 
 <Layout title="The Shop | El Camino">
@@ -313,7 +327,7 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
             <div class="flex flex-col sm:flex-row justify-between gap-6">
               <!-- ADDRESS -->
               <div
-                class="sm:basis-1/2 sm:border-r-2 border-(--border-primary) sm:pr-6"
+                class="sm:basis-1/2 sm:border-r-2 border-(--content-meta)/25 sm:pr-6"
               >
                 <h3
                   class="font-semibold font-display text-xl text-(--content-emphasis) mb-1"
@@ -322,8 +336,7 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
                 </h3>
                 <p>
                   {contact.street}<br />
-                  {contact.city}, {contact.state}
-                  {contact.zip}
+                  {`${contact.city}, ${contact.state} ${contact.zip}`}
                 </p>
                 <a
                   href={`https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`}
@@ -396,12 +409,12 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
                 {
                   shopHours.map((day) => (
                     <div
-                      class="flex justify-between items-center border-b-2 border-(--border-tertiary) last-of-type:border-b-0 py-2"
+                      class="flex justify-between items-center border-b-2 border-(--content-meta)/25 last-of-type:border-b-0 py-2"
                       data-day={day.day}
                       data-is-open={day.isOpen ? 'true' : 'false'}
                     >
                       <span
-                        class={`flex items-center gap-1.5 ${!day.isOpen ? 'text-(--content-meta) opacity-40' : ''}`}
+                        class={`flex items-center gap-1.5 ${!day.isOpen ? 'text-(--content-meta)' : ''}`}
                       >
                         <span
                           class="day-dot hidden w-1.5 h-1.5 rounded-full bg-(--ui-accent) shrink-0"
@@ -412,11 +425,7 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
                           (today)
                         </span>
                       </span>
-                      <span
-                        class={
-                          !day.isOpen ? 'text-(--content-meta) opacity-40' : ''
-                        }
-                      >
+                      <span class={!day.isOpen ? 'text-(--content-meta)' : ''}>
                         {day.hours}
                       </span>
                     </div>
@@ -448,7 +457,7 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
                     row.children
                   ) as HTMLElement[];
                   [daySpan, hoursSpan].forEach((s) => {
-                    s.classList.remove('text-(--content-meta)', 'opacity-40');
+                    s.classList.remove('text-(--content-meta)');
                     s.classList.add(
                       'text-(--content-heading)',
                       'font-semibold'

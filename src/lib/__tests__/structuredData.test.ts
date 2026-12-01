@@ -24,7 +24,7 @@ const contact: ContactInfo = {
   state: 'WI',
   zip: '54701',
   phone: '(715) 912-1169',
-  phoneRaw: '+7159121169',
+  phoneRaw: '+17159121169',
   email: 'hello@elcaminoshop.com',
 };
 
