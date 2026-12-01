@@ -16,7 +16,8 @@ const { class: className = '', detail = false } = Astro.props;
   data-open-status-badge
   data-open-status-detail={detail ? '' : undefined}
   class:list={[
-    'hidden text-xs font-semibold px-2 py-0.5 rounded-full border-2 text-nowrap',
+    'hidden font-semibold px-2 py-0.5 rounded-full border-2 text-nowrap',
+    detail ? 'text-sm' : 'text-xs',
     className,
   ]}></span>
 
@@ -97,6 +98,24 @@ const { class: className = '', detail = false } = Astro.props;
     );
   }
 
+  const TONES = {
+    open: [
+      'bg-state-success-surface',
+      'text-state-success-text',
+      'border-state-success-surface',
+    ],
+    closed: [
+      'bg-(--surface-tertiary)',
+      'text-(--content-heading)',
+      'border-(--surface-tertiary)',
+    ],
+    alert: [
+      'bg-state-error-surface',
+      'text-state-error-text',
+      'border-state-error-surface',
+    ],
+  };
+
   async function updateOpenStatusBadges() {
     const badges = document.querySelectorAll<HTMLElement>(
       '[data-open-status-badge]'
@@ -150,33 +169,15 @@ const { class: className = '', detail = false } = Astro.props;
     }
 
     // ── 3. Update badge UI ───────────────────────────────────────────────────
+    // A normal closed day is just information, so it is neutral. Red is for
+    // the shop being closed against its schedule (holiday, "closed today").
+    const tone =
+      overrideStatus === 'closed' ? 'alert' : isOpenNow ? 'open' : 'closed';
+    const ALL_TONES = Object.values(TONES).flat();
     badges.forEach((badge) => {
-      badge.classList.remove('hidden');
-      if (isOpenNow) {
-        setStatusText(badge, 'Open Now', detail);
-        badge.classList.add(
-          'bg-state-success-surface',
-          'text-state-success-text',
-          'border-state-success-surface'
-        );
-        badge.classList.remove(
-          'bg-state-error-surface',
-          'text-state-error-text',
-          'border-state-error-surface'
-        );
-      } else {
-        setStatusText(badge, 'Closed', detail);
-        badge.classList.add(
-          'bg-state-error-surface',
-          'text-state-error-text',
-          'border-state-error-surface'
-        );
-        badge.classList.remove(
-          'bg-state-success-surface',
-          'text-state-success-text',
-          'border-state-success-surface'
-        );
-      }
+      badge.classList.remove('hidden', ...ALL_TONES);
+      badge.classList.add(...TONES[tone]);
+      setStatusText(badge, isOpenNow ? 'Open Now' : 'Closed', detail);
     });
   }
 

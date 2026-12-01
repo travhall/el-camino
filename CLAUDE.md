@@ -201,10 +201,11 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   growing `age` mean it is cached). A cached page is served with its one nonce to
   every visitor for the cache window, so the CSP nonce is not secret there
   (accepted, plan 235).
-- WordPress content routing: posts in the `shop-news` category appear on The
-  Shop page (`/the-shop`); posts with only `news` appear on the News page.
-  Posts tagged `event` are filterable on the News page. This is a WordPress
-  category convention — there is no code gate enforcing it.
+- WordPress content routing: every post appears on the News page (`/news`),
+  where `shop-news`, `news` and the `event` tag are filters. The Shop page
+  (`/the-shop`) shows no posts: its news teaser and category strip were removed
+  as not what visitors come there for. Plan on a post being found on `/news`
+  only. This is a WordPress category convention; no code enforces it.
 - `pnpm dev` runs `rm -rf .astro && sleep 1` before starting the dev server —
   this clears Astro's `.astro` cache directory and pauses briefly before
   Astro regenerates it. Both pieces were added incidentally in unrelated

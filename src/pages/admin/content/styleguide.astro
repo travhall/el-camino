@@ -909,6 +909,34 @@ const prototypes = [
       }
     </div>
 
+    <!-- Shop status badge: three tones -->
+    <div class="mt-10 max-w-xl space-y-3">
+      <p
+        class="font-sans text-xs font-semibold uppercase tracking-widest text-(--content-meta) mb-4"
+      >
+        Shop Status Badge
+      </p>
+      <div class="flex flex-wrap items-center gap-3 font-sans">
+        <span
+          class="font-semibold px-2 py-0.5 rounded-full border-2 text-sm bg-state-success-surface text-state-success-text border-state-success-surface"
+          >Open Now · until 7pm</span
+        >
+        <span
+          class="font-semibold px-2 py-0.5 rounded-full border-2 text-sm bg-(--surface-tertiary) text-(--content-heading) border-(--surface-tertiary)"
+          >Closed · opens tomorrow 11am</span
+        >
+        <span
+          class="font-semibold px-2 py-0.5 rounded-full border-2 text-sm bg-state-error-surface text-state-error-text border-state-error-surface"
+          >Closed</span
+        >
+      </div>
+      <p class="font-sans text-xs text-(--content-meta)">
+        Green is open. A normal closed day is neutral: it is information, not a
+        fault. Red is only for the shop being closed against its schedule (a
+        holiday or "closed today"), and then it shows no next-open time.
+      </p>
+    </div>
+
     <!-- Dark mode note -->
     <p class="mt-6 font-sans text-xs text-(--content-meta)">
       Dark mode overrides are active — state surface colors shift lighter to
