@@ -5,6 +5,7 @@ import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { recordActivity } from '@/lib/admin/activityLog';
 import { saveContactInfo, type ContactInfo } from '@/lib/contactInfo';
+import { toTelNumber } from '@/lib/phone';
 
 const REDIRECT_BASE = '/admin/storefront/info';
 
@@ -19,7 +20,6 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const get = (k: string) => ((body.get(k) as string) ?? '').trim();
 
   const phone = get('phone');
-  const phoneRaw = phone.replace(/\D/g, '');
 
   const info: ContactInfo = {
     name: get('name'),
@@ -28,7 +28,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     state: get('state'),
     zip: get('zip'),
     phone,
-    phoneRaw: phoneRaw ? `+${phoneRaw}` : '',
+    phoneRaw: toTelNumber(phone),
     email: get('email'),
   };
 
