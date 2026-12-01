@@ -76,14 +76,13 @@ describe('toNetlifyImageCDN', () => {
   });
 });
 
-// Plan 161: one function emits the image CDN URL. Two places are exempt on
-// purpose: the-shop's static srcset attributes (relative paths, which the
-// helper's http guard would reject) and the WordPress content builder (its own
-// parameter shape). A new hardcoded copy fails here.
+// Plan 161: one function emits the image CDN URL. One other place is exempt on
+// purpose: the WordPress content builder (its own parameter shape). A new
+// hardcoded copy fails here. ShopPhoto builds its static srcset from
+// IMAGE_CDN_PREFIX, so it does not spell the endpoint.
 describe('only one place builds image CDN URLs', () => {
   const EXEMPT = new Set([
     'lib/image/netlifyImageCDN.ts',
-    'pages/the-shop/index.astro',
     'lib/wordpress/content-utils.ts',
   ]);
   function walk(dir: string, out: string[] = []): string[] {

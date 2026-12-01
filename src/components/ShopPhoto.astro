@@ -1,0 +1,60 @@
+---
+// src/components/ShopPhoto.astro
+// A photo from /public with the shop's loading treatment: a pulsing skeleton
+// that imageShimmer.ts removes once the image settles, avif and webp sources
+// at three widths, and the sepia wash the page's photos share.
+//
+// Render it inside a `relative` box that sets the size; the skeleton and the
+// image fill that box.
+import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
+import { IMAGE_CDN_PREFIX } from '@/lib/image/netlifyImageCDN';
+
+interface Props {
+  /** File name in /public, e.g. "the-shop-01.png" (a 1080x720 source). */
+  file: string;
+  alt: string;
+  /** `sizes` for the srcset: how wide the photo is at each breakpoint. */
+  sizes: string;
+  /** Unique id for the skeleton, which the shimmer script removes on load. */
+  placeholderId: string;
+  /** Above the fold: load now, at high priority. */
+  priority?: boolean;
+}
+
+const { file, alt, sizes, placeholderId, priority = false } = Astro.props;
+
+// The sources are 1080 wide and the CDN does not upscale, so never ask for
+// more. Three widths let the browser pick by `sizes`.
+const WIDTHS = [540, 800, 1080];
+const srcset = (format: 'avif' | 'webp') =>
+  WIDTHS.map(
+    (w) => `${IMAGE_CDN_PREFIX}?url=/${file}&fm=${format}&w=${w}&q=75 ${w}w`
+  ).join(', ');
+---
+
+<div
+  class="loading-skeleton absolute inset-0 animate-pulse bg-linear-to-r from-(--surface-tertiary) via-(--surface-secondary) to-(--surface-tertiary)"
+  id={placeholderId}
+>
+  <div
+    class="absolute inset-0 flex items-center justify-center opacity-70"
+    style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat;`}
+  >
+  </div>
+</div>
+<picture>
+  <source srcset={srcset('avif')} sizes={sizes} type="image/avif" />
+  <source srcset={srcset('webp')} sizes={sizes} type="image/webp" />
+  <img
+    src={`/${file}`}
+    alt={alt}
+    class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
+    loading={priority ? 'eager' : 'lazy'}
+    fetchpriority={priority ? 'high' : undefined}
+    width="1080"
+    height="720"
+    data-shimmer-placeholder={placeholderId}
+    data-shimmer-load-opacity="0.9"
+    data-shimmer-error-add="opacity-100 error"
+  />
+</picture>
