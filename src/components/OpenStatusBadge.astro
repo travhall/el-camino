@@ -15,8 +15,7 @@ const { class: className = '' } = Astro.props;
   class:list={[
     'hidden text-xs font-semibold px-2 py-0.5 rounded-full border-2 text-nowrap',
     className,
-  ]}
-  aria-live="polite"></span>
+  ]}></span>
 
 <script>
   interface ShopOverride {
@@ -67,6 +66,17 @@ const { class: className = '' } = Astro.props;
     }
 
     return null; // no override active
+  }
+
+  // The badge is set once per page-load, not changed under the reader, so it is
+  // plain text, not a live region: a polite region filled at load is announced
+  // unreliably, and three of them on one page repeat each other. The hidden
+  // prefix gives a bare "Closed" its subject.
+  function setStatusText(badge: HTMLElement, text: string): void {
+    const prefix = document.createElement('span');
+    prefix.className = 'sr-only';
+    prefix.textContent = 'Shop status: ';
+    badge.replaceChildren(prefix, text);
   }
 
   async function updateOpenStatusBadges() {
@@ -136,7 +146,7 @@ const { class: className = '' } = Astro.props;
     badges.forEach((badge) => {
       badge.classList.remove('hidden');
       if (isOpenNow) {
-        badge.textContent = 'Open Now';
+        setStatusText(badge, 'Open Now');
         badge.classList.add(
           'bg-state-success-surface',
           'text-state-success-text',
@@ -148,7 +158,7 @@ const { class: className = '' } = Astro.props;
           'border-state-error-surface'
         );
       } else {
-        badge.textContent = 'Closed';
+        setStatusText(badge, 'Closed');
         badge.classList.add(
           'bg-state-error-surface',
           'text-state-error-text',
