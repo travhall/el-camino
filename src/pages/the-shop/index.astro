@@ -28,6 +28,14 @@ const newsToShow = (shopNewsPosts.length > 0 ? shopNewsPosts : fallbackPosts)
   .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   .slice(0, 3);
 
+// The source photos are 1080x720 and the image CDN does not upscale, so never
+// ask for more than 1080 wide. Three widths let the browser pick by `sizes`.
+const PHOTO_WIDTHS = [540, 800, 1080];
+const photoSrcset = (file: string, format: 'avif' | 'webp') =>
+  PHOTO_WIDTHS.map(
+    (w) => `/.netlify/images?url=/${file}&fm=${format}&w=${w}&q=75 ${w}w`
+  ).join(', ');
+
 // The page is mostly static, so let the CDN serve it. The window is short on
 // purpose: hours and the open/closed override are edited in the admin, and the
 // open/closed badge reads them from this render, so a "closed today" change
@@ -45,6 +53,17 @@ Astro.response.headers.set(
 
 <Layout title="The Shop | El Camino">
   <section class="p-1 pb-0 flex flex-col gap-1">
+    {
+      /* No-JS fallback: photos start `opacity-0` and a script reveals them as
+       they load; without JS they would stay invisible. */
+    }
+    <noscript>
+      <style is:inline>
+        picture img[data-shimmer-placeholder] {
+          opacity: 1;
+        }
+      </style>
+    </noscript>
     <header
       class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 md:gap-8 mb-16 md:mb-0"
     >
@@ -93,11 +112,13 @@ Astro.response.headers.set(
 
           <picture>
             <source
-              srcset="/.netlify/images?url=/the-shop-01.png&fm=avif&w=1200&q=75"
+              srcset={photoSrcset('the-shop-01.png', 'avif')}
+              sizes="(min-width: 768px) 50vw, 100vw"
               type="image/avif"
             />
             <source
-              srcset="/.netlify/images?url=/the-shop-01.png&fm=webp&w=1200&q=75"
+              srcset={photoSrcset('the-shop-01.png', 'webp')}
+              sizes="(min-width: 768px) 50vw, 100vw"
               type="image/webp"
             />
             <img
@@ -106,8 +127,8 @@ Astro.response.headers.set(
               class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
               loading="eager"
               fetchpriority="high"
-              width="1200"
-              height="1200"
+              width="1080"
+              height="720"
               data-shimmer-placeholder="article-hero-placeholder"
               data-shimmer-load-opacity="0.9"
               data-shimmer-error-add="opacity-100"
@@ -119,11 +140,9 @@ Astro.response.headers.set(
 
     <!-- OUR STORY -->
     <div
-      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-start lg:items-center relative"
+      id="our-story"
+      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-start lg:items-center relative scroll-mt-20"
     >
-      <div id="our-story" class="absolute h-16 -top-16" aria-hidden="true">
-      </div>
-
       <div class="relative lg:basis-1/2 px-4 lg:p-8 xl:p-12 my-8">
         <div class="w-full md:max-w-lg mx-auto">
           <h2
@@ -175,11 +194,13 @@ Astro.response.headers.set(
           </div>
           <picture>
             <source
-              srcset="/.netlify/images?url=/the-shop-02.png&fm=avif&w=1200&q=75"
+              srcset={photoSrcset('the-shop-02.png', 'avif')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/avif"
             />
             <source
-              srcset="/.netlify/images?url=/the-shop-02.png&fm=webp&w=1200&q=75"
+              srcset={photoSrcset('the-shop-02.png', 'webp')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/webp"
             />
             <img
@@ -187,8 +208,8 @@ Astro.response.headers.set(
               alt="El Camino owners inside the shop"
               class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
               loading="lazy"
-              width="1200"
-              height="600"
+              width="1080"
+              height="720"
               data-shimmer-placeholder="story-placeholder-1"
               data-shimmer-load-opacity="0.9"
               data-shimmer-error-add="opacity-100 error"
@@ -210,11 +231,13 @@ Astro.response.headers.set(
           </div>
           <picture>
             <source
-              srcset="/.netlify/images?url=/the-shop-03.png&fm=avif&w=800&q=75"
+              srcset={photoSrcset('the-shop-03.png', 'avif')}
+              sizes="(min-width: 1024px) 25vw, 50vw"
               type="image/avif"
             />
             <source
-              srcset="/.netlify/images?url=/the-shop-03.png&fm=webp&w=800&q=75"
+              srcset={photoSrcset('the-shop-03.png', 'webp')}
+              sizes="(min-width: 1024px) 25vw, 50vw"
               type="image/webp"
             />
             <img
@@ -222,8 +245,8 @@ Astro.response.headers.set(
               alt="El Camino shop interior with apparel"
               class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
               loading="lazy"
-              width="600"
-              height="600"
+              width="1080"
+              height="720"
               data-shimmer-placeholder="story-placeholder-2"
               data-shimmer-load-opacity="0.9"
               data-shimmer-error-add="opacity-100 error"
@@ -245,11 +268,13 @@ Astro.response.headers.set(
           </div>
           <picture>
             <source
-              srcset="/.netlify/images?url=/the-shop-04.png&fm=avif&w=800&q=75"
+              srcset={photoSrcset('the-shop-04.png', 'avif')}
+              sizes="(min-width: 1024px) 25vw, 50vw"
               type="image/avif"
             />
             <source
-              srcset="/.netlify/images?url=/the-shop-04.png&fm=webp&w=800&q=75"
+              srcset={photoSrcset('the-shop-04.png', 'webp')}
+              sizes="(min-width: 1024px) 25vw, 50vw"
               type="image/webp"
             />
             <img
@@ -257,8 +282,8 @@ Astro.response.headers.set(
               alt="Skate decks on display at El Camino"
               class="w-full h-full object-cover opacity-0 transition-opacity duration-300 sepia-50"
               loading="lazy"
-              width="800"
-              height="450"
+              width="1080"
+              height="720"
               data-shimmer-placeholder="story-placeholder-3"
               data-shimmer-load-opacity="0.9"
               data-shimmer-error-add="opacity-100 error"
@@ -273,9 +298,9 @@ Astro.response.headers.set(
 
     <!-- CONTACT -->
     <div
-      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-stretch relative"
+      id="contact"
+      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-stretch relative scroll-mt-20"
     >
-      <div id="contact" class="absolute h-16 -top-16" aria-hidden="true"></div>
       <div
         class="hidden lg:block aspect-square border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative lg:basis-1/2 self-center w-full"
       >
@@ -293,11 +318,13 @@ Astro.response.headers.set(
 
           <picture>
             <source
-              srcset="/.netlify/images?url=/the-shop-04.png&fm=avif&w=1200&q=75"
+              srcset={photoSrcset('the-shop-04.png', 'avif')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/avif"
             />
             <source
-              srcset="/.netlify/images?url=/the-shop-04.png&fm=webp&w=1200&q=75"
+              srcset={photoSrcset('the-shop-04.png', 'webp')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
               type="image/webp"
             />
             <img
@@ -305,8 +332,8 @@ Astro.response.headers.set(
               alt="Water Street location"
               class="w-full h-full mix-blend-luminosity object-cover opacity-0 transition-opacity duration-300"
               loading="lazy"
-              width="1200"
-              height="1200"
+              width="1080"
+              height="720"
               data-shimmer-placeholder="location-placeholder"
               data-shimmer-load-opacity="0.9"
               data-shimmer-error-add="opacity-100 error"
@@ -435,7 +462,9 @@ Astro.response.headers.set(
             </div>
 
             <script>
-              {
+              // Runs on every page-load, not once per document: a soft
+              // navigation to another page and back re-renders these rows.
+              function highlightToday() {
                 const now = new Date();
                 const todayName = new Intl.DateTimeFormat('en-US', {
                   weekday: 'long',
@@ -471,11 +500,14 @@ Astro.response.headers.set(
                     ?.classList.remove('hidden');
                 });
               }
+
+              document.addEventListener('astro:page-load', highlightToday);
             </script>
 
             <script>
               // Show a contextual notice when an admin override changes today's status.
-              (async () => {
+              // Runs on every page-load (see highlightToday above).
+              async function showOverrideNotice() {
                 const notice = document.getElementById('hours-override-notice');
                 if (!notice) return;
 
@@ -520,7 +552,9 @@ Astro.response.headers.set(
                 } catch {
                   // Fail silently — notice just won't appear
                 }
-              })();
+              }
+
+              document.addEventListener('astro:page-load', showOverrideNotice);
             </script>
           </div>
         </div>

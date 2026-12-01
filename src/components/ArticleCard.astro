@@ -47,6 +47,10 @@ const {
 } = Astro.props;
 
 // Only apply animation wrapper classes for masonry (home page)
+// The teaser sits under its page's own section heading (an h2), so its title is
+// one level down; every other variant is a top-level list of articles.
+const TitleTag = variant === 'teaser' ? 'h3' : 'h2';
+
 // Grid/list/teaser variants use a wrapper div for animation
 const shouldAnimate = variant === 'masonry';
 
@@ -371,7 +375,7 @@ const getExcerptClasses = () => {
     </span>
 
     <!-- Article Title -->
-    <h2
+    <TitleTag
       class={getTitleClasses()}
       set:html={stripUnsafeHtml(post.title.rendered)}
     />
