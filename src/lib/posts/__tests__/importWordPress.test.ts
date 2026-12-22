@@ -717,6 +717,14 @@ describe('importFromWordPress', () => {
     expect(await run()).toEqual({ created: 1, skipped: 2, problems: [] });
   });
 
+  it('lists a post again that a stopped run published but never listed', async () => {
+    await run();
+    fake.data.set('posts/index', { value: [], etag: '"stale"' });
+
+    expect(await run()).toEqual({ created: 0, skipped: 3, problems: [] });
+    expect(await readIndex()).toHaveLength(3);
+  });
+
   it('names the image when the download does not answer', async () => {
     const down = {
       [COVER]: () => {

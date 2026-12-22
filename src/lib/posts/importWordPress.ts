@@ -680,7 +680,8 @@ export async function importFromWordPress(
     }
   }
 
-  if (unlisted) {
+  // A skipped post may be one a stopped run published but never listed.
+  if (unlisted || skipped) {
     try {
       await rebuildIndex();
     } catch (error) {
