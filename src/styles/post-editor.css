@@ -218,3 +218,44 @@
 body:has([data-toolbar]) {
   padding-bottom: 6.5rem;
 }
+
+/*
+ * A computer has no keyboard rising over the page, so the bar sits above the
+ * text, where it is seen, and stays at the top of the window in a long post.
+ * These rules are unlayered, so they win over the bar's own utility classes.
+ */
+@media (min-width: 768px) and (pointer: fine) {
+  [data-toolbar] {
+    position: sticky;
+    top: 3rem; /* just under the admin's top bar (AdminHeader) */
+    bottom: auto !important; /* toolbar.ts sets it for phone keyboards */
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border-primary);
+    border-radius: 0.25rem;
+  }
+
+  /* Under the buttons, so that opening it moves none of them. */
+  [data-toolbar] [data-video-menu] {
+    order: 1;
+  }
+
+  [data-toolbar] [data-insert] {
+    margin: 0.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--content-meta);
+    background: var(--surface-primary);
+  }
+
+  body:has([data-toolbar]) {
+    padding-bottom: 0;
+  }
+}
+
+/* The top bar's logo, and so the bar, grows at this width. */
+@media (min-width: 1280px) and (pointer: fine) {
+  [data-toolbar] {
+    top: 3.25rem;
+  }
+}

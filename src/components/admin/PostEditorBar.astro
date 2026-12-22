@@ -1,6 +1,7 @@
 ---
-// The bar fixed above the phone keyboard (src/scripts/postEditor/toolbar.ts):
-// how the text looks, then what can be added to it. Rows wrap rather than
+// The formatting bar (src/scripts/postEditor/toolbar.ts), fixed above the
+// keyboard on a phone and sitting above the text on a computer
+// (post-editor.css): how the text looks, then what can be added to it. Rows wrap rather than
 // scroll, so every button is on screen and big enough for a thumb. Below it,
 // the search behind "+ Product" (src/scripts/postEditor/productPicker.ts).
 import { Icon } from 'astro-icon/components';
@@ -72,6 +73,7 @@ const button =
         <button
           type="button"
           data-command={command}
+          data-insert
           aria-label={label}
           aria-expanded={menu ? 'false' : undefined}
           aria-controls={menu ? 'video-menu' : undefined}

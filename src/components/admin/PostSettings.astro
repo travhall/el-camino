@@ -16,6 +16,7 @@ const { content, tags } = Astro.props;
 const label = 'mb-1 block text-sm font-semibold';
 // Under 16px an iPhone zooms in.
 const input = `${inputClasses()} text-base!`;
+const note = 'mb-2 pl-8 text-sm text-(--content-meta)';
 const check = 'flex min-h-11 items-center gap-3';
 ---
 
@@ -81,19 +82,28 @@ const check = 'flex min-h-11 items-center gap-3';
           type="checkbox"
           data-field="event"
           checked={content.event}
+          aria-describedby="post-event-note"
           class="size-5"
         />
         Event
       </label>
+      <p id="post-event-note" class={note}>
+        Marks the post as an event on the News page. + Event ticks it for you.
+      </p>
       <label class={check}>
         <input
           type="checkbox"
           data-field="featured"
           checked={content.featured}
+          aria-describedby="post-featured-note"
           class="size-5"
         />
-        Feature on the home page
+        Big card on the home page
       </label>
+      <p id="post-featured-note" class={note}>
+        The newest ticked post gets it. With none ticked, the newest post does.
+        The News page is not changed.
+      </p>
     </div>
 
     <div>
