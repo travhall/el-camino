@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** The news setup page's messages, rendered with AstroContainer. */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 
@@ -17,6 +17,7 @@ vi.mock('@netlify/blobs', () => ({
   },
 }));
 
+import { ADMIN_COOKIE_NAME, issueSessionToken } from '@/lib/admin/auth';
 import NewsSetup from '@/pages/admin/content/news-setup.astro';
 
 const ran = (problems: { slug: string; reason: string }[]) => ({
@@ -26,11 +27,19 @@ const ran = (problems: { slug: string; reason: string }[]) => ({
   problems,
 });
 
+const SECRET = 'test-secret';
+
+/** The layout sends anyone without a session to the login page. */
+const signedIn = () => ({
+  cookie: `${ADMIN_COOKIE_NAME}=${issueSessionToken(SECRET)}`,
+});
+
 async function render(query: string) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(NewsSetup, {
     request: new Request(
-      `https://example.com/admin/content/news-setup${query}`
+      `https://example.com/admin/content/news-setup${query}`,
+      { headers: signedIn() }
     ),
   });
   const window = new Window();
@@ -46,8 +55,15 @@ async function render(query: string) {
 }
 
 beforeEach(() => {
+  // Set here so the result does not depend on what the shell or CI exports.
+  vi.stubEnv('ADMIN_SECRET', SECRET);
+  vi.stubEnv('ADMIN_PASSWORD', 'test-password');
   report.mockResolvedValue(ran([]));
   vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('the news setup page', () => {
