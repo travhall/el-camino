@@ -11,14 +11,16 @@ interface Props {
 
 const { publicId, width, height } = Astro.props;
 const cloud = cloudinaryConfig()?.cloudName;
-// The box takes the clip's stored shape, so nothing moves when the poster
-// arrives. The width stops where the height would pass 80vh.
-const style = `aspect-ratio: ${width} / ${height}; width: min(100%, ${(80 * width) / height}vh)`;
+// The stored shape holds the place, so that nothing moves when the poster
+// arrives. `auto` lets the poster's own shape win: an iPhone's upright clip can
+// be stored as landscape, turned by a flag.
+const style = `aspect-ratio: auto ${width} / ${height}`;
 ---
 
 {
   cloud && (
     <video
+      aria-label="Video"
       controls
       playsinline
       preload="none"

@@ -485,10 +485,12 @@ async function fakeDelivery(page: Page) {
   return fetched;
 }
 
+// Landscape numbers for an upright clip (its poster is 72 by 128), as an
+// iPhone's rotation flag can leave them.
 const arrive = (upload: Route) =>
   upload.fulfill({
     headers: { 'access-control-allow-origin': '*' },
-    json: { public_id: 'posts/e2e-clip', width: 720, height: 1280 },
+    json: { public_id: 'posts/e2e-clip', width: 1280, height: 720 },
   });
 
 const clipCard = (page: Page) => page.locator('[data-editor] [data-video]');
@@ -570,11 +572,17 @@ test('uploads a clip from the phone and publishes it', async ({
     'src',
     clip
   );
-  // The clip is 720 by 1280: upright, whole, and no taller than 80% of the
-  // screen.
-  const box = (await video.boundingBox())!;
-  expect(box.width / box.height).toBeCloseTo(720 / 1280, 2);
-  expect(box.height).toBeLessThanOrEqual(844 * 0.8 + 1);
+  // Upright, as the poster is, whatever the stored numbers say, and no taller
+  // than 80% of the screen.
+  await expect
+    .poll(async () => {
+      const { width, height } = (await video.boundingBox())!;
+      return width / height;
+    })
+    .toBeCloseTo(720 / 1280, 2);
+  expect((await video.boundingBox())!.height).toBeLessThanOrEqual(
+    844 * 0.8 + 1
+  );
   await video.scrollIntoViewIfNeeded();
   await shot(page, 'clip-published');
 

@@ -158,10 +158,11 @@
     font-style: italic;
   }
 
-  /* An uploaded clip. PostVideo gives it its shape and width, so a tall one is
-     neither cut nor stretched. */
+  /* An uploaded clip, as wide as the text. PostVideo gives it its shape. One
+     too tall for the screen is shown whole, with the background beside it. */
   .post-body video {
     display: block;
+    width: 100%;
     height: auto;
     max-height: 80vh;
     margin: 2rem auto;

@@ -251,15 +251,22 @@ describe('PostBody uploaded video', () => {
     expect(rendered).not.toContain('shhh');
   });
 
-  // As wide as fits, and never so wide that it is taller than 80% of the screen.
-  it('keeps the shape of a tall clip', async () => {
+  // `auto`: the poster's own shape wins once it loads. An iPhone's upright clip
+  // may be stored as landscape, so the stored numbers only hold the place.
+  it('holds the stored shape until the clip shows its own', async () => {
     const video = parse(await render([clip(720, 1280)])).querySelector(
       'video'
     )!;
 
-    expect(video.getAttribute('style')).toBe(
-      'aspect-ratio: 720 / 1280; width: min(100%, 45vh)'
-    );
+    expect(video.getAttribute('style')).toBe('aspect-ratio: auto 720 / 1280');
+  });
+
+  it('has a name for a screen reader', async () => {
+    const video = parse(await render([clip(720, 1280)])).querySelector(
+      'video'
+    )!;
+
+    expect(video.getAttribute('aria-label')).toBe('Video');
   });
 
   it('shows one inside a list or a quote too', async () => {
