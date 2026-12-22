@@ -9,13 +9,10 @@ import StarterKit from '@tiptap/starter-kit';
 import { isHref } from '@/lib/posts/validate';
 import { box, named } from './box';
 import { embed } from './embed';
+import { photo } from './photoNode';
+import { createUploads, type Uploads } from './photos';
 
 const BOXES = [
-  box(
-    'photo',
-    { mediaId: null, width: null, height: null, alt: '', caption: '' },
-    ({ caption, alt }) => named('Photo', caption || alt)
-  ),
   embed,
   box(
     'video',
@@ -27,7 +24,9 @@ const BOXES = [
   ),
 ];
 
-export const editorExtensions = (): Extensions => [
+export const editorExtensions = (
+  uploads: Uploads = createUploads()
+): Extensions => [
   StarterKit.configure({
     heading: { levels: [2, 3] },
     code: false,
@@ -46,5 +45,6 @@ export const editorExtensions = (): Extensions => [
   // imported ones can. A paragraph is still what a new line becomes.
   ListItem.extend({ content: '(paragraph | block) block*' }),
   Placeholder.configure({ placeholder: 'Write your post…' }),
+  photo(uploads),
   ...BOXES,
 ];

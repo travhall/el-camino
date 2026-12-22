@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const fake = vi.hoisted(() => {
   const data = new Map<string, { body: string; etag: string }>();
+  const images = new Map<string, ArrayBuffer>();
   let version = 0;
   const state = {
     down: false,
@@ -55,8 +56,13 @@ const fake = vi.hoisted(() => {
       }
     ),
     delete: async (key: string) => (check(), void data.delete(key)),
+    // The media store writes bytes, not JSON.
+    set: async (key: string, value: ArrayBuffer) => (
+      check(),
+      void images.set(key, value)
+    ),
   };
-  return { data, state, store, read };
+  return { data, images, state, store, read };
 });
 
 vi.mock('@netlify/blobs', () => ({ getStore: () => fake.store }));
@@ -77,6 +83,7 @@ import {
 } from '@/lib/posts/store';
 import type { PostContent, PostRecord } from '@/lib/posts/types';
 import { POST as create } from '../post-create';
+import { POST as mediaUpload } from '../media-upload';
 import { POST as discard } from '../post-discard';
 import { POST as publish } from '../post-publish';
 import { POST as restore } from '../post-restore';
@@ -700,5 +707,95 @@ describe('a form action with no fields', () => {
     for (const route of FORMS) {
       expect((await call(route)).status).toBe(404);
     }
+  });
+});
+
+describe('media-upload', () => {
+  const file = (bytes: (number | string)[], size = 0) => {
+    const head = bytes.flatMap((value) =>
+      typeof value === 'number'
+        ? [value]
+        : [...value].map((char) => char.charCodeAt(0))
+    );
+    const all = new Uint8Array(Math.max(size, head.length));
+    all.set(head);
+    const form = new FormData();
+    form.set('file', new File([all], 'photo.jpg', { type: 'image/jpeg' }));
+    return form;
+  };
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+
+  beforeEach(() => fake.images.clear());
+
+  it('keeps a photo and answers with its id', async () => {
+    const response = await call(mediaUpload, file(JPEG));
+
+    expect(response.status).toBe(200);
+    const { ok, mediaId } = await response.json();
+    expect(ok).toBe(true);
+    expect(mediaId).toMatch(/^[a-f0-9]{32}$/);
+    expect([...fake.images.keys()]).toEqual([mediaId]);
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an SVG, whatever it calls itself', ['<svg xmlns="x"/>']],
+    ['text', ['hello']],
+    ['nothing', []],
+  ])('refuses %s', async (_, bytes) => {
+    const response = await call(mediaUpload, file(bytes));
+
+    expect(response.status).toBe(415);
+    expect(fake.images.size).toBe(0);
+  });
+
+  it('refuses a request with no file', async () => {
+    expect((await call(mediaUpload, new FormData())).status).toBe(415);
+    expect((await call(mediaUpload, 'nonsense')).status).toBe(415);
+  });
+
+  it('refuses one over 4.5 MB', async () => {
+    const response = await call(mediaUpload, file(JPEG, 5_000_000));
+
+    expect(response.status).toBe(413);
+    expect(fake.images.size).toBe(0);
+  });
+
+  it('refuses a body that says it is too big without reading it', async () => {
+    const request = new Request('https://example.com/api/admin/media-upload', {
+      method: 'POST',
+      headers: {
+        origin: 'https://example.com',
+        accept: 'application/json',
+        'content-length': '6000000',
+      },
+      body: 'x',
+    });
+
+    const response = (await mediaUpload({
+      request,
+      cookies: { get: () => ({ value: token }) },
+    } as unknown as Parameters<APIRoute>[0])) as Response;
+
+    expect(response.status).toBe(413);
+    expect(request.bodyUsed).toBe(false);
+  });
+
+  it('answers 401 when signed out', async () => {
+    token = undefined;
+
+    const response = await call(mediaUpload, file(JPEG));
+
+    expect(response.status).toBe(401);
+    expect(fake.images.size).toBe(0);
+  });
+
+  it('says so when the store is down', async () => {
+    fake.state.down = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await call(mediaUpload, file(JPEG));
+
+    expect(response.status).toBe(503);
   });
 });

@@ -12,33 +12,10 @@ import {
   youtubeThumbnail,
   type Embed,
 } from '@/lib/posts/embeds';
-import { box, named } from './box';
+import { box, insertBlocks, named } from './box';
 
-/**
- * Puts an embed where the writer is: in place of an empty line, otherwise after
- * the block the cursor is in. The cursor ends up on a line after it, so that the
- * next key does not replace it.
- */
 export function insertEmbed(view: EditorView, attrs: Embed): void {
-  const { schema, selection, tr } = view.state;
-  const { $from, $to } = selection;
-  const node = schema.nodes.embed.create(attrs);
-
-  let at: number;
-  if ($from.parent.isTextblock && !$from.parent.content.size) {
-    at = $from.before();
-    tr.replaceWith(at, $from.after(), node);
-  } else {
-    at = $to.depth ? $to.after(1) : $to.pos;
-    tr.insert(at, node);
-  }
-  const after = at + node.nodeSize;
-  if (!tr.doc.resolve(after).nodeAfter?.isTextblock) {
-    tr.insert(after, schema.nodes.paragraph.create());
-  }
-  tr.setSelection(TextSelection.create(tr.doc, after + 1));
-  // Its own step for undo, apart from what was typed just before.
-  view.dispatch(closeHistory(tr).scrollIntoView());
+  insertBlocks(view, [view.state.schema.nodes.embed.create(attrs)]);
 }
 
 export const embed = box(

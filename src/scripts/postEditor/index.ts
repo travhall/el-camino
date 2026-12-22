@@ -3,25 +3,30 @@
  * autosave, publishing, and what to do when something went wrong.
  */
 import { Editor } from '@tiptap/core';
+import { Selection } from '@tiptap/pm/state';
 import { unlockForm } from '@/scripts/adminConfirm';
 import { publishProblems } from '@/lib/posts/publish';
 import type { PostContent, PostDoc } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 import { createAutosave, sendSave, type SaveState } from './autosave';
+import { createCover } from './cover';
 import { editorExtensions } from './extensions';
 import { createFields } from './fields';
 import { createDraft, POSTS_PAGE } from './newPost';
+import { fillPhotos, insertPhotos, waitingPhotos } from './photoNode';
+import { createUploads, waitingMessage, type Uploads } from './photos';
 import { initToolbar, keepAboveKeyboard } from './toolbar';
 import { toDoc } from './toDoc';
 
 export function createEditor(
   el: HTMLElement,
   doc: PostDoc,
-  onChange: (doc: PostDoc) => void
+  onChange: (doc: PostDoc) => void,
+  uploads?: Uploads
 ): Editor {
-  return new Editor({
+  const editor = new Editor({
     element: el,
-    extensions: editorExtensions(),
+    extensions: editorExtensions(uploads),
     content: doc,
     editorProps: {
       attributes: { class: 'post-body', 'aria-label': 'Post text' },
@@ -31,6 +36,15 @@ export function createEditor(
     },
     onUpdate: ({ editor }) => onChange(toDoc(editor.getJSON())),
   });
+  // A photo or video added before the text is tapped goes at the end. Not
+  // counted as a change.
+  editor.view.dispatch(
+    editor.state.tr
+      .setSelection(Selection.atEnd(editor.state.doc))
+      .setMeta('preventUpdate', true)
+      .setMeta('addToHistory', false)
+  );
+  return editor;
 }
 
 /** What the server writes into `data-post`. */
@@ -158,13 +172,16 @@ export function init({
   function tell(text: string) {
     notice.textContent = text;
     notice.hidden = !text;
+    // Some buttons are a long way below it.
+    if (text) notice.scrollIntoView?.({ block: 'nearest' });
   }
 
+  const storage = deviceStorage();
   const autosave = createAutosave({
     id,
     etag,
     send: sendSave,
-    storage: deviceStorage(),
+    storage,
     onState: (next, kept) => {
       state = next;
       onDevice = kept;
@@ -194,8 +211,104 @@ export function init({
   const fields = createFields(root, content, changed, () =>
     editor.commands.focus('start')
   );
-  const editor = createEditor(find('[data-editor]'), content.doc, changed);
+  const uploads = createUploads();
+  const editor = createEditor(
+    find('[data-editor]'),
+    content.doc,
+    changed,
+    uploads
+  );
   last = JSON.stringify(current());
+
+  // ---- Photos --------------------------------------------------------------
+
+  const cover = createCover(
+    root,
+    uploads,
+    () => fields.read().cover,
+    fields.setCover,
+    () => note()
+  );
+  const picker = root.querySelector<HTMLInputElement>('[data-photo-file]');
+  picker?.addEventListener('change', () => {
+    const files = [...(picker.files ?? [])];
+    // So that picking the same file again is still a change.
+    picker.value = '';
+    if (files.length) {
+      insertPhotos(
+        editor,
+        files.map((file) => uploads.add(file))
+      );
+    }
+  });
+
+  /** Why the page should not be left or published yet. */
+  const waiting = () =>
+    waitingMessage(waitingPhotos(editor, uploads), cover.waiting());
+  /** What was last said about photos, to take back once it is not so. */
+  let said = '';
+  /** True, and says why, while a photo is on its way or did not make it. */
+  function held(before = ''): boolean {
+    const why = waiting();
+    if (why) tell((said = before + why));
+    return why !== null;
+  }
+
+  // A phone may drop the page without asking, and the photo with it.
+  const mark = `post-uploads:${id}`;
+  try {
+    if (storage.getItem(mark)) {
+      storage.removeItem(mark);
+      tell(
+        'A photo had not finished uploading when this page was last closed. Check your photos and add any that are missing.'
+      );
+    }
+  } catch {
+    // No storage: nothing was noted.
+  }
+  function note() {
+    const why = waiting();
+    if (!why && notice.textContent === said) tell('');
+    try {
+      if (why) storage.setItem(mark, '1');
+      else storage.removeItem(mark);
+    } catch {
+      // No storage.
+    }
+  }
+
+  const photosChanged = () => {
+    fillPhotos(editor, uploads);
+    note();
+  };
+  uploads.subscribe(photosChanged);
+  // Undo can bring back a photo that has since arrived, or take one away.
+  editor.on('update', photosChanged);
+
+  // Leaving by a link or a form in this tab would drop the photos.
+  const stays = (event: Event) => {
+    const target = event.target as Element;
+    if (event.type === 'click') {
+      const link = target.closest?.('a[href]');
+      if (
+        !link ||
+        link.getAttribute('target') === '_blank' ||
+        link.getAttribute('href')!.startsWith('#') ||
+        link.closest('[data-editor]')
+      ) {
+        return;
+      }
+    }
+    if (!held()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // After the lock that adminConfirm may have put on in the next task.
+    if (target instanceof HTMLFormElement) {
+      setTimeout(() => unlockForm(target));
+    }
+  };
+  document.addEventListener('click', stays, true);
+  document.addEventListener('submit', stays, true);
 
   const toolbar = find('[data-toolbar]');
   initToolbar(toolbar, editor);
@@ -231,7 +344,7 @@ export function init({
     return why();
   }
   const guard = (event: BeforeUnloadEvent) => {
-    if (unsafe()) event.preventDefault();
+    if (unsafe() || (!leaving && waiting())) event.preventDefault();
   };
   window.addEventListener('beforeunload', guard);
 
@@ -253,8 +366,9 @@ export function init({
   }
   find('[data-restore]').addEventListener('click', () => {
     const copy = autosave.recovered();
-    if (!copy) return;
+    if (!copy || held()) return;
     fields.write(copy);
+    cover.draw();
     editor.commands.setContent(copy.doc, { emitUpdate: false });
     last = JSON.stringify(current());
     autosave.change(copy);
@@ -274,6 +388,7 @@ export function init({
   // ---- A post changed on another device ------------------------------------
 
   openNewer.addEventListener('click', () => {
+    if (held()) return;
     leaving = true;
     reload();
   });
@@ -281,6 +396,7 @@ export function init({
     'click',
     async (event) => {
       const button = event.currentTarget as HTMLButtonElement;
+      if (held()) return;
       button.disabled = true;
       try {
         const copy = await createDraft(current());
@@ -313,6 +429,7 @@ export function init({
   publish.addEventListener('click', async () => {
     tell('');
     problems.hidden = true;
+    if (held('Not published. ')) return;
     // The recovered text may be newer than the draft that would go live.
     if (!banner.hidden) {
       return tell('Not published. Restore or discard the unsaved text first.');
@@ -321,6 +438,8 @@ export function init({
     const ready = await settle();
     publish.disabled = false;
     if (!ready) return tell(`Not published. ${why()}`);
+    // One may have been picked while that saved.
+    if (held('Not published. ')) return;
 
     const { blocking, warnings } = publishProblems(current());
     if (blocking.length) return list(blocking);
@@ -343,6 +462,7 @@ export function init({
   });
 
   async function send() {
+    if (held('Not published. ')) return;
     publish.disabled = true;
     const form = new FormData();
     form.set('id', id);
@@ -392,6 +512,7 @@ export function init({
         setTimeout(() => unlockForm(form));
         return;
       }
+      if (held()) return void setTimeout(() => unlockForm(form));
       form.querySelector<HTMLInputElement>('input[name="etag"]')!.value =
         autosave.etag();
       form.submit();
@@ -403,8 +524,8 @@ export function init({
     event.preventDefault();
     tell('');
     // The preview shows what the server has.
-    if (await settle()) go(preview.getAttribute('href')!);
-    else tell(why());
+    if (!(await settle())) return tell(why());
+    if (!held()) go(preview.getAttribute('href')!);
   });
 
   const back = find<HTMLAnchorElement>('a[data-back]');
@@ -415,6 +536,7 @@ export function init({
       new Promise((resolve) => setTimeout(resolve, LEAVE_MS)),
     ]);
     if (unsafe()) return tell(whyStay());
+    if (held()) return;
     go(back.getAttribute('href')!);
   });
 
@@ -423,6 +545,9 @@ export function init({
     window.removeEventListener('pagehide', flush);
     window.removeEventListener('online', flush);
     window.removeEventListener('beforeunload', guard);
+    document.removeEventListener('click', stays, true);
+    document.removeEventListener('submit', stays, true);
+    cover.stop();
     stopKeyboard();
     editor.destroy();
   };

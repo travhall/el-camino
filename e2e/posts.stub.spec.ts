@@ -1,4 +1,5 @@
 import { test, expect, type Cookie, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { loginAsAdmin } from './helpers/admin';
 
 /**
@@ -155,7 +156,7 @@ test('writes a post on a phone, publishes it and reads it', async ({
     const bar = (await page.locator('[data-toolbar]').boundingBox())!;
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
     const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(11);
+    expect(buttons).toHaveLength(12);
     for (const button of buttons) {
       const name = `${await button.getAttribute('aria-label')} at ${width}px`;
       const box = (await button.boundingBox())!;
@@ -264,6 +265,145 @@ test('pastes a video link into an embed, and publishes a player', async ({
     'href',
     link
   );
+});
+
+/** A small picture, the same bytes every run so the local store does not grow. */
+const picture = (width: number, height: number, background: string) =>
+  sharp({ create: { width, height, channels: 3, background } });
+
+const png = async (name: string, colour: string) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: await picture(40, 30, colour).png().toBuffer(),
+});
+
+/** As a phone stores an upright shot: on its side, saying so, and where. */
+const sideways = async () => ({
+  name: 'phone.jpg',
+  mimeType: 'image/jpeg',
+  buffer: await picture(60, 40, '#2a7')
+    .withExif({
+      IFD0: { Make: 'TestPhone' },
+      IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '30/1 16/1 0/1' },
+    })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toBuffer(),
+});
+
+async function pick(
+  page: Page,
+  opener: string,
+  files: Awaited<ReturnType<typeof png>>[]
+) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: opener }).click();
+  await (await chooser).setFiles(files);
+}
+
+test('adds photos from the phone and publishes them', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await titleBox(page).fill(`${TITLE} photos`);
+  await body(page).click();
+  await page.keyboard.type('New in.');
+
+  const photos = page.locator('[data-editor] [data-photo]');
+  await pick(page, 'Add photo', [
+    await png('red.png', '#c00'),
+    await sideways(),
+  ]);
+  await expect(photos.locator('img')).toHaveCount(2);
+  // In the order picked, and the second stood up the right way.
+  await expect(photos.nth(0).locator('img')).toHaveAttribute('width', '40');
+  await expect(photos.nth(1).locator('img')).toHaveAttribute('width', '40');
+  await expect(photos.nth(1).locator('img')).toHaveAttribute('height', '60');
+  const stored = await photos.nth(1).locator('img').getAttribute('src');
+  const kept = await (await page.request.get(stored!)).body();
+  const about = await sharp(kept).metadata();
+  expect([about.width, about.height, about.orientation ?? 1]).toEqual([
+    40, 60, 1,
+  ]);
+  expect(kept.includes('TestPhone')).toBe(false);
+  expect(about.exif?.includes('TestPhone') ?? false).toBe(false);
+
+  await saved(page, async () => {
+    await photos.nth(0).getByLabel('Alt text').fill('A red square');
+    await photos.nth(0).getByLabel('Caption').pressSequentially('Just in');
+  });
+  await expect(photos.nth(0).getByLabel('Caption')).toBeFocused();
+
+  await page.getByText('Post settings').click();
+  await saved(page, () =>
+    png('cover.png', '#00c').then((file) =>
+      pick(page, 'Add a cover photo', [file])
+    )
+  );
+  await expect(page.locator('[data-cover-image]')).toBeVisible();
+
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const button of await page
+      .locator(
+        '[data-editor] [data-photo] button, [data-cover] button, ' +
+          '[data-cover] a'
+      )
+      .all()) {
+      if (!(await button.isVisible())) continue;
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  }
+
+  await publish(page);
+  await page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' })
+    .click();
+  const shown = page.locator('.post-body figure img');
+  await expect(shown).toHaveCount(2);
+  await expect(shown.first()).toHaveAttribute('alt', 'A red square');
+  await expect(page.locator('.post-body figcaption')).toHaveText('Just in');
+  // The picture itself arrives, through the image CDN.
+  await shown.first().scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      shown.first().evaluate((img: HTMLImageElement) => img.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+});
+
+test('keeps a photo to try again after signing in', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} signed out photo`));
+  await context.clearCookies();
+
+  const photo = page.locator('[data-editor] [data-photo]');
+  await pick(page, 'Add photo', [await png('green.png', '#0a0')]);
+  await expect(photo).toContainText('You are signed out.');
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('[data-notice]')).toContainText(
+    'Not published. A photo did not upload.'
+  );
+  // Nor can it be left behind by going elsewhere.
+  await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/content\/posts\/[\w-]{36}$/);
+
+  await context.addCookies(cookies);
+  await saved(page, () =>
+    photo.getByRole('button', { name: 'Try again' }).click()
+  );
+  await expect(photo.locator('img')).toBeVisible();
 });
 
 test('keeps changes to a published post off the site until published', async ({

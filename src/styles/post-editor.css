@@ -39,7 +39,7 @@
   color: var(--content-meta);
 }
 
-/* A photo, video, embed or products block, until the editor can draw it. */
+/* A block that is not text: a photo, or a labelled box for the others. */
 .post-editor-block {
   margin: 1rem 0;
   padding: 1.25rem 1rem;
@@ -57,13 +57,60 @@
 }
 
 /* YouTube's picture has black bars above and below, which 16:9 crops off. */
-.post-editor-block img {
+.post-editor-block[data-embed] img {
   width: 100%;
   max-width: 20rem;
   margin: 0 auto 0.75rem;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: 0.25rem;
+}
+
+/* The whole photo, small enough that its fields stay in sight. */
+.post-editor-block[data-photo] img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 20rem;
+  margin: 0 auto 0.75rem;
+}
+
+.post-editor-block[data-photo] label {
+  display: block;
+  margin-top: 0.5rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.post-editor-block[data-photo] input {
+  display: block;
+  min-height: 2.75rem;
+  font-weight: 400;
+}
+
+.post-editor-block[data-photo] progress {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+.post-editor-block[data-photo] > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.post-editor-block[data-photo] > div button {
+  margin-top: 0;
+}
+
+/* "Sign in" is a button here, not a link in the post. */
+.post-editor-block[data-photo] a {
+  color: var(--ui-button-text);
+  text-decoration: none;
 }
 
 .post-editor-block button {

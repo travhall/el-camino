@@ -104,6 +104,11 @@ const COMMANDS: Record<string, Command> = {
   divider: {
     run: (editor) => editor.chain().focus().setHorizontalRule().run(),
   },
+  // The phone's picker; index.ts takes what is chosen.
+  photo: {
+    run: (_, bar) =>
+      bar.querySelector<HTMLInputElement>('[data-photo-file]')?.click(),
+  },
   video: {
     run: (_, bar) =>
       showVideoMenu(

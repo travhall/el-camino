@@ -318,3 +318,24 @@ describe('toDoc', () => {
     );
   });
 });
+
+describe('a photo that has not arrived', () => {
+  const waiting = { type: 'photo', attrs: { mediaId: null, upload: 'u1' } };
+  const line = {
+    type: 'paragraph',
+    content: [{ type: 'text', text: 'Body' }],
+  };
+  const doc = (...content: object[]) => toDoc({ type: 'doc', content }).content;
+
+  it('is never written, nor the empty line after it', () => {
+    expect(doc(line, waiting, { type: 'paragraph' })).toEqual([line]);
+    expect(doc(waiting, line)).toEqual([line]);
+  });
+
+  it('leaves a list item or quote it was alone in with an empty line', () => {
+    expect(doc({ type: 'blockquote', content: [waiting] }, line)).toEqual([
+      { type: 'blockquote', content: [{ type: 'paragraph' }] },
+      line,
+    ]);
+  });
+});

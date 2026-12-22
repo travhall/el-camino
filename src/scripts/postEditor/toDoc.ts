@@ -34,8 +34,10 @@ function marks(node: Json) {
   });
 }
 
-function clean(node: Json): Json {
+/** Null for a photo that has not arrived: it is not part of the post yet. */
+function clean(node: Json): Json | null {
   const { type = '' } = node;
+  if (type === 'photo' && !node.attrs?.mediaId) return null;
   if (type === 'text') {
     const kept = marks(node);
     return { type, text: node.text, ...(kept.length && { marks: kept }) };
@@ -44,26 +46,34 @@ function clean(node: Json): Json {
     const value = node.attrs?.[name];
     return value === null || value === undefined ? [] : [[name, value]];
   });
+  let content = node.content?.flatMap((child) => clean(child) ?? []);
+  // These cannot be empty: one may have held only a photo still on its way.
+  if (content && !content.length) {
+    if (type === 'listItem' || type === 'blockquote') {
+      content = [{ type: 'paragraph' }];
+    }
+  }
   return {
     type,
     ...(attrs.length && { attrs: Object.fromEntries(attrs) }),
-    ...(node.content && { content: node.content.map(clean) }),
+    ...(content && { content }),
   };
 }
 
 export function toDoc(json: unknown): PostDoc {
-  const content = (clean(json as Json).content ?? []) as PostDoc['content'];
+  let blocks = (json as Json).content ?? [];
   // The editor puts an empty line after a block that cannot be typed in, so
   // that there is somewhere to tap. It is not part of the post.
-  const last = content.at(-1);
-  const before = content.at(-2);
+  const last = blocks.at(-1);
+  const before = blocks.at(-2);
   if (
     last?.type === 'paragraph' &&
     !last.content &&
     before &&
     before.type !== 'paragraph'
   ) {
-    content.pop();
+    blocks = blocks.slice(0, -1);
   }
-  return { type: 'doc', content };
+  const content = blocks.flatMap((block) => clean(block) ?? []);
+  return { type: 'doc', content: content as PostDoc['content'] };
 }

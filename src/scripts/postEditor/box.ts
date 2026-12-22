@@ -1,5 +1,9 @@
 /** The editor node shared by the blocks that are not text. */
 import { Node } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { closeHistory } from '@tiptap/pm/history';
+import { TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import type { Block } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 
@@ -70,6 +74,32 @@ export function box<N extends Name>(
       ];
     },
   });
+}
+
+/**
+ * Puts blocks where the writer is: in place of an empty line, otherwise after
+ * the block the cursor is in. The cursor ends up on a line after them, so that
+ * the next key does not replace one.
+ */
+export function insertBlocks(view: EditorView, nodes: PMNode[]): void {
+  const { schema, selection, tr } = view.state;
+  const { $from, $to } = selection;
+
+  let at: number;
+  if ($from.parent.isTextblock && !$from.parent.content.size) {
+    at = $from.before();
+    tr.replaceWith(at, $from.after(), nodes);
+  } else {
+    at = $to.depth ? $to.after(1) : $to.pos;
+    tr.insert(at, nodes);
+  }
+  const after = nodes.reduce((end, node) => end + node.nodeSize, at);
+  if (!tr.doc.resolve(after).nodeAfter?.isTextblock) {
+    tr.insert(after, schema.nodes.paragraph.create());
+  }
+  tr.setSelection(TextSelection.create(tr.doc, after + 1));
+  // Its own step for undo, apart from what was typed just before.
+  view.dispatch(closeHistory(tr).scrollIntoView());
 }
 
 export const named = (kind: string, detail: string) =>

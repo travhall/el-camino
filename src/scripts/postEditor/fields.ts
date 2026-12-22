@@ -138,6 +138,7 @@ export function createFields(
         ? values.tags
         : values.tags.filter((tag) => tag.slug !== EVENT),
     }),
+    setCover: (cover: Fields['cover']) => set({ cover }),
     /** Put other values on the page, without counting it as typing. */
     write(content: PostContent) {
       const next = fieldsOf(content);
