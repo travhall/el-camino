@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { isHref } from '@/lib/posts/validate';
 import { embed } from './embed';
 import { event } from './eventNode';
+import { movable } from './movable';
 import { photo } from './photoNode';
 import { createUploads, type Uploads } from './photos';
 import { products } from './productsNode';
@@ -39,9 +40,9 @@ export const editorExtensions = (
   // imported ones can. A paragraph is still what a new line becomes.
   ListItem.extend({ content: '(paragraph | block) block*' }),
   Placeholder.configure({ placeholder: 'Write your post…' }),
-  photo(uploads),
-  embed,
-  video(videos),
-  products(missing),
-  event,
+  movable(photo(uploads)),
+  movable(embed),
+  movable(video(videos)),
+  movable(products(missing)),
+  movable(event),
 ];

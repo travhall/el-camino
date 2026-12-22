@@ -40,6 +40,37 @@ const published = (id: string, over: Partial<PostRecord> = {}) =>
   });
 
 describe('listing', () => {
+  it('marks a draft nothing was written in, for the list to hide', () => {
+    const blank = content('', {
+      doc: { type: 'doc', content: [{ type: 'paragraph' }] },
+    });
+    const with_ = (id: string, over: Partial<PostContent>) =>
+      record(id, { draft: { ...blank, ...over } });
+
+    const { posts } = listing(
+      [
+        with_('blank', {}),
+        with_('titled', { title: 'x' }),
+        with_('covered', {
+          cover: { mediaId: 'a'.repeat(32), width: 1, height: 1 },
+        }),
+        with_('tagged', { tags: [{ name: 'x', slug: 'x' }] }),
+        with_('pictured', {
+          doc: {
+            type: 'doc',
+            content: [{ type: 'embed', attrs: { provider: 'vimeo', id: '1' } }],
+          },
+        }),
+      ],
+      NOW
+    );
+
+    expect(posts).toHaveLength(5);
+    expect(posts.filter((row) => row.blank).map((row) => row.id)).toEqual([
+      'blank',
+    ]);
+  });
+
   it('says where each post stands', () => {
     const { posts } = listing(
       [
@@ -82,7 +113,8 @@ describe('listing', () => {
   });
 
   it('names a post without a title', () => {
-    const { posts } = listing([record('a', { draft: content('  ') })], NOW);
+    const draft = content('  ', { summary: 'x' });
+    const { posts } = listing([record('a', { draft })], NOW);
 
     expect(posts[0].title).toBe('Untitled');
   });

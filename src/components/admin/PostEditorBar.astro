@@ -114,6 +114,54 @@ const button =
   </div>
 </div>
 
+{/* At the top of the screen, clear of the phone's keyboard. */}
+<dialog
+  data-link-dialog
+  aria-labelledby="link-dialog-title"
+  class="mx-auto mt-2 mb-auto w-[calc(100%-1rem)] max-w-lg rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+>
+  <form class="flex flex-col gap-2 p-3" novalidate>
+    <h2 id="link-dialog-title" data-link-title class="font-semibold"></h2>
+    {/* 16px, or an iPhone zooms in on it. */}
+    <input
+      type="text"
+      data-link-address
+      inputmode="url"
+      aria-label="Address"
+      aria-describedby="link-dialog-error"
+      placeholder="Paste or type an address"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      class={`${inputClasses()} min-h-11 text-base!`}
+    />
+    <p
+      id="link-dialog-error"
+      data-link-error
+      role="alert"
+      class="text-sm font-semibold text-(--content-body) empty:hidden"
+    >
+    </p>
+    <div class="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        data-link-remove
+        class:list={[buttonClasses({ variant: 'secondary' }), 'mr-auto']}
+      >
+        Remove link
+      </button>
+      <button
+        type="button"
+        data-link-cancel
+        class={buttonClasses({ variant: 'secondary' })}
+      >
+        Cancel
+      </button>
+      <button type="submit" data-link-ok class={buttonClasses()}></button>
+    </div>
+  </form>
+</dialog>
+
 {
   /* At the top of the screen, "Add" included, so that the phone's keyboard
   covers only the end of the list. */

@@ -121,3 +121,30 @@ describe('a body that is only an event', () => {
     expect(publishProblems(content([event])).blocking).toEqual([]);
   });
 });
+
+describe('the cover warning', () => {
+  it('is not given when a photo in the post will stand in', () => {
+    const post = {
+      title: 'A',
+      cover: null,
+      featured: false,
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'photo',
+            attrs: {
+              mediaId: 'a'.repeat(32),
+              width: 1,
+              height: 1,
+              alt: '',
+              caption: '',
+            },
+          },
+        ],
+      },
+    } as Parameters<typeof publishProblems>[0];
+
+    expect(publishProblems(post).warnings).toEqual([]);
+  });
+});

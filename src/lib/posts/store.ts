@@ -14,6 +14,7 @@ import { getStore } from '@netlify/blobs';
 import { createSlug } from '@/lib/square/slugUtils';
 import { cloudinaryConfig, posterUrl } from './cloudinary';
 import { youtubeThumbnail } from './embeds';
+import { isBlank } from './publish';
 import { mediaPath } from './mediaPath';
 import { docText, summaryOf, walk } from './text';
 import type { Cover, PostContent, PostRecord, Section, Tag } from './types';
@@ -393,19 +394,25 @@ export function restoreVersion(
 }
 
 /**
- * Delete posts that have been in the trash for 30 days, and their versions.
- * Says how many.
+ * Delete posts that have been in the trash for 30 days, and their versions,
+ * and drafts that old which nothing was ever written in. Says how many.
  */
 export function purgeOldTrash(now = new Date()): Promise<number> {
   return guarded('empty the old trash', async () => {
     const cutoff = now.getTime() - TRASH_DAYS * 24 * 60 * 60 * 1000;
+    // The list does not show these, so nothing else would ever remove them.
+    // Not sooner: a phone that lost signal may still hold what was typed.
+    const abandoned = (post: PostRecord) =>
+      !post.publishedAt &&
+      isBlank(post.draft) &&
+      Date.parse(post.updatedAt) < cutoff;
     const old = (await readAll()).filter(
       (post) =>
         post.kind !== 'page' &&
         // An import skips what it has; without the record it would add it again.
         !post.id.startsWith('wp-') &&
-        post.trashedAt !== null &&
-        Date.parse(post.trashedAt) < cutoff
+        ((post.trashedAt !== null && Date.parse(post.trashedAt) < cutoff) ||
+          abandoned(post))
     );
     const blobs = store();
     for (const { id } of old) {
@@ -423,10 +430,16 @@ export function listPosts(): Promise<PostRecord[]> {
   return guarded('list the posts', readAll);
 }
 
-/** The cover, else a YouTube picture, else the poster of an uploaded clip. */
+/**
+ * The cover, else the first photo, else a YouTube picture, else the poster of
+ * an uploaded clip.
+ */
 function thumbUrl({ cover, doc }: PostContent): string | null {
   if (cover) return mediaPath(cover.mediaId);
   const blocks = [...walk(doc.content)];
+  for (const block of blocks) {
+    if (block.type === 'photo') return mediaPath(block.attrs.mediaId);
+  }
   for (const block of blocks) {
     if (block.type === 'embed' && block.attrs.provider === 'youtube') {
       return youtubeThumbnail(block.attrs.id);

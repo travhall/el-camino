@@ -77,7 +77,7 @@ export const photo = (uploads: Uploads) =>
 
           return [
             picture,
-            field('alt', 'Alt text', 'What is in this photo?'),
+            field('alt', 'Describe the photo', "For people who can't see it"),
             field('caption', 'Caption', 'Optional'),
           ];
         },

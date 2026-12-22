@@ -22,6 +22,31 @@ const COMMANDS = [
 
 let editor: Editor | undefined;
 
+// As PostEditorBar.astro has it.
+const LINK_BOX = `<dialog data-link-dialog><form>
+  <h2 data-link-title></h2>
+  <input data-link-address />
+  <p data-link-error role="alert"></p>
+  <button type="button" data-link-cancel></button>
+  <button type="button" data-link-remove></button>
+  <button type="submit" data-link-ok></button>
+</form></dialog>`;
+
+const part = <T extends HTMLElement = HTMLElement>(name: string) =>
+  document.querySelector<T>(`[data-link-${name}]`)!;
+const asking = () => part<HTMLDialogElement>('dialog').open;
+const settle = () => new Promise((done) => setTimeout(done));
+
+/** Types into the box and confirms, or with null cancels. */
+async function answer(typed: string | null) {
+  if (typed === null) part('cancel').click();
+  else {
+    part<HTMLInputElement>('address').value = typed;
+    part('ok').click();
+  }
+  await settle();
+}
+
 function open(text = 'Words') {
   const buttons = (names: string[]) =>
     names
@@ -30,7 +55,7 @@ function open(text = 'Words') {
   document.body.innerHTML = `<div id="editor"></div><div id="bar">${buttons([
     ...COMMANDS,
     'video',
-  ])}<div data-video-menu hidden>${buttons(['videoLink'])}</div></div>`;
+  ])}<div data-video-menu hidden>${buttons(['videoLink'])}</div></div>${LINK_BOX}`;
   const doc: PostDoc = {
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
@@ -92,61 +117,73 @@ describe('the formatting bar', () => {
 });
 
 describe('the link button', () => {
-  const answer = (typed: string | null) => {
-    const prompt = vi.fn(() => typed);
-    const alert = vi.fn();
-    vi.stubGlobal('prompt', prompt);
-    vi.stubGlobal('alert', alert);
-    return { prompt, alert };
-  };
-
-  it('links the selected words', () => {
-    answer('example.com/a');
+  it('links the selected words', async () => {
     open().commands.setTextSelection({ from: 1, to: 6 });
 
     button('link').click();
+    expect(asking()).toBe(true);
+    expect(part('title').textContent).toBe('Add a link');
+    expect(part('remove').hidden).toBe(true);
+    await answer('example.com/a');
 
+    expect(asking()).toBe(false);
     expect(saved()).toContain('"href":"https://example.com/a"');
     expect(saved()).toContain('"text":"Words"');
   });
 
-  it('writes the address when nothing is selected', () => {
-    answer('shop@example.com');
+  it('writes the address when nothing is selected', async () => {
     open().commands.setTextSelection(6);
 
     button('link').click();
+    await answer('shop@example.com');
 
     expect(saved()).toContain('"href":"mailto:shop@example.com"');
     expect(saved()).toContain('"text":"shop@example.com"');
   });
 
-  it('shows the address there, and removes it when emptied', () => {
-    answer('https://example.com');
+  it('shows the address there, to change or remove', async () => {
     open().commands.setTextSelection({ from: 1, to: 6 });
     button('link').click();
+    await answer('https://example.com');
 
-    const { prompt } = answer('');
     editor!.commands.setTextSelection(3);
     button('link').click();
+    expect(part('title').textContent).toBe('Edit link');
+    expect(part<HTMLInputElement>('address').value).toBe('https://example.com');
+    part('remove').click();
+    await settle();
 
-    expect(prompt).toHaveBeenCalledWith(
-      expect.any(String),
-      'https://example.com'
-    );
+    expect(asking()).toBe(false);
     expect(saved()).not.toContain('href');
   });
 
-  it('changes nothing when cancelled or refused', () => {
-    const cancelled = answer(null);
+  it('keeps the box open on an address that will not work', async () => {
     open().commands.setTextSelection({ from: 1, to: 6 });
     button('link').click();
-    expect(cancelled.alert).not.toHaveBeenCalled();
 
-    const refused = answer('javascript:alert(1)');
+    await answer('javascript:alert(1)');
+
+    expect(asking()).toBe(true);
+    expect(part('error').textContent).toBe(
+      'That link will not work. Use a web address or an email address.'
+    );
+    await answer('');
+    expect(part('error').textContent).toBe('Type or paste an address.');
+
+    await answer(null);
+    expect(saved()).not.toContain('href');
+  });
+
+  it('starts clean the next time', async () => {
+    open().commands.setTextSelection({ from: 1, to: 6 });
+    button('link').click();
+    await answer('nope');
+    await answer(null);
+
     button('link').click();
 
-    expect(refused.alert).toHaveBeenCalled();
-    expect(saved()).not.toContain('href');
+    expect(part('error').textContent).toBe('');
+    expect(part<HTMLInputElement>('address').value).toBe('');
   });
 });
 
@@ -178,14 +215,11 @@ describe('+ Video', () => {
   const LINK = 'https://youtu.be/dQw4w9WgXcQ';
   const menu = () => document.querySelector<HTMLElement>('[data-video-menu]')!;
 
-  /** Opens the menu and picks "Paste a link", answering the question. */
-  function paste(typed: string | null) {
-    const alert = vi.fn();
-    vi.stubGlobal('prompt', () => typed);
-    vi.stubGlobal('alert', alert);
+  /** Opens the menu, picks "Paste a link" and answers the box. */
+  async function paste(typed: string | null) {
     button('video').click();
     button('videoLink').click();
-    return alert;
+    await answer(typed);
   }
 
   it('opens and closes its menu', () => {
@@ -210,36 +244,36 @@ describe('+ Video', () => {
     expect(menu().hidden).toBe(true);
   });
 
-  it('adds the video after the line being written, keeping its words', () => {
+  it('adds the video after the line being written, keeping its words', async () => {
     open().commands.setTextSelection({ from: 1, to: 6 });
 
-    const alert = paste(` ${LINK} `);
+    await paste(` ${LINK} `);
 
     expect(menu().hidden).toBe(true);
-    expect(alert).not.toHaveBeenCalled();
     expect(toDoc(editor!.getJSON()).content).toEqual([
       { type: 'paragraph', content: [{ type: 'text', text: 'Words' }] },
       { type: 'embed', attrs: { provider: 'youtube', id: 'dQw4w9WgXcQ' } },
     ]);
   });
 
-  it('says which links work, and adds nothing', () => {
+  it('says which links work, and adds nothing', async () => {
     open();
 
-    const alert = paste('https://example.com/video');
+    await paste('https://example.com/video');
 
-    expect(alert).toHaveBeenCalledWith(
+    expect(asking()).toBe(true);
+    expect(part('error').textContent).toBe(
       "That link can't be embedded. YouTube, Vimeo, Instagram and TikTok work."
     );
     expect(saved()).not.toContain('embed');
   });
 
-  it.each([null, '  '])('does nothing for %j', (typed) => {
+  it('adds nothing when dismissed', async () => {
     open();
 
-    const alert = paste(typed);
+    await paste(null);
 
-    expect(alert).not.toHaveBeenCalled();
+    expect(asking()).toBe(false);
     expect(saved()).not.toContain('embed');
   });
 });

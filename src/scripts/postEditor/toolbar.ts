@@ -7,6 +7,7 @@ import { parseEmbedUrl } from '@/lib/posts/embeds';
 import { asHref } from '@/lib/posts/validate';
 import { insertEmbed } from './embed';
 import { addEvent } from './eventNode';
+import { askForLink } from './linkDialog';
 import { addProducts } from './productsNode';
 
 interface Command {
@@ -20,25 +21,29 @@ const heading = (level: 2 | 3): Command => ({
   active: (editor) => editor.isActive('heading', { level }),
 });
 
-function link(editor: Editor) {
+async function link(editor: Editor) {
   const current = editor.getAttributes('link').href as string | undefined;
-  const typed = window.prompt('Link address (empty to remove)', current ?? '');
+  const typed = await askForLink({
+    title: current ? 'Edit link' : 'Add a link',
+    confirm: current ? 'Save' : 'Add link',
+    value: current,
+    removable: Boolean(current),
+    refuse: (text) =>
+      asHref(text)
+        ? null
+        : 'That link will not work. Use a web address or an email address.',
+  });
   if (typed === null) return;
 
   const chain = editor.chain().focus().extendMarkRange('link');
-  if (!typed.trim()) return void chain.unsetLink().run();
-  const href = asHref(typed);
-  if (!href) {
-    return window.alert(
-      'That link will not work. Use a web address or an email address.'
-    );
-  }
+  if (!typed) return void chain.unsetLink().run();
+  const href = asHref(typed)!;
   // With nothing selected there is nothing to turn into a link, so write it.
   if (editor.state.selection.empty && !current) {
     chain
       .insertContent({
         type: 'text',
-        text: typed.trim(),
+        text: typed,
         marks: [{ type: 'link', attrs: { href } }],
       })
       .run();
@@ -47,16 +52,16 @@ function link(editor: Editor) {
   }
 }
 
-function videoLink(editor: Editor) {
-  const typed = window.prompt('Paste a link');
-  if (!typed?.trim()) return;
-  const embed = parseEmbedUrl(typed);
-  if (!embed) {
-    return window.alert(
-      "That link can't be embedded. YouTube, Vimeo, Instagram and TikTok work."
-    );
-  }
-  insertEmbed(editor.view, embed);
+async function videoLink(editor: Editor) {
+  const typed = await askForLink({
+    title: 'Add a video',
+    confirm: 'Add video',
+    refuse: (text) =>
+      parseEmbedUrl(text)
+        ? null
+        : "That link can't be embedded. YouTube, Vimeo, Instagram and TikTok work.",
+  });
+  if (typed) insertEmbed(editor.view, parseEmbedUrl(typed)!);
 }
 
 /** The choices under "+ Video". */
@@ -92,7 +97,10 @@ const COMMANDS: Record<string, Command> = {
     run: (editor) => editor.chain().focus().toggleBlockquote().run(),
     active: (editor) => editor.isActive('blockquote'),
   },
-  link: { run: link, active: (editor) => editor.isActive('link') },
+  link: {
+    run: (editor) => void link(editor),
+    active: (editor) => editor.isActive('link'),
+  },
   divider: {
     run: (editor) => editor.chain().focus().setHorizontalRule().run(),
   },
@@ -113,7 +121,7 @@ const COMMANDS: Record<string, Command> = {
     run: (_, bar) =>
       bar.querySelector<HTMLInputElement>('[data-video-file]')?.click(),
   },
-  videoLink: { run: videoLink },
+  videoLink: { run: (editor) => void videoLink(editor) },
   product: { run: (editor) => addProducts(editor.view) },
   event: { run: (editor) => addEvent(editor.view) },
 };

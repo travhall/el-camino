@@ -587,6 +587,25 @@ describe('the index', () => {
     });
   });
 
+  it('takes a thumbnail from the first photo, ahead of any video', async () => {
+    const photo = (mediaId: string) => ({
+      type: 'photo' as const,
+      attrs: { mediaId, width: 10, height: 10, alt: '', caption: '' },
+    });
+    await createAndPublish('p1', {
+      doc: {
+        type: 'doc',
+        content: [
+          { type: 'embed', attrs: { provider: 'youtube', id: 'abc123' } },
+          { type: 'blockquote', content: [photo('b'.repeat(32))] },
+          photo('c'.repeat(32)),
+        ],
+      },
+    });
+
+    expect((await rebuildIndex())[0].thumbUrl).toBe(`/media/${'b'.repeat(32)}`);
+  });
+
   it('takes a thumbnail from the first YouTube embed when there is no cover', async () => {
     await createAndPublish('p1', {
       doc: {
@@ -1059,6 +1078,27 @@ describe('purgeOldTrash', () => {
     await ok(trashPost(id, await etagOf(id)));
   };
   const DAY = 24 * 60;
+
+  it('deletes a draft nothing was written in, after 30 days', async () => {
+    const blank = {
+      title: ' ',
+      doc: { type: 'doc' as const, content: [{ type: 'paragraph' as const }] },
+    };
+    await create('old', blank);
+    await create('page', blank, { kind: 'page' });
+    await create('named', { ...blank, title: 'Named' });
+    later(29 * DAY);
+    await create('recent', blank);
+    later(2 * DAY);
+
+    expect(await purgeOldTrash()).toBe(1);
+
+    expect((await listPosts()).map((post) => post.id).sort()).toEqual([
+      'named',
+      'page',
+      'recent',
+    ]);
+  });
 
   it('deletes posts and their versions after 30 days', async () => {
     await trash('old');

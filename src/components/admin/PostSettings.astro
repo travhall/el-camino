@@ -3,7 +3,6 @@
 // these fields by their data attributes. Legal pages have none of them.
 import { inputClasses } from '@/lib/admin/ui';
 import Button from '@/components/admin/Button.astro';
-import { mediaPath } from '@/lib/posts/mediaPath';
 import { SECTIONS, type PostContent, type Tag } from '@/lib/posts/types';
 
 interface Props {
@@ -25,44 +24,6 @@ const check = 'flex min-h-11 items-center gap-3';
     Post settings
   </summary>
   <div class="flex flex-col gap-4 pt-2">
-    {/* src/scripts/postEditor/cover.ts draws what the cover is. */}
-    <div data-cover>
-      <p class={label}>Cover photo</p>
-      <img
-        data-cover-image
-        src={content.cover ? mediaPath(content.cover.mediaId) : undefined}
-        width={content.cover?.width}
-        height={content.cover?.height}
-        alt=""
-        class="mb-2 h-auto max-w-48 rounded-sm"
-        hidden={!content.cover}
-      />
-      <p data-cover-status role="status" class="mb-2 text-sm" hidden></p>
-      <div class="flex flex-wrap gap-2">
-        <Button
-          href="/admin/login?from=/admin"
-          target="_blank"
-          rel="noopener"
-          data-cover-sign-in
-          hidden
-        >
-          Sign in
-        </Button>
-        <Button data-cover-retry variant="secondary" hidden>Try again</Button>
-        <Button data-cover-pick variant="secondary">
-          {content.cover ? 'Replace cover photo' : 'Add a cover photo'}
-        </Button>
-        <Button
-          data-cover-remove
-          variant="quiet-danger"
-          hidden={!content.cover}
-        >
-          Remove cover photo
-        </Button>
-      </div>
-      <input type="file" data-cover-file accept="image/*" hidden />
-    </div>
-
     <label>
       <span class={label}>Section</span>
       <select data-field="section" class={input}>

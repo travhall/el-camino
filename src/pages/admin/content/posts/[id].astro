@@ -3,6 +3,7 @@
 // server has; src/scripts/postEditor does the rest.
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import Button from '@/components/admin/Button.astro';
+import PostCover from '@/components/admin/PostCover.astro';
 import PostEditorBar from '@/components/admin/PostEditorBar.astro';
 import PostEventForm from '@/components/admin/PostEventForm.astro';
 import PostPublished from '@/components/admin/PostPublished.astro';
@@ -275,6 +276,7 @@ const when = (at: string) =>
               </div>
             </div>
 
+            {!isPage && <PostCover cover={post.draft.cover} />}
             <textarea
               data-field="title"
               aria-label="Title"

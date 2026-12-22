@@ -1,6 +1,6 @@
 /**
- * One photo that is set, replaced or removed: the cover under "Post settings"
- * (a legal page has none), and an event's photo in its form. The old one stays
+ * One photo that is set, replaced or removed: the cover above the title (a
+ * legal page has none), and an event's photo in its form. The old one stays
  * until a new one has arrived.
  */
 import type { Cover } from '@/lib/posts/types';

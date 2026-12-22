@@ -86,19 +86,25 @@ const heading =
           ].map(({ name, list }) => (
             <section aria-label={name} class="mb-8">
               <h2 class={heading}>{name}</h2>
-              {list.length === 0 ? (
-                <EmptyState
-                  title={name === 'Posts' ? 'No posts yet' : 'No pages yet'}
-                  hint={
-                    name === 'Posts'
-                      ? 'Press New post to write the first one.'
-                      : 'They come across with the import on News setup.'
-                  }
-                />
-              ) : (
-                <ul class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)">
+              {list.every((row) => row.blank) && (
+                <div data-no-posts>
+                  <EmptyState
+                    title={name === 'Posts' ? 'No posts yet' : 'No pages yet'}
+                    hint={
+                      name === 'Posts'
+                        ? 'Press New post to write the first one.'
+                        : 'They come across with the import on News setup.'
+                    }
+                  />
+                </div>
+              )}
+              {list.length > 0 && (
+                <ul
+                  class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)"
+                  hidden={list.every((row) => row.blank)}
+                >
                   {list.map((row) => (
-                    <li>
+                    <li data-blank={row.blank && row.id} hidden={row.blank}>
                       <a
                         href={`/admin/content/posts/${row.id}`}
                         class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
@@ -167,3 +173,8 @@ const heading =
     }
   </div>
 </AdminLayout>
+
+<script>
+  import { init } from '@/scripts/postEditor/unsentDrafts';
+  init();
+</script>

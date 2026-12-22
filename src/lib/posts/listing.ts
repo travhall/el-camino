@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { LEGAL_SLUGS } from '@/lib/content/source';
 import type { Product } from '@/lib/square/types';
 import { missingProductIds } from './productSearch';
-import { postStatus, type PostStatus } from './publish';
+import { isBlank, postStatus, type PostStatus } from './publish';
 import type { PostRecord } from './types';
 
 export interface PostRow {
@@ -15,6 +15,8 @@ export interface PostRow {
   missing: number;
   /** Set on the one post the home page draws big. */
   bigCard?: true;
+  /** A new post nothing was written in. */
+  blank?: true;
 }
 
 /** As `purgeOldTrash`: older than this is gone, or is kept only for imports. */
@@ -81,6 +83,8 @@ export function listing(
     ).map((post) => ({
       ...toRow(post),
       ...(post.id === big && { bigCard: true as const }),
+      // Hidden unless this phone holds text for it that was never sent.
+      ...(!post.published && isBlank(post.draft) && { blank: true as const }),
     })),
     pages: kept
       .filter((post) => post.kind === 'page')

@@ -371,12 +371,12 @@ test('adds photos from the phone and publishes them', async ({
   expect(about.exif?.includes('TestPhone') ?? false).toBe(false);
 
   await saved(page, async () => {
-    await photos.nth(0).getByLabel('Alt text').fill('A red square');
+    await photos.nth(0).getByLabel('Describe the photo').fill('A red square');
     await photos.nth(0).getByLabel('Caption').pressSequentially('Just in');
   });
   await expect(photos.nth(0).getByLabel('Caption')).toBeFocused();
 
-  await page.getByText('Post settings').click();
+  // In sight without opening anything.
   await saved(page, () =>
     png('cover.png', '#00c').then((file) =>
       pick(page, 'Add a cover photo', [file])
@@ -1475,5 +1475,108 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
   await page.locator('[data-products]').screenshot({
     path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/editor-block.png`,
   });
+  await page.request.post('/api/admin/post-delete', { form: { id } });
+});
+
+test('edits a post with its photo, link and video', async ({
+  page,
+  baseURL,
+}) => {
+  const shot = (name: string) =>
+    page.screenshot({
+      path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/${name}.png`,
+    });
+  await setSource(page, baseURL!, 'admin');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = `${TITLE} quick fixes`;
+  const path = await newPost(page);
+  const id = path.split('/').pop()!;
+
+  // Nothing typed yet: no row to see in the list.
+  const listed = page.locator(`a[href="${path}"]`);
+  await page.goto(LIST);
+  await expect(listed).toBeHidden();
+  // Unless this phone still holds text that never got through.
+  await page.evaluate(
+    (key) => localStorage.setItem(key, '{}'),
+    `post-draft:${id}`
+  );
+  await page.reload();
+  await expect(listed).toBeVisible();
+  await page.evaluate(
+    (key) => localStorage.removeItem(key),
+    `post-draft:${id}`
+  );
+  await openEditor(page, path);
+
+  await titleBox(page).fill(title);
+  await body(page).click();
+  await page.keyboard.type('Come and see.');
+
+  const box = page.getByRole('dialog', { name: 'Add a link' });
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await box.getByLabel('Address').fill('nope');
+  await box.getByRole('button', { name: 'Add link' }).click();
+  await expect(box.getByRole('alert')).toContainText('That link will not work');
+  await expect(box.getByRole('button', { name: 'Remove link' })).toBeHidden();
+  await thumbSized(box.getByRole('button', { name: 'Add link' }), 'Add link');
+  await shot('link-box');
+  await box.getByLabel('Address').fill('example.com');
+  await saved(page, () => box.getByLabel('Address').press('Enter'));
+  await expect(body(page).locator('a')).toHaveAttribute(
+    'href',
+    'https://example.com'
+  );
+
+  await body(page).click();
+  await page.keyboard.press('End');
+  await saved(page, async () =>
+    pick(page, 'Add photo', [await png('inside.png', '#c00')])
+  );
+
+  await page.getByRole('button', { name: 'Add video' }).click();
+  await page.getByRole('button', { name: 'Paste a link' }).click();
+  const video = page.getByRole('dialog', { name: 'Add a video' });
+  await video.getByLabel('Address').fill('https://youtu.be/dQw4w9WgXcQ');
+  await saved(page, () =>
+    video.getByRole('button', { name: 'Add video' }).click()
+  );
+
+  const embed = page.locator('[data-editor] [data-embed]');
+  const up = embed.getByRole('button', { name: 'Move up' });
+  await thumbSized(up, 'Move up');
+  await saved(page, () => up.click());
+  const order = () =>
+    page
+      .locator('[data-editor] [data-embed], [data-editor] [data-photo]')
+      .evaluateAll((all) =>
+        all.map((one) => (one.hasAttribute('data-embed') ? 'video' : 'photo'))
+      );
+  expect(await order()).toEqual(['video', 'photo']);
+  await embed.scrollIntoViewIfNeeded();
+  await shot('move-buttons');
+
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(
+    page.getByRole('button', { name: 'Add a cover photo' })
+  ).toBeVisible();
+  await shot('editor-top');
+
+  // The photo inside stands in as the cover, so nothing is warned of.
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('#admin-confirm')).toContainText(
+    'Publish this post?'
+  );
+  await expect(page.locator('#admin-confirm')).not.toContainText(
+    'No cover photo'
+  );
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?published=1$/);
+  await page.goto('/news');
+  await expect(
+    page.getByRole('link', { name: title }).locator('img').first()
+  ).toHaveAttribute('src', /media/);
+  await shot('news-card');
+
   await page.request.post('/api/admin/post-delete', { form: { id } });
 });
