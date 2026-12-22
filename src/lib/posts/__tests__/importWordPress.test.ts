@@ -505,6 +505,57 @@ describe('convertWordPressHtml', () => {
     ]);
   });
 
+  it('reports a product showcase block with its SKUs', async () => {
+    const { unconverted } = await convert(
+      '<p>Picks</p>\n<div class="wp-block-product-showcase">\n' +
+        '<!-- data-product-skus="SPITFIRE-SOCKS, THRASHER-HOODY" -->\n' +
+        '<!-- data-title="Staff Picks" -->\n</div>'
+    );
+    expect(unconverted).toEqual([
+      'product showcase block (SKUs SPITFIRE-SOCKS, THRASHER-HOODY)',
+    ]);
+  });
+
+  it.each([
+    [
+      '<div data-product-skus="A,B"></div>',
+      'product showcase block (SKUs A, B)',
+    ],
+    [
+      '<div data-product-ids="ID1,ID2"></div>',
+      'product showcase block (product IDs ID1, ID2)',
+    ],
+    ['<div class="wp-block-product-showcase"></div>', 'product showcase block'],
+  ])('reports the showcase %s', async (html, what) => {
+    expect((await convert(html)).unconverted).toEqual([what]);
+  });
+
+  it('reports an event block with its title and SKUs', async () => {
+    const { unconverted } = await convert(
+      '<div class="wp-block-event">\n' +
+        '     <!-- data-title="Saturday Session" -->\n' +
+        '     <!-- data-date="2025-09-15" -->\n' +
+        '     <!-- data-featured-products="A,B" -->\n</div>'
+    );
+    expect(unconverted).toEqual(['event block "Saturday Session" (SKUs A, B)']);
+    expect(
+      (await convert('<div data-title="Jam" data-date="2025-09-15"></div>'))
+        .unconverted
+    ).toEqual(['event block "Jam"']);
+  });
+
+  it('reports a team member block with its name and SKUs', async () => {
+    const { unconverted } = await convert(
+      '<div class="wp-block-team-member" data-name="Sam" data-role="Rider" ' +
+        'data-favorite-products="A"></div>'
+    );
+    expect(unconverted).toEqual(['team member block "Sam" (SKUs A)']);
+    expect(
+      (await convert('<div data-name="Jo" data-role="Owner"></div>'))
+        .unconverted
+    ).toEqual(['team member block "Jo"']);
+  });
+
   it('reports every element it cannot represent', async () => {
     const result = await convert(
       '<p><u>under</u> <s>gone</s></p>' +

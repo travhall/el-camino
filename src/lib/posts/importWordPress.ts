@@ -207,6 +207,47 @@ function lostAlignment(el: HTMLElement): string | null {
   return side ? `text aligned ${side.toLowerCase()}` : null;
 }
 
+/**
+ * The shop's own blocks (`WordPressBlockParser.astro`) keep their data in
+ * attributes and comments, so they convert to nothing. Names one, with its SKUs.
+ * `source` is the element as written: the parser drops comments.
+ */
+function shopBlock(el: HTMLElement, source: string): string | null {
+  const has = (...names: string[]) =>
+    names.every((name) => el.getAttribute(`data-${name}`) !== undefined);
+  /** `data-x="v"` on an element, or `<!-- data-x="v" -->` or `data-x: v`. */
+  const value = (name: string) => {
+    const found = new RegExp(
+      `data-${name}["']?\\s*[=:]\\s*(?:"([^"]*)"|'([^']*)'|([^\\s">]+))`,
+      'i'
+    ).exec(source);
+    return collapse(found?.[1] ?? found?.[2] ?? found?.[3] ?? '');
+  };
+  const list = (label: string, name: string) => {
+    const items = value(name).split(',').map(collapse).filter(Boolean);
+    return items.length ? ` (${label} ${items.join(', ')})` : '';
+  };
+  const titled = (what: string, name: string) =>
+    value(name) ? `${what} "${value(name)}"` : what;
+
+  if (
+    el.classList.contains('wp-block-product-showcase') ||
+    has('product-skus') ||
+    has('product-ids')
+  ) {
+    const products =
+      list('SKUs', 'product-skus') || list('product IDs', 'product-ids');
+    return `product showcase block${products}`;
+  }
+  if (el.classList.contains('wp-block-event') || has('title', 'date')) {
+    return `${titled('event block', 'title')}${list('SKUs', 'featured-products')}`;
+  }
+  if (el.classList.contains('wp-block-team-member') || has('name', 'role')) {
+    return `${titled('team member block', 'name')}${list('SKUs', 'favorite-products')}`;
+  }
+  return null;
+}
+
 export async function convertWordPressHtml(
   html: string,
   addImage: AddImage
@@ -278,6 +319,8 @@ export async function convertWordPressHtml(
         report('background image');
       }
       reportAlignment(node);
+      const own = shopBlock(node, html.slice(...node.range));
+      if (own) report(own);
 
       if (tag === 'br') {
         line.push({ type: 'hardBreak' });
