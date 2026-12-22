@@ -5,6 +5,7 @@ import Button from '@/components/admin/Button.astro';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
+import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
 import { listing } from '@/lib/posts/listing';
 import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
@@ -23,7 +24,12 @@ try {
   const records = await listPosts();
   // Square is asked only when some post has picked a Product.
   const picked = records.some((post) => productIds(post.draft.doc).length);
-  rows = listing(records, new Date(), picked ? await readCatalog() : []);
+  rows = listing(
+    records,
+    new Date(),
+    picked ? await readCatalog() : [],
+    (await getNewsSource()) === 'admin'
+  );
   // Restoring needs the etag, which the list does not carry.
   trash = (
     await Promise.all(
@@ -111,6 +117,11 @@ const heading =
                             </span>
                           )}
                           <span class="ml-2">{row.date}</span>
+                          {row.bigCard && (
+                            <span class="ml-2 font-semibold text-(--content-heading)">
+                              Big card on home
+                            </span>
+                          )}
                         </span>
                       </a>
                     </li>

@@ -149,3 +149,49 @@ describe('listing', () => {
     expect(trash.map((row) => row.id)).toEqual(['today', 'recent']);
   });
 });
+
+describe('who has the big card on the home page', () => {
+  const ticked = (id: string, over: Partial<PostRecord> = {}) =>
+    published(id, { published: content(id, { featured: true }), ...over });
+  const older = { publishedAt: '2026-01-01T15:00:00.000Z' };
+  const newer = { publishedAt: '2026-05-01T15:00:00.000Z' };
+  const holders = (records: PostRecord[], shown = true) =>
+    listing(records, NOW, [], shown)
+      .posts.filter((row) => row.bigCard)
+      .map((row) => row.id);
+
+  it('is the ticked post, however old', () => {
+    expect(holders([published('new', newer), ticked('old', older)])).toEqual([
+      'old',
+    ]);
+  });
+
+  it('is the newest ticked one of several', () => {
+    expect(holders([ticked('old', older), ticked('new', newer)])).toEqual([
+      'new',
+    ]);
+  });
+
+  it('is the newest published post when none is ticked', () => {
+    expect(
+      holders([
+        record('draft'),
+        published('old', older),
+        published('new', newer),
+      ])
+    ).toEqual(['new']);
+  });
+
+  it('counts what is published, not what is in the draft', () => {
+    const unsent = published('old', {
+      ...older,
+      draft: content('old', { featured: true }),
+    });
+
+    expect(holders([unsent, published('new', newer)])).toEqual(['new']);
+  });
+
+  it('is not said while visitors read WordPress', () => {
+    expect(holders([published('a')], false)).toEqual([]);
+  });
+});

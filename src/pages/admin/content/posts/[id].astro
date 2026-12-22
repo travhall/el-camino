@@ -13,7 +13,7 @@ import { readCatalog } from '@/lib/posts/catalog';
 import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
 import { missingProductIds } from '@/lib/posts/productSearch';
-import { getPost, listVersions, listPosts } from '@/lib/posts/store';
+import { getPost, listVersions, listPosts, readIndex } from '@/lib/posts/store';
 import { productIds, walk } from '@/lib/posts/text';
 import type { Tag } from '@/lib/posts/types';
 import '@/styles/post-body.css';
@@ -64,6 +64,17 @@ if (post && !isPage && !trashed) {
   }
 }
 const source = await getNewsSource();
+
+// Whether publishing this would put it in the home page's big card unasked.
+let noPick = false;
+if (source === 'admin' && post && !post.published) {
+  try {
+    const index = await readIndex();
+    noPick = !index.some((entry) => entry.kind === 'post' && entry.featured);
+  } catch (error) {
+    console.error('[posts] Could not read who has the big card:', error);
+  }
+}
 
 // An uploaded video may not play yet: Cloudinary converts it after the upload.
 const hasClip =
@@ -160,6 +171,7 @@ const when = (at: string) =>
               content: post.draft,
               published: post.published,
               missing,
+              noPick,
             })}
           >
             <div class="flex items-center gap-2">

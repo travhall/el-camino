@@ -20,7 +20,7 @@ const KEEPS: Record<string, string[]> = {
   photo: ['mediaId', 'width', 'height', 'alt', 'caption'],
   embed: ['provider', 'id', 'hash'],
   video: ['publicId', 'width', 'height'],
-  products: ['items'],
+  products: ['items', 'style'],
   event: [
     'name',
     'date',

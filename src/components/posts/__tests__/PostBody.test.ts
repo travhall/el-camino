@@ -321,6 +321,48 @@ describe('PostBody Products', () => {
     expect(await layout(picks('A'))).toContain('max-w-96');
     expect(await layout(picks('A', 'B'))).toContain('grid-cols-2');
   });
+
+  const styled = (style: 'swipe' | 'list', ...ids: string[]): Block => ({
+    type: 'products',
+    attrs: { items: ids.map((id) => ({ id, name: id })), style },
+  });
+
+  it('puts a swipe row on one line that scrolls sideways', async () => {
+    readCatalog.mockResolvedValue([product('A', 'A'), product('B', 'B')]);
+    soldOutIds.mockResolvedValue(new Set());
+
+    const shown = parse(await render([styled('swipe', 'A', 'B')]));
+    const row = shown.querySelector('.post-products')!;
+
+    expect(row.className).toContain('overflow-x-auto');
+    expect(row.className).not.toContain('grid');
+    expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
+    expect(shown.querySelectorAll('button.post-quick-view')).toHaveLength(2);
+  });
+
+  it('lists each with its photo, name, price, link and Quick view', async () => {
+    readCatalog.mockResolvedValue([
+      product('A', 'Alpha Deck'),
+      product('B', 'Bravo Tee'),
+    ]);
+    soldOutIds.mockResolvedValue(new Set(['B']));
+
+    const shown = parse(await render([styled('list', 'A', 'B')]));
+    const rows = [...shown.querySelectorAll('ul.post-products > li')];
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Alpha Deck');
+    expect(rows[0].textContent).toContain('$');
+    expect(rows[0].textContent).not.toContain('Sold out');
+    expect(rows[1].textContent).toContain('Sold out');
+    expect(rows[0].querySelector('a')!.getAttribute('href')).toBeTruthy();
+    expect(rows[0].querySelector('img')!.getAttribute('alt')).toBe('');
+    expect(
+      rows[0]
+        .querySelector('button.post-quick-view')!
+        .getAttribute('data-product-id')
+    ).toBe('A');
+  });
 });
 
 describe('PostBody events', () => {

@@ -74,6 +74,8 @@ export interface PostData {
   published?: PostContent | null;
   /** Picked Products the shop no longer has. */
   missing?: string[];
+  /** No published post is ticked for the big card. */
+  noPick?: boolean;
 }
 
 /** How long leaving the page waits for a save. */
@@ -212,7 +214,7 @@ export function init({
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
   const data = JSON.parse(root.dataset.post!) as PostData;
-  const { id, etag, kind, content, missing } = data;
+  const { id, etag, kind, content, missing, noPick } = data;
   const wording = kind === 'page' ? PAGE_CONFLICT : CONFLICT;
 
   const notice = find('[data-notice]');
@@ -744,7 +746,9 @@ export function init({
     // One may have been picked while that saved.
     if (held(`${notPublished()} `)) return;
 
-    const { blocking, warnings } = publishProblems(current());
+    const { blocking, warnings } = publishProblems(current(), {
+      takesBigCard: Boolean(noPick) && !data.published && kind === 'post',
+    });
     if (blocking.length) {
       if (unsure) tell(MAY_BE_LIVE);
       return list(blocking);

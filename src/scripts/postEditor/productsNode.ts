@@ -5,8 +5,15 @@
 import { closeHistory } from '@tiptap/pm/history';
 import type { EditorView } from '@tiptap/pm/view';
 import { buttonClasses } from '@/lib/admin/ui';
+import type { ProductStyle } from '@/lib/posts/types';
 import { box, insertBlocks, named } from './box';
 import { MAX_PICKS, pickProducts, type Picked } from './productPicker';
+
+const LAYOUTS: [string, ProductStyle | null][] = [
+  ['Grid', null],
+  ['Swipe row', 'swipe'],
+  ['List', 'list'],
+];
 
 /** "+ Product": one block holding what was ticked. */
 export function addProducts(view: EditorView): void {
@@ -17,22 +24,24 @@ export function addProducts(view: EditorView): void {
 }
 
 export const products = (missing: ReadonlySet<string>) =>
-  box('products', { items: [] }, ({ items }) =>
+  box('products', { items: [], style: null }, ({ items }) =>
     named('Products', items.map((item) => item.name).join(', '))
   ).extend({
     addNodeView() {
       return ({ node, editor, getPos }) => {
         let items = node.attrs.items as Picked[];
+        let style = node.attrs.style as ProductStyle | null;
         const dom = document.createElement('div');
         dom.className = 'post-editor-block';
         dom.dataset.products = '';
 
-        function change(next: Picked[]) {
+        function change(next: Picked[], layout = style) {
           const at = getPos();
           if (at === undefined) return;
           const { tr } = editor.state;
-          if (next.length) tr.setNodeMarkup(at, undefined, { items: next });
-          else tr.delete(at, at + 1);
+          if (next.length) {
+            tr.setNodeMarkup(at, undefined, { items: next, style: layout });
+          } else tr.delete(at, at + 1);
           // Its own step for undo.
           editor.view.dispatch(closeHistory(tr));
         }
@@ -68,6 +77,27 @@ export const products = (missing: ReadonlySet<string>) =>
           return element;
         }
 
+        function layouts() {
+          const group = document.createElement('div');
+          group.className = 'post-editor-layouts';
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', 'Layout');
+          group.append(
+            ...LAYOUTS.map(([text, value]) => {
+              const choice = button(text, `${text} layout`, () =>
+                change(items, value)
+              );
+              const chosen = value === (style ?? null);
+              choice.className = buttonClasses({
+                variant: chosen ? 'primary' : 'secondary',
+              });
+              choice.setAttribute('aria-pressed', String(chosen));
+              return choice;
+            })
+          );
+          return group;
+        }
+
         function draw() {
           const list = document.createElement('ul');
           list.append(
@@ -97,7 +127,7 @@ export const products = (missing: ReadonlySet<string>) =>
           );
           const title = document.createElement('strong');
           title.textContent = items.length > 1 ? 'Products' : 'Product';
-          dom.replaceChildren(title, list);
+          dom.replaceChildren(title, layouts(), list);
         }
         draw();
 
@@ -106,6 +136,7 @@ export const products = (missing: ReadonlySet<string>) =>
           update: (next) => {
             if (next.type !== node.type) return false;
             items = next.attrs.items as Picked[];
+            style = next.attrs.style as ProductStyle | null;
             draw();
             return true;
           },

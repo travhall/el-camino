@@ -51,7 +51,9 @@ const { blocks } = Astro.props;
       case 'embed':
         return <PostEmbed {...block.attrs} />;
       case 'products':
-        return <PostProducts items={block.attrs.items} />;
+        return (
+          <PostProducts items={block.attrs.items} style={block.attrs.style} />
+        );
       case 'event':
         return <PostEvent {...block.attrs} />;
       case 'video':

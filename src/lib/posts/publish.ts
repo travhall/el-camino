@@ -21,7 +21,14 @@ export function postStatus(published: boolean, changed: boolean): PostStatus {
   return changed ? 'Published · unpublished changes' : 'Published';
 }
 
-export function publishProblems(c: PostContent): {
+/**
+ * `takesBigCard`: this post is about to be the newest, and no post is ticked,
+ * so the home page will draw it big.
+ */
+export function publishProblems(
+  c: PostContent,
+  { takesBigCard = false } = {}
+): {
   blocking: string[];
   warnings: string[];
 } {
@@ -35,6 +42,13 @@ export function publishProblems(c: PostContent): {
       ...(c.title.trim() ? [] : ['Add a title']),
       ...(hasBody ? [] : ['Write something first']),
     ],
-    warnings: c.cover ? [] : ['No cover photo'],
+    warnings: [
+      ...(c.cover ? [] : ['No cover photo']),
+      ...(takesBigCard && !c.featured
+        ? [
+            'No post is ticked for the big card on the home page, so this one will take it',
+          ]
+        : []),
+    ],
   };
 }

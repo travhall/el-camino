@@ -291,3 +291,61 @@ describe('the Products block', () => {
     expect(toDoc(editor!.getJSON()).content[0]).toEqual(doc);
   });
 });
+
+describe('choosing how Products are laid out', () => {
+  const two = block(['A', 'Alpha Deck'], ['C', 'Charlie Wheels']) as Extract<
+    Block,
+    { type: 'products' }
+  >;
+  const choice = (name: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '[data-products] [role="group"] button'
+      ),
+    ].find((button) => button.textContent === name)!;
+  const pressed = () =>
+    ['Grid', 'Swipe row', 'List'].filter(
+      (name) => choice(name).getAttribute('aria-pressed') === 'true'
+    );
+  const stored = () =>
+    toDoc(editor!.getJSON()).content.flatMap((one) =>
+      one.type === 'products' ? [one.attrs] : []
+    )[0];
+
+  it('starts as a grid, which is stored as nothing', () => {
+    open([two]);
+
+    expect(pressed()).toEqual(['Grid']);
+    expect(stored()).not.toHaveProperty('style');
+  });
+
+  it('keeps the choice with the block, and takes it back', () => {
+    open([two]);
+
+    choice('Swipe row').click();
+    expect(pressed()).toEqual(['Swipe row']);
+    expect(stored()).toMatchObject({ style: 'swipe' });
+
+    choice('Grid').click();
+    expect(stored()).not.toHaveProperty('style');
+  });
+
+  it('keeps it when a Product is taken out', () => {
+    open([two]);
+    choice('List').click();
+
+    chip('Remove Alpha Deck').click();
+
+    expect(stored()).toEqual({
+      items: [{ id: 'C', name: 'Charlie Wheels' }],
+      style: 'list',
+    });
+    expect(pressed()).toEqual(['List']);
+  });
+
+  it('shows the stored choice when a post is opened', () => {
+    open([{ type: 'products', attrs: { ...two.attrs, style: 'list' } }]);
+
+    expect(pressed()).toEqual(['List']);
+  });
+});

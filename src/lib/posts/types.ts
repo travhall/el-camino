@@ -4,6 +4,10 @@
  * untrusted input should become one of these.
  */
 /** What a post can be filed under, in the order the editor lists them. */
+/** The ways a Products block can be laid out, besides the grid. */
+export const PRODUCT_STYLES = ['swipe', 'list'] as const;
+export type ProductStyle = (typeof PRODUCT_STYLES)[number];
+
 export const SECTIONS = [
   { slug: 'shop-news', name: 'Shop News' },
   { slug: 'classic-vid', name: 'Classic Vid' },
@@ -55,7 +59,14 @@ export type Block =
       type: 'video';
       attrs: { publicId: string; width: number; height: number };
     }
-  | { type: 'products'; attrs: { items: { id: string; name: string }[] } }
+  | {
+      type: 'products';
+      attrs: {
+        items: { id: string; name: string }[];
+        /** Not set: a grid. */
+        style?: ProductStyle;
+      };
+    }
   | {
       type: 'event';
       attrs: {

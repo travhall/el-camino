@@ -428,6 +428,38 @@ describe('parsePostContent', () => {
   });
 });
 
+describe('how a Products block is laid out', () => {
+  const block = (style?: unknown) =>
+    withBlock({
+      type: 'products',
+      attrs: {
+        items: [{ id: 'A', name: 'A' }],
+        ...(style !== undefined && { style }),
+      },
+    });
+  const kept = (style?: unknown) => {
+    const parsed = parsePostContent(block(style));
+    if (!parsed.ok) throw new Error('refused');
+    return parsed.content.doc.content.at(-1)!;
+  };
+
+  it.each(['swipe', 'list'])('keeps %s', (style) => {
+    expect(kept(style)).toMatchObject({ attrs: { style } });
+  });
+
+  // The editor writes null for an attribute that is not set.
+  it.each([undefined, null])(
+    'says nothing for %s, which is the grid',
+    (style) => {
+      expect(kept(style)).not.toHaveProperty('attrs.style');
+    }
+  );
+
+  it('refuses one it does not know', () => {
+    rejects(block('carousel'));
+  });
+});
+
 describe('an event', () => {
   const attrs = {
     name: 'Board art night',

@@ -1414,3 +1414,66 @@ test('keeps the formatting bar at the bottom on a phone', async ({ page }) => {
     .boundingBox())!;
   expect(Math.round(box.y + box.height)).toBe(844);
 });
+
+test('lays Products out the way the block says', async ({ page, baseURL }) => {
+  await setSource(page, baseURL!, 'admin');
+  const path = await newPost(page);
+  const id = path.split('/').pop()!;
+  await titleBox(page).fill(`${TITLE} layouts`);
+  await body(page).click();
+  await page.getByRole('button', { name: 'Add product' }).click();
+  for (const name of ['Test Tee', 'Test Deck', 'Promo Tee']) {
+    await picker(page).getByRole('searchbox').fill(name);
+    await picker(page).getByRole('checkbox', { name }).check();
+  }
+  await saved(page, () =>
+    picker(page).getByRole('button', { name: 'Add 3' }).click()
+  );
+
+  const layout = page.getByRole('group', { name: 'Layout' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ['Grid layout', 'Swipe row layout', 'List layout']) {
+    await thumbSized(layout.getByRole('button', { name }), name);
+  }
+
+  for (const [name, shows] of [
+    ['Swipe row layout', 'div.post-products.overflow-x-auto'],
+    ['List layout', 'ul.post-products > li'],
+  ]) {
+    await openEditor(page, `${LIST}/${id}`);
+    await saved(page, () => layout.getByRole('button', { name }).click());
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${LIST}/preview/${id}`);
+      await page.waitForLoadState('load');
+      await expect(page.locator(shows).first()).toBeVisible();
+      // Only the row itself scrolls sideways, never the page.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth
+        )
+      ).toBe(0);
+      await page.locator('.post-products').scrollIntoViewIfNeeded();
+      // A list of Products is not a bulleted list of words: no indent.
+      await expect(page.locator('.post-products')).toHaveCSS(
+        'padding-left',
+        '0px'
+      );
+      await page.screenshot({
+        path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/${name.split(' ')[0]}-${width}.png`,
+      });
+      // The one under the card or on the row: a card has its own on hover.
+      await page
+        .locator('.post-quick-view[aria-label="Quick view Test Deck"]')
+        .click();
+      await expect(quickView(page)).toBeVisible();
+      await page.getByRole('button', { name: 'Close quick view' }).click();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await openEditor(page, `${LIST}/${id}`);
+  await page.locator('[data-products]').screenshot({
+    path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/editor-block.png`,
+  });
+  await page.request.post('/api/admin/post-delete', { form: { id } });
+});

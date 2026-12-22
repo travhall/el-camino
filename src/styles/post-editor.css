@@ -143,6 +143,14 @@
 }
 
 /* The Products block: a name to a line, its buttons beside it. */
+.post-editor-block[data-products] .post-editor-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
 .post-editor-block[data-products] ul {
   margin-top: 0.5rem;
   text-align: left;

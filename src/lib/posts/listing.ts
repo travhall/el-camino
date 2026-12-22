@@ -13,6 +13,8 @@ export interface PostRow {
   date: string;
   /** Picked Products the shop no longer has. */
   missing: number;
+  /** Set on the one post the home page draws big. */
+  bigCard?: true;
 }
 
 /** As `purgeOldTrash`: older than this is gone, or is kept only for imports. */
@@ -49,19 +51,37 @@ const footerOrder = ({ slug }: PostRecord) => {
   return at < 0 ? LEGAL_SLUGS.length : at;
 };
 
-/** `catalog` is empty when it was not needed or could not be read. */
+/** As the home page picks it: the newest ticked post, else the newest. */
+function bigCardId(posts: PostRecord[]): string | undefined {
+  const live = sortedBy(
+    posts.filter((post) => post.published),
+    (post) => post.publishedAt ?? ''
+  );
+  return (live.find((post) => post.published!.featured) ?? live[0])?.id;
+}
+
+/**
+ * `catalog` is empty when it was not needed or could not be read. `onHome` is
+ * whether visitors read these posts, and so whether one of them is big.
+ */
 export function listing(
   records: PostRecord[],
   now = new Date(),
-  catalog: Product[] = []
+  catalog: Product[] = [],
+  onHome = false
 ) {
   const toRow = (post: PostRecord) => row(post, catalog);
   const kept = records.filter((post) => !post.trashedAt);
+  const posts = kept.filter((post) => post.kind === 'post');
+  const big = onHome ? bigCardId(posts) : undefined;
   return {
     posts: sortedBy(
-      kept.filter((post) => post.kind === 'post'),
+      posts,
       (post) => (post.published && post.publishedAt) || post.updatedAt
-    ).map(toRow),
+    ).map((post) => ({
+      ...toRow(post),
+      ...(post.id === big && { bigCard: true as const }),
+    })),
     pages: kept
       .filter((post) => post.kind === 'page')
       .sort((a, b) => footerOrder(a) - footerOrder(b))

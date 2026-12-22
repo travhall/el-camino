@@ -105,10 +105,12 @@ function open({
   draft = content(),
   kind = 'post',
   published = null,
+  noPick = false,
 }: {
   draft?: PostContent;
   kind?: string;
   published?: PostContent | null;
+  noPick?: boolean;
 } = {}) {
   document.body.innerHTML = PAGE;
   const root = document.querySelector<HTMLElement>('[data-post-editor]')!;
@@ -118,6 +120,7 @@ function open({
     kind,
     content: draft,
     published,
+    noPick,
   });
   root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
     draft.title;
@@ -633,6 +636,24 @@ describe('publishing with unsaved text found on the phone', () => {
 
 describe('publishing', () => {
   const asked = () => $('[data-publish-confirmed]').dataset;
+
+  it('warns that a new post will take the big card when none is ticked', async () => {
+    open({ noPick: true });
+    title('Ready');
+
+    await click('[data-publish]');
+
+    expect(asked().confirmWarning).toContain('No post is ticked');
+  });
+
+  it('says nothing of the big card for a post already published', async () => {
+    open({ noPick: true, published: content() });
+    title('Ready');
+
+    await click('[data-publish]');
+
+    expect(asked().confirmWarning).toBe('No cover photo');
+  });
 
   it('saves first, then asks, then publishes what was saved', async () => {
     open();

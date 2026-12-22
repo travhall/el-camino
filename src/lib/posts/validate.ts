@@ -15,6 +15,7 @@ import {
   type Mark,
   type PostContent,
   type Tag,
+  PRODUCT_STYLES,
 } from './types';
 
 const MAX_TITLE = 300;
@@ -282,7 +283,17 @@ function parseBlock(input: unknown, budget: Budget, depth: number): Block {
         },
         MAX_PRODUCTS
       );
-      return { type: node.type, attrs: { items } };
+      // The editor writes null for a grid.
+      const { style } = attrs();
+      return {
+        type: node.type,
+        attrs: {
+          items,
+          ...(style != null && {
+            style: oneOf(style, PRODUCT_STYLES, 'product layout'),
+          }),
+        },
+      };
     }
     case 'event':
       return { type: node.type, attrs: parseEvent(attrs()) };
