@@ -1,0 +1,16 @@
+---
+// A post or legal page from our own store. Ships no script.
+import '@/styles/post-body.css';
+import type { PostDoc } from '@/lib/posts/types';
+import PostBlocks from './PostBlocks.astro';
+
+interface Props {
+  doc: PostDoc;
+}
+
+const { doc } = Astro.props;
+---
+
+<div class="post-body">
+  <PostBlocks blocks={doc.content} />
+</div>

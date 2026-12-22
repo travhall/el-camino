@@ -1,0 +1,137 @@
+/*
+ * Post and legal page text (PostBody). Matches `.wp-content-block` in
+ * global.css, so our own documents look like the WordPress ones did. Blockquote
+ * styles are the element rules there, and apply here as they stand.
+ */
+@reference './global.css';
+
+/* Keeps Tailwind's layer order if this file is loaded before global.css. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .post-body h2,
+  .post-body h3 {
+    font-family: var(--font-display);
+    color: var(--content-heading);
+    font-weight: 700;
+    line-height: 1.2;
+    text-wrap: balance;
+    margin-top: 2rem;
+    margin-bottom: 1rem;
+  }
+
+  .post-body h2 {
+    @apply text-3xl md:text-5xl lg:text-6xl;
+  }
+
+  .post-body h3 {
+    @apply text-2xl md:text-4xl lg:text-5xl;
+  }
+
+  .post-body p {
+    color: var(--content-body);
+    @apply text-base md:text-lg leading-relaxed;
+    margin-bottom: 1.5rem;
+    max-width: 72ch;
+  }
+
+  .post-body ul,
+  .post-body ol {
+    @apply pl-6 text-base md:text-lg leading-relaxed;
+    margin-bottom: 1.5rem;
+  }
+
+  .post-body ul {
+    @apply list-disc;
+  }
+
+  .post-body ol {
+    @apply list-decimal;
+  }
+
+  .post-body li {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-body li:last-child {
+    margin-bottom: 0;
+  }
+
+  /* The editor puts a paragraph inside each list item. */
+  .post-body li > * {
+    margin-bottom: 0;
+  }
+
+  .post-body li > * + * {
+    margin-top: 0.5rem;
+  }
+
+  .post-body a {
+    @apply font-sans font-semibold focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) text-(--content-link) focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-link)/0 hover:decoration-(--content-link)/80 hover:underline-offset-4 transition-all ease-in-out duration-300;
+  }
+
+  .post-body a:hover {
+    color: var(--content-heading);
+    text-decoration-color: currentColor;
+  }
+
+  /* Not --border-primary: that is the page's own background colour. */
+  .post-body hr {
+    border: none;
+    border-top: 1px solid var(--border-tertiary);
+    margin: 3rem 0;
+  }
+
+  .post-body figure,
+  .post-body .post-embed {
+    margin: 2rem 0;
+  }
+
+  .post-body img {
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    border-radius: 0.25rem;
+    border: 1px solid var(--border-secondary);
+  }
+
+  .post-body figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--content-caption);
+    text-align: center;
+    font-style: italic;
+  }
+
+  .post-body .post-embed {
+    text-align: center;
+  }
+
+  .post-body .post-embed-frame {
+    margin: 0 auto 0.5rem;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background-color: var(--surface-tertiary);
+  }
+
+  /* Upright videos would be taller than the screen at full width. */
+  .post-body .post-embed-vertical {
+    max-width: 400px;
+  }
+
+  .post-body .post-embed iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  @media (max-width: 640px) {
+    .post-body {
+      font-size: 16px;
+    }
+
+    .post-body h2 {
+      @apply text-2xl;
+    }
+  }
+}

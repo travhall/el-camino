@@ -1,0 +1,56 @@
+---
+// Renders itself again for the blocks inside lists and quotes. `set:html` takes
+// only `inlineHtml` output; everything else goes through `{}` escaping.
+import { inlineHtml } from '@/lib/posts/inline';
+import type { Block } from '@/lib/posts/types';
+import PostEmbed from './PostEmbed.astro';
+import PostPhoto from './PostPhoto.astro';
+
+interface Props {
+  blocks: Block[];
+}
+
+const { blocks } = Astro.props;
+---
+
+{
+  blocks.map((block) => {
+    switch (block.type) {
+      case 'paragraph':
+        return <p set:html={inlineHtml(block.content)} />;
+      case 'heading': {
+        const Heading = block.attrs.level === 2 ? 'h2' : 'h3';
+        return <Heading set:html={inlineHtml(block.content)} />;
+      }
+      case 'bulletList':
+      case 'orderedList': {
+        const List = block.type === 'bulletList' ? 'ul' : 'ol';
+        return (
+          <List>
+            {block.content.map((item) => (
+              <li>
+                <Astro.self blocks={item.content} />
+              </li>
+            ))}
+          </List>
+        );
+      }
+      case 'blockquote':
+        return (
+          <blockquote>
+            <Astro.self blocks={block.content} />
+          </blockquote>
+        );
+      case 'horizontalRule':
+        return <hr />;
+      case 'photo':
+        return <PostPhoto {...block.attrs} />;
+      case 'embed':
+        return <PostEmbed {...block.attrs} />;
+      // Uploaded video and product cards: plans 259 and 260.
+      case 'video':
+      case 'products':
+        return null;
+    }
+  })
+}

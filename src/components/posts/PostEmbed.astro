@@ -1,0 +1,30 @@
+---
+import { embedFrame } from '@/lib/posts/embeds';
+import type { EmbedProvider } from '@/lib/posts/types';
+
+interface Props {
+  provider: EmbedProvider;
+  id: string;
+  hash?: string;
+}
+
+const { src, href, title, aspect, label } = embedFrame(Astro.props);
+---
+
+<div class="post-embed">
+  <div
+    class:list={[
+      'post-embed-frame',
+      { 'post-embed-vertical': aspect !== '16/9' },
+    ]}
+    style={`aspect-ratio: ${aspect}`}
+  >
+    <iframe
+      src={src}
+      title={title}
+      loading="lazy"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+</div>
