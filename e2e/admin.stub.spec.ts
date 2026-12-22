@@ -35,6 +35,7 @@ const ADMIN_PAGES = [
   '/admin/storefront/banner',
   '/admin/storefront/info',
   '/admin/storefront/navigation',
+  '/admin/content/posts',
   '/admin/content/sku-reference',
   '/admin/content/event-reference',
   '/admin/content/news-setup',

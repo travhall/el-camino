@@ -1,0 +1,42 @@
+---
+// The formatting bar, fixed above the phone keyboard
+// (src/scripts/postEditor/toolbar.ts). Every button fits across a phone.
+import { Icon } from 'astro-icon/components';
+
+const BUTTONS = [
+  { command: 'bold', label: 'Bold', icon: 'uil:bold' },
+  { command: 'italic', label: 'Italic', icon: 'uil:italic' },
+  { command: 'heading', label: 'Heading', text: 'H2' },
+  { command: 'subheading', label: 'Subheading', text: 'H3' },
+  { command: 'link', label: 'Link', icon: 'uil:link' },
+  { command: 'bulletList', label: 'Bullet list', icon: 'uil:list-ul' },
+  { command: 'orderedList', label: 'Numbered list', icon: 'uil:list-ol-alt' },
+  { command: 'quote', label: 'Quote', text: '“ ”' },
+  { command: 'divider', label: 'Divider', icon: 'uil:minus' },
+];
+---
+
+<div
+  data-toolbar
+  role="toolbar"
+  aria-label="Formatting"
+  class="fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t border-(--border-primary) bg-(--surface-secondary) p-1 sm:justify-center"
+>
+  {
+    BUTTONS.map(({ command, label, icon, text }) => (
+      <button
+        type="button"
+        data-command={command}
+        aria-label={label}
+        title={label}
+        class="flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-sm text-sm font-semibold whitespace-nowrap aria-pressed:bg-(--ui-button-surface) aria-pressed:text-(--ui-button-text) sm:max-w-14"
+      >
+        {icon ? (
+          <Icon name={icon} class="size-5" aria-hidden="true" />
+        ) : (
+          <span aria-hidden="true">{text}</span>
+        )}
+      </button>
+    ))
+  }
+</div>

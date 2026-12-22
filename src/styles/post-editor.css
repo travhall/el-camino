@@ -1,0 +1,71 @@
+/*
+ * The post editor (`/admin/content/posts/<id>`). The text itself is styled by
+ * post-body.css, so it reads as it will on the site.
+ */
+.post-editor-title {
+  display: block;
+  width: 100%;
+  resize: none;
+  field-sizing: content;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--content-heading);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-tertiary);
+  border-radius: 0;
+  padding: 0.5rem 0;
+}
+
+[data-editor] .ProseMirror {
+  min-height: 40vh;
+  padding: 1rem 0;
+}
+
+/* A quiet edge: the site's focus ring would box in the whole page of text. */
+[data-editor] .ProseMirror:focus-visible {
+  box-shadow: none;
+  outline: 1px solid var(--border-tertiary);
+  outline-offset: 4px;
+}
+
+[data-editor] p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--content-meta);
+}
+
+/* A photo, video, embed or products block, until the editor can draw it. */
+.post-editor-block {
+  margin: 1rem 0;
+  padding: 1.25rem 1rem;
+  border: 2px dashed var(--border-tertiary);
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--content-meta);
+  overflow-wrap: anywhere;
+}
+
+.post-editor-block.ProseMirror-selectednode {
+  border-style: solid;
+  border-color: var(--content-emphasis);
+}
+
+.post-editor-tag {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border-tertiary);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Room for the fixed formatting bar under the footer. */
+body:has([data-toolbar]) {
+  padding-bottom: 4rem;
+}

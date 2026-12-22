@@ -1,0 +1,40 @@
+---
+// Shown after publishing: where it is, and how to send it to someone.
+// src/scripts/postEditor wires Share and Copy link.
+import Button from '@/components/admin/Button.astro';
+import { buttonClasses, flashClasses } from '@/lib/admin/ui';
+
+interface Props {
+  url: string;
+  isPage: boolean;
+  /** The list of posts could not be rewritten. */
+  unlisted: boolean;
+}
+
+const { url, isPage, unlisted } = Astro.props;
+---
+
+<div role="status" data-post-url={url} class={flashClasses('success')}>
+  <p class="mb-2 text-base font-semibold">Published ✓</p>
+  <div class="flex flex-wrap gap-2">
+    <a href={url} class={buttonClasses()}>
+      {isPage ? 'View page' : 'View post'}
+    </a>
+    <Button data-share variant="secondary" hidden>Share</Button>
+    <Button data-copy-link variant="secondary">Copy link</Button>
+  </div>
+  {
+    unlisted ? (
+      <p class="mt-2">
+        The list of posts could not be updated, so the News page may be behind.
+        Press Publish again in a minute.
+      </p>
+    ) : (
+      !isPage && (
+        <p class="mt-2">
+          The News page and home page catch up within a few minutes.
+        </p>
+      )
+    )
+  }
+</div>

@@ -1,0 +1,589 @@
+// @vitest-environment happy-dom
+/** The editor page's wiring: saving, publishing, and what can go wrong. */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { PostContent } from '@/lib/posts/types';
+import { init } from '../index';
+
+const ID = 'p1';
+const KEY = `post-draft:${ID}`;
+
+const content = (over: Partial<PostContent> = {}): PostContent => ({
+  title: 'A post',
+  doc: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Body' }] }],
+  },
+  section: 'shop-news',
+  event: false,
+  featured: false,
+  tags: [],
+  summary: '',
+  cover: null,
+  ...over,
+});
+
+/** The parts of the editor page the script uses. */
+const PAGE = `
+  <div data-post-editor>
+    <a data-back href="/admin/content/posts">Posts</a>
+    <p data-save-state></p>
+    <a data-signed-out hidden href="/admin/login">Sign in</a>
+    <a data-preview href="/admin/content/posts/preview/p1">Preview</a>
+    <button type="button" data-publish>Publish</button>
+    <button type="button" data-publish-confirmed hidden></button>
+    <p data-notice hidden></p>
+    <ul data-problems hidden></ul>
+    <div data-conflict hidden>
+      <button type="button" data-open-newer></button>
+      <button type="button" data-keep-copy></button>
+    </div>
+    <div data-recovered hidden>
+      <p data-recovered-text></p>
+      <button type="button" data-restore></button>
+      <button type="button" data-discard-recovered></button>
+    </div>
+    <textarea data-field="title"></textarea>
+    <div data-editor></div>
+    <select data-field="section">
+      <option value="shop-news">Shop News</option>
+      <option value="classic-vid">Classic Vid</option>
+    </select>
+    <input type="checkbox" data-field="event" />
+    <input type="checkbox" data-field="featured" />
+    <ul data-tag-list></ul>
+    <input data-tag-input />
+    <button type="button" data-tag-add></button>
+    <datalist><option value="Summer Sale" data-slug="summer"></option></datalist>
+    <textarea data-field="summary"></textarea>
+    <div data-toolbar>
+      <button type="button" data-command="bold"></button>
+    </div>
+    <form data-post-action action="/api/admin/post-discard" method="post">
+      <input type="hidden" name="id" value="p1" />
+      <input type="hidden" name="etag" value="e1" />
+      <button type="submit">Discard changes</button>
+    </form>
+  </div>`;
+
+const respond = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status });
+
+const fetchMock = vi.fn();
+const go = vi.fn();
+const reload = vi.fn();
+let stop: (() => void) | undefined;
+let saves = 0;
+
+/** The server: every save is taken, every post publishes. */
+function server(url: string) {
+  if (url === '/api/admin/post-save') {
+    return respond(200, { ok: true, etag: `s${++saves}` });
+  }
+  if (url === '/api/admin/post-publish') {
+    return respond(200, { ok: true, etag: 'p', indexed: true });
+  }
+  return respond(200, { ok: true, id: 'copy1', etag: 'c1' });
+}
+
+function open({
+  draft = content(),
+  kind = 'post',
+}: { draft?: PostContent; kind?: string } = {}) {
+  document.body.innerHTML = PAGE;
+  const root = document.querySelector<HTMLElement>('[data-post-editor]')!;
+  root.dataset.post = JSON.stringify({
+    id: ID,
+    etag: 'e1',
+    kind,
+    content: draft,
+  });
+  root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
+    draft.title;
+  stop = init({ go, reload });
+  return root;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+const state = () => $('[data-save-state]').textContent;
+const wait = (ms = 1500) => vi.advanceTimersByTimeAsync(ms);
+const calls = (url: string) =>
+  fetchMock.mock.calls.filter(([called]) => called === url);
+const saved = () =>
+  calls('/api/admin/post-save').map(
+    ([, options]) =>
+      JSON.parse(options.body) as { etag: string; content: PostContent }
+  );
+
+function type(selector: string, value: string, event = 'input') {
+  const field = $<HTMLInputElement>(selector);
+  field.value = value;
+  field.dispatchEvent(new Event(event, { bubbles: true }));
+}
+const title = (value: string) => type('[data-field="title"]', value);
+const click = async (selector: string) => {
+  $(selector).click();
+  await wait(0);
+};
+const offline = () =>
+  fetchMock.mockImplementation(async () => {
+    throw new TypeError('offline');
+  });
+const copyOnDevice = (value: PostContent, key = KEY) =>
+  localStorage.setItem(
+    key,
+    JSON.stringify(
+      key === KEY
+        ? { content: value, at: 2 }
+        : [JSON.stringify({ content: value, at: 1 })]
+    )
+  );
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  saves = 0;
+  go.mockReset();
+  reload.mockReset();
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (url: string) => server(url));
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  stop?.();
+  document.body.innerHTML = '';
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('saving', () => {
+  it('sends nothing for a post that is only opened', async () => {
+    open();
+    await wait();
+    window.dispatchEvent(new Event('online'));
+    await wait(0);
+
+    expect(state()).toBe('Saved ✓');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('saves what is typed, and says so', async () => {
+    open();
+
+    title('New title');
+    expect(state()).toBe('Saving…');
+    await wait();
+
+    expect(state()).toBe('Saved ✓');
+    expect(saved()).toEqual([
+      { id: ID, etag: 'e1', content: content({ title: 'New title' }) },
+    ]);
+  });
+
+  it('saves the settings, keeping the address of a tag already in use', async () => {
+    open();
+
+    type('[data-field="section"]', 'classic-vid', 'change');
+    $('[data-field="featured"]').click();
+    type('[data-field="summary"]', 'Short');
+    type('[data-tag-input]', 'summer sale, Über Décks, event', 'change');
+    await wait();
+
+    expect(saved().at(-1)!.content).toEqual(
+      content({
+        section: 'classic-vid',
+        featured: true,
+        summary: 'Short',
+        event: true,
+        tags: [
+          { name: 'Summer Sale', slug: 'summer' },
+          { name: 'Über Décks', slug: 'über-décks' },
+        ],
+      })
+    );
+  });
+
+  it('drops the event tag when the Event box is unticked', async () => {
+    const tag = { name: 'event', slug: 'event' };
+    open({ draft: content({ event: true, tags: [tag] }) });
+    expect($('[data-tag-list]').children).toHaveLength(0);
+
+    $<HTMLInputElement>('[data-field="event"]').checked = false;
+    $('[data-field="event"]').dispatchEvent(new Event('change'));
+    await wait();
+
+    expect(saved().at(-1)!.content.tags).toEqual([]);
+  });
+
+  it('removes a tag with its button', async () => {
+    open({ draft: content({ tags: [{ name: 'Decks', slug: 'decks' }] }) });
+
+    await click('[aria-label="Remove tag Decks"]');
+    await wait();
+
+    expect(saved().at(-1)!.content.tags).toEqual([]);
+  });
+
+  it.each(['pagehide', 'online'])('saves at once on %s', async (event) => {
+    open();
+    title('Now');
+
+    window.dispatchEvent(new Event(event));
+    await wait(0);
+
+    expect(saved()).toHaveLength(1);
+  });
+
+  it('saves at once when the screen is left or come back to', async () => {
+    open();
+    title('Now');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await wait(0);
+
+    expect(saved()).toHaveLength(1);
+  });
+
+  it('says the text is kept on the phone without a connection', async () => {
+    offline();
+    open();
+
+    title('Offline');
+    await wait();
+
+    expect(state()).toBe('No connection. Kept on this phone.');
+  });
+
+  it('does not say so when the phone could not keep it', async () => {
+    offline();
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      removeItem: () => {},
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    });
+    open();
+
+    title('Offline');
+    await wait();
+
+    expect(state()).toBe('No connection. Not saved: keep this page open.');
+  });
+
+  it('offers to sign in when signed out', async () => {
+    fetchMock.mockImplementation(async () => respond(401, { ok: false }));
+    open();
+
+    title('Out');
+    await wait();
+
+    expect(state()).toBe('Signed out. Sign in, then come back.');
+    expect($('[data-signed-out]').hidden).toBe(false);
+  });
+});
+
+describe('a post changed somewhere else', () => {
+  const conflict = () =>
+    fetchMock.mockImplementation(async (url: string) =>
+      url === '/api/admin/post-save'
+        ? respond(409, { ok: false, reason: 'conflict' })
+        : server(url)
+    );
+
+  it('offers the newer one', async () => {
+    conflict();
+    open();
+    title('Mine');
+    await wait();
+
+    expect($('[data-conflict]').hidden).toBe(false);
+    await click('[data-open-newer]');
+
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('keeps mine as a copy, with what was typed since', async () => {
+    conflict();
+    open();
+    title('Mine');
+    await wait();
+    title('Mine, still typing');
+
+    await click('[data-keep-copy]');
+
+    const [, options] = calls('/api/admin/post-create')[0];
+    expect(JSON.parse(options.body).content.title).toBe('Mine, still typing');
+    expect(go).toHaveBeenCalledWith('/admin/content/posts/copy1');
+  });
+
+  it('says why a copy could not be made', async () => {
+    conflict();
+    open();
+    title('Mine');
+    await wait();
+    offline();
+
+    await click('[data-keep-copy]');
+
+    expect($('[data-notice]').textContent).toBe('No connection. Try again.');
+    expect(go).not.toHaveBeenCalled();
+  });
+});
+
+describe('publishing', () => {
+  const asked = () => $('[data-publish-confirmed]').dataset;
+
+  it('saves first, then asks, then publishes what was saved', async () => {
+    open();
+    title('Ready');
+
+    await click('[data-publish]');
+
+    expect(asked().confirm).toBe('Publish this post?');
+    expect(asked().confirmWarning).toBe('No cover photo');
+    const [, options] = calls('/api/admin/post-publish')[0];
+    expect(Object.fromEntries(options.body)).toEqual({ id: ID, etag: 's1' });
+    expect(options.headers).toEqual({ Accept: 'application/json' });
+    expect(go).toHaveBeenCalledWith('/admin/content/posts/p1?published=1');
+  });
+
+  it('says when the list could not be updated', async () => {
+    fetchMock.mockImplementation(async () =>
+      respond(200, { ok: true, etag: 'p', indexed: false })
+    );
+    open();
+
+    await click('[data-publish]');
+
+    expect(go).toHaveBeenCalledWith(
+      '/admin/content/posts/p1?published=1&unlisted=1'
+    );
+  });
+
+  it('does not warn a legal page about a cover', async () => {
+    open({ kind: 'page' });
+
+    await click('[data-publish]');
+
+    expect(asked().confirmWarning).toBeUndefined();
+    expect(asked().confirmWarnIfEmpty).toBeUndefined();
+  });
+
+  it('shows what is missing instead of asking', async () => {
+    open({
+      draft: content({ title: '', doc: { type: 'doc', content: [] } }),
+    });
+
+    await click('[data-publish]');
+
+    expect($('[data-problems]').textContent).toContain('Add a title');
+    expect($('[data-problems]').textContent).toContain('Write something first');
+    expect(asked().confirm).toBeUndefined();
+    expect(calls('/api/admin/post-publish')).toEqual([]);
+  });
+
+  // Otherwise the older draft, which the server does have, would go live.
+  it.each([
+    ['offline', () => offline()],
+    [
+      'signed out',
+      () =>
+        fetchMock.mockImplementation(async () => respond(401, { ok: false })),
+    ],
+    [
+      'refused',
+      () =>
+        fetchMock.mockImplementation(async () => respond(422, { ok: false })),
+    ],
+  ])('does not publish when the save was %s', async (_how, fail) => {
+    fail();
+    open();
+    title('Unsaved');
+
+    await click('[data-publish]');
+
+    expect(calls('/api/admin/post-publish')).toEqual([]);
+    expect($('[data-notice]').textContent).toContain('Not published');
+    expect($<HTMLButtonElement>('[data-publish]').disabled).toBe(false);
+  });
+
+  it.each([
+    [409, { ok: false, reason: 'conflict' }, '[data-conflict]'],
+    [401, { ok: false }, '[data-signed-out]'],
+    [422, { ok: false, problems: ['Add a title'] }, '[data-problems]'],
+    [503, { ok: false, message: 'Try again.' }, '[data-notice]'],
+  ])('shows an answer of %i', async (status, body, shown) => {
+    fetchMock.mockImplementation(async () => respond(status, body));
+    open();
+
+    await click('[data-publish]');
+
+    expect($(shown).hidden).toBe(false);
+    expect(go).not.toHaveBeenCalled();
+    expect($<HTMLButtonElement>('[data-publish]').disabled).toBe(false);
+  });
+});
+
+describe('unsaved text found on the phone', () => {
+  const recovered = () => $('[data-recovered]');
+
+  it('is not mentioned when the server already has it', () => {
+    copyOnDevice(content());
+
+    open();
+
+    expect(recovered().hidden).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('can be restored, saving it over what is in the editor', async () => {
+    copyOnDevice(content({ title: 'Lost' }));
+    open();
+    expect($('[data-recovered-text]').textContent).toContain('replaces');
+
+    await click('[data-restore]');
+    await wait();
+
+    expect($<HTMLTextAreaElement>('[data-field="title"]').value).toBe('Lost');
+    expect(saved().at(-1)!.content.title).toBe('Lost');
+    expect(recovered().hidden).toBe(true);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('then offers an older copy, saying it is older', async () => {
+    copyOnDevice(content({ title: 'Older' }), `${KEY}:earlier`);
+    copyOnDevice(content({ title: 'Newer' }));
+    open();
+
+    await click('[data-restore]');
+
+    expect(recovered().hidden).toBe(false);
+    expect($('[data-recovered-text]').textContent).toContain('older');
+  });
+
+  it('can be discarded', async () => {
+    copyOnDevice(content({ title: 'Lost' }));
+    open();
+
+    await click('[data-discard-recovered]');
+
+    expect(recovered().hidden).toBe(true);
+    expect(localStorage.length).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaving the editor', () => {
+  it('saves before a form action and sends the newest etag', async () => {
+    open();
+    const form = $<HTMLFormElement>('form');
+    const submit = vi.fn();
+    form.submit = submit;
+    title('Latest');
+
+    form.requestSubmit();
+    await wait(0);
+
+    expect(saved()).toHaveLength(1);
+    expect(form.querySelector<HTMLInputElement>('[name="etag"]')!.value).toBe(
+      's1'
+    );
+    expect(submit).toHaveBeenCalled();
+  });
+
+  it('holds a form action back without a connection', async () => {
+    offline();
+    open();
+    const form = $<HTMLFormElement>('form');
+    const submit = vi.fn();
+    form.submit = submit;
+    title('Latest');
+
+    form.requestSubmit();
+    await wait(0);
+
+    expect(submit).not.toHaveBeenCalled();
+    expect($('[data-notice]').textContent).toContain('No connection');
+  });
+
+  it('previews what was saved', async () => {
+    open();
+    title('Latest');
+
+    await click('[data-preview]');
+
+    expect(saved()).toHaveLength(1);
+    expect(go).toHaveBeenCalledWith('/admin/content/posts/preview/p1');
+  });
+
+  it('does not preview an older draft', async () => {
+    offline();
+    open();
+    title('Latest');
+
+    await click('[data-preview]');
+
+    expect(go).not.toHaveBeenCalled();
+    expect($('[data-notice]').textContent).toContain('No connection');
+  });
+
+  it('saves before going back to the list', async () => {
+    open();
+    title('Latest');
+
+    await click('[data-back]');
+
+    expect(saved()).toHaveLength(1);
+    expect(go).toHaveBeenCalledWith('/admin/content/posts');
+  });
+
+  it('does not wait long for a save that hangs', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    open();
+    title('Latest');
+
+    await click('[data-back]');
+    await wait(3000);
+
+    expect(go).toHaveBeenCalledWith('/admin/content/posts');
+  });
+});
+
+describe('the success panel', () => {
+  const panel = `
+    <div data-post-url="/news/a-post">
+      <button type="button" data-share>Share</button>
+      <button type="button" data-copy-link>Copy link</button>
+    </div>`;
+
+  it('copies the full address', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    document.body.innerHTML = panel;
+    stop = init({ go, reload });
+    expect($('[data-share]').hidden).toBe(true);
+
+    await click('[data-copy-link]');
+
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/news/a-post`
+    );
+    expect($('[data-copy-link]').textContent).toBe('Copied');
+  });
+
+  it('shares where the phone can', async () => {
+    const share = vi.fn().mockRejectedValue(new Error('closed'));
+    vi.stubGlobal('navigator', { share });
+    document.body.innerHTML = panel;
+    stop = init({ go, reload });
+
+    await click('[data-share]');
+
+    expect(share).toHaveBeenCalledWith({
+      url: `${window.location.origin}/news/a-post`,
+    });
+  });
+});

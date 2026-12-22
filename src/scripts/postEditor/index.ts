@@ -1,0 +1,370 @@
+/**
+ * The post editor page (plan 259): the body editor, the fields around it,
+ * autosave, publishing, and what to do when something went wrong.
+ */
+import { Editor } from '@tiptap/core';
+import { unlockForm } from '@/scripts/adminConfirm';
+import { publishProblems } from '@/lib/posts/publish';
+import type { PostContent, PostDoc } from '@/lib/posts/types';
+import { parsePostContent } from '@/lib/posts/validate';
+import { createAutosave, sendSave, type SaveState } from './autosave';
+import { editorExtensions } from './extensions';
+import { createFields } from './fields';
+import { createDraft, POSTS_PAGE } from './newPost';
+import { initToolbar, keepAboveKeyboard } from './toolbar';
+import { toDoc } from './toDoc';
+
+export function createEditor(
+  el: HTMLElement,
+  doc: PostDoc,
+  onChange: (doc: PostDoc) => void
+): Editor {
+  return new Editor({
+    element: el,
+    extensions: editorExtensions(),
+    content: doc,
+    editorProps: {
+      attributes: { class: 'post-body', 'aria-label': 'Post text' },
+      // Room below the cursor for the bar fixed to the bottom.
+      scrollThreshold: 96,
+      scrollMargin: 96,
+    },
+    onUpdate: ({ editor }) => onChange(toDoc(editor.getJSON())),
+  });
+}
+
+/** What the server writes into `data-post`. */
+export interface PostData {
+  id: string;
+  etag: string;
+  kind: 'post' | 'page';
+  content: PostContent;
+}
+
+/** How long leaving the page waits for a save. */
+const LEAVE_MS = 3000;
+
+const message = (state: SaveState, onDevice: boolean) => {
+  const kept = onDevice
+    ? 'Kept on this phone.'
+    : 'Not saved: keep this page open.';
+  return {
+    saved: 'Saved ✓',
+    saving: 'Saving…',
+    offline: `No connection. ${kept}`,
+    'signed-out': `Signed out. Sign in, then come back.${onDevice ? '' : ' Keep this page open.'}`,
+    error: `Could not save. ${kept}`,
+    conflict: 'This post changed somewhere else.',
+  }[state];
+};
+
+/** The same content reads the same, whatever order its keys were written in. */
+const written = (content: PostContent) => {
+  const parsed = parsePostContent(content);
+  return JSON.stringify(parsed.ok ? parsed.content : content);
+};
+
+/** Throws on a phone that blocks storage; autosave says nothing was kept. */
+function deviceStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    return window.localStorage;
+  } catch {
+    const blocked = () => {
+      throw new Error('No storage');
+    };
+    return { getItem: () => null, setItem: blocked, removeItem: blocked };
+  }
+}
+
+/** The "Published" panel: share and copy the address. */
+function initShare(panel: HTMLElement) {
+  const url = new URL(panel.dataset.postUrl!, window.location.origin).href;
+  const share = panel.querySelector<HTMLButtonElement>('[data-share]');
+  const copy = panel.querySelector<HTMLButtonElement>('[data-copy-link]');
+  if (share) {
+    share.hidden = !navigator.share;
+    // Closing the share sheet rejects: nothing to say.
+    share.addEventListener('click', () => {
+      navigator.share({ url }).catch(() => {});
+    });
+  }
+  copy?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      copy.textContent = 'Copied';
+    } catch {
+      window.prompt('Copy this address', url);
+    }
+  });
+}
+
+/** Returns a function that undoes what outlives the page's elements. */
+export function init({
+  go = (url: string) => window.location.assign(url),
+  reload = () => window.location.reload(),
+} = {}): () => void {
+  const panel = document.querySelector<HTMLElement>('[data-post-url]');
+  if (panel) initShare(panel);
+
+  const root = document.querySelector<HTMLElement>('[data-post-editor]');
+  if (!root) return () => {};
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    root.querySelector<T>(selector)!;
+  const { id, etag, kind, content } = JSON.parse(
+    root.dataset.post!
+  ) as PostData;
+
+  const notice = find('[data-notice]');
+  const problems = find('[data-problems]');
+  const conflict = find('[data-conflict]');
+  const signedOut = find('[data-signed-out]');
+  let state: SaveState = 'saved';
+  let onDevice = true;
+
+  function show(next: SaveState, kept = onDevice) {
+    find('[data-save-state]').textContent = message(next, kept);
+    signedOut.hidden = next !== 'signed-out';
+    conflict.hidden = next !== 'conflict';
+  }
+  show(state);
+
+  function tell(text: string) {
+    notice.textContent = text;
+    notice.hidden = !text;
+  }
+
+  const autosave = createAutosave({
+    id,
+    etag,
+    send: sendSave,
+    storage: deviceStorage(),
+    onState: (next, kept) => {
+      state = next;
+      onDevice = kept;
+      show(next, kept);
+    },
+  });
+
+  // ---- What is on the page -------------------------------------------------
+
+  const current = (): PostContent => ({
+    ...fields.read(),
+    doc: toDoc(editor.getJSON()),
+  });
+  // What autosave was last given: opening a post, or a change that changes
+  // nothing, must not send it.
+  let last = '';
+  function changed() {
+    const next = current();
+    const text = JSON.stringify(next);
+    if (text === last) return;
+    last = text;
+    tell('');
+    problems.hidden = true;
+    autosave.change(next);
+  }
+
+  const fields = createFields(root, content, changed, () =>
+    editor.commands.focus('start')
+  );
+  const editor = createEditor(find('[data-editor]'), content.doc, changed);
+  last = JSON.stringify(current());
+
+  const toolbar = find('[data-toolbar]');
+  initToolbar(toolbar, editor);
+  const stopKeyboard = keepAboveKeyboard(toolbar);
+
+  // ---- Saving at the moments a phone may drop the page ----------------------
+
+  const flush = () => void autosave.flush();
+  document.addEventListener('visibilitychange', flush);
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('online', flush);
+
+  /** Waits for what was typed to be saved. False if it could not be. */
+  async function settle(): Promise<boolean> {
+    // More than once: typing during a save leaves something to send.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await autosave.flush();
+      if (state !== 'saving') break;
+    }
+    return state === 'saved';
+  }
+  const why = () => message(state, onDevice);
+
+  // ---- Unsaved text from an earlier visit ----------------------------------
+
+  const banner = find('[data-recovered]');
+  let older = false;
+  function offer() {
+    let copy = autosave.recovered();
+    // Saved after all, and only the answer was lost.
+    while (copy && written(copy) === written(current())) {
+      autosave.discardRecovered();
+      copy = autosave.recovered();
+    }
+    banner.hidden = !copy;
+    find('[data-recovered-text]').textContent = older
+      ? 'There is also an older unsaved copy on this phone. Restoring it replaces what is in the editor.'
+      : 'There is unsaved text on this phone from before. Restoring it replaces what is in the editor.';
+  }
+  find('[data-restore]').addEventListener('click', () => {
+    const copy = autosave.recovered();
+    if (!copy) return;
+    fields.write(copy);
+    editor.commands.setContent(copy.doc, { emitUpdate: false });
+    last = JSON.stringify(current());
+    autosave.change(copy);
+    autosave.discardRecovered();
+    older = true;
+    offer();
+  });
+  find('[data-discard-recovered]').addEventListener('click', () => {
+    autosave.discardRecovered();
+    older = true;
+    offer();
+  });
+  offer();
+
+  // ---- A post changed on another device ------------------------------------
+
+  find('[data-open-newer]').addEventListener('click', () => reload());
+  find<HTMLButtonElement>('[data-keep-copy]').addEventListener(
+    'click',
+    async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      try {
+        go(`${POSTS_PAGE}/${await createDraft(current())}`);
+      } catch (failure) {
+        button.disabled = false;
+        tell((failure as Error).message);
+      }
+    }
+  );
+
+  // ---- Publishing ----------------------------------------------------------
+
+  const publish = find<HTMLButtonElement>('[data-publish]');
+  const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
+  const label = publish.textContent!.trim();
+
+  function list(found: string[]) {
+    problems.replaceChildren(
+      ...found.map((problem) => {
+        const item = document.createElement('li');
+        item.textContent = problem;
+        return item;
+      })
+    );
+    problems.hidden = false;
+  }
+
+  publish.addEventListener('click', async () => {
+    tell('');
+    problems.hidden = true;
+    publish.disabled = true;
+    const ready = await settle();
+    publish.disabled = false;
+    if (!ready) return tell(`Not published. ${why()}`);
+
+    const { blocking, warnings } = publishProblems(current());
+    if (blocking.length) return list(blocking);
+
+    const ask = confirmed.dataset;
+    ask.confirm =
+      label === 'Publish' ? 'Publish this post?' : 'Publish your changes?';
+    ask.confirmAction = label;
+    // A legal page has no cover to miss. The dialog shows a warning while the
+    // field named here is empty, which for a button it always is.
+    if (kind === 'post' && warnings.length) {
+      ask.confirmWarnIfEmpty = 'cover';
+      ask.confirmWarning = warnings.join('. ');
+    } else {
+      delete ask.confirmWarnIfEmpty;
+      delete ask.confirmWarning;
+    }
+    // adminConfirm asks, then clicks it again.
+    confirmed.click();
+  });
+
+  async function send() {
+    publish.disabled = true;
+    const form = new FormData();
+    form.set('id', id);
+    form.set('etag', autosave.etag());
+    let response: Response;
+    try {
+      response = await fetch('/api/admin/post-publish', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: form,
+      });
+    } catch {
+      publish.disabled = false;
+      return tell(
+        'No connection. Reload the page to see whether it was published.'
+      );
+    }
+    const body = await response.json().catch(() => null);
+    if (response.ok && body?.ok) {
+      const behind = body.indexed === false ? '&unlisted=1' : '';
+      return go(`${POSTS_PAGE}/${id}?published=1${behind}`);
+    }
+    publish.disabled = false;
+    if (response.status === 409) show('conflict');
+    else if (response.status === 401) show('signed-out');
+    else if (body?.problems?.length) list(body.problems);
+    else tell(body?.message ?? 'That could not be published. Try again.');
+  }
+  confirmed.addEventListener('click', () => void send());
+
+  // ---- Leaving the editor --------------------------------------------------
+
+  // Discard, unpublish, delete and restoring a version. adminConfirm has asked
+  // by the time this runs.
+  for (const form of root.querySelectorAll<HTMLFormElement>(
+    'form[data-post-action]'
+  )) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      await settle();
+      if (state === 'offline' || state === 'signed-out') {
+        tell(why());
+        // After the lock that adminConfirm puts on in the next task.
+        setTimeout(() => unlockForm(form));
+        return;
+      }
+      form.querySelector<HTMLInputElement>('input[name="etag"]')!.value =
+        autosave.etag();
+      form.submit();
+    });
+  }
+
+  const preview = root.querySelector<HTMLAnchorElement>('a[data-preview]');
+  preview?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    tell('');
+    // The preview shows what the server has.
+    if (await settle()) go(preview.getAttribute('href')!);
+    else tell(why());
+  });
+
+  const back = find<HTMLAnchorElement>('a[data-back]');
+  back.addEventListener('click', async (event) => {
+    event.preventDefault();
+    await Promise.race([
+      autosave.flush(),
+      new Promise((resolve) => setTimeout(resolve, LEAVE_MS)),
+    ]);
+    go(back.getAttribute('href')!);
+  });
+
+  return () => {
+    document.removeEventListener('visibilitychange', flush);
+    window.removeEventListener('pagehide', flush);
+    window.removeEventListener('online', flush);
+    stopKeyboard();
+    editor.destroy();
+  };
+}

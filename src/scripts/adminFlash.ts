@@ -22,6 +22,10 @@ export const FLASH_PARAMS = [
   'completed',
   'completedId',
   'restored',
+  'trashed',
+  'unpublished',
+  'discarded',
+  'unlisted',
 ] as const;
 
 /** How long a flash of this tone stays, or `null` for "until the page is left". */

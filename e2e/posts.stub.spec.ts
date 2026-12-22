@@ -1,0 +1,309 @@
+import { test, expect, type Cookie, type Page } from '@playwright/test';
+import { loginAsAdmin } from './helpers/admin';
+
+/**
+ * Writing and publishing posts on a phone (plan 259), against the stub server.
+ *
+ * The legal pages cannot be made in the admin, so the spec imports them from
+ * the stubbed WordPress. It switches where the whole site reads news from, so it
+ * runs one test at a time and puts the setting back. What it writes stays in the
+ * local Blobs store between runs: posts it makes are moved to the Trash, and
+ * the four imported legal pages (which the admin cannot delete) remain.
+ */
+test.describe.configure({ mode: 'serial' });
+test.use({ viewport: { width: 390, height: 844 } });
+
+const LIST = '/admin/content/posts';
+const RUN = `${Date.now()}`;
+const TITLE = `E2E post ${RUN}`;
+const BODY = 'Written on a phone.';
+
+let cookies: Cookie[];
+let sourceBefore: 'admin' | 'wordpress';
+let postPath = '';
+const made = new Set<string>(['wp-990001']);
+
+async function setSource(page: Page, baseURL: string, source: string) {
+  const response = await page.request.post('/api/admin/news-source', {
+    form: { source },
+    headers: { Origin: new URL(baseURL).origin },
+    maxRedirects: 0,
+  });
+  expect(response.headers()['location']).toContain('saved=1');
+}
+
+/** The editor, once its script is wired. */
+async function openEditor(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState('load');
+  await expect(page.getByRole('textbox', { name: 'Post text' })).toBeVisible();
+}
+
+async function newPost(page: Page): Promise<string> {
+  await page.goto(LIST);
+  await page.waitForLoadState('load');
+  await page.getByRole('button', { name: 'New post' }).click();
+  await expect(page).toHaveURL(/\/admin\/content\/posts\/[\w-]{36}$/);
+  await page.waitForLoadState('load');
+  const path = new URL(page.url()).pathname;
+  made.add(path.split('/').pop()!);
+  return path;
+}
+
+const body = (page: Page) => page.getByRole('textbox', { name: 'Post text' });
+const titleBox = (page: Page) => page.getByRole('textbox', { name: 'Title' });
+const saveState = (page: Page) => page.locator('[data-save-state]');
+
+/** Do something that types, and wait until the server has it. */
+async function saved(page: Page, typing: () => Promise<unknown>) {
+  const response = page.waitForResponse('**/api/admin/post-save');
+  await typing();
+  await response;
+  await expect(saveState(page)).toHaveText('Saved ✓');
+}
+
+async function publish(page: Page) {
+  await page.locator('[data-publish]').click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?published=1$/);
+  await page.waitForLoadState('load');
+}
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await loginAsAdmin(page, baseURL!);
+  cookies = await context.cookies();
+  await page.goto('/admin/content/news-setup');
+  sourceBefore =
+    (await page.locator('#news-source').textContent()) === 'WordPress'
+      ? 'wordpress'
+      : 'admin';
+  await context.close();
+});
+
+test.beforeEach(async ({ context }) => {
+  await context.addCookies(cookies);
+});
+
+test.afterAll(async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  await context.addCookies(cookies);
+  const page = await context.newPage();
+  await setSource(page, baseURL!, sourceBefore);
+  for (const id of made) {
+    await page.goto(`${LIST}/${id}`);
+    const trash = page.locator('form[action="/api/admin/post-trash"]');
+    if (!(await trash.count())) continue;
+    await page.request.post('/api/admin/post-trash', {
+      form: {
+        id,
+        etag: await trash.locator('[name="etag"]').inputValue(),
+      },
+      headers: { Origin: new URL(baseURL!).origin },
+      maxRedirects: 0,
+    });
+  }
+  await context.close();
+});
+
+test('imports from the stubbed WordPress', async ({ page }) => {
+  await page.goto('/admin/content/news-setup');
+  await page.getByRole('button', { name: 'Import from WordPress' }).click();
+  await expect(page).toHaveURL(/saved=1$/);
+
+  await page.goto(LIST);
+  const pages = page.getByRole('region', { name: 'Pages' });
+  for (const name of [
+    'Privacy Policy',
+    'Return Policy',
+    'Shipping Policy',
+    'Terms and Conditions',
+  ]) {
+    await expect(pages.getByRole('link', { name }).first()).toBeVisible();
+  }
+});
+
+test('writes a post on a phone, publishes it and reads it', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'wordpress');
+  postPath = await newPost(page);
+  await expect(page.getByText('Publishing is not live yet.')).toBeVisible();
+
+  await saved(page, async () => {
+    await titleBox(page).fill(TITLE);
+    await body(page).click();
+    await page.keyboard.type(BODY);
+  });
+
+  await page.reload();
+  await page.waitForLoadState('load');
+  await expect(titleBox(page)).toHaveValue(TITLE);
+  await expect(body(page)).toContainText(BODY);
+  await expect(page.locator('[data-recovered]')).toBeHidden();
+
+  // The bar stays at the bottom of the screen, with targets a thumb can hit.
+  const bar = (await page.locator('[data-toolbar]').boundingBox())!;
+  expect(bar.y + bar.height).toBeCloseTo(844, 0);
+  const bold = page.getByRole('button', { name: 'Bold' });
+  expect((await bold.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('#admin-confirm')).toContainText(
+    'Publish this post?'
+  );
+  await expect(page.locator('#admin-confirm')).toContainText('No cover photo');
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?published=1$/);
+  await expect(page.getByText('Published ✓')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+
+  await setSource(page, baseURL!, 'admin');
+  await page.getByRole('link', { name: 'View post' }).click();
+  await expect(page).toHaveURL(/\/news\/e2e-post-\d+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  await expect(page.getByText(BODY)).toBeVisible();
+});
+
+test('keeps changes to a published post off the site until published', async ({
+  page,
+}) => {
+  await openEditor(page, postPath);
+  await saved(page, () => titleBox(page).fill(`${TITLE} edited`));
+
+  await page.goto(LIST);
+  await expect(
+    page.getByRole('link', { name: `${TITLE} edited` })
+  ).toContainText('Published · unpublished changes');
+
+  await openEditor(page, postPath);
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `${TITLE} edited`
+  );
+  await expect(page.getByText(BODY)).toBeVisible();
+  await page.getByRole('link', { name: 'Back to editing' }).click();
+  await page.waitForLoadState('load');
+
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?discarded=1$/);
+  await page.waitForLoadState('load');
+  await expect(titleBox(page)).toHaveValue(TITLE);
+
+  // Published changes leave a version behind, which can be put back.
+  await saved(page, () => titleBox(page).fill(`${TITLE} second`));
+  await expect(page.locator('[data-publish]')).toHaveText('Publish changes');
+  await publish(page);
+  await page.getByText('Versions', { exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Restore version/ })
+    .first()
+    .click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?restored=1$/);
+  await expect(titleBox(page)).toHaveValue(TITLE);
+});
+
+test('keeps what is typed without a connection, and will not publish an older draft', async ({
+  page,
+  context,
+}) => {
+  await openEditor(page, postPath);
+  await context.setOffline(true);
+
+  await titleBox(page).fill(`${TITLE} offline`);
+  await expect(saveState(page)).toHaveText(
+    'No connection. Kept on this phone.'
+  );
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('[data-notice]')).toContainText('Not published.');
+  await expect(page.locator('#admin-confirm')).toBeHidden();
+
+  await saved(page, () => context.setOffline(false));
+});
+
+test('carries on after signing in again', async ({ page, context }) => {
+  await openEditor(page, postPath);
+  await context.clearCookies();
+
+  await titleBox(page).fill(`${TITLE} signed out`);
+  await expect(saveState(page)).toContainText('Signed out.');
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'target',
+    '_blank'
+  );
+
+  await context.addCookies(cookies);
+  await saved(page, () =>
+    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  );
+});
+
+test('offers a choice when the post changed on another device', async ({
+  page,
+  context,
+}) => {
+  await openEditor(page, postPath);
+  const other = await context.newPage();
+  await openEditor(other, postPath);
+  await saved(other, () => titleBox(other).fill(`${TITLE} from the laptop`));
+  await other.close();
+
+  await titleBox(page).fill(`${TITLE} from the phone`);
+  await expect(page.locator('[data-conflict]')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep mine as a copy' }).click();
+
+  await expect(page).not.toHaveURL(new RegExp(`${postPath}$`));
+  await page.waitForLoadState('load');
+  made.add(new URL(page.url()).pathname.split('/').pop()!);
+  await expect(titleBox(page)).toHaveValue(`${TITLE} from the phone`);
+
+  // The phone's text is still on the phone for the first post.
+  await openEditor(page, postPath);
+  await expect(titleBox(page)).toHaveValue(`${TITLE} from the laptop`);
+  await page.getByRole('button', { name: 'Restore unsaved text' }).click();
+  await expect(titleBox(page)).toHaveValue(`${TITLE} from the phone`);
+  await expect(saveState(page)).toHaveText('Saved ✓');
+});
+
+test('takes a post off the site, to the Trash and back', async ({ page }) => {
+  await openEditor(page, postPath);
+  await page.getByRole('button', { name: 'Unpublish' }).click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?unpublished=1$/);
+  await page.waitForLoadState('load');
+
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/\?trashed=1$/);
+  await page.waitForLoadState('load');
+
+  const trash = page.getByRole('region', { name: 'Trash' });
+  await trash.getByText(/^Trash \(\d+\)$/).click();
+  await trash
+    .getByRole('button', { name: `Restore ${TITLE} from the phone` })
+    .click();
+  await expect(page).toHaveURL(/\?restored=1$/);
+  await expect(page.locator(`a[href="${postPath}"]`)).toContainText('Draft');
+});
+
+test('a legal page has no settings and cannot be taken down', async ({
+  page,
+}) => {
+  await page.goto(LIST);
+  await page
+    .getByRole('region', { name: 'Pages' })
+    .getByRole('link', { name: 'Return Policy' })
+    .first()
+    .click();
+  await page.waitForLoadState('load');
+
+  await expect(body(page)).toContainText('from the stubbed WordPress');
+  await expect(page.getByText('Post settings')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unpublish' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});

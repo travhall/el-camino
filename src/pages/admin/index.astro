@@ -10,6 +10,7 @@
  */
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import Flash from '@/components/admin/Flash.astro';
+import NewPostButton from '@/components/admin/NewPostButton.astro';
 import TodayAttention from '@/components/admin/TodayAttention.astro';
 import TodayActivity from '@/components/admin/TodayActivity.astro';
 import TodayStorefront from '@/components/admin/TodayStorefront.astro';
@@ -26,7 +27,7 @@ const statusSaved = Astro.url.searchParams.get('saved') === 'override';
 const BLURB: Record<string, string> = {
   orders: 'Ship, pick up, fix tracking, answer back-in-stock requests',
   storefront: 'Hours, open status, banner, navigation, contact',
-  content: 'SKU reference and event generator for WordPress articles',
+  content: 'News posts, SKU reference and event generator',
   performance: 'Core Web Vitals and how fast the site feels',
   help: 'How each part of the admin works',
 };
@@ -39,6 +40,10 @@ const dev = adminSections.find((s) => s.quiet);
   description="What needs you, and what customers see right now."
 >
   {statusSaved && <Flash tone="success">Shop status updated.</Flash>}
+
+  <div class="mb-4 px-1">
+    <NewPostButton />
+  </div>
 
   <TodayAttention data={attention} />
   <TodayActivity data={activity} />

@@ -1,0 +1,21 @@
+---
+// "New post", on Today and on the post list. Starts an empty draft and opens it
+// in the editor.
+import Button from '@/components/admin/Button.astro';
+---
+
+<div>
+  <Button data-new-post>New post</Button>
+  <p
+    data-new-post-error
+    role="alert"
+    class="mt-2 text-sm text-(--status-danger-strong)"
+    hidden
+  >
+  </p>
+</div>
+
+<script>
+  import { init } from '@/scripts/postEditor/newPost';
+  init();
+</script>

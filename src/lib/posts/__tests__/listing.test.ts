@@ -1,0 +1,118 @@
+import { describe, it, expect } from 'vitest';
+import { listing } from '../listing';
+import type { PostContent, PostRecord } from '../types';
+
+const NOW = new Date('2026-12-22T12:00:00.000Z');
+
+const content = (title: string, over: Partial<PostContent> = {}) =>
+  ({
+    title,
+    doc: { type: 'doc', content: [] },
+    section: 'shop-news',
+    event: false,
+    featured: false,
+    tags: [],
+    summary: '',
+    cover: null,
+    ...over,
+  }) as PostContent;
+
+const record = (id: string, over: Partial<PostRecord> = {}): PostRecord => ({
+  id,
+  kind: 'post',
+  slug: null,
+  draft: content(id),
+  published: null,
+  author: 'Ty',
+  publishedAt: null,
+  updatedAt: '2026-12-20T18:00:00.000Z',
+  trashedAt: null,
+  ...over,
+});
+
+const published = (id: string, over: Partial<PostRecord> = {}) =>
+  record(id, {
+    slug: id,
+    published: content(id),
+    publishedAt: '2026-03-31T15:00:00.000Z',
+    ...over,
+  });
+
+describe('listing', () => {
+  it('says where each post stands', () => {
+    const { posts } = listing(
+      [
+        record('draft'),
+        published('live'),
+        published('changed', { draft: content('changed', { summary: 'x' }) }),
+      ],
+      NOW
+    );
+
+    expect(
+      Object.fromEntries(posts.map((row) => [row.id, [row.status, row.date]]))
+    ).toEqual({
+      draft: ['Draft', 'Saved Dec 20'],
+      live: ['Published', 'Mar 31, 2026'],
+      changed: ['Published · unpublished changes', 'Mar 31, 2026'],
+    });
+  });
+
+  // The store keeps the order of keys it is given, which is not the same for a
+  // draft the editor saved and one the importer wrote.
+  it('does not call a post changed for the order of its keys', () => {
+    const draft = content('a');
+    const reordered = Object.fromEntries(
+      Object.entries(draft).reverse()
+    ) as unknown as PostContent;
+
+    const { posts } = listing(
+      [published('a', { draft, published: reordered })],
+      NOW
+    );
+
+    expect(posts[0].status).toBe('Published');
+  });
+
+  it('puts the newest first: by publication, else by the last save', () => {
+    const { posts } = listing([published('march'), record('yesterday')], NOW);
+
+    expect(posts.map((row) => row.id)).toEqual(['yesterday', 'march']);
+  });
+
+  it('names a post without a title', () => {
+    const { posts } = listing([record('a', { draft: content('  ') })], NOW);
+
+    expect(posts[0].title).toBe('Untitled');
+  });
+
+  it('keeps legal pages apart, in the order the footer has them', () => {
+    const page = (id: string, slug: string) =>
+      published(id, { kind: 'page', slug });
+    const { posts, pages } = listing(
+      [
+        page('t', 'terms-and-conditions'),
+        page('p', 'privacy-policy'),
+        page('x', 'privacy-policy-2'),
+      ],
+      NOW
+    );
+
+    expect(posts).toEqual([]);
+    expect(pages.map((row) => row.id)).toEqual(['p', 't', 'x']);
+  });
+
+  it('lists the Trash of the last 30 days, the newest deletion first', () => {
+    const { posts, trash } = listing(
+      [
+        record('old', { trashedAt: '2026-11-21T12:00:00.000Z' }),
+        record('recent', { trashedAt: '2026-11-23T12:00:00.000Z' }),
+        record('today', { trashedAt: '2026-12-22T11:00:00.000Z' }),
+      ],
+      NOW
+    );
+
+    expect(posts).toEqual([]);
+    expect(trash.map((row) => row.id)).toEqual(['today', 'recent']);
+  });
+});

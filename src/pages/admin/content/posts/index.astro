@@ -1,0 +1,145 @@
+---
+// The shop's posts and legal pages (plan 259). `/admin/content/posts`.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import EmptyState from '@/components/admin/EmptyState.astro';
+import Flash from '@/components/admin/Flash.astro';
+import NewPostButton from '@/components/admin/NewPostButton.astro';
+import { listing } from '@/lib/posts/listing';
+import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
+
+const params = Astro.url.searchParams;
+
+let rows: ReturnType<typeof listing> | null = null;
+let trash: (ReturnType<typeof listing>['trash'][number] & { etag: string })[] =
+  [];
+try {
+  // Tidying up must not stop the list.
+  await purgeOldTrash().catch((error) =>
+    console.error('[posts] Could not empty the old Trash:', error)
+  );
+  rows = listing(await listPosts());
+  // Restoring needs the etag, which the list does not carry.
+  trash = (
+    await Promise.all(
+      rows.trash.map(async (row) => {
+        const found = await getPost(row.id);
+        return found ? [{ ...row, etag: found.etag }] : [];
+      })
+    )
+  ).flat();
+} catch (error) {
+  console.error('[posts] Could not list the posts:', error);
+}
+
+const DONE: Record<string, string> = {
+  trashed: 'Moved to the Trash.',
+  restored: 'Restored, as a draft.',
+};
+const done = Object.keys(DONE).find((name) => params.has(name));
+const ERRORS: Record<string, string> = {
+  missing: 'That post is not there any more.',
+  store: 'That could not be saved. Try again.',
+};
+const error = ERRORS[params.get('error') ?? ''];
+const heading =
+  'mb-2 text-sm font-semibold uppercase tracking-widest text-(--content-meta)';
+---
+
+<AdminLayout title="Posts" description="News posts and the policy pages.">
+  <div class="mx-auto max-w-3xl px-2 pb-8">
+    {done && <Flash tone="success">{DONE[done]}</Flash>}
+    {
+      params.has('unlisted') && (
+        <Flash tone="warning">
+          The News page may still show it for a few minutes.
+        </Flash>
+      )
+    }
+    {error && <Flash tone="danger">{error}</Flash>}
+
+    <div class="mb-5">
+      <NewPostButton />
+    </div>
+
+    {
+      !rows ? (
+        <Flash tone="danger">
+          The posts could not be read. Try again in a minute.
+        </Flash>
+      ) : (
+        <>
+          {[
+            { name: 'Posts', list: rows.posts },
+            { name: 'Pages', list: rows.pages },
+          ].map(({ name, list }) => (
+            <section aria-label={name} class="mb-8">
+              <h2 class={heading}>{name}</h2>
+              {list.length === 0 ? (
+                <EmptyState
+                  title={name === 'Posts' ? 'No posts yet' : 'No pages yet'}
+                  hint={
+                    name === 'Posts'
+                      ? 'Press New post to write the first one.'
+                      : 'They come across with the import on News setup.'
+                  }
+                />
+              ) : (
+                <ul class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)">
+                  {list.map((row) => (
+                    <li>
+                      <a
+                        href={`/admin/content/posts/${row.id}`}
+                        class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
+                      >
+                        <span class="block font-semibold wrap-anywhere text-(--content-heading)">
+                          {row.title}
+                        </span>
+                        <span class="block text-sm text-(--content-meta)">
+                          <span>{row.status}</span>
+                          <span class="ml-2">{row.date}</span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+
+          {trash.length > 0 && (
+            <section aria-label="Trash">
+              <details>
+                <summary class={`${heading} min-h-11 cursor-pointer py-3`}>
+                  Trash ({trash.length})
+                </summary>
+                <p class="mb-2 text-sm text-(--content-meta)">
+                  Deleted for good after 30 days.
+                </p>
+                <ul class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)">
+                  {trash.map((row) => (
+                    <li class="flex items-center justify-between gap-3 px-3 py-2">
+                      <span class="min-w-0 wrap-anywhere">{row.title}</span>
+                      <form method="POST" action="/api/admin/post-restore">
+                        <input type="hidden" name="id" value={row.id} />
+                        <input type="hidden" name="etag" value={row.etag} />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`Restore ${row.title}`}
+                        >
+                          Restore
+                        </Button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          )}
+        </>
+      )
+    }
+  </div>
+</AdminLayout>

@@ -1,0 +1,79 @@
+---
+// The draft as visitors would see it (plan 259), with the public layout and the
+// same components as `/news/[slug]` and `/legal/[slug]`.
+import Layout from '@/layouts/Layout.astro';
+import LegalArticle from '@/components/posts/LegalArticle.astro';
+import PostArticle from '@/components/posts/PostArticle.astro';
+import PostTags from '@/components/posts/PostTags.astro';
+import { ADMIN_COOKIE_NAME, verifySessionToken } from '@/lib/admin/auth';
+import { toWordPressPost } from '@/lib/content/source';
+import { draftEntry, getPost } from '@/lib/posts/store';
+import { extractEmbeddedData } from '@/lib/wordpress/types';
+
+const { id = '' } = Astro.params;
+
+// The middleware guards /admin/*; this holds if a route ever slips past it, as
+// AdminLayout does for the other admin pages.
+const secret = process.env.ADMIN_SECRET;
+if (
+  secret &&
+  !verifySessionToken(secret, Astro.cookies.get(ADMIN_COOKIE_NAME)?.value)
+) {
+  const from = encodeURIComponent(Astro.url.pathname);
+  return Astro.redirect(`/admin/login?from=${from}`);
+}
+
+let found: Awaited<ReturnType<typeof getPost>> = null;
+try {
+  found = await getPost(id);
+} catch (error) {
+  console.error(`[posts] Could not preview "${id}":`, error);
+  return new Response('The post could not be read. Try again in a minute.', {
+    status: 503,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+if (!found) return Astro.redirect('/admin/content/posts?error=missing');
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const { draft, kind } = found.post;
+const post = toWordPressPost(draftEntry(found.post), draft.doc);
+const { tags } = extractEmbeddedData(post);
+const title = draft.title.trim() || 'Untitled';
+---
+
+<Layout title={`Preview: ${title} | El Camino`}>
+  <meta name="robots" content="noindex, nofollow" slot="head" />
+
+  {
+    kind === 'page' ? (
+      <div class="bg-(--surface-secondary) pb-16">
+        <LegalArticle title={title} doc={draft.doc} />
+      </div>
+    ) : (
+      <div class="pb-16">
+        <PostArticle post={post} />
+        <footer class="flex bg-(--surface-secondary) border-4 border-t-0 border-(--border-secondary) px-4 pb-6 lg:p-8 lg:pt-0">
+          <PostTags tags={tags} />
+        </footer>
+      </div>
+    )
+  }
+
+  <div
+    class="fixed inset-x-0 bottom-0 z-60 flex items-center justify-between gap-3 border-t border-(--border-primary) bg-(--surface-secondary) px-3 py-2"
+  >
+    <p class="text-sm text-(--content-meta)">
+      Preview. Visitors do not see this.
+    </p>
+    <!-- A full load: the editor's page has its own scripts to start. -->
+    <a
+      href={`/admin/content/posts/${found.post.id}`}
+      data-astro-reload
+      class="inline-flex min-h-11 shrink-0 items-center rounded-sm border-2 border-(--ui-button-border) bg-(--ui-button-surface) px-4 text-sm font-semibold text-(--ui-button-text)"
+    >
+      Back to editing
+    </a>
+  </div>
+</Layout>

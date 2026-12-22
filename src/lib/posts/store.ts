@@ -425,31 +425,49 @@ function thumbUrl({ cover, doc }: PostContent): string | null {
   return null;
 }
 
+/** What listings show of `content`, filed under this address and date. */
+function entryOf(
+  post: PostRecord,
+  content: PostContent,
+  slug: string,
+  publishedAt: string
+): IndexEntry {
+  return {
+    id: post.id,
+    kind: post.kind,
+    slug,
+    title: content.title,
+    publishedAt,
+    // What the public is told: draft saves move the record's own date.
+    updatedAt: post.modifiedAt ?? publishedAt,
+    author: post.author,
+    section: content.section,
+    event: content.event,
+    featured: content.featured,
+    tags: content.tags,
+    summary: summaryOf(content),
+    cover: content.cover,
+    text: docText(content.doc),
+    thumbUrl: thumbUrl(content),
+  };
+}
+
+/** The draft as a listing entry, for the preview: what publishing would make. */
+export function draftEntry(post: PostRecord): IndexEntry {
+  return entryOf(
+    post,
+    post.draft,
+    post.slug || createSlug(post.draft.title) || 'post',
+    post.publishedAt ?? new Date().toISOString()
+  );
+}
+
 function indexEntries(records: PostRecord[]): IndexEntry[] {
   return records
     .flatMap((post) => {
       const { published, slug, publishedAt } = post;
       if (!published || !slug || !publishedAt || post.trashedAt) return [];
-      return [
-        {
-          id: post.id,
-          kind: post.kind,
-          slug,
-          title: published.title,
-          publishedAt,
-          // What the public is told: draft saves move the record's own date.
-          updatedAt: post.modifiedAt ?? publishedAt,
-          author: post.author,
-          section: published.section,
-          event: published.event,
-          featured: published.featured,
-          tags: published.tags,
-          summary: summaryOf(published),
-          cover: published.cover,
-          text: docText(published.doc),
-          thumbUrl: thumbUrl(published),
-        },
-      ];
+      return [entryOf(post, published, slug, publishedAt)];
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }

@@ -101,6 +101,7 @@ import {
   ContentUnavailable,
   createPost,
   discardDraft,
+  draftEntry,
   getPost,
   listPosts,
   listVersions,
@@ -716,6 +717,41 @@ describe('the public modified date', () => {
     await rebuildIndex();
 
     expect(await modified()).toBe('2025-01-01T00:00:00.000Z');
+  });
+});
+
+describe('draftEntry, for the preview', () => {
+  it('lists a never published draft as it would be if published now', async () => {
+    const { post } = await create('p1', { title: 'New Decks In' });
+
+    expect(draftEntry(post)).toMatchObject({
+      id: 'p1',
+      slug: 'new-decks-in',
+      title: 'New Decks In',
+      publishedAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      summary: 'Come look.',
+      text: 'Come look.',
+      author: 'Ty',
+    });
+  });
+
+  it('shows the draft of a published post, with its address and date', async () => {
+    await createAndPublish('p1');
+    later();
+    await retitle('p1', 'Not live yet');
+
+    expect(draftEntry(await recordOf('p1'))).toMatchObject({
+      slug: 'new-decks-in',
+      title: 'Not live yet',
+      publishedAt: '2026-12-01T10:00:00.000Z',
+    });
+  });
+
+  it('has an address for a draft without a title', async () => {
+    const { post } = await create('p1', { title: '' });
+
+    expect(draftEntry(post).slug).toBe('post');
   });
 });
 

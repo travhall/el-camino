@@ -1,0 +1,107 @@
+---
+// "Post settings" under the editor. src/scripts/postEditor/fields.ts reads
+// these fields by their data attributes. Legal pages have none of them.
+import { inputClasses } from '@/lib/admin/ui';
+import Button from '@/components/admin/Button.astro';
+import { mediaPath } from '@/lib/posts/mediaPath';
+import type { PostContent, Tag } from '@/lib/posts/types';
+
+interface Props {
+  content: PostContent;
+  /** Tags already in use, offered as suggestions. */
+  tags: Tag[];
+}
+
+const { content, tags } = Astro.props;
+const label = 'mb-1 block text-sm font-semibold';
+const check = 'flex min-h-11 items-center gap-3';
+---
+
+<details class="mt-6 border-t border-(--border-primary)">
+  <summary class="min-h-11 cursor-pointer py-3 font-semibold">
+    Post settings
+  </summary>
+  <div class="flex flex-col gap-4 pt-2">
+    {
+      content.cover && (
+        <div>
+          <p class={label}>Cover photo</p>
+          <img
+            src={mediaPath(content.cover.mediaId)}
+            width={content.cover.width}
+            height={content.cover.height}
+            alt=""
+            class="h-auto max-w-48 rounded-sm"
+          />
+        </div>
+      )
+    }
+
+    <label>
+      <span class={label}>Section</span>
+      <select data-field="section" class={inputClasses()}>
+        <option value="shop-news" selected={content.section === 'shop-news'}>
+          Shop News
+        </option>
+        <option
+          value="classic-vid"
+          selected={content.section === 'classic-vid'}
+        >
+          Classic Vid
+        </option>
+      </select>
+    </label>
+
+    <div>
+      <label class={check}>
+        <input
+          type="checkbox"
+          data-field="event"
+          checked={content.event}
+          class="size-5"
+        />
+        Event
+      </label>
+      <label class={check}>
+        <input
+          type="checkbox"
+          data-field="featured"
+          checked={content.featured}
+          class="size-5"
+        />
+        Feature on the home page
+      </label>
+    </div>
+
+    <div>
+      <label class={label} for="post-tag">Tags</label>
+      <ul data-tag-list class="mb-2 flex flex-wrap gap-2"></ul>
+      <div class="flex gap-2">
+        <input
+          id="post-tag"
+          data-tag-input
+          list="post-tags"
+          autocomplete="off"
+          enterkeyhint="done"
+          class={inputClasses()}
+        />
+        <Button data-tag-add variant="secondary">Add</Button>
+      </div>
+      <datalist id="post-tags">
+        {tags.map((tag) => <option value={tag.name} data-slug={tag.slug} />)}
+      </datalist>
+    </div>
+
+    <label>
+      <span class={label}>Summary</span>
+      <textarea
+        data-field="summary"
+        rows="3"
+        maxlength="1000"
+        placeholder="Leave empty to use the first paragraph."
+        class={inputClasses()}
+        set:text={content.summary}
+      />
+    </label>
+  </div>
+</details>
