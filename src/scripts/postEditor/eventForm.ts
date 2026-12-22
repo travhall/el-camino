@@ -10,12 +10,18 @@ import type { Cover, EventAttrs } from '@/lib/posts/types';
 import { asHref, EVENT_LIMITS, isHref } from '@/lib/posts/validate';
 import { siteConfig } from '@/lib/site-config';
 import { createCover } from './cover';
+import { eventKey, NEW_EVENT, type KeptEvents } from './keptEvents';
 import type { Uploads } from './photos';
 
 export interface Asked {
   /** The event being changed; null for a new one. */
   value: EventAttrs | null;
   done: (event: EventAttrs) => void;
+  /**
+   * Which kept words to bring back, when not those of `value`: the event they
+   * were about is not in the post any more.
+   */
+  key?: string;
 }
 
 const TEXT = [
@@ -54,6 +60,7 @@ export function editEvent(asked: Asked): void {
 export function createEventForm(
   root: HTMLElement,
   uploads: Uploads,
+  kept: KeptEvents,
   {
     added,
     closed,
@@ -85,22 +92,37 @@ export function createEventForm(
   const heading = find<HTMLElement>('[data-event-heading]');
   const cancel = find('[data-event-cancel]');
   const error = find<HTMLElement>('[data-event-error]');
+  const restored = dialog.querySelector<HTMLElement>('[data-event-restored]');
 
   let asked: Asked;
   let picked: Cover | null = null;
+  /** Where what is in the form is kept. */
+  let key = NEW_EVENT;
   /** The form as it was opened. */
   let before = '';
   /** Saved or thrown away: closing is what was meant. */
   let settled = true;
   let locked = false;
 
-  const read = (): EventAttrs => ({
+  /** As typed, spaces and all. */
+  const typed = (): EventAttrs => ({
     ...(Object.fromEntries(
-      TEXT.map((name) => [name, field(name).value.trim()])
+      TEXT.map((name) => [name, field(name).value])
     ) as Record<Field, string>),
     registrationRequired: registration.checked,
     photo: picked,
   });
+  const read = (): EventAttrs => {
+    const event = typed();
+    for (const name of TEXT) event[name] = event[name].trim();
+    return event;
+  };
+  function fill(event: EventAttrs | null) {
+    for (const name of TEXT) field(name).value = event?.[name] ?? '';
+    registration.checked = event?.registrationRequired ?? false;
+    picked = event?.photo ?? null;
+    photo.draw();
+  }
   /** The browser gives '' for a half-typed date or time, which would drop it. */
   const half = (name: Field) => Boolean(field(name).validity?.badInput);
 
@@ -117,6 +139,9 @@ export function createEventForm(
   /** "Cancel" asks first only when there is something to lose. */
   function mark() {
     say('');
+    // At once, not on leaving: the page may be dropped without a word.
+    if (JSON.stringify(read()) !== before) kept.set(key, typed());
+    else kept.drop(key);
     if (changed()) {
       cancel.dataset.confirm = asked.value
         ? 'Throw away your changes to this event?'
@@ -176,6 +201,7 @@ export function createEventForm(
 
   function close() {
     settled = true;
+    kept.drop(key);
     photo.drop();
     dialog!.close();
     closed();
@@ -186,14 +212,19 @@ export function createEventForm(
     asked = next;
     settled = false;
     const value = next.value;
-    for (const name of TEXT) {
-      field(name).value = value?.[name] ?? '';
-    }
+    key = next.key ?? (value ? eventKey(value) : NEW_EVENT);
+    fill(value);
     if (!value) field('location').value = siteConfig.name;
-    registration.checked = value?.registrationRequired ?? false;
-    picked = value?.photo ?? null;
-    photo.draw();
     before = JSON.stringify(read());
+    // Over what the event says now, so that "Cancel" still asks.
+    const draft = kept.get(key);
+    if (draft) fill(draft);
+    if (restored) {
+      restored.hidden = !draft;
+      restored.textContent = draft
+        ? 'Brought back from before. Cancel throws it away.'
+        : '';
+    }
     heading.textContent = value ? 'Change event' : 'Add an event';
     mark();
     dialog!.showModal();

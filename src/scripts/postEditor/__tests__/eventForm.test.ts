@@ -66,6 +66,12 @@ const PAGE = `
       <button type="button" data-restore></button>
       <button type="button" data-discard-recovered></button>
     </div>
+    <div data-event-kept hidden>
+      <p data-event-kept-text></p>
+      <button type="button" data-event-kept-open></button>
+      <button type="button" data-event-kept-drop
+        data-confirm="Throw away the event you had not saved?"></button>
+    </div>
     <textarea data-field="title"></textarea>
     <div data-editor></div>
     <input type="checkbox" data-field="event" />
@@ -76,6 +82,7 @@ const PAGE = `
     </div>
     <dialog data-event-form>
       <form data-event-sheet novalidate>
+        <p data-event-restored hidden></p>
         <button type="button" data-event-cancel>Cancel</button>
         <h2 data-event-heading></h2>
         <button type="submit" data-event-save>Save</button>
@@ -678,5 +685,221 @@ describe('publishing', () => {
     expect($<HTMLButtonElement>('[data-command="event"]').disabled).toBe(true);
     await press('Change');
     expect(dialog().open).toBe(false);
+  });
+});
+
+/**
+ * iOS can drop the tab while the camera is open, without asking: what is in the
+ * form has to be on the phone already.
+ */
+describe('the page dropped with the form open', () => {
+  const KEY = `post-event:${ID}`;
+  const banner = () => $('[data-event-kept]');
+  const offered = () =>
+    banner().hidden ? '' : $('[data-event-kept-text]').textContent;
+  const value = (name: string) => field(name).value;
+  const heading = () => $('[data-event-heading]').textContent;
+  /** The tab goes, saying nothing, and the post is opened again. */
+  function reopen(draft = content()) {
+    stop!();
+    open(draft);
+  }
+
+  it('offers a new event back, and saves it once', async () => {
+    open();
+    await add();
+    fill({ name: 'Art night', date: '2999-01-09', description: 'Paint ' });
+
+    reopen();
+
+    expect(dialog().open).toBe(false);
+    expect(offered()).toContain('“Art night”');
+    await click('[data-event-kept-open]');
+    expect(heading()).toBe('Add an event');
+    expect(value('date')).toBe('2999-01-09');
+    expect(value('description')).toBe('Paint ');
+    expect($('[data-event-restored]').hidden).toBe(false);
+    await save();
+
+    expect((await events()).map((block) => block.attrs)).toEqual([
+      attrs({ description: 'Paint' }),
+    ]);
+    expect(banner().hidden).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('offers changes to an event back, and changes that one', async () => {
+    open(withEvent());
+    await press('Change');
+    fill({ location: 'Boyd Park' });
+
+    reopen(withEvent());
+    await click('[data-event-kept-open]');
+
+    expect(heading()).toBe('Change event');
+    expect(value('location')).toBe('Boyd Park');
+    await save();
+    expect((await events()).map((block) => block.attrs)).toEqual([
+      attrs({ location: 'Boyd Park' }),
+    ]);
+  });
+
+  it('adds it as new when the event is not in the post any more', async () => {
+    open(withEvent());
+    await press('Change');
+    fill({ location: 'Boyd Park' });
+
+    reopen();
+    await click('[data-event-kept-open]');
+
+    expect(heading()).toBe('Add an event');
+    await save();
+    expect((await events()).map((block) => block.attrs)).toEqual([
+      attrs({ location: 'Boyd Park' }),
+    ]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it.each([
+    ['+ Event', () => content(), add],
+    ['Change', () => withEvent(), () => press('Change')],
+  ])('brings it back at “%s” too', async (_how, draft, reach) => {
+    open(draft());
+    await reach();
+    fill({ name: 'Typed before' });
+
+    reopen(draft());
+    await reach();
+
+    expect(value('name')).toBe('Typed before');
+    // And it can still be thrown away, which asks.
+    ask.mockReturnValueOnce(true);
+    await cancel();
+    expect(ask).toHaveBeenCalled();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(banner().hidden).toBe(true);
+  });
+
+  it('keeps one while another is being written', async () => {
+    open(withEvent());
+    await press('Change');
+    fill({ location: 'Boyd Park' });
+    reopen(withEvent());
+
+    await add();
+    fill({ name: 'A second one', date: '2999-02-02' });
+    await save();
+
+    expect(offered()).toContain('“Art night”');
+    await click('[data-event-kept-open]');
+    expect(value('location')).toBe('Boyd Park');
+  });
+
+  it('keeps the photo that had arrived', async () => {
+    open();
+    await add();
+    fill({ name: 'Art night', date: '2999-01-09' });
+    await pickPhoto();
+    await arrive(A);
+
+    reopen();
+    await click('[data-event-kept-open]');
+    await save();
+
+    expect((await events())[0].attrs).toMatchObject({
+      photo: { mediaId: A },
+    });
+  });
+
+  it('can be thrown away from the notice, which asks first', async () => {
+    open();
+    await add();
+    fill({ name: 'Art night' });
+    reopen();
+
+    ask.mockReturnValueOnce(false);
+    await click('[data-event-kept-drop]');
+    expect(offered()).toContain('Art night');
+
+    ask.mockReturnValueOnce(true);
+    await click('[data-event-kept-drop]');
+    expect(banner().hidden).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it.each([
+    ['saved', async () => save()],
+    [
+      'thrown away',
+      async () => {
+        ask.mockReturnValueOnce(true);
+        await cancel();
+      },
+    ],
+  ])('keeps nothing once the event is %s', async (_how, finish) => {
+    open();
+    await add();
+    fill({ name: 'Art night', date: '2999-01-09' });
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+
+    await finish();
+
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(banner().hidden).toBe(true);
+  });
+
+  it('keeps nothing of a form only looked at, or put back as it was', async () => {
+    open(withEvent());
+    await press('Change');
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    fill({ location: 'Boyd Park' });
+    fill({ location: SHOP });
+
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it.each([
+    [
+      'full',
+      {
+        getItem: () => null,
+        removeItem: () => {},
+        setItem: () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        },
+      },
+    ],
+    [
+      'blocked',
+      {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        removeItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
+      },
+    ],
+  ])('still takes an event when storage is %s', async (_how, storage) => {
+    vi.stubGlobal('localStorage', storage);
+    open();
+    await add();
+    fill({ name: 'Art night', date: '2999-01-09' });
+    await save();
+
+    expect(cards()).toHaveLength(1);
+    expect(banner().hidden).toBe(true);
+  });
+
+  it('ignores what is kept if it cannot be read', () => {
+    localStorage.setItem(KEY, '{"new":{"name":7}');
+
+    open();
+
+    expect(banner().hidden).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 /** An event in the editor: a card of what it says, with Change and Remove. */
 import { closeHistory } from '@tiptap/pm/history';
+import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { buttonClasses, type ButtonVariant } from '@/lib/admin/ui';
 import {
@@ -11,9 +12,44 @@ import { mediaPath } from '@/lib/posts/mediaPath';
 import type { EventAttrs } from '@/lib/posts/types';
 import { box, insertBlocks, named } from './box';
 import { editEvent } from './eventForm';
+import { eventKey } from './keptEvents';
 
 const insert = (view: EditorView, attrs: EventAttrs) =>
   insertBlocks(view, [view.state.schema.nodes.event.create(attrs)]);
+
+function replace(editor: Editor, at: number, attrs: EventAttrs) {
+  const tr = editor.state.tr.setNodeMarkup(at, undefined, attrs);
+  // Its own step for undo.
+  editor.view.dispatch(closeHistory(tr));
+}
+
+/** Where the event is that `key` was kept for; undefined once it is not. */
+function find(editor: Editor, key: string) {
+  let found: { at: number; attrs: EventAttrs } | undefined;
+  editor.state.doc.descendants((node, at) => {
+    if (found || node.type.name !== 'event') return;
+    const attrs = node.attrs as EventAttrs;
+    if (eventKey(attrs) === key) found = { at, attrs };
+  });
+  return found;
+}
+
+/**
+ * Opens the form on what was kept: over the event it was about, or as a new one
+ * if that is not there.
+ */
+export function resumeEvent(editor: Editor, key: string): void {
+  const event = find(editor, key);
+  editEvent({
+    key,
+    value: event?.attrs ?? null,
+    done: (attrs) => {
+      const now = find(editor, key);
+      if (now) replace(editor, now.at, attrs);
+      else insert(editor.view, attrs);
+    },
+  });
+}
 
 /** "+ Event" */
 export function addEvent(view: EditorView): void {
@@ -69,9 +105,7 @@ export const event = box(
             const at = getPos();
             // Gone meanwhile: what was typed still goes in.
             if (at === undefined) return insert(editor.view, attrs);
-            const tr = editor.state.tr.setNodeMarkup(at, undefined, attrs);
-            // Its own step for undo.
-            editor.view.dispatch(closeHistory(tr));
+            replace(editor, at, attrs);
           },
         });
       }

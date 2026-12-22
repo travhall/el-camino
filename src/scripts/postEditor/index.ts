@@ -12,6 +12,8 @@ import { parsePostContent } from '@/lib/posts/validate';
 import { createAutosave, sendSave, type SaveState } from './autosave';
 import { createCover } from './cover';
 import { createEventForm } from './eventForm';
+import { resumeEvent } from './eventNode';
+import { createKeptEvents } from './keptEvents';
 import { editorExtensions } from './extensions';
 import { createFields } from './fields';
 import { createDraft, POSTS_PAGE } from './newPost';
@@ -326,10 +328,40 @@ export function init({
     fields.setCover,
     () => note()
   );
-  const events = createEventForm(root, uploads, {
+  const kept = createKeptEvents(id, storage);
+  const events = createEventForm(root, uploads, kept, {
     added: () => fields.tickEvent(),
-    closed: () => note(),
+    closed: () => {
+      note();
+      offerEvent();
+    },
   });
+
+  // An event typed in the form that never reached the post.
+  const eventBanner = root.querySelector<HTMLElement>('[data-event-kept]');
+  function offerEvent() {
+    if (!eventBanner) return;
+    const found = kept.newest();
+    eventBanner.hidden = !found || events.isOpen();
+    if (!found) return;
+    const name = found[1].name.trim();
+    find('[data-event-kept-text]').textContent =
+      `You had not saved ${name ? `the event “${name}”` : 'an event'}. It is not in the post.`;
+  }
+  eventBanner
+    ?.querySelector('[data-event-kept-open]')
+    ?.addEventListener('click', () => {
+      const found = kept.newest();
+      if (found) resumeEvent(editor, found[0]);
+    });
+  eventBanner
+    ?.querySelector('[data-event-kept-drop]')
+    ?.addEventListener('click', () => {
+      const found = kept.newest();
+      if (found) kept.drop(found[0]);
+      offerEvent();
+    });
+  offerEvent();
   const picker = root.querySelector<HTMLInputElement>('[data-photo-file]');
   picker?.addEventListener('change', () => {
     const files = [...(picker.files ?? [])];

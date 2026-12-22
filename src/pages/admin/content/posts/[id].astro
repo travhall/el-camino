@@ -237,6 +237,23 @@ const when = (at: string) =>
               </div>
             </div>
 
+            <div data-event-kept class={flashClasses('info')} hidden>
+              <p data-event-kept-text class="mb-2" />
+              <div class="flex flex-wrap gap-2">
+                <Button data-event-kept-open variant="secondary">
+                  Open it
+                </Button>
+                <Button
+                  data-event-kept-drop
+                  variant="quiet-danger"
+                  data-confirm="Throw away the event you had not saved?"
+                  data-confirm-action="Throw away"
+                >
+                  Throw away
+                </Button>
+              </div>
+            </div>
+
             <textarea
               data-field="title"
               aria-label="Title"
