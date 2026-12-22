@@ -389,6 +389,11 @@ your row when done.
 | 254  | One admin password per person, named in the session | P3 | M | MED | — | security | DONE (2026-11-29). `ADMIN_ACCOUNTS` (JSON name to password); the login form is unchanged and the password names the person. `ADMIN_PASSWORD` still works as "Admin" and old sessions stay valid. Changing one password signs out only that person. **Needs `ADMIN_ACCOUNTS` set on Netlify to take effect.** |
 | 255  | Login rate limit backed by Blobs instead of per-instance memory | P3 | S | LOW | — | security | DONE (2026-11-29). Failed logins counted in Blobs (8 per 15 min per client, `Retry-After` on 429), only wrong passwords count, a right one clears it, falls back to memory if Blobs is down. Not re-measured on staging (needs a deploy). |
 | 256  | Test that every `/api/admin` route checks the session | P3 | XS | LOW | — | security | DONE (2026-11-29). `auth-coverage.test.ts` fails if an admin API route skips `isAdminAuthenticated`, works before it, or does not `recordActivity`. Noted: `/api/crux-data` has no check (public CrUX data via the site's key). |
+| 257  | [Write posts in the admin, without WordPress](257-post-editor-design.md) (design) | P2 | L | MED | 211 (soft) | content | APPROVED 2026-12-22; built by 258-261 |
+| 258  | [Posts 1/4: content store, public rendering, WordPress import](258-posts-content-core-and-import.md) | P2 | L | MED | 257 | content | TODO |
+| 259  | [Posts 2/4: the editor](259-posts-editor.md) | P2 | L | MED | 258 | content | TODO |
+| 260  | [Posts 3/4: upload videos](260-posts-video-upload.md) | P2 | M | MED | 259, Cloudinary account | content | TODO |
+| 261  | [Posts 4/4: trial, switch, remove WordPress](261-posts-cutover-remove-wordpress.md) | P2 | M | MED | 260; 211 for production | content | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
