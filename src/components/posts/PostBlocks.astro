@@ -7,6 +7,7 @@ import PostEmbed from './PostEmbed.astro';
 import PostEvent from './PostEvent.astro';
 import PostPhoto from './PostPhoto.astro';
 import PostProducts from './PostProducts.astro';
+import PostVideo from './PostVideo.astro';
 
 interface Props {
   blocks: Block[];
@@ -53,9 +54,8 @@ const { blocks } = Astro.props;
         return <PostProducts items={block.attrs.items} />;
       case 'event':
         return <PostEvent {...block.attrs} />;
-      // Uploaded video: plan 260.
       case 'video':
-        return null;
+        return <PostVideo {...block.attrs} />;
     }
   })
 }

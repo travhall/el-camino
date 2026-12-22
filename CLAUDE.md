@@ -9,7 +9,12 @@ same change that fixes the discrepancy.
 Astro 7 (SSR, `output: "server"`) + TypeScript, deployed to Netlify
 (`@astrojs/netlify` adapter, Netlify Blobs for caching/admin config).
 Square SDK for catalog/inventory/checkout, Resend for email, WordPress
-(headless) for blog/news content. Tailwind CSS v4.
+(headless) for blog/news content, Cloudinary for videos uploaded in posts.
+Tailwind CSS v4.
+
+The three `CLOUDINARY_*` variables are optional. Unless all are set, the editor
+hides "Upload a clip", pages leave out clips already in posts (no player or
+link), and no listing thumbnail is made from one.
 
 ## Commands
 
@@ -33,11 +38,12 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   legal pages, `wordpress-content.mjs`; the posts spec imports them and leaves
   the legal pages in `.netlify/` between runs); no credentials needed (the
   admin password is a test value set in that config), runs in CI after the
-  e2e gate. The default config ignores these specs. Netlify Blobs works in the
-  stub dev server (a local store under `.netlify/`, which persists between
-  runs), so specs that write to it must clean up after themselves. The posts
-  spec cannot remove all it makes (trashed posts and the imported legal pages
-  stay), so records pile up there and have made local runs slow and flaky;
+  e2e gate. That config also sets made-up Cloudinary values; specs fake every
+  Cloudinary request. The default config ignores these specs. Netlify Blobs
+  works in the stub dev server (a local store under `.netlify/`, which persists
+  between runs), so specs that write to it must clean up after themselves. The
+  posts spec cannot remove all it makes (trashed posts and the imported legal
+  pages stay), so records pile up there and have made local runs slow and flaky;
   deleting `.netlify/blobs-serve` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lint` — ESLint (flat config in `eslint.config.mjs`, covers

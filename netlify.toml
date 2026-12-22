@@ -20,7 +20,8 @@ remote_images = [
   "https://i[0-9]\\.wp\\.com/.*",
   "https://.*\\.wp\\.com/.*",           # Broader WordPress.com pattern
   "https://secure\\.gravatar\\.com/.*",  # Gravatar avatars
-  "https://i\\.ytimg\\.com/.*"          # Video thumbnails on our own posts
+  "https://i\\.ytimg\\.com/.*",         # Video thumbnails on our own posts
+  "https://res\\.cloudinary\\.com/.*"   # Posters of uploaded clips
 ]
 
 # Root page. Cache-Control here is superseded at runtime by the value

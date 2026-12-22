@@ -131,6 +131,7 @@ pnpm test:e2e
 
 Copy the posts and photos kept in Netlify Blobs into `backups/<date>/` (a
 second run on the same day makes `<date>-2`). Run it before a bulk change.
+Videos uploaded in posts live in Cloudinary and are not in the backup.
 
 ```bash
 NETLIFY_SITE_ID=<site id> NETLIFY_AUTH_TOKEN=<token> node scripts/backup-content.mjs

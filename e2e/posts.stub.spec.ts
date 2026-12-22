@@ -467,6 +467,24 @@ async function fakeCloudinary(page: Page) {
   return seen;
 }
 
+/** What visitors fetch from Cloudinary, faked too. Lists what was asked for. */
+async function fakeDelivery(page: Page) {
+  const fetched: string[] = [];
+  const poster = await sharp({
+    create: { width: 72, height: 128, channels: 3, background: '#335577' },
+  })
+    .jpeg()
+    .toBuffer();
+  await page.route('https://res.cloudinary.com/**', (route) => {
+    const url = route.request().url();
+    fetched.push(url);
+    return url.endsWith('.jpg')
+      ? route.fulfill({ contentType: 'image/jpeg', body: poster })
+      : route.fulfill({ contentType: 'video/mp4', body: 'not a real clip' });
+  });
+  return fetched;
+}
+
 const arrive = (upload: Route) =>
   upload.fulfill({
     headers: { 'access-control-allow-origin': '*' },
@@ -528,8 +546,44 @@ test('uploads a clip from the phone and publishes it', async ({
   await page.locator('[data-video-file]').dispatchEvent('cancel');
   await expect(card).toContainText('Uploaded video');
 
-  // The player on the published page comes with plan 260, task 3.
+  const delivery = 'https://res.cloudinary.com/e2e-cloud/video/upload';
+  const poster = `${delivery}/so_0,c_limit,w_1280,q_auto/posts/e2e-clip.jpg`;
+  const clip = `${delivery}/c_limit,w_1280/vc_h264,q_auto/posts/e2e-clip.mp4`;
+  const fetched = await fakeDelivery(page);
   await publish(page);
+  await page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' })
+    .click();
+  await expect(page).toHaveURL(/\/news\/e2e-post-\d+-clip$/);
+  await page.waitForLoadState('load');
+
+  const video = page.locator('.post-body video');
+  await expect(video).toHaveAttribute('controls', '');
+  await expect(video).toHaveAttribute('playsinline', '');
+  await expect(video).toHaveAttribute('preload', 'none');
+  await expect(video).toHaveAttribute('poster', poster);
+  await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute(
+    'src',
+    clip
+  );
+  // The clip is 720 by 1280: upright, whole, and no taller than 80% of the
+  // screen.
+  const box = (await video.boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(720 / 1280, 2);
+  expect(box.height).toBeLessThanOrEqual(844 * 0.8 + 1);
+  await video.scrollIntoViewIfNeeded();
+  await shot(page, 'clip-published');
+
+  // Nothing of the clip until it is asked for, and then the page's security
+  // policy lets it through.
+  expect(fetched).not.toContain(clip);
+  await video.evaluate((player: HTMLVideoElement) => {
+    player.preload = 'auto';
+    player.load();
+  });
+  await expect.poll(() => fetched).toContain(clip);
+
   await openEditor(page, path);
   await expect(card).toContainText('Uploaded video');
 });

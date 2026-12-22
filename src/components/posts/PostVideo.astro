@@ -1,0 +1,33 @@
+---
+// An uploaded clip (plan 260). Cloudinary holds and converts it; only the
+// poster is fetched until the visitor presses play. Nothing without Cloudinary.
+import { cloudinaryConfig, posterUrl, videoUrl } from '@/lib/posts/cloudinary';
+
+interface Props {
+  publicId: string;
+  width: number;
+  height: number;
+}
+
+const { publicId, width, height } = Astro.props;
+const cloud = cloudinaryConfig()?.cloudName;
+// The box takes the clip's stored shape, so nothing moves when the poster
+// arrives. The width stops where the height would pass 80vh.
+const style = `aspect-ratio: ${width} / ${height}; width: min(100%, ${(80 * width) / height}vh)`;
+---
+
+{
+  cloud && (
+    <video
+      controls
+      playsinline
+      preload="none"
+      poster={posterUrl(cloud, publicId)}
+      width={width}
+      height={height}
+      style={style}
+    >
+      <source src={videoUrl(cloud, publicId)} type="video/mp4" />
+    </video>
+  )
+}

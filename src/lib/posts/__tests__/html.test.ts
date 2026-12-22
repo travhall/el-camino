@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { docHtml } from '../html';
 import type { Block } from '../types';
 
@@ -10,6 +10,10 @@ const paragraph = (text: string): Block => ({
 });
 
 const html = (...content: Block[]) => docHtml({ type: 'doc', content });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('docHtml', () => {
   it('writes the text blocks as their elements', () => {
@@ -77,16 +81,33 @@ describe('docHtml', () => {
     );
   });
 
-  it('leaves out uploaded videos and product cards', () => {
+  it('leaves out product cards', () => {
     expect(
-      html(
-        {
-          type: 'video',
-          attrs: { publicId: 'clips/x', width: 640, height: 360 },
-        },
-        { type: 'products', attrs: { items: [{ id: 'I', name: 'Deck' }] } }
-      )
+      html({ type: 'products', attrs: { items: [{ id: 'I', name: 'Deck' }] } })
     ).toBe('');
+  });
+
+  const clip: Block = {
+    type: 'video',
+    attrs: { publicId: 'posts/x', width: 640, height: 360 },
+  };
+
+  it('links to an uploaded video', () => {
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo');
+    vi.stubEnv('CLOUDINARY_API_KEY', 'key');
+    vi.stubEnv('CLOUDINARY_API_SECRET', 'shhh');
+
+    expect(html(clip)).toBe(
+      '<p><a href="https://res.cloudinary.com/demo/video/upload/' +
+        'c_limit,w_1280/vc_h264,q_auto/posts/x.mp4" target="_blank"' +
+        ' rel="noopener noreferrer">Watch the video</a></p>'
+    );
+  });
+
+  it('leaves out an uploaded video without Cloudinary', () => {
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
+
+    expect(html(clip)).toBe('');
   });
 });
 

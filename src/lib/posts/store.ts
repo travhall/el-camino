@@ -12,6 +12,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { getStore } from '@netlify/blobs';
 import { createSlug } from '@/lib/square/slugUtils';
+import { cloudinaryConfig, posterUrl } from './cloudinary';
 import { youtubeThumbnail } from './embeds';
 import { mediaPath } from './mediaPath';
 import { docText, summaryOf, walk } from './text';
@@ -422,11 +423,19 @@ export function listPosts(): Promise<PostRecord[]> {
   return guarded('list the posts', readAll);
 }
 
+/** The cover, else a YouTube picture, else the poster of an uploaded clip. */
 function thumbUrl({ cover, doc }: PostContent): string | null {
   if (cover) return mediaPath(cover.mediaId);
-  for (const block of walk(doc.content)) {
+  const blocks = [...walk(doc.content)];
+  for (const block of blocks) {
     if (block.type === 'embed' && block.attrs.provider === 'youtube') {
       return youtubeThumbnail(block.attrs.id);
+    }
+  }
+  const cloud = cloudinaryConfig()?.cloudName;
+  for (const block of blocks) {
+    if (block.type === 'video' && cloud) {
+      return posterUrl(cloud, block.attrs.publicId);
     }
   }
   return null;

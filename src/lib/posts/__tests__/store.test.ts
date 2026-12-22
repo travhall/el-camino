@@ -615,6 +615,73 @@ describe('the index', () => {
     });
   });
 
+  describe('the thumbnail of a post with an uploaded clip', () => {
+    const clip = (publicId: string) => ({
+      type: 'video' as const,
+      attrs: { publicId, width: 720, height: 1280 },
+    });
+    const thumbs = async () =>
+      Object.fromEntries(
+        (await rebuildIndex()).map((entry) => [entry.id, entry.thumbUrl])
+      );
+
+    beforeEach(() => {
+      vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo');
+      vi.stubEnv('CLOUDINARY_API_KEY', 'key');
+      vi.stubEnv('CLOUDINARY_API_SECRET', 'shhh');
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('is the poster of the first one', async () => {
+      await createAndPublish('p1', {
+        doc: {
+          type: 'doc',
+          content: [
+            { type: 'blockquote', content: [clip('posts/first')] },
+            clip('posts/second'),
+          ],
+        },
+      });
+
+      expect(await thumbs()).toEqual({
+        p1: 'https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_1280,q_auto/posts/first.jpg',
+      });
+    });
+
+    it('gives way to a cover and to a YouTube picture', async () => {
+      await createAndPublish('p1', {
+        cover: { mediaId: MEDIA, width: 1200, height: 800 },
+        doc: { type: 'doc', content: [clip('posts/a')] },
+      });
+      await createAndPublish('p2', {
+        title: 'Both',
+        doc: {
+          type: 'doc',
+          content: [
+            clip('posts/a'),
+            { type: 'embed', attrs: { provider: 'youtube', id: 'abc123' } },
+          ],
+        },
+      });
+
+      expect(await thumbs()).toEqual({
+        p1: `/media/${MEDIA}`,
+        p2: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
+      });
+    });
+
+    it('is nothing without Cloudinary', async () => {
+      vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
+      await createAndPublish('p1', {
+        doc: { type: 'doc', content: [clip('posts/a')] },
+      });
+
+      expect(await thumbs()).toEqual({ p1: null });
+    });
+  });
+
   it('is rebuilt when the key is missing', async () => {
     await createAndPublish('p1');
     fake.data.delete('index');

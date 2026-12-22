@@ -72,6 +72,15 @@ describe('middleware CSP frame-src', () => {
   });
 });
 
+describe('middleware CSP media-src', () => {
+  it('lets uploaded clips play from Cloudinary, and from nowhere else', async () => {
+    const res = await run('https://www.elcaminoskateshop.com/news/a-post');
+    expect(res.headers.get('Content-Security-Policy')?.split('; ')).toContain(
+      "media-src 'self' https://res.cloudinary.com"
+    );
+  });
+});
+
 describe('middleware admin caching (plan 247)', () => {
   beforeEach(() => {
     vi.stubEnv('ADMIN_SECRET', 'test-secret');

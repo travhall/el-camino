@@ -7,7 +7,7 @@
  * browser modules (stubs that throw), so this file opts into node and parses
  * the rendered string with its own happy-dom window.
  */
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import PostBody from '@/components/posts/PostBody.astro';
@@ -202,7 +202,7 @@ describe('PostBody', () => {
     expect(tiktok.getAttribute('style')).toContain('aspect-ratio: 9/16');
   });
 
-  it('renders nothing for uploaded video blocks', () => {
+  it('renders nothing for an uploaded video without Cloudinary', () => {
     expect(html).not.toContain('secret-video');
     expect(all('video')).toHaveLength(0);
   });
@@ -211,6 +211,63 @@ describe('PostBody', () => {
   it('renders nothing for Products when the catalog cannot be read', () => {
     expect(html).not.toContain('Secret Deck');
     expect(html).not.toContain('ITEM1');
+  });
+});
+
+describe('PostBody uploaded video', () => {
+  const clip = (width: number, height: number): Block => ({
+    type: 'video',
+    attrs: { publicId: 'posts/clip', width, height },
+  });
+  const delivery = 'https://res.cloudinary.com/demo/video/upload';
+
+  beforeAll(() => {
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo');
+    vi.stubEnv('CLOUDINARY_API_KEY', 'key');
+    vi.stubEnv('CLOUDINARY_API_SECRET', 'shhh');
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('plays it in the page, fetching nothing but the poster until asked', async () => {
+    const rendered = await render([clip(1920, 1080)]);
+    const video = parse(rendered).querySelector('.post-body > video')!;
+
+    expect(video.hasAttribute('controls')).toBe(true);
+    expect(video.hasAttribute('playsinline')).toBe(true);
+    expect(video.hasAttribute('autoplay')).toBe(false);
+    expect(video.getAttribute('preload')).toBe('none');
+    expect(video.getAttribute('poster')).toBe(
+      `${delivery}/so_0,c_limit,w_1280,q_auto/posts/clip.jpg`
+    );
+    expect(video.getAttribute('width')).toBe('1920');
+    expect(video.getAttribute('height')).toBe('1080');
+    const source = video.querySelector('source')!;
+    expect(source.getAttribute('src')).toBe(
+      `${delivery}/c_limit,w_1280/vc_h264,q_auto/posts/clip.mp4`
+    );
+    expect(source.getAttribute('type')).toBe('video/mp4');
+    expect(rendered).not.toContain('shhh');
+  });
+
+  // As wide as fits, and never so wide that it is taller than 80% of the screen.
+  it('keeps the shape of a tall clip', async () => {
+    const video = parse(await render([clip(720, 1280)])).querySelector(
+      'video'
+    )!;
+
+    expect(video.getAttribute('style')).toBe(
+      'aspect-ratio: 720 / 1280; width: min(100%, 45vh)'
+    );
+  });
+
+  it('shows one inside a list or a quote too', async () => {
+    const shown = parse(
+      await render([{ type: 'blockquote', content: [clip(640, 360)] }])
+    );
+
+    expect(shown.querySelectorAll('blockquote > video')).toHaveLength(1);
   });
 });
 

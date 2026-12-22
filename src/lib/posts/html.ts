@@ -2,9 +2,10 @@
  * A post document as an HTML string, for the one place that cannot render
  * components: the legal page text the footer's policy window puts into the
  * page. Everything from the document is escaped. Photos are resized as on the
- * page; a video is a link, not a frame.
+ * page; a video is a link, not a frame or a player.
  */
 import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import { cloudinaryConfig, videoUrl } from './cloudinary';
 import { embedFrame } from './embeds';
 import { formatEventDate, formatEventTime, hasPassed } from './eventDate';
 import { escapeHtml, inlineHtml } from './inline';
@@ -81,9 +82,14 @@ function blockHtml(block: Block): string {
     }
     case 'event':
       return eventHtml(block.attrs);
-    // Nothing for an uploaded video until plan 260, nor for Products: their
-    // cards need the catalog and Quick View, which the policy window has not.
-    case 'video':
+    case 'video': {
+      const cloud = cloudinaryConfig()?.cloudName;
+      return cloud
+        ? link(videoUrl(cloud, block.attrs.publicId), 'Watch the video')
+        : '';
+    }
+    // Nothing for Products: their cards need the catalog and Quick View, which
+    // the policy window has not.
     case 'products':
       return '';
   }

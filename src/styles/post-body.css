@@ -158,6 +158,17 @@
     font-style: italic;
   }
 
+  /* An uploaded clip. PostVideo gives it its shape and width, so a tall one is
+     neither cut nor stretched. */
+  .post-body video {
+    display: block;
+    height: auto;
+    max-height: 80vh;
+    margin: 2rem auto;
+    border-radius: 0.25rem;
+    background-color: var(--surface-tertiary);
+  }
+
   .post-body .post-embed {
     text-align: center;
   }
