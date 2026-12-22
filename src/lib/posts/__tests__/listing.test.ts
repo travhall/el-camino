@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Product } from '@/lib/square/types';
-import { listing } from '../listing';
+import { groups, listing, viewOf, type View } from '../listing';
 import type { PostContent, PostRecord } from '../types';
 
 const NOW = new Date('2026-12-22T12:00:00.000Z');
@@ -225,5 +225,131 @@ describe('who has the big card on the home page', () => {
 
   it('is not said while visitors read WordPress', () => {
     expect(holders([published('a')], false)).toEqual([]);
+  });
+});
+
+const eventOn = (date: string, name = 'Jam') =>
+  ({
+    type: 'event',
+    attrs: {
+      name,
+      date,
+      start: '',
+      end: '',
+      location: '',
+      description: '',
+      url: '',
+      registrationRequired: false,
+      photo: null,
+    },
+  }) as const;
+
+const happening = (id: string, ...dates: string[]) =>
+  record(id, {
+    draft: content(id, {
+      event: true,
+      doc: { type: 'doc', content: dates.map((date) => eventOn(date)) },
+    }),
+  });
+
+describe('what a row can be found by', () => {
+  it('is its title, section, tags and event names, in small letters', () => {
+    const draft = content('Deck Night', {
+      section: 'skate-jam',
+      tags: [{ name: 'Flip Tricks', slug: 'flip-tricks' }],
+      doc: { type: 'doc', content: [eventOn('2027-01-09', 'Best Trick')] },
+    });
+
+    const [found] = listing([record('a', { draft })], NOW).posts;
+
+    for (const word of ['deck night', 'skate jam', 'flip tricks', 'best trick'])
+      expect(found.search).toContain(word);
+  });
+});
+
+describe('the date of an event', () => {
+  const dated = (post: PostRecord) => listing([post], NOW).posts[0];
+
+  it('is the next one still to come', () => {
+    const row = dated(happening('a', '2026-01-01', '2027-03-01', '2027-01-09'));
+
+    expect(row.event).toEqual({
+      date: '2027-01-09',
+      day: 'Jan 9, 2027',
+      past: false,
+    });
+  });
+
+  it('is the latest one once all are over', () => {
+    const row = dated(happening('a', '2026-01-01', '2026-06-01'));
+
+    expect(row.event).toMatchObject({ date: '2026-06-01', past: true });
+  });
+
+  it('is not past on the day itself', () => {
+    expect(dated(happening('a', '2026-12-22')).event?.past).toBe(false);
+  });
+
+  it('is unknown for a ticked post with no event in it', () => {
+    const draft = content('a', { event: true });
+
+    expect(dated(record('a', { draft })).event).toEqual({ past: false });
+    expect(dated(record('b')).event).toBeUndefined();
+  });
+});
+
+describe('the views of the list', () => {
+  const { posts } = listing(
+    [
+      record('draft'),
+      published('live'),
+      published('changed', { draft: content('changed again') }),
+      happening('later', '2027-03-01'),
+      happening('soon', '2027-01-09'),
+      happening('gone', '2026-06-01'),
+      happening('older', '2026-01-01'),
+      record('undated', { draft: content('u', { event: true }) }),
+    ],
+    NOW
+  );
+  const shown = (view: View) =>
+    Object.fromEntries(
+      groups(posts, view).map(({ name, list }) => [
+        name,
+        list.map((row) => row.id).sort(),
+      ])
+    );
+
+  it('shows everything under All', () => {
+    expect(shown('all').Posts).toHaveLength(8);
+  });
+
+  it('counts unpublished changes as a draft and as published', () => {
+    expect(shown('drafts').Drafts).toContain('changed');
+    expect(shown('drafts').Drafts).not.toContain('live');
+    expect(shown('published').Published).toEqual(['changed', 'live']);
+  });
+
+  it('splits events into what is coming and what has been', () => {
+    const inOrder = groups(posts, 'events').map(({ name, list }) => [
+      name,
+      list.map((row) => row.id),
+    ]);
+
+    expect(inOrder).toEqual([
+      ['Upcoming', ['soon', 'later']],
+      ['Past', ['gone', 'older']],
+      ['No date', ['undated']],
+    ]);
+  });
+
+  it('keeps one empty group when a view has nothing', () => {
+    expect(groups([], 'events')).toEqual([{ name: 'Events', list: [] }]);
+  });
+
+  it('reads the view from the address, or shows everything', () => {
+    expect(viewOf('events')).toBe('events');
+    expect(viewOf('nonsense')).toBe('all');
+    expect(viewOf(null)).toBe('all');
   });
 });

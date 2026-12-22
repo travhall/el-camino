@@ -3,8 +3,21 @@ import { isDeepStrictEqual } from 'node:util';
 import { LEGAL_SLUGS } from '@/lib/content/source';
 import type { Product } from '@/lib/square/types';
 import { missingProductIds } from './productSearch';
+import { hasPassed } from './eventDate';
 import { isBlank, postStatus, type PostStatus } from './publish';
-import type { PostRecord } from './types';
+import { walk } from './text';
+import { SECTIONS, type PostContent, type PostRecord } from './types';
+
+export const VIEWS = ['all', 'drafts', 'published', 'events'] as const;
+export type View = (typeof VIEWS)[number];
+
+export interface RowEvent {
+  /** YYYY-MM-DD; absent for a ticked post with no event in it. */
+  date?: string;
+  /** "Jan 9, 2027" */
+  day?: string;
+  past: boolean;
+}
 
 export interface PostRow {
   id: string;
@@ -17,6 +30,10 @@ export interface PostRow {
   bigCard?: true;
   /** A new post nothing was written in. */
   blank?: true;
+  /** What the search box looks through, in small letters. */
+  search: string;
+  /** Set for a post that is an event. */
+  event?: RowEvent;
 }
 
 /** As `purgeOldTrash`: older than this is gone, or is kept only for imports. */
@@ -33,7 +50,36 @@ const day = (iso: string, year: boolean) =>
 export const statusOf = ({ draft, published }: PostRecord) =>
   postStatus(Boolean(published), !isDeepStrictEqual(draft, published));
 
-const row = (post: PostRecord, catalog: Product[]): PostRow => ({
+const events = ({ doc }: PostContent) =>
+  Array.from(walk(doc.content)).flatMap((block) =>
+    block.type === 'event' ? [block.attrs] : []
+  );
+
+/** The next event still to come, else the latest one there was. */
+function rowEvent(content: PostContent, now: Date): RowEvent | undefined {
+  const dates = events(content)
+    .map(({ date }) => date)
+    .sort();
+  const date = dates.find((day) => !hasPassed(day, now)) ?? dates.at(-1);
+  if (!date) return content.event ? { past: false } : undefined;
+  return {
+    date,
+    day: day(`${date}T12:00:00Z`, true),
+    past: hasPassed(date, now),
+  };
+}
+
+const searchText = (content: PostContent, title: string) =>
+  [
+    title,
+    SECTIONS.find(({ slug }) => slug === content.section)?.name,
+    ...content.tags.map(({ name }) => name),
+    ...events(content).map(({ name }) => name),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+const row = (post: PostRecord, catalog: Product[], now: Date): PostRow => ({
   id: post.id,
   title: post.draft.title.trim() || 'Untitled',
   status: statusOf(post),
@@ -42,6 +88,8 @@ const row = (post: PostRecord, catalog: Product[]): PostRow => ({
       ? day(post.publishedAt, true)
       : `Saved ${day(post.updatedAt, false)}`,
   missing: missingProductIds(post.draft.doc, catalog).length,
+  search: searchText(post.draft, post.draft.title.trim() || 'Untitled'),
+  ...(rowEvent(post.draft, now) && { event: rowEvent(post.draft, now) }),
 });
 
 const sortedBy = (records: PostRecord[], key: (post: PostRecord) => string) =>
@@ -72,7 +120,7 @@ export function listing(
   catalog: Product[] = [],
   onHome = false
 ) {
-  const toRow = (post: PostRecord) => row(post, catalog);
+  const toRow = (post: PostRecord) => row(post, catalog, now);
   const kept = records.filter((post) => !post.trashedAt);
   const posts = kept.filter((post) => post.kind === 'post');
   const big = onHome ? bigCardId(posts) : undefined;
@@ -99,4 +147,43 @@ export function listing(
       (post) => post.trashedAt!
     ).map(toRow),
   };
+}
+
+export const viewOf = (name: string | null): View =>
+  VIEWS.find((view) => view === name) ?? 'all';
+
+/** The posts a view shows, under the headings it shows them. */
+export function groups(
+  posts: PostRow[],
+  view: View
+): { name: string; list: PostRow[] }[] {
+  if (view === 'all') return [{ name: 'Posts', list: posts }];
+  // A post with changes not yet on the site is both of these.
+  if (view === 'drafts') {
+    const list = posts.filter((post) => post.status !== 'Published');
+    return [{ name: 'Drafts', list }];
+  }
+  if (view === 'published') {
+    const list = posts.filter((post) => post.status !== 'Draft');
+    return [{ name: 'Published', list }];
+  }
+
+  const dated = posts.filter((post) => post.event?.date);
+  const by = (a: PostRow, b: PostRow) =>
+    a.event!.date!.localeCompare(b.event!.date!);
+  const found = [
+    {
+      name: 'Upcoming',
+      list: dated.filter((post) => !post.event!.past).sort(by),
+    },
+    {
+      name: 'Past',
+      list: dated.filter((post) => post.event!.past).sort((a, b) => by(b, a)),
+    },
+    {
+      name: 'No date',
+      list: posts.filter((post) => post.event && !post.event.date),
+    },
+  ].filter(({ list }) => list.length > 0);
+  return found.length > 0 ? found : [{ name: 'Events', list: [] }];
 }

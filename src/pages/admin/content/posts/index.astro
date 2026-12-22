@@ -7,9 +7,17 @@ import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
 import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
-import { listing } from '@/lib/posts/listing';
+import {
+  groups,
+  listing,
+  viewOf,
+  VIEWS,
+  type PostRow,
+  type View,
+} from '@/lib/posts/listing';
 import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
+import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
 const params = Astro.url.searchParams;
 
@@ -55,6 +63,29 @@ const ERRORS: Record<string, string> = {
 const error = ERRORS[params.get('error') ?? ''];
 const heading =
   'mb-2 text-sm font-semibold uppercase tracking-widest text-(--content-meta)';
+
+const view = viewOf(params.get('view'));
+const TABS: Record<View, string> = {
+  all: 'All',
+  drafts: 'Drafts',
+  published: 'Published',
+  events: 'Events',
+};
+/** What a view says when it has nothing, and what to do about it. */
+const EMPTY: Record<string, [string, string]> = {
+  Posts: ['No posts yet', 'Press New post to write the first one.'],
+  Drafts: ['No drafts', 'Everything written is on the site.'],
+  Published: ['Nothing published yet', 'Press Publish on a draft.'],
+  Events: ['No events yet', 'Add one to a post with + Event.'],
+  Pages: ['No pages yet', 'They come across with the import on News setup.'],
+};
+
+const sections: { name: string; list: PostRow[] }[] = rows
+  ? [
+      ...groups(rows.posts, view),
+      ...(view === 'all' ? [{ name: 'Pages', list: rows.pages }] : []),
+    ]
+  : [];
 ---
 
 <AdminLayout title="Posts" description="News posts and the policy pages.">
@@ -80,22 +111,41 @@ const heading =
         </Flash>
       ) : (
         <>
-          {[
-            { name: 'Posts', list: rows.posts },
-            { name: 'Pages', list: rows.pages },
-          ].map(({ name, list }) => (
+          <nav aria-label="Show" class="mb-3 grid grid-cols-4 gap-1">
+            {VIEWS.map((name) => (
+              <a
+                href={name === 'all' ? '?' : `?view=${name}`}
+                aria-current={name === view ? 'page' : undefined}
+                class:list={[
+                  buttonClasses({
+                    variant: name === view ? 'primary' : 'secondary',
+                    size: 'sm',
+                  }),
+                  'min-h-11 justify-center px-1!',
+                ]}
+              >
+                {TABS[name]}
+              </a>
+            ))}
+          </nav>
+          {/* Under 16px an iPhone zooms in on it. */}
+          <input
+            type="search"
+            data-post-search
+            aria-label="Search"
+            placeholder="Search by title, section or tag"
+            enterkeyhint="search"
+            class={`${inputClasses()} mb-5 min-h-11 text-base!`}
+          />
+          <p data-no-match role="status" class="mb-8 text-sm" hidden>
+            Nothing here matches. Try another word, or look under All.
+          </p>
+          {sections.map(({ name, list }) => (
             <section aria-label={name} class="mb-8">
               <h2 class={heading}>{name}</h2>
               {list.every((row) => row.blank) && (
                 <div data-no-posts>
-                  <EmptyState
-                    title={name === 'Posts' ? 'No posts yet' : 'No pages yet'}
-                    hint={
-                      name === 'Posts'
-                        ? 'Press New post to write the first one.'
-                        : 'They come across with the import on News setup.'
-                    }
-                  />
+                  <EmptyState title={EMPTY[name][0]} hint={EMPTY[name][1]} />
                 </div>
               )}
               {list.length > 0 && (
@@ -104,7 +154,11 @@ const heading =
                   hidden={list.every((row) => row.blank)}
                 >
                   {list.map((row) => (
-                    <li data-blank={row.blank && row.id} hidden={row.blank}>
+                    <li
+                      data-search={row.search}
+                      data-blank={row.blank && row.id}
+                      hidden={row.blank}
+                    >
                       <a
                         href={`/admin/content/posts/${row.id}`}
                         class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
@@ -123,6 +177,11 @@ const heading =
                             </span>
                           )}
                           <span class="ml-2">{row.date}</span>
+                          {row.event?.day && (
+                            <span class="ml-2 font-semibold text-(--content-heading)">
+                              Event {row.event.day}
+                            </span>
+                          )}
                           {row.bigCard && (
                             <span class="ml-2 font-semibold text-(--content-heading)">
                               Big card on home
@@ -137,7 +196,7 @@ const heading =
             </section>
           ))}
 
-          {trash.length > 0 && (
+          {view === 'all' && trash.length > 0 && (
             <section aria-label="Trash">
               <details>
                 <summary class={`${heading} min-h-11 cursor-pointer py-3`}>
@@ -175,6 +234,8 @@ const heading =
 </AdminLayout>
 
 <script>
-  import { init } from '@/scripts/postEditor/unsentDrafts';
-  init();
+  import { init as showUnsent } from '@/scripts/postEditor/unsentDrafts';
+  import { init as search } from '@/scripts/postEditor/postSearch';
+  showUnsent();
+  search();
 </script>

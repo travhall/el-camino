@@ -1580,3 +1580,56 @@ test('edits a post with its photo, link and video', async ({
 
   await page.request.post('/api/admin/post-delete', { form: { id } });
 });
+
+test('finds posts by view, word and event date', async ({ page, baseURL }) => {
+  await setSource(page, baseURL!, 'admin');
+  const title = `${TITLE} finder`;
+  const path = await newPost(page);
+  const id = path.split('/').pop()!;
+  await saved(page, () => titleBox(page).fill(title));
+  await body(page).click();
+  await page.getByRole('button', { name: 'Add event' }).click();
+  const form = page.getByRole('dialog', { name: /event/i });
+  await form.getByLabel('Name', { exact: true }).fill('Stub Jam');
+  await form.getByLabel('Date').fill('2099-01-09');
+  await saved(page, () => form.getByRole('button', { name: 'Save' }).click());
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(LIST);
+  const tabs = page.getByRole('navigation', { name: 'Show' });
+  const row = page.locator(`a[href="${path}"]`);
+  for (const name of ['All', 'Drafts', 'Published', 'Events']) {
+    await thumbSized(tabs.getByRole('link', { name }), name);
+  }
+  await expect(row).toContainText('Event Jan 9, 2099');
+
+  await tabs.getByRole('link', { name: 'Published' }).click();
+  await expect(row).toHaveCount(0);
+  await tabs.getByRole('link', { name: 'Events' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Upcoming' }).locator(`a[href="${path}"]`)
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pages' })).toHaveCount(0);
+  await page.screenshot({
+    path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/list-events.png`,
+  });
+
+  const search = page.getByRole('searchbox', { name: 'Search' });
+  await search.fill('stub jam');
+  await expect(row).toBeVisible();
+  await search.fill('nothing like this');
+  await expect(row).toBeHidden();
+  await expect(page.getByText('Nothing here matches.')).toBeVisible();
+  await search.fill('');
+  await expect(row).toBeVisible();
+
+  await tabs.getByRole('link', { name: 'All' }).click();
+  await page.screenshot({
+    path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/list-all.png`,
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  ).toBe(0);
+
+  await page.request.post('/api/admin/post-delete', { form: { id } });
+});
