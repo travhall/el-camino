@@ -14,7 +14,11 @@ interface SaveBody {
   content: PostContent;
 }
 
-/** `Accept` makes a signed-out save a 401, not a redirect to a 200 login page. */
+/**
+ * `Accept` makes a signed-out save a 401, not a redirect to a 200 login page.
+ * A request a weak connection leaves hanging is given up, or nothing would be
+ * sent after it.
+ */
 export const sendSave = (body: SaveBody): Promise<Response> =>
   fetch('/api/admin/post-save', {
     method: 'POST',
@@ -23,6 +27,7 @@ export const sendSave = (body: SaveBody): Promise<Response> =>
       Accept: 'application/json',
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout?.(30_000), // Missing on old phones.
   });
 
 /** Storage can throw (full, private mode). Saving to the server goes on. */
@@ -34,11 +39,20 @@ function quietly<T>(run: () => T): T | null {
   }
 }
 
-const contentOf = (copy: string | null): PostContent | null =>
+/** A device copy, or null for anything that is not one. */
+const parseCopy = (raw: string | null) =>
   quietly(() => {
-    const content = JSON.parse(copy!)?.content;
-    return content?.doc ? (content as PostContent) : null;
+    const { content, at } = JSON.parse(raw!);
+    return content?.doc
+      ? { raw: raw!, content: content as PostContent, at: Number(at) || 0 }
+      : null;
   });
+
+/** Content on its way, with the number of the change that typed it. */
+interface Save {
+  content: PostContent;
+  changes: number;
+}
 
 export function createAutosave({
   id,
@@ -53,59 +67,120 @@ export function createAutosave({
   delayMs?: number;
   send: (body: SaveBody) => Promise<Response>;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-  onState: (state: SaveState) => void;
+  /** `onDevice` is false when the newest text could not be kept on the device. */
+  onState: (state: SaveState, onDevice: boolean) => void;
 }) {
   const key = `post-draft:${id}`;
-  // Where an earlier visit's copy goes if typing starts before it is dealt with.
+  // A list of the copies set aside before `key` was written over.
   const earlierKey = `${key}:earlier`;
 
-  const earlier = quietly(
-    () => storage.getItem(key) ?? storage.getItem(earlierKey)
-  );
-  let recovered = contentOf(earlier);
+  /** Throws with storage, so a list that cannot be read is not written over. */
+  function setAside(): string[] {
+    const found = storage.getItem(earlierKey);
+    const list = quietly(() => JSON.parse(found ?? '[]'));
+    return Array.isArray(list) ? list : [];
+  }
+
+  function keepAside(list: string[]) {
+    if (list.length) storage.setItem(earlierKey, JSON.stringify(list));
+    else storage.removeItem(earlierKey);
+  }
+
+  function unlist(raw: string) {
+    const list = setAside();
+    if (list.includes(raw)) keepAside(list.filter((other) => other !== raw));
+  }
+
+  /** Removes one copy, wherever it is now. Every other copy stays. */
+  function forget(raw: string) {
+    quietly(() => {
+      if (storage.getItem(key) === raw) storage.removeItem(key);
+    });
+    quietly(() => unlist(raw));
+  }
+
+  // What earlier visits, or another tab, left unconfirmed: newest first.
+  let unseen = [
+    ...new Set([
+      ...(quietly(setAside) ?? []),
+      quietly(() => storage.getItem(key)),
+    ]),
+  ]
+    .map(parseCopy)
+    .filter((found) => found !== null)
+    .sort((a, b) => b.at - a.at);
 
   let current = etag;
   let latest: PostContent | null = null; // null once the server has it
   let changes = 0;
   let copy: string | null = null; // what this visit last put under `key`
+  let onDevice = true;
+  let unanswered: Save | null = null; // sent, and the server may have it
   let state: SaveState = 'saved';
+  let reportedOnDevice = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sending: Promise<void> | null = null;
   let again = false; // asked to send while a send was on its way
 
   function setState(next: SaveState) {
-    if (next === state) return;
+    if (next === state && onDevice === reportedOnDevice) return;
     state = next;
-    onState(next);
+    reportedOnDevice = onDevice;
+    onState(next, onDevice);
+  }
+
+  /** Puts `content` under `key`. False if it could not be. */
+  function keep(content: PostContent): boolean {
+    const kept = quietly(() => {
+      const held = storage.getItem(key);
+      const previous = copy;
+      // Not what this visit put there: an earlier visit's, or another tab's.
+      const foreign = held !== previous;
+      // Throws before `key` is written if it cannot be set aside.
+      if (foreign && parseCopy(held)) {
+        keepAside([...new Set([...setAside(), held!])]);
+      }
+      const next = JSON.stringify({ content, at: Date.now() });
+      storage.setItem(key, next);
+      copy = next;
+      // Another tab set this visit's last copy aside; this one replaces it.
+      if (foreign && previous) quietly(() => unlist(previous));
+      return true;
+    });
+    return kept ?? false;
   }
 
   /** One request. True if the server took it. */
-  async function attempt(content: PostContent): Promise<boolean> {
-    const sent = changes;
+  async function attempt(save: Save): Promise<boolean> {
     let response: Response;
     try {
-      response = await send({ id, etag: current, content });
+      response = await send({ id, etag: current, content: save.content });
     } catch {
+      unanswered = save;
       setState('offline');
       return false;
     }
+    const { status } = response;
     const body =
-      response.status === 200 ? await response.json().catch(() => null) : null;
+      status === 200 ? await response.json().catch(() => null) : null;
     if (body?.ok !== true || typeof body.etag !== 'string' || !body.etag) {
-      if (response.status === 401) setState('signed-out');
-      else setState(response.status === 409 ? 'conflict' : 'error');
+      // The server may have taken it. Asked again with the same etag, it then
+      // answers with its own (post-save accepts content it already holds). A
+      // 401 says nothing about an earlier try.
+      if (status === 200 || status >= 500) unanswered = save;
+      else if (status === 422) unanswered = null;
+      if (status === 401) setState('signed-out');
+      else setState(status === 409 ? 'conflict' : 'error');
       return false;
     }
 
+    unanswered = null;
     current = body.etag;
-    if (changes !== sent) {
+    if (changes !== save.changes) {
       setState('saving');
     } else {
       latest = null;
-      // Another tab's copy of this post is not ours to remove.
-      quietly(() => {
-        if (storage.getItem(key) === copy) storage.removeItem(key);
-      });
+      if (copy) forget(copy);
       setState('saved');
     }
     return true;
@@ -114,7 +189,9 @@ export function createAutosave({
   async function run() {
     do {
       again = false;
-      if (!(await attempt(latest!))) return;
+      // Before anything newer, or a save the server took reads as a conflict.
+      if (unanswered && !(await attempt(unanswered))) return;
+      if (latest && !(await attempt({ content: latest, changes }))) return;
     } while (again && latest);
   }
 
@@ -135,32 +212,29 @@ export function createAutosave({
 
   return {
     change(content: PostContent): void {
-      if (recovered && changes === 0) {
-        quietly(() => storage.setItem(earlierKey, earlier!));
-      }
       changes++;
-      latest = content;
-      quietly(() => {
-        const next = JSON.stringify({ content, at: Date.now() });
-        storage.setItem(key, next);
-        copy = next;
-      });
-      if (state === 'conflict') return;
+      // A copy: what is sent again must not move. No `structuredClone`, which
+      // old phones lack.
+      latest = JSON.parse(JSON.stringify(content)) as PostContent;
+      onDevice = keep(latest);
       // A failure stays on screen until a save works.
-      if (state === 'saved') setState('saving');
+      setState(state === 'saved' ? 'saving' : state);
+      if (state === 'conflict') return;
       clearTimeout(timer);
       timer = setTimeout(() => void flush(), delayMs);
     },
     flush,
-    /** The device copy an earlier visit left unconfirmed. */
-    recovered: (): PostContent | null => recovered,
+    /** The newest device copy left unconfirmed and not yet discarded. */
+    recovered: (): PostContent | null => unseen[0]?.content ?? null,
+    /** Removes the copy `recovered()` showed; it then offers the next. */
     discardRecovered(): void {
-      recovered = null;
-      quietly(() => {
-        storage.removeItem(earlierKey);
-        // Once this visit has typed, `key` holds its text.
-        if (changes === 0) storage.removeItem(key);
-      });
+      const [shown, ...rest] = unseen;
+      if (!shown) return;
+      unseen = rest;
+      // Once this visit has typed, `key` is left alone: if that write could
+      // not be made, the copy there is the only one of the restored text.
+      if (changes === 0) forget(shown.raw);
+      else quietly(() => unlist(shown.raw));
     },
     etag: (): string => current,
   };

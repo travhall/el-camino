@@ -41,6 +41,8 @@ function held() {
 
 let storage: ReturnType<typeof memory>;
 let states: SaveState[];
+/** What `onState` said about the device copy, beside each state. */
+let onDevice: boolean[];
 const send = vi.fn<Parameters<typeof createAutosave>[0]['send']>();
 
 const make = (delayMs?: number) =>
@@ -50,7 +52,10 @@ const make = (delayMs?: number) =>
     delayMs,
     send,
     storage,
-    onState: (state) => states.push(state),
+    onState: (state, kept) => {
+      states.push(state);
+      onDevice.push(kept);
+    },
   });
 
 /** The title in the device copy, or null without one. */
@@ -66,6 +71,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   storage = memory();
   states = [];
+  onDevice = [];
   send.mockReset();
   send.mockImplementation(async () => ok('e2'));
 });
@@ -254,9 +260,10 @@ describe('a save that did not work', () => {
 
     expect(sent()).toEqual([
       ['e1', 'A'],
-      ['e1', 'AB'],
+      ['e1', 'A'],
+      ['e2', 'AB'],
     ]);
-    expect(states).toEqual(['saving', 'offline', 'saved']);
+    expect(states).toEqual(['saving', 'offline', 'saving', 'saved']);
   });
 
   it('stops sending after a conflict, and still keeps the newest text', async () => {
@@ -272,6 +279,148 @@ describe('a save that did not work', () => {
     expect(send).toHaveBeenCalledOnce();
     expect(states).toEqual(['saving', 'conflict']);
     expect(copy()).toBe('AB');
+  });
+});
+
+/** post-save's rule: equal content is ok, else the etag must be the current one. */
+function server() {
+  const stored = { title: '', etag: 'e1', writes: 1 };
+  return {
+    stored,
+    take: async ({ etag, content }: Parameters<typeof send>[0]) => {
+      if (content.title === stored.title) return ok(stored.etag);
+      if (etag !== stored.etag) return answer(409, { ok: false });
+      stored.title = content.title;
+      stored.etag = `e${++stored.writes}`;
+      return ok(stored.etag);
+    },
+  };
+}
+type Take = ReturnType<typeof server>['take'];
+type Lose = (take: Take, body: Parameters<Take>[0]) => Promise<Response>;
+
+const offline = () => Promise.reject(new TypeError('offline'));
+const answerLost: Lose = async (take, body) => {
+  await take(body);
+  return offline();
+};
+
+describe('a save that got no definite answer', () => {
+  /** "Hel" is sent and loses its answer, then "Hello" is typed. */
+  async function lose(how: Lose) {
+    const remote = server();
+    send.mockImplementation(remote.take);
+    send.mockImplementationOnce((body) => how(remote.take, body));
+    const autosave = make();
+    autosave.change(content('Hel'));
+    await wait();
+    return { autosave, stored: remote.stored };
+  }
+
+  it.each<[string, Lose]>([
+    ['the server took it and the answer was lost', answerLost],
+    ['it never arrived', offline],
+    [
+      'a 503 after the write',
+      async (take, body) => {
+        await take(body);
+        return answer(503, { ok: false });
+      },
+    ],
+    [
+      'a 200 that cannot be read',
+      async (take, body) => {
+        await take(body);
+        return answer(200, '<!DOCTYPE html>');
+      },
+    ],
+  ])('is no conflict when %s', async (_, how) => {
+    const { autosave, stored } = await lose(how);
+
+    autosave.change(content('Hello'));
+    await wait();
+
+    expect(stored.title).toBe('Hello');
+    expect(autosave.etag()).toBe(stored.etag);
+    expect(states).not.toContain('conflict');
+    expect(states.at(-1)).toBe('saved');
+    expect(storage.data.size).toBe(0);
+  });
+
+  it('is asked again first, with the old etag, then the newer text goes', async () => {
+    const { autosave } = await lose(answerLost);
+
+    autosave.change(content('Hello'));
+    await wait();
+
+    expect(sent()).toEqual([
+      ['e1', 'Hel'],
+      ['e1', 'Hel'],
+      ['e2', 'Hello'],
+    ]);
+  });
+
+  it('does not count, asked again, as saving the newer text', async () => {
+    const { autosave, stored } = await lose(answerLost);
+    send.mockImplementationOnce(async () => ok(stored.etag));
+    send.mockImplementationOnce(offline);
+
+    autosave.change(content('Hello'));
+    await wait();
+
+    expect(copy()).toBe('Hello');
+    expect(states.at(-1)).toBe('offline');
+    expect(autosave.etag()).toBe('e2');
+  });
+
+  it('still conflicts with a real edit from another device', async () => {
+    const { autosave, stored } = await lose(answerLost);
+    Object.assign(stored, { title: 'Theirs', etag: 'e9' });
+
+    autosave.change(content('Hello'));
+    await wait();
+
+    expect(states.at(-1)).toBe('conflict');
+    expect(stored.title).toBe('Theirs');
+    expect(copy()).toBe('Hello');
+  });
+
+  it('is asked again after signing back in', async () => {
+    const { autosave, stored } = await lose(answerLost);
+    send.mockImplementationOnce(async () => answer(401, { ok: false }));
+    autosave.change(content('Hello'));
+    await wait();
+    expect(states.at(-1)).toBe('signed-out');
+
+    await autosave.flush();
+
+    expect(stored.title).toBe('Hello');
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('is dropped once the server refuses its content', async () => {
+    const { autosave } = await lose(offline);
+    send.mockImplementationOnce(async () => answer(422, { ok: false }));
+    autosave.change(content('Hello'));
+    await wait();
+
+    await autosave.flush();
+
+    expect(sent().at(-1)).toEqual(['e1', 'Hello']);
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('sends what was passed, even if the caller changes it later', async () => {
+    send.mockImplementationOnce(offline);
+    const autosave = make();
+    const typed = content('Hel');
+    autosave.change(typed);
+    await wait();
+
+    typed.title = 'Hello';
+    await autosave.flush();
+
+    expect(sent().at(-1)).toEqual(['e1', 'Hel']);
   });
 });
 
@@ -294,6 +443,20 @@ describe('storage that throws', () => {
 
     expect(sent()).toEqual([['e1', 'A']]);
     expect(states).toEqual(['saving', 'saved']);
+    expect(onDevice).toEqual([false, false]);
+  });
+
+  it('is reported when it starts while a failure is already showing', async () => {
+    send.mockImplementationOnce(offline);
+    const autosave = make();
+    autosave.change(content('A'));
+    await wait();
+
+    storage.setItem = broken;
+    autosave.change(content('AB'));
+
+    expect(states).toEqual(['saving', 'offline', 'offline']);
+    expect(onDevice).toEqual([true, true, false]);
   });
 
   it('leaves no older copy to be offered once the newer text is saved', async () => {
@@ -377,6 +540,128 @@ describe('a copy the server never confirmed', () => {
     expect(copy()).toBe('Theirs');
   });
 
+  /** Visit 2 ignores the offer of visit 1's text and loses its own too. */
+  async function twoLostVisits() {
+    await lostVisit('A');
+    await lostVisit('B');
+  }
+
+  it('keeps both of two lost visits through more typing', async () => {
+    await twoLostVisits();
+    const third = make();
+    expect(third.recovered()).toEqual(content('B'));
+
+    third.change(content('C'));
+    await wait();
+
+    const fourth = make();
+    expect(fourth.recovered()).toEqual(content('B'));
+    fourth.discardRecovered();
+    expect(fourth.recovered()).toEqual(content('A'));
+  });
+
+  it('offers the older one after the newer is discarded', async () => {
+    await twoLostVisits();
+    const third = make();
+
+    third.discardRecovered();
+
+    expect(third.recovered()).toEqual(content('A'));
+    const fourth = make();
+    expect(fourth.recovered()).toEqual(content('A'));
+    fourth.discardRecovered();
+    expect(fourth.recovered()).toBeNull();
+    expect(storage.data.size).toBe(0);
+  });
+
+  it('keeps the older one through a restore of the newer', async () => {
+    await twoLostVisits();
+    const third = make();
+
+    third.change(third.recovered()!);
+    third.discardRecovered();
+    await wait();
+
+    expect(sent().at(-1)).toEqual(['e1', 'B']);
+    expect(third.recovered()).toEqual(content('A'));
+    const fourth = make();
+    expect(fourth.recovered()).toEqual(content('A'));
+    fourth.discardRecovered();
+    expect(storage.data.size).toBe(0);
+  });
+
+  it('is not removed by a discard once another tab has written since', async () => {
+    await lostVisit('Lost');
+    const next = make();
+    storage.setItem(
+      KEY,
+      JSON.stringify({ content: content('Theirs'), at: Date.now() })
+    );
+
+    next.discardRecovered();
+
+    expect(copy()).toBe('Theirs');
+  });
+
+  it('stays where it is when it cannot be set aside', async () => {
+    await lostVisit('Lost');
+    const set = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key !== KEY) throw new DOMException('full', 'QuotaExceededError');
+      set(key, value);
+    };
+    const next = make();
+
+    next.change(content('New'));
+    expect(onDevice.at(-1)).toBe(false);
+    await wait();
+
+    expect(sent().at(-1)).toEqual(['e1', 'New']);
+    expect(copy()).toBe('Lost');
+  });
+
+  // The skipped write leaves the copy being restored as the only one.
+  it('survives a restore when nothing can be written', async () => {
+    await lostVisit('Lost');
+    send.mockImplementation(offline);
+    storage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    const next = make();
+
+    next.change(next.recovered()!);
+    next.discardRecovered();
+
+    expect(copy()).toBe('Lost');
+  });
+
+  it("keeps a conflicted tab's text when another tab saves over it", async () => {
+    send.mockImplementationOnce(async () => answer(409, { ok: false }));
+    const first = make();
+    const second = make();
+    second.change(content('Second tab'));
+    await wait();
+
+    first.change(content('First tab'));
+    await wait();
+
+    expect(make().recovered()).toEqual(content('Second tab'));
+  });
+
+  it('leaves nothing behind when two tabs take turns and both save', async () => {
+    const one = make();
+    const two = make();
+
+    one.change(content('A'));
+    two.change(content('B'));
+    one.change(content('AA'));
+    two.change(content('BB'));
+    await wait();
+
+    expect(sent().map(([, title]) => title)).toEqual(['AA', 'BB']);
+    expect(storage.data.size).toBe(0);
+  });
+
   it.each(['not json', '{}', 'null'])('ignores a copy reading %s', (raw) => {
     storage.setItem(KEY, raw);
 
@@ -386,8 +671,9 @@ describe('a copy the server never confirmed', () => {
 
 describe('sendSave', () => {
   // Without Accept, a signed-out save follows a redirect to a 200 login page.
-  it('posts JSON to post-save and asks for JSON back', async () => {
+  it('posts JSON to post-save, asks for JSON back and gives up in 30 s', async () => {
     const fetch = vi.fn(async () => ok('e2'));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
     vi.stubGlobal('fetch', fetch);
     const body = { id: 'p1', etag: 'e1', content: content('A') };
 
@@ -400,6 +686,8 @@ describe('sendSave', () => {
         Accept: 'application/json',
       },
       body: JSON.stringify(body),
+      signal: timeout.mock.results[0]!.value,
     });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
   });
 });
