@@ -8,7 +8,7 @@
 // absolutely positioned sr-only text stays inside the scrolling row; without it
 // that text sat past the right edge and made the whole page scroll sideways.
 import type { NavSection } from '@/lib/admin/navigation';
-import { activeItem } from '@/lib/admin/navigation';
+import { activeItem, tabs } from '@/lib/admin/navigation';
 import { countFailedEmails } from '@/lib/email/failedEmails';
 
 interface Props {
@@ -37,7 +37,7 @@ if (section.items.some((item) => item.badge === 'email-issues')) {
 >
   <ul class="flex gap-1 overflow-x-auto">
     {
-      section.items.map((item) => (
+      tabs(section).map((item) => (
         <li class="relative shrink-0">
           <a
             href={item.href}

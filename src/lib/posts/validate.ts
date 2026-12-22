@@ -5,15 +5,16 @@
  */
 import { isEmbed } from './embeds';
 import { isDate, isTime } from './eventDate';
-import type {
-  Block,
-  Cover,
-  EventAttrs,
-  Inline,
-  ListItem,
-  Mark,
-  PostContent,
-  Tag,
+import {
+  SECTIONS,
+  type Block,
+  type Cover,
+  type EventAttrs,
+  type Inline,
+  type ListItem,
+  type Mark,
+  type PostContent,
+  type Tag,
 } from './types';
 
 const MAX_TITLE = 300;
@@ -321,7 +322,11 @@ export function parsePostContent(
           type: oneOf(doc.type, ['doc'], 'document'),
           content: parseBlocks(doc.content, budget, 1),
         },
-        section: oneOf(post.section, ['shop-news', 'classic-vid'], 'section'),
+        section: oneOf(
+          post.section,
+          SECTIONS.map(({ slug }) => slug),
+          'section'
+        ),
         event: bool(post.event, 'event'),
         featured: bool(post.featured, 'featured'),
         tags: list(post.tags, 'tags', parseTag, MAX_TAGS),

@@ -3,7 +3,22 @@
  * The shapes follow the editor's JSON; `parsePostContent` is the only way
  * untrusted input should become one of these.
  */
-export type Section = 'shop-news' | 'classic-vid';
+/** What a post can be filed under, in the order the editor lists them. */
+export const SECTIONS = [
+  { slug: 'shop-news', name: 'Shop News' },
+  { slug: 'classic-vid', name: 'Classic Vid' },
+  { slug: 'community', name: 'Community' },
+  { slug: 'contest', name: 'Contest' },
+  { slug: 'demo', name: 'Demo' },
+  { slug: 'el-camino', name: 'El Camino' },
+  { slug: 'industry-news', name: 'Industry News' },
+  { slug: 'new-product', name: 'New Product' },
+  { slug: 'skate-camp', name: 'Skate Camp' },
+  { slug: 'skate-history', name: 'Skate History' },
+  { slug: 'skate-jam', name: 'Skate Jam' },
+  { slug: 'skate-lessons', name: 'Skate Lessons' },
+] as const;
+export type Section = (typeof SECTIONS)[number]['slug'];
 export type EmbedProvider = 'youtube' | 'vimeo' | 'instagram' | 'tiktok';
 
 export type Mark =

@@ -528,6 +528,17 @@ describe('toWordPressPost', () => {
   const terms = (post: ReturnType<typeof source.toWordPressPost>) =>
     post._embedded?.['wp:term']?.[0];
 
+  it('names the section as the News page shows it', () => {
+    const post = source.toWordPressPost(
+      entry('a', { section: 'skate-jam' as IndexEntry['section'] })
+    );
+    expect(terms(post)).toContainEqual({
+      name: 'Skate Jam',
+      slug: 'skate-jam',
+      taxonomy: 'category',
+    });
+  });
+
   it('has the shape the pages read', () => {
     const post = source.toWordPressPost(
       entry('wp-412', {

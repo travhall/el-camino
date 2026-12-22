@@ -7,6 +7,7 @@ import {
   activeItem,
   sectionHref,
   pageTitle,
+  tabs,
 } from '../navigation';
 
 const allItems = adminSections.flatMap((section) =>
@@ -35,6 +36,17 @@ describe('admin navigation tree', () => {
     const firstQuiet = quiet.indexOf(true);
     expect(firstQuiet).toBeGreaterThan(-1);
     expect(quiet.slice(firstQuiet).every(Boolean)).toBe(true);
+  });
+
+  it('shows no tab for the old reference tools, which keep their pages', () => {
+    const content = adminSections.find((s) => s.id === 'content')!;
+    expect(tabs(content).map((item) => item.label)).toEqual([
+      'Posts',
+      'News setup',
+    ]);
+    expect(activeItem('/admin/content/sku-reference')?.label).toBe(
+      'SKU reference'
+    );
   });
 
   it('links a section to its first page', () => {

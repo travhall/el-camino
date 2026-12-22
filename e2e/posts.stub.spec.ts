@@ -1326,3 +1326,79 @@ test('keeps the Product search to the admin', async ({ page, context }) => {
   });
   expect(response.status()).toBe(401);
 });
+
+test('says where a post can be filed and what the boxes do', async ({
+  page,
+}) => {
+  await newPost(page);
+  await page.getByText('Post settings').click();
+
+  await expect(page.getByLabel('Section').locator('option')).toHaveText([
+    'Shop News',
+    'Classic Vid',
+    'Community',
+    'Contest',
+    'Demo',
+    'El Camino',
+    'Industry News',
+    'New Product',
+    'Skate Camp',
+    'Skate History',
+    'Skate Jam',
+    'Skate Lessons',
+  ]);
+  await expect(
+    page.getByRole('checkbox', { name: 'Big card on the home page' })
+  ).toHaveAccessibleDescription(
+    'The newest ticked post gets it. With none ticked, the newest post does. The News page is not changed.'
+  );
+  await expect(
+    page.getByRole('checkbox', { name: 'Event', exact: true })
+  ).toHaveAccessibleDescription(
+    'Marks the post as an event on the News page. + Event ticks it for you.'
+  );
+});
+
+test('keeps the formatting bar above the text on a computer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await newPost(page);
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  const barBox = (await bar.boundingBox())!;
+  const textBox = (await body(page).boundingBox())!;
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(textBox.y);
+
+  // A long post: the bar follows down the page, under the admin's top bar
+  // (which also stays put, and is taller or shorter with the window).
+  await body(page).click();
+  for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
+  for (const width of [1440, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    // Jumped to, not glided to: the site scrolls smoothly.
+    await page.evaluate(() =>
+      window.scrollTo({ top: 1000, behavior: 'instant' })
+    );
+    await expect
+      .poll(async () => {
+        const header = (await page.locator('header').first().boundingBox())!;
+        const box = (await bar.boundingBox())!;
+        return Math.abs(box.y - (header.y + header.height));
+      })
+      .toBeLessThan(1);
+    await expect(
+      bar.getByRole('button', { name: 'Add product' })
+    ).toBeInViewport();
+  }
+});
+
+test('keeps the formatting bar at the bottom on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await newPost(page);
+
+  const box = (await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .boundingBox())!;
+  expect(Math.round(box.y + box.height)).toBe(844);
+});

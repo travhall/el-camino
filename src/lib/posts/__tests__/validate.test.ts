@@ -45,6 +45,23 @@ function nested(depth: number): unknown {
 }
 
 describe('parsePostContent', () => {
+  it.each([
+    'shop-news',
+    'classic-vid',
+    'community',
+    'contest',
+    'demo',
+    'el-camino',
+    'industry-news',
+    'new-product',
+    'skate-camp',
+    'skate-history',
+    'skate-jam',
+    'skate-lessons',
+  ])('accepts the section %s', (section) => {
+    expect(parsed({ ...base, section }).section).toBe(section);
+  });
+
   it('accepts an empty draft', () => {
     expect(parsed(base)).toEqual(base);
   });

@@ -14,7 +14,15 @@ import type { WordPressComRawPost } from '@/lib/wordpress/types';
 import { parseEmbedUrl } from './embeds';
 import { saveImage, sniffImageType } from './media';
 import { createPost, getPost, publishPost, rebuildIndex } from './store';
-import type { Block, Inline, Mark, PostContent, PostDoc, Tag } from './types';
+import {
+  SECTIONS,
+  type Block,
+  type Inline,
+  type Mark,
+  type PostContent,
+  type PostDoc,
+  type Tag,
+} from './types';
 import { isHref, isTagSlug, parsePostContent } from './validate';
 
 const SITE = 'https://elcaminoskateshop.wordpress.com';
@@ -721,28 +729,37 @@ function tagsOf(item: RawItem, note: Note): Tag[] {
   return tags;
 }
 
-/** WordPress categories as our section and "featured". */
+/**
+ * WordPress categories as our section and "featured". A post has one section:
+ * Classic Vid wins, then the first in our list, and Shop News only when there
+ * is no other.
+ */
 function filedUnder(item: RawItem, note: Note) {
   const slugs = new Set<string>();
+  const known = new Set<string>([
+    ...SECTIONS.map(({ slug }) => slug),
+    'news',
+    'featured',
+    'uncategorized',
+  ]);
   for (const [name, { slug = '' }] of Object.entries(item.categories ?? {})) {
     slugs.add(slug);
-    const known = [
-      'shop-news',
-      'news',
-      'classic-vid',
-      'featured',
-      'uncategorized',
-    ];
-    if (!known.includes(slug)) note(`Category not kept: ${name}`);
+    if (!known.has(slug)) note(`Category not kept: ${name}`);
   }
-  const classic = slugs.has('classic-vid');
-  if (classic && (slugs.has('shop-news') || slugs.has('news'))) {
-    note('It is in both Shop News and Classic Vid; imported as Classic Vid');
+  if (slugs.has('news')) slugs.add('shop-news');
+  const filed = SECTIONS.filter(({ slug }) => slugs.has(slug));
+  const [chosen = SECTIONS[0], other] = [
+    filed.find(({ slug }) => slug === 'classic-vid'),
+    ...filed.filter(
+      ({ slug }) => slug !== 'classic-vid' && slug !== 'shop-news'
+    ),
+    filed.find(({ slug }) => slug === 'shop-news'),
+  ].filter((section) => section !== undefined);
+  if (other) {
+    const both = filed.map(({ name }) => name).join(' and ');
+    note(`It is in both ${both}; imported as ${chosen.name}`);
   }
-  return {
-    section: classic ? ('classic-vid' as const) : ('shop-news' as const),
-    featured: slugs.has('featured'),
-  };
+  return { section: chosen.slug, featured: slugs.has('featured') };
 }
 
 async function contentOf(

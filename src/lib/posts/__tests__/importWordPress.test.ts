@@ -742,6 +742,18 @@ describe('importFromWordPress', () => {
     expect(await getPost('wp-314')).toBeNull();
   });
 
+  it('files a post under any section the editor offers', async () => {
+    const data = firstPost(lists(), {
+      categories: {
+        'Skate Jam': { name: 'Skate Jam', slug: 'skate-jam' },
+      },
+    } as unknown as Partial<Item>);
+    const result = await run(wordpress(data));
+
+    expect(result.problems).toEqual([]);
+    expect((await record('wp-314')).published?.section).toBe('skate-jam');
+  });
+
   it('names the post for everything it could not convert', async () => {
     const data = firstPost(lists(), {
       content:

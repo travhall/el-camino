@@ -273,6 +273,8 @@ const when = (at: string) =>
               class="post-editor-title"
               set:text={post.draft.title}
             />
+            {/* Before the text: on a computer it sits there, on a phone it is fixed to the bottom. */}
+            <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
             <div data-editor />
 
             {!isPage && <PostSettings content={post.draft} tags={tags} />}
@@ -367,7 +369,6 @@ const when = (at: string) =>
               )}
             </div>
 
-            <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
             <PostEventForm />
           </div>
         </>
