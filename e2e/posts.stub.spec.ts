@@ -481,6 +481,11 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   await pick(page, 'Add a photo', [await png('flyer.png', '#c60')]);
   await expect(form.locator('img')).toBeVisible();
 
+  // Dismissing the photo picker says `cancel` too, which is not the form's.
+  await form.locator('[data-event-photo-file]').dispatchEvent('cancel');
+  await expect(page.locator('#admin-confirm')).toBeHidden();
+  await expect(form.getByLabel('Name')).toHaveValue('Board art night');
+
   // Closing with words in it asks first; Escape is the same as "Cancel".
   await page.keyboard.press('Escape');
   await expect(page.locator('#admin-confirm')).toContainText(

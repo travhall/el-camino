@@ -484,6 +484,26 @@ describe('closing the form', () => {
     expect(dialog().open).toBe(true);
   });
 
+  // A file input says `cancel` too when its picker is dismissed, and it
+  // bubbles to the dialog.
+  it.each<[string, Record<string, string>]>([
+    ['nothing typed', {}],
+    ['a name typed', { name: 'Art', date: '2999-01-09' }],
+  ])('stays when the photo picker is dismissed, %s', async (_, values) => {
+    open();
+    await add();
+    fill(values);
+
+    $('[data-event-photo-file]').dispatchEvent(
+      new Event('cancel', { bubbles: true })
+    );
+    await wait();
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(dialog().open).toBe(true);
+    expect(field('name').value).toBe(values.name ?? '');
+  });
+
   // A browser may close it over a refusal (a second Escape).
   it('comes back if the browser closes it with words in it', async () => {
     open();

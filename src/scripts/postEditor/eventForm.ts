@@ -224,6 +224,8 @@ export function createEventForm(
   cancel.addEventListener('click', close);
   // Escape, or a phone's back button.
   dialog.addEventListener('cancel', (event) => {
+    // The photo input's too, when its picker is dismissed: it bubbles.
+    if (event.target !== dialog) return;
     event.preventDefault();
     cancel.click();
   });
