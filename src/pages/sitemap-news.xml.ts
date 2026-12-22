@@ -13,9 +13,13 @@ const ESCAPES: Record<string, string> = {
   '>': '&gt;',
 };
 
-const url = (path: string) => {
+const escape = (text: string) =>
+  text.replace(/[&<>]/g, (char) => ESCAPES[char]);
+
+const url = (path: string, modified?: string) => {
   const { href } = new URL(path, SITE_ORIGIN);
-  return `<url><loc>${href.replace(/[&<>]/g, (char) => ESCAPES[char])}</loc></url>`;
+  const when = modified ? `<lastmod>${escape(modified)}</lastmod>` : '';
+  return `<url><loc>${escape(href)}</loc>${when}</url>`;
 };
 
 export const GET: APIRoute = async () => {
@@ -34,9 +38,9 @@ export const GET: APIRoute = async () => {
   const tags = new Set(
     posts.flatMap((post) => extractEmbeddedData(post).tags.map((t) => t.slug))
   );
-  const paths = [
-    ...posts.map((post) => `/news/${post.slug}`),
-    ...[...tags].map((slug) => `/news/tag/${slug}`),
+  const urls = [
+    ...posts.map((post) => url(`/news/${post.slug}`, post.modified)),
+    ...[...tags].map((slug) => url(`/news/tag/${slug}`)),
   ];
 
   const headers = new Headers({
@@ -44,7 +48,7 @@ export const GET: APIRoute = async () => {
     'Cache-Control': 'public, max-age=0, must-revalidate',
   });
   // WordPress answers a failed read with no posts, so none is never cached.
-  if (paths.length > 0) {
+  if (urls.length > 0) {
     headers.set(
       'Netlify-CDN-Cache-Control',
       'public, s-maxage=300, stale-while-revalidate=1800, durable'
@@ -57,7 +61,7 @@ export const GET: APIRoute = async () => {
   return new Response(
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-      `${paths.map(url).join('')}</urlset>\n`,
+      `${urls.join('')}</urlset>\n`,
     { headers }
   );
 };

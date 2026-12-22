@@ -10,6 +10,7 @@ import {
   getNewsPagePosts,
   getAllCategories,
   getAllTags,
+  getNewsSource,
 } from "@/lib/content/source";
 import { ContentUnavailable } from "@/lib/posts/store";
 import { POSTS_TAG } from "@/lib/cache/cdnPurge";
@@ -38,6 +39,8 @@ try {
   console.error("[news] Could not load the posts:", error);
   unavailable = true;
 }
+
+const fromWordPress = (await getNewsSource()) !== "admin";
 
 // Pagination configuration
 const POSTS_PER_PAGE = 12;
@@ -207,9 +210,9 @@ const lcpImage = firstPostData?.featuredMedia?.source_url
       </style>
     </noscript>
 
-    {/* Preconnect to WordPress CDN for faster image loading */}
-    <link rel="preconnect" href="https://elcaminoskateshop.wordpress.com" crossorigin />
-    <link rel="dns-prefetch" href="https://elcaminoskateshop.wordpress.com" />
+    {/* Connect early to where WordPress keeps pictures. Ours are on this site. */}
+    {fromWordPress && <link rel="preconnect" href="https://elcaminoskateshop.wordpress.com" crossorigin />}
+    {fromWordPress && <link rel="dns-prefetch" href="https://elcaminoskateshop.wordpress.com" />}
     
     {/* OPTIMIZATION: Preload display font for article titles */}
     <link

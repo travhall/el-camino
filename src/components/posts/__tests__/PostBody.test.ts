@@ -137,7 +137,9 @@ describe('PostBody', () => {
 
   it('keeps markup typed as text as text', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-    expect(all('img')).toHaveLength(2);
+    // The two photos and the video's picture, none from the typed words.
+    expect(all('img')).toHaveLength(3);
+    expect(all('img[onerror]')).toHaveLength(0);
   });
 
   it('renders a photo with its sizes, srcset and lazy loading', () => {
@@ -169,21 +171,23 @@ describe('PostBody', () => {
     expect(all('figcaption b')).toHaveLength(0);
   });
 
-  it('frames a video with a link to it underneath', () => {
-    const [youtube] = all('iframe');
+  // The player is heavy, so only its picture loads until it is asked for.
+  it('stands a YouTube video in with its picture and a play button', () => {
+    const facade = body.querySelector('.youtube-facade')!;
 
-    expect(youtube.getAttribute('src')).toBe(
-      'https://www.youtube-nocookie.com/embed/abc123'
+    expect(facade.getAttribute('data-videoid')).toBe('abc123');
+    expect(facade.getAttribute('style')).toContain('aspect-ratio: 16/9');
+    expect(all('iframe[src*="youtube"]')).toHaveLength(0);
+
+    const picture = facade.querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe(
+      'https://i.ytimg.com/vi/abc123/hqdefault.jpg'
     );
-    expect(youtube.getAttribute('title')).toBe('YouTube video');
-    expect(youtube.getAttribute('loading')).toBe('lazy');
-    expect(youtube.hasAttribute('allowfullscreen')).toBe(true);
-    expect(youtube.getAttribute('referrerpolicy')).toBe(
-      'strict-origin-when-cross-origin'
-    );
-    expect(youtube.parentElement?.getAttribute('style')).toContain(
-      'aspect-ratio: 16/9'
-    );
+    expect(picture.getAttribute('loading')).toBe('lazy');
+
+    const play = facade.querySelector('button.youtube-play-btn')!;
+    expect(play.getAttribute('aria-label')).toBe('Play YouTube video');
+    expect(play.getAttribute('data-videoid')).toBe('abc123');
 
     const [link] = all('a');
     expect(link.textContent?.trim()).toBe('View on YouTube');
@@ -194,12 +198,18 @@ describe('PostBody', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('narrows a vertical video', () => {
-    const [youtube, tiktok] = all('iframe').map((el) => el.parentElement!);
+  it('frames other videos lazily, the upright ones narrow', () => {
+    const [tiktok] = all('iframe');
 
-    expect(youtube.classList.contains('post-embed-vertical')).toBe(false);
-    expect(tiktok.classList.contains('post-embed-vertical')).toBe(true);
-    expect(tiktok.getAttribute('style')).toContain('aspect-ratio: 9/16');
+    expect(tiktok.getAttribute('title')).toBe('TikTok video');
+    expect(tiktok.getAttribute('loading')).toBe('lazy');
+    expect(tiktok.hasAttribute('allowfullscreen')).toBe(true);
+    expect(tiktok.getAttribute('referrerpolicy')).toBe(
+      'strict-origin-when-cross-origin'
+    );
+    const frame = tiktok.parentElement!;
+    expect(frame.classList.contains('post-embed-vertical')).toBe(true);
+    expect(frame.getAttribute('style')).toContain('aspect-ratio: 9/16');
   });
 
   it('renders nothing for an uploaded video without Cloudinary', () => {

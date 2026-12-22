@@ -297,9 +297,15 @@ test('pastes a video link into an embed, and publishes a player', async ({
 
   await publish(page);
   await viewPost(page);
+  // The player loads only when it is asked for.
+  await expect(page.locator('.post-body iframe')).toHaveCount(0);
+  const play = page.getByRole('button', { name: 'Play YouTube video' });
+  // The whole picture is the button.
+  expect((await play.boundingBox())!.height).toBeGreaterThan(150);
+  await play.click();
   await expect(page.locator('.post-body iframe')).toHaveAttribute(
     'src',
-    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1'
   );
   await expect(page.getByRole('link', { name: 'Watch this' })).toHaveAttribute(
     'href',
@@ -1148,10 +1154,13 @@ test('sells a Product from an article, through Quick view', async ({
     .getByRole('link', { name: 'View post' });
   const path = (await link.getAttribute('href'))!;
 
-  // Nothing may keep the page without Products it could not load.
+  // Kept at the CDN, and purged when its Product changes. (A page whose
+  // Products could not be loaded says `no-store`; a unit test covers that.)
   const sent = (await page.request.get(path)).headers();
-  expect(sent['netlify-cdn-cache-control']).toBeUndefined();
-  expect(sent['cache-control'] ?? '').not.toContain('s-maxage');
+  expect(sent['netlify-cdn-cache-control']).toContain('durable');
+  expect(sent['netlify-cache-tag']?.split(',')).toEqual(
+    expect.arrayContaining(['posts', 'product-TESTTEE0000000000000000AA'])
+  );
 
   let asked = 0;
   page.on('request', (request) => {

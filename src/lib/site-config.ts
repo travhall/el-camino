@@ -43,7 +43,7 @@ export const siteConfig: SiteConfig = {
   description:
     'El Camino Skate Shop is a skater owned and operated skateboard shop, located in Eau Claire, WI',
   url: SITE_ORIGIN,
-  logo: '/logo.png',
+  logo: '/pwa-512x512.svg',
   contact: {
     address: {
       street: '310 Water Street',

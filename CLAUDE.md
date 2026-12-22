@@ -192,7 +192,10 @@ transformation must be added to that list too.
   catalog edits show up without waiting out the TTL. `purgeCache` only has
   credentials inside a deployed function: in dev and tests it fails and is
   logged, never thrown. Home, news, news tag pages and `/sitemap-news.xml`
-  carry the `posts` tag (`purgePosts`, for a publish from the admin). Shop
+  carry the `posts` tag (`purgePosts`, for a publish from the admin), and so
+  does `/news/[slug]` for a post of ours, with the tags of any Products in it
+  (`no-store` if the catalog could not be read; WordPress posts are not
+  cached). Shop
   listing pages (`/shop/*`, sale, category) are not tagged; they expire on their
   TTL (category stock can lag by about 6 minutes, by design). The PDP also
   re-checks stock on load

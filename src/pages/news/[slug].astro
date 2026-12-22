@@ -10,9 +10,14 @@ import PostArticle from '@/components/posts/PostArticle.astro';
 import PostTags from '@/components/posts/PostTags.astro';
 import { heroImage } from '@/lib/posts/hero';
 import { isUploadPath, toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import { POSTS_TAG, productCacheTags } from '@/lib/cache/cdnPurge';
+import { readCatalog } from '@/lib/posts/catalog';
+import { productIds } from '@/lib/posts/text';
+import { canonicalUrl } from '@/lib/canonical';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { safeJsonForScript } from '@/lib/safeJson';
+import { siteConfig } from '@/lib/site-config';
 
 const { slug } = Astro.params;
 
@@ -73,6 +78,37 @@ if (post) {
   }
 }
 
+// Our own posts can be kept at the CDN: publishing purges them, and the Square
+// webhook purges their Products. WordPress gives no such signal.
+if (post.doc) {
+  const ids = productIds(post.doc);
+  const catalog = ids.length ? await readCatalog() : [];
+  if (ids.length && !catalog.length) {
+    // Drawn without its Products: not a page to keep.
+    Astro.response.headers.set('Netlify-CDN-Cache-Control', 'no-store');
+  } else {
+    const tags = ids.flatMap((id) => {
+      const found = catalog.find((product) => product.id === id);
+      return productCacheTags(
+        id,
+        (found?.variations ?? []).map((v) => v.variationId)
+      );
+    });
+    Astro.response.headers.set(
+      'Cache-Control',
+      'public, max-age=0, must-revalidate'
+    );
+    Astro.response.headers.set(
+      'Netlify-CDN-Cache-Control',
+      'public, s-maxage=300, stale-while-revalidate=1800, durable'
+    );
+    Astro.response.headers.set(
+      'Netlify-Cache-Tag',
+      [...new Set([POSTS_TAG, ...tags])].join(',')
+    );
+  }
+}
+
 const embeddedData = extractEmbeddedData(post);
 const category = embeddedData.category;
 const author = embeddedData.author;
@@ -90,7 +126,14 @@ const fullTitle = `${pageTitle} | El Camino`;
 
 // Sharing sites and search engines need full addresses.
 const absolute = (url: string) => new URL(url, SITE_ORIGIN).href;
-const shareImage = rawImageUrl ? absolute(rawImageUrl) : undefined;
+// An upload is up to 2000px: more than the sharing sites take.
+const shareImage = rawImageUrl
+  ? absolute(
+      isUploadPath(rawImageUrl)
+        ? toNetlifyImageCDN(rawImageUrl, 1200, { fit: null, format: 'jpg' })
+        : rawImageUrl
+    )
+  : undefined;
 const shownImage = imageSet?.avif || imageSet?.webp || imageSet?.jpeg;
 const metaDescription =
   post.excerpt.typed ?? (htmlToText(post.excerpt.rendered) || undefined);
@@ -114,9 +157,10 @@ const structuredData = {
     name: 'El Camino Skate Shop',
     logo: {
       '@type': 'ImageObject',
-      url: `${Astro.site}logo.png`,
+      url: absolute(siteConfig.logo),
     },
   },
+  mainEntityOfPage: canonicalUrl(Astro.url),
   datePublished: post.date,
   dateModified: post.modified,
   articleSection: category?.name,
@@ -129,25 +173,28 @@ const structuredData = {
 const nonce = Astro.locals.nonce;
 ---
 
-<Layout title={fullTitle} image={shareImage} description={metaDescription}>
-  <!-- PHASE 4: Enhanced Resource Hints for WordPress CDN -->
-  <!-- DNS Prefetch for early domain resolution -->
-  <link rel="dns-prefetch" href="https://i0.wp.com" slot="head" />
-  <link rel="dns-prefetch" href="https://i1.wp.com" slot="head" />
-  <link rel="dns-prefetch" href="https://i2.wp.com" slot="head" />
-
-  <!-- Preconnect with crossorigin for image CDN (includes TLS handshake) -->
-  <link rel="preconnect" href="https://i0.wp.com" slot="head" crossorigin />
-  <link rel="preconnect" href="https://i1.wp.com" slot="head" crossorigin />
-
-  <!-- Gravatar for author avatars -->
-  <link rel="dns-prefetch" href="https://secure.gravatar.com" slot="head" />
-  <link
-    rel="preconnect"
-    href="https://secure.gravatar.com"
-    slot="head"
-    crossorigin
-  />
+<Layout
+  title={fullTitle}
+  image={shareImage}
+  description={metaDescription}
+  ogType="article"
+>
+  <meta property="article:published_time" content={post.date} slot="head" />
+  <meta property="article:modified_time" content={post.modified} slot="head" />
+  <!-- Connect early to where WordPress keeps pictures. Ours are on this site. -->
+  {
+    !post.doc && (
+      <Fragment slot="head">
+        <link rel="dns-prefetch" href="https://i0.wp.com" />
+        <link rel="dns-prefetch" href="https://i1.wp.com" />
+        <link rel="dns-prefetch" href="https://i2.wp.com" />
+        <link rel="preconnect" href="https://i0.wp.com" crossorigin />
+        <link rel="preconnect" href="https://i1.wp.com" crossorigin />
+        <link rel="dns-prefetch" href="https://secure.gravatar.com" />
+        <link rel="preconnect" href="https://secure.gravatar.com" crossorigin />
+      </Fragment>
+    )
+  }
 
   <!-- Preload LCP hero image with responsive srcset so mobile gets the right size -->
   {
@@ -398,36 +445,6 @@ const nonce = Astro.locals.nonce;
 </script>
 
 <script>
-  // YouTube facade: replaces the static thumbnail+play-button with a live iframe on click.
-  // Applies to facades generated by both WPEmbed.astro and processRawWordPressHTML().
-  // Uses youtube-nocookie.com to avoid SameSite cookie inspector warnings.
-  document.addEventListener(
-    'click',
-    (e: MouseEvent) => {
-      const btn = (e.target as Element).closest<HTMLButtonElement>(
-        '.youtube-play-btn'
-      );
-      if (!btn) return;
-
-      const videoId = btn.dataset.videoid;
-      const container = btn.closest<HTMLElement>('.youtube-facade');
-      if (!videoId || !container) return;
-
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`;
-      iframe.title = 'YouTube video player';
-      iframe.setAttribute(
-        'allow',
-        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
-      );
-      iframe.setAttribute('allowfullscreen', '');
-      iframe.style.cssText =
-        'position:absolute;inset:0;width:100%;height:100%;border:none;';
-
-      container.innerHTML = '';
-      container.appendChild(iframe);
-      iframe.focus();
-    },
-    { passive: true }
-  );
+  // WordPress posts carry the same stand-in as ours do.
+  import '@/scripts/youtubeFacade';
 </script>

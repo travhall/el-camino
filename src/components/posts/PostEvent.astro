@@ -1,8 +1,8 @@
 ---
 // An event in a post: its card, and what search engines are told about it
 // (schema.org `Event`). Every word is typed by hand, so all of it goes through
-// `{}` or `safeJsonForScript`. "Has passed" is decided as the page renders:
-// /news/[slug] and /legal/[slug] are not CDN-cached.
+// `{}` or `safeJsonForScript`. "Has passed" is decided as the page renders, so
+// a cached /news/[slug] can be half an hour behind at midnight.
 import {
   formatEventDate,
   formatEventTime,

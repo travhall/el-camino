@@ -1,8 +1,8 @@
 ---
 // The Products a post picked: the shop's own cards, each with a Quick view
 // button that shows at every width. One the shop no longer has is left out.
-// Nothing is drawn when the catalog cannot be read: neither /news/[slug] nor
-// /legal/[slug] is CDN-cached, and if one ever is, it must not keep that.
+// Nothing is drawn when the catalog cannot be read, and /news/[slug], which is
+// CDN-cached, says `no-store` then so that it is not kept that way.
 import Button from '@/components/Button.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
