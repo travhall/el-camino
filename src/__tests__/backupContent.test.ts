@@ -113,6 +113,8 @@ describe('backup-content', () => {
     expect(file('2026-12-22', 'posts', 'index.json').toString()).toBe('[]');
     expect([...file('2026-12-22', 'media', 'abc123')]).toEqual([...PHOTO]);
 
+    // Or staging's copy and production's cannot be told apart.
+    expect(manifest().siteID).toBe('site-1');
     expect(manifest().complete).toBe(true);
     expect(manifest().failed).toEqual([]);
     expect(manifest().blobs).toHaveLength(4);

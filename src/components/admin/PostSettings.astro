@@ -14,6 +14,8 @@ interface Props {
 
 const { content, tags } = Astro.props;
 const label = 'mb-1 block text-sm font-semibold';
+// Under 16px an iPhone zooms in.
+const input = `${inputClasses()} text-base!`;
 const check = 'flex min-h-11 items-center gap-3';
 ---
 
@@ -62,7 +64,7 @@ const check = 'flex min-h-11 items-center gap-3';
 
     <label>
       <span class={label}>Section</span>
-      <select data-field="section" class={inputClasses()}>
+      <select data-field="section" class={input}>
         <option value="shop-news" selected={content.section === 'shop-news'}>
           Shop News
         </option>
@@ -106,7 +108,7 @@ const check = 'flex min-h-11 items-center gap-3';
           list="post-tags"
           autocomplete="off"
           enterkeyhint="done"
-          class={inputClasses()}
+          class={input}
         />
         <Button data-tag-add variant="secondary">Add</Button>
       </div>
@@ -122,7 +124,7 @@ const check = 'flex min-h-11 items-center gap-3';
         rows="3"
         maxlength="1000"
         placeholder="Leave empty to use the first paragraph."
-        class={inputClasses()}
+        class={input}
         set:text={content.summary}
       />
     </label>

@@ -564,6 +564,10 @@ describe('photos in the editor', () => {
     expect(document.activeElement).toBe(alt);
     expect(alt.isConnected).toBe(true);
     expect(alt.maxLength).toBe(1000);
+    // Under 16px an iPhone zooms in on a field, and stays zoomed.
+    for (const field of [alt, caption]) {
+      expect(field.classList).toContain('text-base!');
+    }
   });
 
   it('removes a photo', async () => {
@@ -944,6 +948,30 @@ describe('photos in the editor', () => {
       await click('[data-cover-remove]');
       expect((await saved()).cover).toBeNull();
       expect(image().hidden).toBe(true);
+    });
+
+    it('calls off the first when a second is picked while it uploads', async () => {
+      open();
+      await pick('[data-cover-file]', photoFile());
+
+      await pick('[data-cover-file]', photoFile('b.jpg'));
+
+      expect(Sent.all[0].aborted).toBe(true);
+      expect(Sent.all).toHaveLength(2);
+      await arrive(B);
+      expect((await saved()).cover!.mediaId).toBe(B);
+    });
+
+    it('does not offer to try one that cannot be read again', async () => {
+      open();
+      await pick('[data-cover-file]', photoFile('bad.heic'));
+
+      await click('[data-publish]');
+
+      expect($('[data-cover-retry]').hidden).toBe(true);
+      expect(notice()).toBe(
+        'Not published. The cover photo could not be read. Cancel it or pick another under Post settings.'
+      );
     });
 
     it('holds publishing while it uploads or after it failed', async () => {

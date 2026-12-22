@@ -33,6 +33,7 @@ export function createCover(
       draw: () => {},
       drop: () => {},
       waiting: () => null,
+      unreadable: () => false,
       stop: () => {},
     };
   }
@@ -74,11 +75,15 @@ export function createCover(
         ? found.error!.message
         : `${words.uploading} ${Math.round(found.progress * 100)}%`;
     signIn.hidden = found?.error?.reason !== 'signed-out';
-    retry.hidden = !failed || found!.error!.reason === 'unreadable';
+    retry.hidden = !failed || unreadable();
     remove.hidden = !found && !cover;
     remove.textContent = found ? 'Cancel this photo' : words.remove;
     pick.textContent = cover ? words.replace : words.add;
   }
+
+  /** The file itself will not do: there is nothing to try again. */
+  const unreadable = () =>
+    coming !== null && uploads.get(coming)?.error?.reason === 'unreadable';
 
   /** The photo on its way is not wanted any more. */
   function drop() {
@@ -91,7 +96,11 @@ export function createCover(
   pick.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     const file = input.files?.[0];
-    if (file) coming = uploads.add(file);
+    if (file) {
+      // Or the first would go on uploading, and hold the rest up.
+      drop();
+      coming = uploads.add(file);
+    }
     // So that picking the same file again is still a change.
     input.value = '';
     draw();
@@ -118,6 +127,7 @@ export function createCover(
       drop();
       draw();
     },
+    unreadable,
     /** How the photo on its way is getting on; null if there is none. */
     waiting: (): Upload['state'] | null =>
       coming ? (uploads.get(coming)?.state ?? null) : null,

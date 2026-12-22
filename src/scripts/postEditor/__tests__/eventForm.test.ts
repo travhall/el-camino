@@ -557,6 +557,23 @@ describe('a photo in the form', () => {
     );
   });
 
+  it('does not say to try again a photo that cannot be read', async () => {
+    vi.stubGlobal('createImageBitmap', async () => {
+      throw new Error('decode failed');
+    });
+    open();
+    await add();
+    fill({ name: 'Art night', date: '2999-01-09' });
+    await pickPhoto();
+
+    await save();
+
+    expect($('[data-event-photo-retry]').hidden).toBe(true);
+    expect(error()).toBe(
+      'That photo could not be read. Cancel it, or pick another.'
+    );
+  });
+
   it('is not dropped by saving while it has failed', async () => {
     open();
     await add();

@@ -131,7 +131,8 @@ export const photo = (uploads: Uploads) =>
           input.maxLength = MAX_WORDS;
           input.placeholder = hint;
           input.autocomplete = 'off';
-          input.className = inputClasses();
+          // Under 16px an iPhone zooms in.
+          input.className = `${inputClasses()} text-base!`;
           input.addEventListener('input', () => {
             editor.view.dispatch(
               editor.state.tr.setNodeAttribute(getPos()!, name, input.value)

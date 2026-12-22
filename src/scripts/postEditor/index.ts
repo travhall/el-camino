@@ -377,7 +377,11 @@ export function init({
 
   /** Why the page should not be left or published yet. */
   const waiting = () =>
-    waitingMessage(waitingPhotos(editor, uploads), cover.waiting());
+    waitingMessage(
+      waitingPhotos(editor, uploads),
+      cover.waiting(),
+      cover.unreadable()
+    );
   /** What was last said about photos, to take back once it is not so. */
   let said = '';
   /**

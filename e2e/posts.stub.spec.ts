@@ -210,6 +210,11 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(page).toHaveURL(/\/news\/e2e-post-\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
   await expect(page.getByText(BODY)).toBeVisible();
+  // No cover: the logo stands in for it.
+  await expect(page.locator('article header img')).toHaveAttribute(
+    'src',
+    /^data:image\/svg/
+  );
 });
 
 test('pastes a video link into an embed, and publishes a player', async ({
@@ -355,6 +360,19 @@ test('adds photos from the phone and publishes them', async ({
     )
   );
   await expect(page.locator('[data-cover-image]')).toBeVisible();
+
+  // Under 16px an iPhone zooms in on a field.
+  const fields = page.locator(
+    '[data-post-editor] :is(select, textarea, ' +
+      'input:not([type="checkbox"]):not([type="file"]))'
+  );
+  for (const field of await fields.all()) {
+    if (!(await field.isVisible())) continue;
+    expect(
+      await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      await field.evaluate((el) => el.outerHTML.slice(0, 80))
+    ).toBeGreaterThanOrEqual(16);
+  }
 
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -647,7 +665,15 @@ test('offers a choice when the post changed on another device', async ({
   // The phone's text is still on the phone for the first post.
   await openEditor(page, postPath);
   await expect(titleBox(page)).toHaveValue(`${TITLE} from the laptop`);
+  // It says how old it is, and that the laptop's draft would be replaced.
+  await expect(page.locator('[data-recovered-text]')).toContainText(
+    /from [A-Z][a-z]{2} \d{1,2}, .*The draft here has changed since/
+  );
   await page.getByRole('button', { name: 'Restore unsaved text' }).click();
+  await expect(page.locator('#admin-confirm')).toContainText(
+    'Replace the newer draft'
+  );
+  await page.locator('#admin-confirm-ok').click();
   await expect(titleBox(page)).toHaveValue(`${TITLE} from the phone`);
   await expect(saveState(page)).toHaveText('Saved ✓');
 });
@@ -688,6 +714,128 @@ test('a legal page has no settings and cannot be taken down', async ({
   await expect(page.getByText('Post settings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unpublish' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});
+
+/**
+ * The server does what was asked and the phone never hears of it. Returns how
+ * many times it was asked, and stops after `times`.
+ */
+async function loseAnswers(page: Page, times: number) {
+  let asked = 0;
+  await page.route('**/api/admin/post-publish', async (route) => {
+    if (asked++ >= times) return route.continue();
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
+  return () => asked;
+}
+
+test('says a post is published when the first answer is lost', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} lost once`));
+  await saved(page, async () => {
+    await body(page).click();
+    await page.keyboard.type(BODY);
+  });
+  const asked = await loseAnswers(page, 1);
+
+  await publish(page);
+
+  expect(asked()).toBe(2);
+  await expect(page.locator('[data-post-status]')).toHaveText('Published');
+});
+
+test('carries on after both answers to a publish are lost', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} lost twice`));
+  await saved(page, async () => {
+    await body(page).click();
+    await page.keyboard.type(BODY);
+  });
+  await loseAnswers(page, 2);
+
+  await page.locator('[data-publish]').click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page.locator('[data-notice]')).toContainText(
+    'may or may not be published'
+  );
+
+  // It was: what is typed now is saved over it, not refused.
+  await saved(page, () => titleBox(page).fill(`${TITLE} typed after`));
+  await expect(page.locator('[data-conflict]')).toBeHidden();
+  await expect(page.locator('[data-post-status]')).toHaveText(
+    'Published · unpublished changes'
+  );
+  await expect(page.locator('[data-publish]')).toHaveText('Publish changes');
+
+  await publish(page);
+  await expect(page.locator('[data-post-status]')).toHaveText('Published');
+});
+
+test('still refuses a publish when another device saved in between', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const path = await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} two devices`));
+  await saved(page, async () => {
+    await body(page).click();
+    await page.keyboard.type(BODY);
+  });
+  const other = await context.newPage();
+  await openEditor(other, path);
+  await saved(other, () => titleBox(other).fill(`${TITLE} newer elsewhere`));
+  await other.close();
+
+  await page.locator('[data-publish]').click();
+  await page.locator('#admin-confirm-ok').click();
+
+  await expect(page.locator('[data-conflict]')).toBeVisible();
+  await openEditor(page, path);
+  await expect(page.locator('[data-post-status]')).toHaveText('Draft');
+  await expect(titleBox(page)).toHaveValue(`${TITLE} newer elsewhere`);
+});
+
+test('offers an event back after the page was dropped with the form open', async ({
+  page,
+  context: tab,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const path = await newPost(page);
+  const form = page.getByRole('dialog', { name: /event/i });
+  await page.getByRole('button', { name: 'Add event' }).click();
+  await form.getByLabel('Name').fill('Night ride');
+  await form.getByLabel('Date').fill('2999-03-03');
+
+  // As iOS drops a tab: without the form saving or asking anything.
+  await page.close({ runBeforeUnload: false });
+  const again = await tab.newPage();
+  await openEditor(again, path);
+
+  const banner = again.locator('[data-event-kept]');
+  await expect(banner).toContainText('“Night ride”');
+  await banner.getByRole('button', { name: 'Open it' }).click();
+  const reopened = again.getByRole('dialog', { name: /event/i });
+  await expect(reopened.getByLabel('Name')).toHaveValue('Night ride');
+  await expect(reopened.getByLabel('Date')).toHaveValue('2999-03-03');
+  await saved(again, () =>
+    reopened.getByRole('button', { name: 'Save' }).click()
+  );
+  await expect(again.locator('[data-editor] [data-event]')).toContainText(
+    'Night ride'
+  );
+  await expect(banner).toBeHidden();
 });
 
 /** Screenshots to look at by eye, when asked for. */

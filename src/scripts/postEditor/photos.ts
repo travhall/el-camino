@@ -228,7 +228,9 @@ export interface Waiting {
 /** Why the page should not be left or published yet; null if it may be. */
 export function waitingMessage(
   body: Waiting,
-  cover: Upload['state'] | null
+  cover: Upload['state'] | null,
+  /** The cover picked cannot be tried again. */
+  coverUnreadable = false
 ): string | null {
   const words: string[] = [];
   const many = (n: number, one: string, several: string) =>
@@ -242,7 +244,11 @@ export function waitingMessage(
       `${many(body.busy, 'is still uploading. Wait for it to finish, or remove it', 'are still uploading. Wait for them to finish, or remove them')}.`
     );
   }
-  if (cover === 'failed') {
+  if (coverUnreadable) {
+    words.push(
+      'The cover photo could not be read. Cancel it or pick another under Post settings.'
+    );
+  } else if (cover === 'failed') {
     words.push(
       'The cover photo did not upload. Try again or cancel it under Post settings.'
     );

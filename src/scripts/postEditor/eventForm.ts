@@ -47,6 +47,7 @@ const PHOTO = {
 
 const STILL = 'The photo is still uploading. Wait for it, or cancel it.';
 const FAILED = 'The photo did not upload. Try again or cancel it.';
+const UNREADABLE = 'That photo could not be read. Cancel it, or pick another.';
 
 const wired = new WeakMap<HTMLDialogElement, (asked: Asked) => void>();
 
@@ -191,11 +192,13 @@ export function createEventForm(
       ];
     }
     const waiting = photo.waiting();
-    return waiting ? [waiting === 'failed' ? FAILED : STILL] : null;
+    return waiting ? [waiting === 'failed' ? why() : STILL] : null;
   }
+  /** What to say of a photo that failed: only some can be tried again. */
+  const why = () => (photo.unreadable() ? UNREADABLE : FAILED);
   const stopWatching = uploads.subscribe(() => {
     if (error.textContent === STILL && photo.waiting() === 'failed') {
-      say(FAILED);
+      say(why());
     }
   });
 

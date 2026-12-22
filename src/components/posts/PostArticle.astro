@@ -3,7 +3,10 @@
 // both show it. Set up for `Layout`: the shimmer attributes need its script.
 import PostBody from '@/components/posts/PostBody.astro';
 import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
-import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
+import {
+  EL_CAMINO_LOADER_DATA_URI,
+  EL_CAMINO_LOGO_DATA_URI,
+} from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { heroImage } from '@/lib/posts/hero';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
@@ -174,7 +177,16 @@ const {
               data-shimmer-error-opacity="1"
             />
           </picture>
-        ) : null
+        ) : (
+          // No cover: the logo, as the listings show, not an empty box.
+          <img
+            src={EL_CAMINO_LOGO_DATA_URI}
+            alt=""
+            width="48"
+            height="44"
+            class="absolute inset-0 m-auto h-auto w-24"
+          />
+        )
       }
     </div>
   </header>
