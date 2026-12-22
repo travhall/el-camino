@@ -19,8 +19,14 @@ const script = resolve(__dirname, '../../scripts/netlify-ignore.sh');
 let repo: string;
 let base: string; // the "last built" commit (CACHED_COMMIT_REF)
 
+// A git hook runs the tests with GIT_DIR and friends set, which would send
+// these commands to the real repository instead of the throwaway one.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+);
+
 const git = (...args: string[]) =>
-  execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
 
 function commit(files: Record<string, string>, message: string): string {
   for (const [path, body] of Object.entries(files)) {
