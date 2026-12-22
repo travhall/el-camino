@@ -174,9 +174,11 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   caches and then purges those tags with `purgeProductPages`, so stock and
   catalog edits show up without waiting out the TTL. `purgeCache` only has
   credentials inside a deployed function: in dev and tests it fails and is
-  logged, never thrown. Listing pages (`/shop/*`, sale, home, category, news)
-  are not tagged and expire on their TTL (category stock can lag by about 6
-  minutes, by design). The PDP also re-checks stock on load
+  logged, never thrown. Home, news, news tag pages and `/sitemap-news.xml`
+  carry the `posts` tag (`purgePosts`, for a publish from the admin). Shop
+  listing pages (`/shop/*`, sale, category) are not tagged; they expire on their
+  TTL (category stock can lag by about 6 minutes, by design). The PDP also
+  re-checks stock on load
   (`refreshInventory`) as a backstop.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an

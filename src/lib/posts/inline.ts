@@ -12,7 +12,7 @@ const ESCAPES: Record<string, string> = {
   "'": '&#39;',
 };
 
-const escape = (value: string) =>
+export const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ESCAPES[char]);
 
 const marksOf = (node: Inline): Mark[] =>
@@ -25,7 +25,7 @@ function styled(node: Inline): string {
   if (node.type === 'hardBreak') return '<br>';
   const has = (type: Mark['type']) =>
     marksOf(node).some((mark) => mark.type === type);
-  let html = escape(node.text);
+  let html = escapeHtml(node.text);
   if (has('italic')) html = `<em>${html}</em>`;
   if (has('bold')) html = `<strong>${html}</strong>`;
   return html;
@@ -35,7 +35,7 @@ function anchor(href: string, html: string): string {
   const external = /^https?:/i.test(href)
     ? ' target="_blank" rel="noopener noreferrer"'
     : '';
-  return `<a href="${escape(href)}"${external}>${html}</a>`;
+  return `<a href="${escapeHtml(href)}"${external}>${html}</a>`;
 }
 
 export function inlineHtml(content: Inline[] = []): string {

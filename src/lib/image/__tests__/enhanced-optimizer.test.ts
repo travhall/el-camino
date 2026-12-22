@@ -123,3 +123,47 @@ describe('generateOptimizedSources', () => {
     `);
   });
 });
+
+describe('uploaded images (/media/)', () => {
+  const UPLOAD = '/media/0123456789abcdef0123456789abcdef';
+  // What a Square image gets, with the upload in place of its address.
+  const asUpload = (url: string) =>
+    url.replaceAll(encodeURIComponent(SQUARE), encodeURIComponent(UPLOAD));
+  const options = { width: 800, height: 533, quality: 85 };
+
+  it.each(['avif', 'webp', 'jpeg'] as const)(
+    'builds a %s srcset as for a Square image',
+    (format) => {
+      expect(
+        EnhancedImageOptimizer.generateResponsiveSrcSet(UPLOAD, format, options)
+      ).toBe(
+        asUpload(
+          EnhancedImageOptimizer.generateResponsiveSrcSet(
+            SQUARE,
+            format,
+            options
+          )
+        )
+      );
+    }
+  );
+
+  it('offers the same sources as for a Square image', () => {
+    const upload = EnhancedImageOptimizer.generateOptimizedSources(
+      UPLOAD,
+      options
+    );
+    const square = EnhancedImageOptimizer.generateOptimizedSources(
+      SQUARECDN,
+      options
+    );
+
+    const fromCdn = (url: string) =>
+      url.replaceAll(encodeURIComponent(SQUARECDN), encodeURIComponent(UPLOAD));
+
+    expect(upload.avif).toBe(fromCdn(square.avif!));
+    expect(upload.webp).toBe(fromCdn(square.webp!));
+    expect(upload.jpeg).toBe(fromCdn(square.jpeg));
+    expect(upload.jpeg).toContain('/.netlify/images?url=%2Fmedia%2F');
+  });
+});

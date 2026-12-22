@@ -1,13 +1,17 @@
 ---
-// src/pages/news/[slug].astro - Using WordPress Block Parser
+// src/pages/news/[slug].astro - Our own post documents, or WordPress blocks
 import Layout from '@/layouts/Layout.astro';
-import { getPost, getPosts } from '@/lib/wordpress/api';
+import { getPost, getPosts } from '@/lib/content/source';
+import { ContentUnavailable } from '@/lib/posts/store';
 import { formatDate } from '@/utils/dates';
 import type { WordPressPost } from '@/lib/wordpress/types';
-import { extractEmbeddedData } from '@/lib/wordpress/types';
-import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+import { extractEmbeddedData, plainText } from '@/lib/wordpress/types';
+import { htmlToText, stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 import Tag from '@/components/Tag.astro';
 import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
+import PostBody from '@/components/posts/PostBody.astro';
+import { isUploadPath, toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import { SITE_ORIGIN } from '@/lib/siteOrigin';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { safeJsonForScript } from '@/lib/safeJson';
@@ -33,6 +37,13 @@ try {
   }
 } catch (e) {
   console.error('[news/[slug]] Failed to load post', e);
+  // Not a 404: the post may well exist, so say "come back", uncached.
+  if (e instanceof ContentUnavailable) {
+    return new Response('News is unavailable right now.', {
+      status: 503,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
   return new Response('An error occurred loading the post.', { status: 500 });
 }
 
@@ -92,15 +103,26 @@ const imageSet = rawImageUrl
     })
   : null;
 
-const pageTitle = post.title.rendered;
+const pageTitle = plainText(post.title);
 const fullTitle = `${pageTitle} | El Camino`;
+
+// Sharing sites and search engines need full addresses.
+const absolute = (url: string) => new URL(url, SITE_ORIGIN).href;
+const shareImage = rawImageUrl ? absolute(rawImageUrl) : undefined;
+const heroImage = imageSet?.avif || imageSet?.webp || imageSet?.jpeg;
+const metaDescription =
+  post.excerpt.typed ?? (htmlToText(post.excerpt.rendered) || undefined);
+
+// An uploaded cover is full size, so it is resized for the prev/next tiles too.
+const tileImage = (url: string) =>
+  isUploadPath(url) ? toNetlifyImageCDN(url, 800) : url;
 
 // Enhanced structured data
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'Article',
   headline: pageTitle,
-  image: imageSet ? imageSet.avif || imageSet.webp || imageSet.jpeg : undefined,
+  image: heroImage ? absolute(heroImage) : undefined,
   author: {
     '@type': 'Person',
     name: author?.name || 'El Camino',
@@ -116,14 +138,16 @@ const structuredData = {
   datePublished: post.date,
   dateModified: post.modified,
   articleSection: category?.name,
-  description: post.excerpt.rendered.replace(/<[^>]*>/g, '').substring(0, 160),
+  description: (
+    post.excerpt.typed ?? post.excerpt.rendered.replace(/<[^>]*>/g, '')
+  ).substring(0, 160),
   keywords: tags.length > 0 ? tags.map((tag) => tag.name) : undefined,
 };
 
 const nonce = Astro.locals.nonce;
 ---
 
-<Layout title={fullTitle}>
+<Layout title={fullTitle} image={shareImage} description={metaDescription}>
   <!-- PHASE 4: Enhanced Resource Hints for WordPress CDN -->
   <!-- DNS Prefetch for early domain resolution -->
   <link rel="dns-prefetch" href="https://i0.wp.com" slot="head" />
@@ -304,7 +328,7 @@ const nonce = Astro.locals.nonce;
                   }
                 )}
                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
-                alt={featuredMedia?.alt_text || post.title.rendered}
+                alt={featuredMedia?.alt_text || pageTitle}
                 width={heroImageWidth}
                 height={heroImageHeight}
                 class="w-full h-full max-w-full object-cover opacity-0 transition-opacity duration-300"
@@ -320,17 +344,22 @@ const nonce = Astro.locals.nonce;
       </div>
     </header>
 
-    <!-- UPDATED: Enhanced WordPress content with block parsing -->
+    <!-- The post text -->
     <section class="bg-(--surface-secondary)">
       <div
         class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20"
       >
-        <!-- WordPress content with enhanced block rendering -->
         <div>
-          <WordPressBlockParser
-            content={post.content.rendered}
-            enhanceBlocks={true}
-          />
+          {
+            post.doc ? (
+              <PostBody doc={post.doc} />
+            ) : (
+              <WordPressBlockParser
+                content={post.content.rendered}
+                enhanceBlocks={true}
+              />
+            )
+          }
         </div>
       </div>
     </section>
@@ -377,7 +406,7 @@ const nonce = Astro.locals.nonce;
                   class="group relative flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200"
                   style={
                     prevPostFeaturedImage
-                      ? `background-image: url('${prevPostFeaturedImage}'); background-size: cover; background-position: center;`
+                      ? `background-image: url('${tileImage(prevPostFeaturedImage)}'); background-size: cover; background-position: center;`
                       : ''
                   }
                 >
@@ -438,7 +467,7 @@ const nonce = Astro.locals.nonce;
                   class="group relative flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200 text-right"
                   style={
                     nextPostFeaturedImage
-                      ? `background-image: url('${nextPostFeaturedImage}'); background-size: cover; background-position: center;`
+                      ? `background-image: url('${tileImage(nextPostFeaturedImage)}'); background-size: cover; background-position: center;`
                       : ''
                   }
                 >

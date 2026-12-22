@@ -50,7 +50,7 @@ import {
   processRawWordPressHTML,
   stripUnsafeHtml,
 } from '@/lib/wordpress/content-utils';
-import { generateFallbackContent } from '@/lib/wordpress/types';
+import { generateFallbackContent, plainText } from '@/lib/wordpress/types';
 import * as source from '../source';
 
 const doc = (text: string): PostDoc => ({
@@ -113,6 +113,17 @@ function seed(...entries: IndexEntry[]) {
 const useSource = (value: string) =>
   fake.data.set('site-content-settings/news-source', value);
 
+/** The module as a new server instance has it: no setting read yet. */
+async function newInstance() {
+  vi.resetModules();
+  return import('../source');
+}
+
+const settingReads = () =>
+  fake.getStore.mock.calls.filter(
+    ([options]) => options.name === 'site-content-settings'
+  ).length;
+
 beforeEach(() => {
   fake.data.clear();
   Object.assign(fake.state, { down: '', hanging: '' });
@@ -147,18 +158,61 @@ describe('the news source setting', () => {
     await expect(source.setNewsSource('admin')).rejects.toThrow();
   });
 
-  it('falls back to WordPress when it cannot be read', async () => {
+  it('is WordPress when it has never been read', async () => {
+    const fresh = await newInstance();
     useSource('admin');
     fake.state.down = 'site-content-settings';
 
+    expect(await fresh.getNewsSource()).toBe('wordpress');
+  });
+
+  it('keeps the last value it read while it cannot be read', async () => {
+    const fresh = await newInstance();
+    useSource('admin');
+    expect(await fresh.getNewsSource()).toBe('admin');
+
+    fake.state.down = 'site-content-settings';
+    expect(await fresh.getNewsSource()).toBe('admin');
+
+    vi.useFakeTimers();
+    fake.state.down = '';
+    fake.state.hanging = 'site-content-settings';
+    const settled = vi.fn();
+    void fresh.getNewsSource().then(settled);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(settled).toHaveBeenCalledWith('admin');
+  });
+
+  it('shows a switch at once, and a removed setting is WordPress', async () => {
+    useSource('admin');
+    expect(await source.getNewsSource()).toBe('admin');
+
+    fake.data.delete('site-content-settings/news-source');
     expect(await source.getNewsSource()).toBe('wordpress');
   });
 
+  it('reads once for callers that ask at the same time', async () => {
+    useSource('admin');
+
+    expect(
+      await Promise.all([
+        source.getNewsSource(),
+        source.getNewsSource(),
+        source.getNewsSource(),
+      ])
+    ).toEqual(['admin', 'admin', 'admin']);
+    expect(settingReads()).toBe(1);
+
+    await source.getNewsSource();
+    expect(settingReads()).toBe(2);
+  });
+
   it('falls back to WordPress after 2 seconds without an answer', async () => {
+    const fresh = await newInstance();
     vi.useFakeTimers();
     fake.state.hanging = 'site-content-settings';
     const settled = vi.fn();
-    void source.getNewsSource().then(settled);
+    void fresh.getNewsSource().then(settled);
 
     await vi.advanceTimersByTimeAsync(1999);
     expect(settled).not.toHaveBeenCalled();
@@ -324,7 +378,7 @@ describe('when the source is the admin store', () => {
       expect.objectContaining({
         slug: 'about',
         title: { rendered: 'Title about' },
-        content: { rendered: 'Text about' },
+        content: { rendered: '<p>Text about</p>' },
         doc: doc('Text about'),
       }),
     ]);
@@ -367,6 +421,33 @@ describe('when the source is the admin store', () => {
       await expect(read()).rejects.toBeInstanceOf(ContentUnavailable);
     }
   });
+
+  const publicReads = [
+    ['getPosts', () => source.getPosts()],
+    ['getPost', () => source.getPost('one')],
+    ['getNewsPagePosts', () => source.getNewsPagePosts()],
+    ['getPostsByTag', () => source.getPostsByTag('decks')],
+    ['getAllTags', () => source.getAllTags()],
+    ['getAllCategories', () => source.getAllCategories()],
+    ['getPages', () => source.getPages()],
+  ] as const;
+
+  it.each(publicReads)(
+    '%s gives up after 8 seconds as unavailable',
+    async (_name, read) => {
+      vi.useFakeTimers();
+      fake.state.hanging = 'posts';
+      const settled = vi.fn();
+      void read().catch(settled);
+
+      await vi.advanceTimersByTimeAsync(7999);
+      expect(settled).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledWith(expect.any(ContentUnavailable));
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  );
 
   it('has no legal links when the store fails', async () => {
     fake.state.down = 'posts';
@@ -512,9 +593,26 @@ describe('typed text', () => {
     const [page] = await source.getPages();
 
     // The policy modal writes both into innerHTML as they are.
-    for (const html of [page.title.rendered, page.content.rendered]) {
-      expect(parsed(html).children).toHaveLength(0);
-      expect(parsed(html).textContent).toBe(typed);
+    const title = parsed(page.title.rendered);
+    expect(title.children).toHaveLength(0);
+    expect(title.textContent).toBe(typed);
+    const content = parsed(page.content.rendered);
+    expect(content.innerHTML.startsWith('<p>')).toBe(true);
+    expect(content.querySelectorAll('*')).toHaveLength(1);
+    expect(content.textContent).toBe(typed);
+  });
+
+  // The same words for the places that escape them again.
+  it.each(attacks)('reads as typed as plain text: %s', async (typed) => {
+    useSource('admin');
+    const made = entry('a', { title: typed, summary: typed, text: typed });
+    seed(made, entry('privacy', { kind: 'page', title: typed }));
+
+    const post = source.toWordPressPost(made);
+    const [page] = await source.getPages();
+
+    for (const field of [post.title, post.excerpt, post.content, page.title]) {
+      expect(plainText(field)).toBe(typed);
     }
   });
 

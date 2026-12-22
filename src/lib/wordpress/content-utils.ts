@@ -38,6 +38,35 @@ export function stripUnsafeHtml(html: string): string {
   );
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  hellip: '\u2026',
+};
+
+/**
+ * The words of an HTML fragment, for a meta description. The result is plain
+ * text: it must be escaped again before it goes into markup.
+ */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(
+      /&(?:#x([\da-f]+)|#(\d+)|([a-z]+));/gi,
+      (entity, hex, dec, name) => {
+        if (name) return NAMED_ENTITIES[name] ?? entity;
+        const code = hex ? parseInt(hex, 16) : Number(dec);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+      }
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Post-process raw WordPress HTML before set:html rendering.
  *

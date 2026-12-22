@@ -2,8 +2,8 @@
 // src/components/Footer.astro
 import { Icon } from 'astro-icon/components';
 import ThemeToggle from './ThemeToggle.astro';
-import { getLegalPages } from '@/lib/wordpress/api';
-import type { WordPressPage } from '@/lib/wordpress/types';
+import { getLegalPages } from '@/lib/content/source';
+import { plainText, type WordPressPage } from '@/lib/wordpress/types';
 import { siteConfig } from '@/lib/site-config';
 import { getSiteContext } from '@/lib/siteContext';
 import { getShopStatusConfig } from '@/lib/shopStatus';
@@ -172,7 +172,7 @@ try {
               data-policy-slug={page.slug}
               class="policy-modal-trigger text-base md:text-sm font-semibold relative p-1 text-(--content-heading) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer self-start"
             >
-              {page.title.rendered}
+              {plainText(page.title)}
             </button>
           ))
         }

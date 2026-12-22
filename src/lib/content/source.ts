@@ -3,15 +3,22 @@
  * store. The names and shapes are those of `lib/wordpress/api`.
  *
  * As there, `getLegalPages` never rejects. Unlike there, a post store that
- * fails rejects with `ContentUnavailable` instead of reading as "no posts".
+ * fails, or does not answer, rejects with `ContentUnavailable` instead of
+ * reading as "no posts".
  */
 import { getStore } from '@netlify/blobs';
-import { getPost as getRecord, readIndex } from '@/lib/posts/store';
+import { docHtml } from '@/lib/posts/html';
+import {
+  ContentUnavailable,
+  getPost as getRecord,
+  readIndex,
+} from '@/lib/posts/store';
 import type { IndexEntry } from '@/lib/posts/store';
 import type { PostDoc, Section } from '@/lib/posts/types';
 import * as wordpress from '@/lib/wordpress/api';
 import {
   extractEmbeddedData,
+  type RenderedText,
   type WordPressEmbedded,
   type WordPressPage,
   type WordPressPost,
@@ -23,9 +30,11 @@ export { isFeaturedPost } from '@/lib/wordpress/api';
 export type NewsSource = 'wordpress' | 'admin';
 
 const SETTING = 'news-source';
-// The Blobs client retries errors for about 25 seconds, too long for a read
-// that every uncached page waits on.
-const TIME_LIMIT_MS = 2000;
+// The Blobs client retries errors for about 25 seconds. That is too long for a
+// read that every uncached page waits on, and longer than a function may take
+// to answer for a page's own posts.
+const QUICK_LIMIT_MS = 2000;
+const READ_LIMIT_MS = 8000;
 const LEGAL_SLUGS = [
   'privacy-policy',
   'return-policy',
@@ -40,28 +49,57 @@ const SECTION_NAMES: Record<Section, string> = {
 const settings = () =>
   getStore({ name: 'site-content-settings', consistency: 'strong' });
 
-async function withTimeLimit<T>(run: Promise<T>): Promise<T> {
+async function withTimeLimit<T>(
+  run: Promise<T>,
+  ms: number,
+  late: () => Error
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Timed out')), TIME_LIMIT_MS);
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(late()), ms);
   });
   try {
-    return await Promise.race([run, late]);
+    return await Promise.race([run, timedOut]);
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function getNewsSource(): Promise<NewsSource> {
+const quickly = <T>(run: Promise<T>) =>
+  withTimeLimit(run, QUICK_LIMIT_MS, () => new Error('Timed out'));
+
+/** For the posts and pages a page is about: too slow is unavailable. */
+const inTime = <T>(run: Promise<T>) =>
+  withTimeLimit(
+    run,
+    READ_LIMIT_MS,
+    () => new ContentUnavailable('The posts took too long to read')
+  );
+
+// What this instance last read, so that a failed read does not switch the site
+// back to WordPress.
+let lastRead: NewsSource = 'wordpress';
+let reading: Promise<NewsSource> | null = null;
+
+async function readNewsSource(): Promise<NewsSource> {
   try {
-    const value = await withTimeLimit(
-      settings().get(SETTING, { type: 'json' })
-    );
-    return value === 'admin' ? 'admin' : 'wordpress';
+    const value = await quickly(settings().get(SETTING, { type: 'json' }));
+    lastRead = value === 'admin' ? 'admin' : 'wordpress';
   } catch (error) {
     console.error('[content] Could not read the news source:', error);
-    return 'wordpress';
   }
+  return lastRead;
+}
+
+/**
+ * Read every time, so a switch shows at once. Callers that ask while a read is
+ * under way (the page, its footer) share it.
+ */
+export function getNewsSource(): Promise<NewsSource> {
+  reading ??= readNewsSource().finally(() => {
+    reading = null;
+  });
+  return reading;
 }
 
 export async function setNewsSource(source: NewsSource): Promise<void> {
@@ -82,6 +120,12 @@ const asHtml = (text: string) =>
     .replace(/&(?=#|[a-z0-9]+;)/gi, '&amp;')
     .replace(/(\son[a-z]+\s*)=/gi, '$1&#61;')
     .replace(/</g, '&lt;');
+
+/** A field as HTML, keeping the typed text where the two differ. */
+function field(text: string): RenderedText {
+  const rendered = asHtml(text);
+  return rendered === text ? { rendered } : { rendered, typed: text };
+}
 
 /** The WordPress number of an imported post, else a hash of our id (FNV-1a). */
 function numericId(id: string): number {
@@ -150,9 +194,9 @@ export function toWordPressPost(
     date: entry.publishedAt,
     modified: entry.updatedAt,
     slug: entry.slug,
-    title: { rendered: asHtml(entry.title) },
-    excerpt: { rendered: asHtml(entry.summary) },
-    content: { rendered: asHtml(entry.text) },
+    title: field(entry.title),
+    excerpt: field(entry.summary),
+    content: field(entry.text),
     ...(doc && { doc }),
     _embedded: {
       ...media(entry),
@@ -167,8 +211,9 @@ function toWordPressPage(entry: IndexEntry, doc: PostDoc): WordPressPage {
     id: numericId(entry.id),
     date: entry.publishedAt,
     slug: entry.slug,
-    title: { rendered: asHtml(entry.title) },
-    content: { rendered: asHtml(entry.text) },
+    title: field(entry.title),
+    // HTML, not text: the footer's policy window writes it into the page.
+    content: { rendered: docHtml(doc) },
     doc,
     _embedded: { ...media(entry), author: [author(entry)] },
   };
@@ -187,7 +232,15 @@ async function publishedDoc(id: string): Promise<PostDoc | null> {
 }
 
 async function adminPosts(): Promise<WordPressPost[]> {
-  return (await entries('post')).map((entry) => toWordPressPost(entry));
+  const posts = await inTime(entries('post'));
+  return posts.map((entry) => toWordPressPost(entry));
+}
+
+async function adminPost(slug: string): Promise<WordPressPost | null> {
+  const entry = (await entries('post')).find((one) => one.slug === slug);
+  if (!entry) return null;
+  const doc = await publishedDoc(entry.id);
+  return doc && toWordPressPost(entry, doc);
 }
 
 /** The index has no documents, so each page wanted costs one more read. */
@@ -225,10 +278,7 @@ export async function getPost(slug: string): Promise<WordPressPost | null> {
   if (!slug) return null;
   if (!(await isAdmin())) return wordpress.getPost(slug);
 
-  const entry = (await entries('post')).find((one) => one.slug === slug);
-  if (!entry) return null;
-  const doc = await publishedDoc(entry.id);
-  return doc && toWordPressPost(entry, doc);
+  return inTime(adminPost(slug));
 }
 
 export async function getNewsPagePosts(): ReturnType<
@@ -272,14 +322,14 @@ export async function getAllCategories(): ReturnType<
 }
 
 export async function getPages(): Promise<WordPressPage[]> {
-  return (await isAdmin()) ? adminPages() : wordpress.getPages();
+  return (await isAdmin()) ? inTime(adminPages()) : wordpress.getPages();
 }
 
 export async function getLegalPages(): Promise<WordPressPage[]> {
   if (!(await isAdmin())) return wordpress.getLegalPages();
 
   try {
-    return await withTimeLimit(
+    return await quickly(
       adminPages((entry) => LEGAL_SLUGS.includes(entry.slug))
     );
   } catch (error) {

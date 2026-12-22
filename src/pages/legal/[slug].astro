@@ -1,8 +1,9 @@
 ---
 // src/pages/legal/[slug].astro - SSR Version
-import { getPages, getLegalPages } from '@/lib/wordpress/api';
-import type { WordPressPage } from '@/lib/wordpress/types';
+import { getPages, getLegalPages } from '@/lib/content/source';
+import { plainText, type WordPressPage } from '@/lib/wordpress/types';
 import Layout from '@/layouts/Layout.astro';
+import PostBody from '@/components/posts/PostBody.astro';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 
 // Get the slug from the URL params
@@ -101,19 +102,29 @@ if (!page) {
 }
 
 // Get the title and content from the page
-const pageTitle = page.title.rendered;
+const pageTitle = plainText(page.title);
 const fullTitle = `${pageTitle} | El Camino`;
 const pageContent = stripUnsafeHtml(page.content.rendered);
+
+// Our own documents are styled by PostBody, so the WordPress content styles go
+// around the heading only, not around them.
+const { doc } = page;
+const columnClass =
+  'w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20';
 ---
 
 <Layout title={fullTitle}>
   <div class="bg-(--surface-secondary)">
-    <article
-      class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20 wp-content-block"
-    >
-      <h1>
-        {pageTitle}
-      </h1>
+    <article class={doc ? columnClass : `${columnClass} wp-content-block`}>
+      {
+        doc ? (
+          <div class="wp-content-block">
+            <h1>{pageTitle}</h1>
+          </div>
+        ) : (
+          <h1>{pageTitle}</h1>
+        )
+      }
 
       <!-- Debug information (only in dev mode) -->
       <!-- {
@@ -138,7 +149,15 @@ const pageContent = stripUnsafeHtml(page.content.rendered);
         )
       } -->
 
-      <div class="mt-8" set:html={pageContent} />
+      {
+        doc ? (
+          <div class="mt-8">
+            <PostBody doc={doc} />
+          </div>
+        ) : (
+          <div class="mt-8" set:html={pageContent} />
+        )
+      }
 
       <!-- Fallback if content is empty -->
       {

@@ -16,6 +16,10 @@ import type { Block, PostDoc } from '@/lib/posts/types';
 const PHOTO = 'a'.repeat(32);
 const SMALL_PHOTO = 'b'.repeat(32);
 
+// The Image CDN, fed by our media route.
+const resized = (id: string, width: number) =>
+  `/.netlify/images?url=%2Fmedia%2F${id}&w=${width}&q=80`;
+
 const paragraph = (text: string): Block => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
@@ -110,11 +114,11 @@ describe('PostBody', () => {
 
   it('renders a photo with its sizes, srcset and lazy loading', () => {
     const [img] = all('img');
-    const src = `/media/${PHOTO}`;
+    const at = (w: number) => resized(PHOTO, w);
 
-    expect(img.getAttribute('src')).toBe(src);
+    expect(img.getAttribute('src')).toBe(at(1600));
     expect(img.getAttribute('srcset')).toBe(
-      [480, 768, 1200, 1600].map((w) => `${src} ${w}w`).join(', ')
+      [480, 768, 1200, 1600].map((w) => `${at(w)} ${w}w`).join(', ')
     );
     expect(img.getAttribute('sizes')).toContain('100vw');
     expect(img.getAttribute('width')).toBe('2000');
@@ -126,7 +130,9 @@ describe('PostBody', () => {
   it('never offers a width larger than the photo, and keeps an empty alt', () => {
     const img = all('img')[1];
 
-    expect(img.getAttribute('srcset')).toBe(`/media/${SMALL_PHOTO} 320w`);
+    expect(img.getAttribute('srcset')).toBe(
+      `${resized(SMALL_PHOTO, 320)} 320w`
+    );
     expect(img.getAttribute('alt')).toBe('');
   });
 

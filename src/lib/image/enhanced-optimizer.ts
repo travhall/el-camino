@@ -4,7 +4,7 @@
  */
 
 import { SHIMMER_PLACEHOLDER_DATA_URI } from '@/lib/constants/assets';
-import { toNetlifyImageCDN } from './netlifyImageCDN';
+import { isUploadPath, toNetlifyImageCDN } from './netlifyImageCDN';
 
 export interface ModernImageOptions {
   width?: number;
@@ -43,8 +43,10 @@ export class EnhancedImageOptimizer {
     src: string,
     options: ModernImageOptions = {}
   ): ResponsiveImageSet {
-    // Support Square CDN, Square's S3 (production + sandbox), and WordPress images
+    // Support Square CDN, Square's S3 (production + sandbox), WordPress images,
+    // and our own uploads, which are treated as Square images are.
     const isSquareImage =
+      isUploadPath(src) ||
       src.includes('squarecdn.com') ||
       src.includes('.s3.amazonaws.com') ||
       src.includes('.s3-');
@@ -156,19 +158,21 @@ export class EnhancedImageOptimizer {
     }
   ): string {
     try {
-      const url = new URL(src);
+      const upload = isUploadPath(src);
+      // An upload's address is relative: it has no host to read.
+      const hostname = upload ? '' : new URL(src).hostname;
 
       // Check if this is a Square image (S3 or squarecdn.com)
       // Fix: S3 regional URLs include region (e.g., s3.us-west-2.amazonaws.com)
       const isSquareImage =
-        url.hostname.includes('.s3.') || // Matches s3.us-west-2.amazonaws.com
-        url.hostname.includes('.s3-') || // Matches s3-region.amazonaws.com
-        url.hostname.includes('squarecdn.com');
+        upload ||
+        hostname.includes('.s3.') || // Matches s3.us-west-2.amazonaws.com
+        hostname.includes('.s3-') || // Matches s3-region.amazonaws.com
+        hostname.includes('squarecdn.com');
 
       // Check if this is a WordPress image
       const isWordPressImage =
-        url.hostname.includes('wordpress.com') ||
-        url.hostname.includes('wp.com');
+        hostname.includes('wordpress.com') || hostname.includes('wp.com');
 
       if (isSquareImage || isWordPressImage) {
         // PHASE 4 TRACK B: Aggressive compression for WordPress LCP
