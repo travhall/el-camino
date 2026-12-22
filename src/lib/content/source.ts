@@ -1,0 +1,289 @@
+/**
+ * Where the public pages get news and legal text: WordPress, or our own post
+ * store. The names and shapes are those of `lib/wordpress/api`.
+ *
+ * As there, `getLegalPages` never rejects. Unlike there, a post store that
+ * fails rejects with `ContentUnavailable` instead of reading as "no posts".
+ */
+import { getStore } from '@netlify/blobs';
+import { getPost as getRecord, readIndex } from '@/lib/posts/store';
+import type { IndexEntry } from '@/lib/posts/store';
+import type { PostDoc, Section } from '@/lib/posts/types';
+import * as wordpress from '@/lib/wordpress/api';
+import {
+  extractEmbeddedData,
+  type WordPressEmbedded,
+  type WordPressPage,
+  type WordPressPost,
+  type WordPressTerm,
+} from '@/lib/wordpress/types';
+
+export { isFeaturedPost } from '@/lib/wordpress/api';
+
+export type NewsSource = 'wordpress' | 'admin';
+
+const SETTING = 'news-source';
+// The Blobs client retries errors for about 25 seconds, too long for a read
+// that every uncached page waits on.
+const TIME_LIMIT_MS = 2000;
+const LEGAL_SLUGS = [
+  'privacy-policy',
+  'return-policy',
+  'shipping-policy',
+  'terms-and-conditions',
+];
+const SECTION_NAMES: Record<Section, string> = {
+  'shop-news': 'Shop News',
+  'classic-vid': 'Classic Vid',
+};
+
+const settings = () =>
+  getStore({ name: 'site-content-settings', consistency: 'strong' });
+
+async function withTimeLimit<T>(run: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out')), TIME_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([run, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getNewsSource(): Promise<NewsSource> {
+  try {
+    const value = await withTimeLimit(
+      settings().get(SETTING, { type: 'json' })
+    );
+    return value === 'admin' ? 'admin' : 'wordpress';
+  } catch (error) {
+    console.error('[content] Could not read the news source:', error);
+    return 'wordpress';
+  }
+}
+
+export async function setNewsSource(source: NewsSource): Promise<void> {
+  await settings().setJSON(SETTING, source);
+}
+
+const isAdmin = async () => (await getNewsSource()) === 'admin';
+
+/**
+ * Typed plain text, for the fields the pages write out as HTML. Some are also
+ * shown as plain text (browser tab, footer link, search), where an entity shows
+ * as written, so only what HTML would not read back as typed is encoded: `<`,
+ * an `&` that starts a character reference, and the `=` of ` on…=`, which
+ * `stripUnsafeHtml` would delete.
+ */
+const asHtml = (text: string) =>
+  text
+    .replace(/&(?=#|[a-z0-9]+;)/gi, '&amp;')
+    .replace(/(\son[a-z]+\s*)=/gi, '$1&#61;')
+    .replace(/</g, '&lt;');
+
+/** The WordPress number of an imported post, else a hash of our id (FNV-1a). */
+function numericId(id: string): number {
+  const imported = /^wp-(\d+)$/.exec(id);
+  if (imported) return Number(imported[1]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193);
+  }
+  return hash >>> 1 || 1;
+}
+
+function media({
+  thumbUrl,
+  title,
+  cover,
+}: IndexEntry): Pick<WordPressEmbedded, 'wp:featuredmedia'> {
+  if (!thumbUrl) return {};
+  return {
+    'wp:featuredmedia': [
+      {
+        source_url: thumbUrl,
+        alt_text: title,
+        ...(cover && {
+          media_details: { width: cover.width, height: cover.height },
+        }),
+      },
+    ],
+  };
+}
+
+function terms(entry: IndexEntry): WordPressTerm[] {
+  const category = (slug: string, name: string) => ({
+    name,
+    slug,
+    taxonomy: 'category',
+  });
+  const tag = (slug: string, name: string) => ({
+    name,
+    slug,
+    taxonomy: 'post_tag',
+  });
+  return [
+    category(entry.section, SECTION_NAMES[entry.section]),
+    ...(entry.featured ? [category('featured', 'Featured')] : []),
+    ...entry.tags
+      .filter((t) => !(entry.event && t.slug === 'event'))
+      .map((t) => tag(t.slug, t.name)),
+    ...(entry.event ? [tag('event', 'Event')] : []),
+  ];
+}
+
+const author = ({ author: name }: IndexEntry) => ({
+  name,
+  avatar_urls: {},
+  description: '',
+  url: '',
+});
+
+export function toWordPressPost(
+  entry: IndexEntry,
+  doc?: PostDoc
+): WordPressPost {
+  return {
+    id: numericId(entry.id),
+    date: entry.publishedAt,
+    modified: entry.updatedAt,
+    slug: entry.slug,
+    title: { rendered: asHtml(entry.title) },
+    excerpt: { rendered: asHtml(entry.summary) },
+    content: { rendered: asHtml(entry.text) },
+    ...(doc && { doc }),
+    _embedded: {
+      ...media(entry),
+      'wp:term': [terms(entry)],
+      author: [author(entry)],
+    },
+  };
+}
+
+function toWordPressPage(entry: IndexEntry, doc: PostDoc): WordPressPage {
+  return {
+    id: numericId(entry.id),
+    date: entry.publishedAt,
+    slug: entry.slug,
+    title: { rendered: asHtml(entry.title) },
+    content: { rendered: asHtml(entry.text) },
+    doc,
+    _embedded: { ...media(entry), author: [author(entry)] },
+  };
+}
+
+/** Published entries of one kind, newest first. */
+async function entries(kind: IndexEntry['kind']): Promise<IndexEntry[]> {
+  return (await readIndex()).filter((entry) => entry.kind === kind);
+}
+
+/** The published document, or null if the index is behind the record. */
+async function publishedDoc(id: string): Promise<PostDoc | null> {
+  const found = await getRecord(id);
+  if (!found || found.post.trashedAt) return null;
+  return found.post.published?.doc ?? null;
+}
+
+async function adminPosts(): Promise<WordPressPost[]> {
+  return (await entries('post')).map((entry) => toWordPressPost(entry));
+}
+
+/** The index has no documents, so each page wanted costs one more read. */
+async function adminPages(
+  wanted: (entry: IndexEntry) => boolean = () => true
+): Promise<WordPressPage[]> {
+  const pages = await Promise.all(
+    (await entries('page')).filter(wanted).map(async (entry) => {
+      const doc = await publishedDoc(entry.id);
+      return doc && toWordPressPage(entry, doc);
+    })
+  );
+  return pages.filter((page) => page !== null);
+}
+
+/** Each term once, with its number of uses, most used first. */
+function countTerms(used: WordPressTerm[]) {
+  const counts = new Map<
+    string,
+    { name: string; slug: string; count: number }
+  >();
+  for (const { name, slug } of used) {
+    const found = counts.get(slug);
+    if (found) found.count++;
+    else counts.set(slug, { name, slug, count: 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count);
+}
+
+export async function getPosts(): Promise<WordPressPost[]> {
+  return (await isAdmin()) ? adminPosts() : wordpress.getPosts();
+}
+
+export async function getPost(slug: string): Promise<WordPressPost | null> {
+  if (!slug) return null;
+  if (!(await isAdmin())) return wordpress.getPost(slug);
+
+  const entry = (await entries('post')).find((one) => one.slug === slug);
+  if (!entry) return null;
+  const doc = await publishedDoc(entry.id);
+  return doc && toWordPressPost(entry, doc);
+}
+
+export async function getNewsPagePosts(): ReturnType<
+  typeof wordpress.getNewsPagePosts
+> {
+  if (!(await isAdmin())) return wordpress.getNewsPagePosts();
+
+  const allPosts = await adminPosts();
+  const featuredPost = allPosts.find(wordpress.isFeaturedPost) ?? null;
+  const regularPosts = allPosts.filter((post) => post !== featuredPost);
+  return { featuredPost, regularPosts, allPosts };
+}
+
+export async function getPostsByTag(tagSlug: string): Promise<WordPressPost[]> {
+  if (!(await isAdmin())) return wordpress.getPostsByTag(tagSlug);
+
+  return (await adminPosts()).filter((post) =>
+    extractEmbeddedData(post).tags.some((tag) => tag.slug === tagSlug)
+  );
+}
+
+export async function getAllTags(): ReturnType<typeof wordpress.getAllTags> {
+  if (!(await isAdmin())) return wordpress.getAllTags();
+
+  return countTerms(
+    (await adminPosts()).flatMap((post) => extractEmbeddedData(post).tags)
+  );
+}
+
+export async function getAllCategories(): ReturnType<
+  typeof wordpress.getAllCategories
+> {
+  if (!(await isAdmin())) return wordpress.getAllCategories();
+
+  // The primary category, which is the section: never "featured".
+  return countTerms(
+    (await adminPosts()).flatMap(
+      (post) => extractEmbeddedData(post).category ?? []
+    )
+  );
+}
+
+export async function getPages(): Promise<WordPressPage[]> {
+  return (await isAdmin()) ? adminPages() : wordpress.getPages();
+}
+
+export async function getLegalPages(): Promise<WordPressPage[]> {
+  if (!(await isAdmin())) return wordpress.getLegalPages();
+
+  try {
+    return await withTimeLimit(
+      adminPages((entry) => LEGAL_SLUGS.includes(entry.slug))
+    );
+  } catch (error) {
+    console.error('[content] Could not read the legal pages:', error);
+    return [];
+  }
+}

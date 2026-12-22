@@ -1,4 +1,5 @@
 // src/lib/wordpress/types.ts
+import type { PostDoc } from '@/lib/posts/types';
 
 // Raw shapes returned by the WordPress.com REST API (v1.1), before
 // processPost/processPage normalize them into WordPressPost/WordPressPage.
@@ -61,6 +62,8 @@ export interface WordPressPost {
   content: {
     rendered: string;
   };
+  /** Set on posts read one at a time from our own store. */
+  doc?: PostDoc;
   _embedded?: WordPressEmbedded;
 }
 
@@ -74,6 +77,8 @@ export interface WordPressPage {
   content: {
     rendered: string;
   };
+  /** Set on pages from our own store. */
+  doc?: PostDoc;
   _embedded?: WordPressEmbedded;
 }
 
