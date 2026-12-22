@@ -635,6 +635,24 @@ describe('a copy the server never confirmed', () => {
     expect(copy()).toBe('Lost');
   });
 
+  // A copy that was set aside is only in the list. Removing it makes the list
+  // smaller, which full storage still allows.
+  it('keeps a listed copy when its restore cannot be written', async () => {
+    const listed = JSON.stringify({ content: content('Listed'), at: 1 });
+    storage.setItem(`${KEY}:earlier`, JSON.stringify([listed]));
+    send.mockImplementation(offline);
+    storage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    const next = make();
+
+    next.change(next.recovered()!);
+    next.discardRecovered();
+
+    expect(next.recovered()).toBeNull();
+    expect(make().recovered()).toEqual(content('Listed'));
+  });
+
   it("keeps a conflicted tab's text when another tab saves over it", async () => {
     send.mockImplementationOnce(async () => answer(409, { ok: false }));
     const first = make();

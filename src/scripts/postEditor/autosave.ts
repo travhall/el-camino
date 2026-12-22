@@ -231,10 +231,10 @@ export function createAutosave({
       const [shown, ...rest] = unseen;
       if (!shown) return;
       unseen = rest;
-      // Once this visit has typed, `key` is left alone: if that write could
-      // not be made, the copy there is the only one of the restored text.
+      // Once this visit has typed, `key` is left alone. If what was typed could
+      // not be kept, the copy shown may be the only one of a restored text.
       if (changes === 0) forget(shown.raw);
-      else quietly(() => unlist(shown.raw));
+      else if (onDevice) quietly(() => unlist(shown.raw));
     },
     etag: (): string => current,
   };
