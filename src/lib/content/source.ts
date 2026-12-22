@@ -14,7 +14,7 @@ import {
   readIndex,
 } from '@/lib/posts/store';
 import type { IndexEntry } from '@/lib/posts/store';
-import type { PostDoc, Section } from '@/lib/posts/types';
+import { SECTIONS, type PostDoc, type Section } from '@/lib/posts/types';
 import * as wordpress from '@/lib/wordpress/api';
 import {
   extractEmbeddedData,
@@ -41,10 +41,9 @@ export const LEGAL_SLUGS = [
   'shipping-policy',
   'terms-and-conditions',
 ];
-const SECTION_NAMES: Record<Section, string> = {
-  'shop-news': 'Shop News',
-  'classic-vid': 'Classic Vid',
-};
+const SECTION_NAMES = Object.fromEntries(
+  SECTIONS.map(({ slug, name }) => [slug, name])
+) as Record<Section, string>;
 
 const settings = () =>
   getStore({ name: 'site-content-settings', consistency: 'strong' });

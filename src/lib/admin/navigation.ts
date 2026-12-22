@@ -14,6 +14,8 @@ export interface NavItem {
   href: string;
   /** Names a live count shown on the tab. Resolved by SectionNav. */
   badge?: 'email-issues';
+  /** A page with no tab. It still belongs to the section. */
+  hidden?: boolean;
 }
 
 export interface NavSection {
@@ -65,8 +67,18 @@ export const adminSections: NavSection[] = [
     label: 'Content',
     items: [
       { label: 'Posts', href: '/admin/content/posts' },
-      { label: 'SKU reference', href: '/admin/content/sku-reference' },
-      { label: 'Event generator', href: '/admin/content/event-reference' },
+      // WordPress helpers the post editor replaces. No tab; the pages stay
+      // until WordPress is removed (plan 261).
+      {
+        label: 'SKU reference',
+        href: '/admin/content/sku-reference',
+        hidden: true,
+      },
+      {
+        label: 'Event generator',
+        href: '/admin/content/event-reference',
+        hidden: true,
+      },
       { label: 'News setup', href: '/admin/content/news-setup' },
     ],
   },
@@ -103,6 +115,11 @@ export const adminSections: NavSection[] = [
     ],
   },
 ];
+
+/** The pages of a section that are offered as tabs. */
+export function tabs(section: NavSection): NavItem[] {
+  return section.items.filter((item) => !item.hidden);
+}
 
 /** The section's own link: its first page. */
 export function sectionHref(section: NavSection): string {

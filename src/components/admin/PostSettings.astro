@@ -4,7 +4,7 @@
 import { inputClasses } from '@/lib/admin/ui';
 import Button from '@/components/admin/Button.astro';
 import { mediaPath } from '@/lib/posts/mediaPath';
-import type { PostContent, Tag } from '@/lib/posts/types';
+import { SECTIONS, type PostContent, type Tag } from '@/lib/posts/types';
 
 interface Props {
   content: PostContent;
@@ -65,15 +65,13 @@ const check = 'flex min-h-11 items-center gap-3';
     <label>
       <span class={label}>Section</span>
       <select data-field="section" class={input}>
-        <option value="shop-news" selected={content.section === 'shop-news'}>
-          Shop News
-        </option>
-        <option
-          value="classic-vid"
-          selected={content.section === 'classic-vid'}
-        >
-          Classic Vid
-        </option>
+        {
+          SECTIONS.map(({ slug, name }) => (
+            <option value={slug} selected={content.section === slug}>
+              {name}
+            </option>
+          ))
+        }
       </select>
     </label>
 
