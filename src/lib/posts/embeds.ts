@@ -18,15 +18,22 @@ interface EmbedFrame {
   label: string;
 }
 
-// The same shapes `parsePostContent` accepts.
 const ID = /^[\w-]{1,64}$/;
 const HASH = /^[a-f0-9]{6,20}$/;
 const NUMBER = /^\d+$/;
-const INSTAGRAM_ID = /^(p|reel)-([\w-]+)$/;
+const INSTAGRAM_ID = /^(p|reel)-[\w-]+$/;
 const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
-function fits({ id, hash }: Embed): boolean {
-  return ID.test(id) && (hash === undefined || HASH.test(hash));
+/**
+ * Whether `embedFrame` can build URLs from these values. `parsePostContent`
+ * asks the same question, so no stored block can fail a page render.
+ */
+export function isEmbed({ provider, id, hash }: Embed): boolean {
+  return (
+    ID.test(id) &&
+    (provider !== 'instagram' || INSTAGRAM_ID.test(id)) &&
+    (hash === undefined || HASH.test(hash))
+  );
 }
 
 function vimeo(id: string, hash: string | undefined): Embed | null {
@@ -91,12 +98,12 @@ export function parseEmbedUrl(input: string): Embed | null {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   const embed = read(url);
-  return embed && fits(embed) ? embed : null;
+  return embed && isEmbed(embed) ? embed : null;
 }
 
 /** Takes stored values, so it checks them again before building any URL. */
 export function embedFrame(embed: Embed): EmbedFrame {
-  if (!fits(embed)) throw new Error('Invalid embed');
+  if (!isEmbed(embed)) throw new Error('Invalid embed');
   const { provider, id, hash } = embed;
 
   switch (provider) {
@@ -117,8 +124,9 @@ export function embedFrame(embed: Embed): EmbedFrame {
         label: 'View on Vimeo',
       };
     case 'instagram': {
-      const [, kind, code] = INSTAGRAM_ID.exec(id) ?? [];
-      if (!kind) throw new Error('Invalid embed');
+      // `isEmbed` has checked that the id is `p-CODE` or `reel-CODE`.
+      const kind = id.startsWith('reel-') ? 'reel' : 'p';
+      const code = id.slice(kind.length + 1);
       const href = `https://www.instagram.com/${kind}/${code}/`;
       return {
         src: `${href}embed/`,

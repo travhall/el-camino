@@ -341,6 +341,10 @@ describe('parsePostContent', () => {
     ['a short hash', { hash: 'abc' }],
     ['a non-hex hash', { hash: 'zzzzzz' }],
     ['a numeric hash', { hash: 123456 }],
+    ['a numeric id', { id: 123 }],
+    ['an Instagram id with no kind', { provider: 'instagram', id: 'C1a_b-2' }],
+    ['an unknown Instagram kind', { provider: 'instagram', id: 'tv-x' }],
+    ['an Instagram id with no code', { provider: 'instagram', id: 'p-' }],
   ])('rejects an embed with %s', (_name, bad) => {
     rejects(
       withBlock({

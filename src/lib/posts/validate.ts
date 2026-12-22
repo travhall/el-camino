@@ -3,6 +3,7 @@
  * through here. The result is built field by field from the input, so an
  * attribute that is not named below never reaches the store or a page.
  */
+import { isEmbed } from './embeds';
 import type {
   Block,
   Cover,
@@ -27,8 +28,6 @@ const MAX_PIXELS = 100_000;
 
 const MEDIA_ID = /^[a-f0-9]{32}$/;
 const PUBLIC_ID = /^[\w\-/]{1,200}$/; // no dot, so never `..`
-const EMBED_ID = /^[\w-]{1,64}$/;
-const EMBED_HASH = /^[a-f0-9]{6,20}$/;
 const PRODUCT_ID = /^[\w-]{1,192}$/;
 // Letters, numbers and `%` cover the slugs WordPress makes; nothing that could
 // change the path of `/news/tag/<slug>`.
@@ -194,21 +193,18 @@ function parseBlock(input: unknown, budget: Budget, depth: number): Block {
     }
     case 'embed': {
       const a = attrs();
-      return {
-        type: node.type,
-        attrs: {
-          provider: oneOf(
-            a.provider,
-            ['youtube', 'vimeo', 'instagram', 'tiktok'],
-            'video provider'
-          ),
-          id: match(a.id, EMBED_ID, 'video link'),
-          // The editor writes null for an attribute that is not set.
-          ...(a.hash != null && {
-            hash: match(a.hash, EMBED_HASH, 'video link'),
-          }),
-        },
+      const embed = {
+        provider: oneOf(
+          a.provider,
+          ['youtube', 'vimeo', 'instagram', 'tiktok'],
+          'video provider'
+        ),
+        id: str(a.id, 'video link', Infinity),
+        // The editor writes null for an attribute that is not set.
+        ...(a.hash != null && { hash: str(a.hash, 'video link', Infinity) }),
       };
+      if (!isEmbed(embed)) fail('video link');
+      return { type: node.type, attrs: embed };
     }
     case 'video': {
       const a = attrs();
