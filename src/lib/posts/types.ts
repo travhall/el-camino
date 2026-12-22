@@ -77,6 +77,11 @@ export interface PostRecord {
   published: PostContent | null;
   author: string;
   publishedAt: string | null;
+  /**
+   * When it was last published: the public modified date, which saving a draft
+   * must not move. Absent until a publish writes it.
+   */
+  modifiedAt?: string;
   updatedAt: string;
   trashedAt: string | null;
 }

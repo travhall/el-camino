@@ -3,7 +3,7 @@
  *
  * Keys in the `posts` store:
  *   post/<id>                  one `PostRecord`, written only on a condition
- *   version/<id>/<replacedAt>  published content that a republish replaced
+ *   version/<id>/<replacedAt>  published content that was replaced or taken down
  *   index                      what listings read; rebuilt from the records,
  *                              written only on a condition
  *
@@ -45,11 +45,15 @@ export interface IndexEntry {
 const INDEX = 'index';
 const VERSIONS_KEPT = 10;
 const INDEX_ATTEMPTS = 5;
+const TRASH_DAYS = 30;
+// A version's name is the time it was replaced. Also from requests, into a key.
+const VERSION_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 // Ids arrive from requests and go into a URL path, where `..` or `?` would
 // reach another key.
 const ID = /^[\w-]{1,64}$/;
 
 const postKey = (id: string) => `post/${id}`;
+const versionsOf = (id: string) => `version/${id}/`;
 
 const store = () => getStore({ name: 'posts', consistency: 'strong' });
 
@@ -183,7 +187,7 @@ async function freeSlug({ id, kind, slug, draft }: PostRecord) {
 
 async function pruneVersions(id: string) {
   const blobs = store();
-  const listed = await blobs.list({ prefix: `version/${id}/` });
+  const listed = await blobs.list({ prefix: versionsOf(id) });
   // The keys end in ISO times, so they sort oldest first.
   const old = listed.blobs
     .map((blob) => blob.key)
@@ -191,6 +195,28 @@ async function pruneVersions(id: string) {
     .slice(0, -VERSIONS_KEPT);
   await Promise.all(old.map((key) => blobs.delete(key)));
 }
+
+/** Kept before the record is overwritten, so a failure loses nothing. */
+const keepVersion = (id: string, content: PostContent, at: string) =>
+  store().setJSON(`${versionsOf(id)}${at}`, content);
+
+// After a record is written, nothing below may report a failure.
+
+/** Housekeeping only. */
+const pruneQuietly = (id: string) =>
+  pruneVersions(id).catch((error) =>
+    console.error(`[posts] Could not prune versions of ${id}:`, error)
+  );
+
+/** False if the listings still show what they showed before. */
+const reindex = (id: string) =>
+  rebuildIndex().then(
+    () => true,
+    (error) => {
+      console.error(`[posts] ${id} is saved but not indexed:`, error);
+      return false;
+    }
+  );
 
 /**
  * Publish the draft. `at` dates a post that has never been published (the
@@ -224,31 +250,163 @@ export function publishPost(
       published: record.draft,
       publishedAt:
         record.publishedAt ?? (at ? new Date(at).toISOString() : now),
+      modifiedAt: now,
       updatedAt: now,
     };
 
-    // Kept before the record is overwritten, so a failure loses nothing.
-    if (record.published) {
-      await store().setJSON(`version/${id}/${now}`, record.published);
-    }
+    if (record.published) await keepVersion(id, record.published, now);
     const next = await writeIf(postKey(id), post, { onlyIfMatch: etag });
     if (next === null) return conflict;
 
-    // The record is written: from here on nothing may report a failure.
-    const indexed = await rebuildIndex().then(
-      () => true,
-      (error) => {
-        console.error(`[posts] ${id} is published but not indexed:`, error);
-        return false;
-      }
-    );
-    if (record.published) {
-      // Housekeeping only.
-      await pruneVersions(id).catch((error) =>
-        console.error(`[posts] Could not prune versions of ${id}:`, error)
-      );
-    }
+    const indexed = await reindex(id);
+    if (record.published) await pruneQuietly(id);
     return { ok: true, etag: next, post, indexed };
+  });
+}
+
+export type SaveResult =
+  { ok: true; etag: string } | { ok: false; reason: 'conflict' | 'missing' };
+
+/** For a change the public sees: `indexed: false` means `rebuildIndex` again. */
+export type TakeDownResult =
+  | { ok: true; etag: string; indexed: boolean }
+  | { ok: false; reason: 'conflict' | 'missing' };
+
+/**
+ * Change one record, if it is still the one `etag` was read with. `change`
+ * answers null when this record has nothing to change ('missing'). Published
+ * content that the change takes away is kept as a version first.
+ */
+function changeRecord(
+  id: string,
+  etag: string,
+  change: (post: PostRecord) => PostRecord | null | Promise<PostRecord | null>
+): Promise<SaveResult> {
+  return guarded('change the post', async () => {
+    const current = await readRecord(id);
+    if (!current) return { ok: false, reason: 'missing' };
+    if (current.etag !== etag) return { ok: false, reason: 'conflict' };
+
+    const next = await change(current.post);
+    if (!next) return { ok: false, reason: 'missing' };
+
+    const dropped = next.published ? null : current.post.published;
+    if (dropped) await keepVersion(id, dropped, new Date().toISOString());
+    const saved = await savePost(next, etag);
+    if (saved.ok && dropped) await pruneQuietly(id);
+    return saved;
+  });
+}
+
+/** `slug` and `publishedAt` stay: the address is the same if it comes back. */
+async function takeDown(
+  id: string,
+  etag: string,
+  trashedAt: (post: PostRecord) => string | null
+): Promise<TakeDownResult> {
+  const result = await changeRecord(id, etag, (post) => ({
+    ...post,
+    published: null,
+    trashedAt: trashedAt(post),
+  }));
+  return result.ok ? { ...result, indexed: await reindex(id) } : result;
+}
+
+export function unpublishPost(
+  id: string,
+  etag: string
+): Promise<TakeDownResult> {
+  return takeDown(id, etag, (post) => post.trashedAt);
+}
+
+export function trashPost(id: string, etag: string): Promise<TakeDownResult> {
+  // Trashing twice must not restart the 30 days.
+  return takeDown(
+    id,
+    etag,
+    (post) => post.trashedAt ?? new Date().toISOString()
+  );
+}
+
+/** Out of the trash as a draft. 'missing' if it is not in the trash. */
+export function restorePost(id: string, etag: string): Promise<SaveResult> {
+  return changeRecord(id, etag, (post) =>
+    post.trashedAt ? { ...post, published: null, trashedAt: null } : null
+  );
+}
+
+/** 'missing' if nothing is published to go back to. */
+export function discardDraft(id: string, etag: string): Promise<SaveResult> {
+  return changeRecord(
+    id,
+    etag,
+    (post) => post.published && { ...post, draft: post.published }
+  );
+}
+
+const readVersionAt = (key: string): Promise<PostContent | null> =>
+  store().get(key, { type: 'json' });
+
+/** Earlier published versions, newest first. */
+export function listVersions(
+  id: string
+): Promise<{ at: string; title: string }[]> {
+  return guarded('list the versions', async () => {
+    if (!ID.test(id)) return [];
+    const prefix = versionsOf(id);
+    const listed = await store().list({ prefix });
+    const keys = listed.blobs
+      .map((blob) => blob.key)
+      .sort()
+      .reverse();
+    const found = await Promise.all(
+      keys.map(async (key) => {
+        const content = await readVersionAt(key);
+        return (
+          content && { at: key.slice(prefix.length), title: content.title }
+        );
+      })
+    );
+    return found.filter((version) => version !== null);
+  });
+}
+
+/** Put an earlier version into the draft. The live post does not change. */
+export function restoreVersion(
+  id: string,
+  at: string,
+  etag: string
+): Promise<SaveResult> {
+  return changeRecord(id, etag, async (post) => {
+    if (!VERSION_AT.test(at)) return null;
+    const content = await readVersionAt(`${versionsOf(id)}${at}`);
+    return content && { ...post, draft: content };
+  });
+}
+
+/**
+ * Delete posts that have been in the trash for 30 days, and their versions.
+ * Says how many.
+ */
+export function purgeOldTrash(now = new Date()): Promise<number> {
+  return guarded('empty the old trash', async () => {
+    const cutoff = now.getTime() - TRASH_DAYS * 24 * 60 * 60 * 1000;
+    const old = (await readAll()).filter(
+      (post) =>
+        post.kind !== 'page' &&
+        // An import skips what it has; without the record it would add it again.
+        !post.id.startsWith('wp-') &&
+        post.trashedAt !== null &&
+        Date.parse(post.trashedAt) < cutoff
+    );
+    const blobs = store();
+    for (const { id } of old) {
+      // The record last, so a failure part way leaves it to be tried again.
+      const listed = await blobs.list({ prefix: versionsOf(id) });
+      await Promise.all(listed.blobs.map(({ key }) => blobs.delete(key)));
+      await blobs.delete(postKey(id));
+    }
+    return old.length;
   });
 }
 
@@ -279,7 +437,8 @@ function indexEntries(records: PostRecord[]): IndexEntry[] {
           slug,
           title: published.title,
           publishedAt,
-          updatedAt: post.updatedAt,
+          // What the public is told: draft saves move the record's own date.
+          updatedAt: post.modifiedAt ?? publishedAt,
           author: post.author,
           section: published.section,
           event: published.event,

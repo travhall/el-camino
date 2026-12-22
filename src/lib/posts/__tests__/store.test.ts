@@ -100,12 +100,19 @@ import { getStore } from '@netlify/blobs';
 import {
   ContentUnavailable,
   createPost,
+  discardDraft,
   getPost,
   listPosts,
+  listVersions,
   publishPost,
+  purgeOldTrash,
   readIndex,
   rebuildIndex,
+  restorePost,
+  restoreVersion,
   savePost,
+  trashPost,
+  unpublishPost,
   type Stored,
 } from '../store';
 
@@ -669,5 +676,297 @@ describe('when the store cannot be reached', () => {
     });
 
     await expect(readIndex()).rejects.toThrow(ContentUnavailable);
+  });
+});
+
+/** The etag the record has now. */
+const etagOf = async (id: string) => (await getPost(id))!.etag;
+const recordOf = async (id: string) => (await getPost(id))!.post;
+
+async function ok<T extends { ok: boolean }>(
+  result: Promise<T>
+): Promise<Extract<T, { ok: true }>> {
+  const value = await result;
+  expect(value.ok).toBe(true);
+  return value as Extract<T, { ok: true }>;
+}
+
+describe('the public modified date', () => {
+  const modified = async () => (await readIndex())[0].updatedAt;
+
+  it('is not moved by saving a draft, and is moved by publishing', async () => {
+    await createAndPublish('p1');
+    later();
+    await retitle('p1', 'Not live yet');
+    await rebuildIndex();
+
+    expect((await recordOf('p1')).updatedAt).toBe('2026-12-01T10:01:00.000Z');
+    expect(await modified()).toBe('2026-12-01T10:00:00.000Z');
+
+    later();
+    await publish('p1', await etagOf('p1'));
+
+    expect(await modified()).toBe('2026-12-01T10:02:00.000Z');
+  });
+
+  it('is the publish date for a record that does not carry one', async () => {
+    await createAndPublish('p1', {}, {}, '2025-01-01T00:00:00Z');
+    later();
+    await edit('p1', (post) => ({ ...post, modifiedAt: undefined }));
+    await rebuildIndex();
+
+    expect(await modified()).toBe('2025-01-01T00:00:00.000Z');
+  });
+});
+
+describe('unpublishPost', () => {
+  it('takes the post off the site and keeps its address and date', async () => {
+    const first = await createAndPublish('p1');
+    later();
+
+    const result = await ok(unpublishPost('p1', first.etag));
+
+    expect(result).toEqual({
+      ok: true,
+      etag: await etagOf('p1'),
+      indexed: true,
+    });
+    expect(await recordOf('p1')).toMatchObject({
+      published: null,
+      draft: content(),
+      slug: 'new-decks-in',
+      publishedAt: '2026-12-01T10:00:00.000Z',
+      trashedAt: null,
+    });
+    expect(await readIndex()).toEqual([]);
+  });
+
+  it('keeps the live content as a version when the draft has moved on', async () => {
+    await createAndPublish('p1', { title: 'Live' });
+    later();
+
+    await ok(unpublishPost('p1', await retitle('p1', 'Draft')));
+
+    expect(versions('p1').map((key) => fake.read(key).title)).toEqual(['Live']);
+  });
+
+  it('keeps the address when published again', async () => {
+    const first = await createAndPublish('p1');
+    await ok(unpublishPost('p1', first.etag));
+    later();
+
+    const again = await publish('p1', await retitle('p1', 'Renamed'));
+
+    expect(again.post.slug).toBe('new-decks-in');
+    expect(again.post.publishedAt).toBe('2026-12-01T10:00:00.000Z');
+  });
+
+  it('says the list is behind when the index cannot be written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const first = await createAndPublish('p1');
+    fake.state.broken = 'index';
+
+    const result = await ok(unpublishPost('p1', first.etag));
+
+    expect(result.indexed).toBe(false);
+    expect((await recordOf('p1')).published).toBeNull();
+  });
+
+  it('leaves the post live when its version cannot be kept', async () => {
+    const first = await createAndPublish('p1');
+    fake.state.broken = 'version/';
+
+    await expect(unpublishPost('p1', first.etag)).rejects.toThrow(
+      ContentUnavailable
+    );
+    expect((await recordOf('p1')).published).not.toBeNull();
+  });
+});
+
+describe('trashPost and restorePost', () => {
+  it('trashes and unpublishes', async () => {
+    const first = await createAndPublish('p1');
+    later();
+
+    const result = await ok(trashPost('p1', first.etag));
+
+    expect(result.indexed).toBe(true);
+    expect(await recordOf('p1')).toMatchObject({
+      published: null,
+      trashedAt: '2026-12-01T10:01:00.000Z',
+      slug: 'new-decks-in',
+      publishedAt: '2026-12-01T10:00:00.000Z',
+    });
+    expect(await readIndex()).toEqual([]);
+    expect(versions('p1')).toHaveLength(1);
+  });
+
+  it('does not restart the 30 days of a post already in the trash', async () => {
+    await ok(trashPost('p1', (await create('p1')).etag));
+    later();
+
+    await ok(trashPost('p1', await etagOf('p1')));
+
+    expect((await recordOf('p1')).trashedAt).toBe('2026-12-01T10:00:00.000Z');
+  });
+
+  it('brings a post back as a draft', async () => {
+    const first = await createAndPublish('p1');
+    await ok(trashPost('p1', first.etag));
+
+    const result = await ok(restorePost('p1', await etagOf('p1')));
+
+    expect(result.etag).toBe(await etagOf('p1'));
+    expect(await recordOf('p1')).toMatchObject({
+      published: null,
+      trashedAt: null,
+      draft: content(),
+    });
+    expect(await readIndex()).toEqual([]);
+  });
+
+  it('does not unpublish a post that is not in the trash', async () => {
+    const first = await createAndPublish('p1');
+
+    expect(await restorePost('p1', first.etag)).toEqual({
+      ok: false,
+      reason: 'missing',
+    });
+    expect((await recordOf('p1')).published).not.toBeNull();
+  });
+});
+
+describe('discardDraft', () => {
+  it('sets the draft back to what is published', async () => {
+    await createAndPublish('p1', { title: 'Live' });
+    const etag = await retitle('p1', 'Half typed');
+
+    const result = await ok(discardDraft('p1', etag));
+
+    expect(result.etag).toBe(await etagOf('p1'));
+    expect((await recordOf('p1')).draft).toEqual(content({ title: 'Live' }));
+  });
+
+  it('leaves a draft that was never published', async () => {
+    const made = await create('p1');
+
+    expect(await discardDraft('p1', made.etag)).toEqual({
+      ok: false,
+      reason: 'missing',
+    });
+    expect((await recordOf('p1')).draft).toEqual(content());
+  });
+});
+
+describe('versions', () => {
+  /** Published as One, Two, Three: One and Two are kept. */
+  async function threeTimes() {
+    await createAndPublish('p1', { title: 'One' });
+    later();
+    await publish('p1', await retitle('p1', 'Two'));
+    later();
+    await publish('p1', await retitle('p1', 'Three'));
+  }
+
+  it('lists them newest first', async () => {
+    await threeTimes();
+
+    expect(await listVersions('p1')).toEqual([
+      { at: '2026-12-01T10:02:00.000Z', title: 'Two' },
+      { at: '2026-12-01T10:01:00.000Z', title: 'One' },
+    ]);
+    expect(await listVersions('p2')).toEqual([]);
+    expect(await listVersions('a/../index')).toEqual([]);
+  });
+
+  it('restores one into the draft and leaves the live post', async () => {
+    await threeTimes();
+
+    const result = await ok(
+      restoreVersion('p1', '2026-12-01T10:01:00.000Z', await etagOf('p1'))
+    );
+
+    expect(result.etag).toBe(await etagOf('p1'));
+    expect((await recordOf('p1')).draft.title).toBe('One');
+    expect((await recordOf('p1')).published!.title).toBe('Three');
+  });
+
+  it.each(['2000-01-01T00:00:00.000Z', '../../post/p2', ''])(
+    'has no version %j',
+    async (at) => {
+      await threeTimes();
+
+      expect(await restoreVersion('p1', at, await etagOf('p1'))).toEqual({
+        ok: false,
+        reason: 'missing',
+      });
+      expect((await recordOf('p1')).draft.title).toBe('Three');
+    }
+  );
+});
+
+describe('the changes to a record', () => {
+  const changes = {
+    unpublishPost: (id: string, etag: string) => unpublishPost(id, etag),
+    trashPost: (id: string, etag: string) => trashPost(id, etag),
+    restorePost: (id: string, etag: string) => restorePost(id, etag),
+    discardDraft: (id: string, etag: string) => discardDraft(id, etag),
+    restoreVersion: (id: string, etag: string) =>
+      restoreVersion(id, '2026-12-01T10:00:00.000Z', etag),
+  };
+
+  describe.each(Object.entries(changes))('%s', (_, change) => {
+    it('refuses a stale etag and writes nothing', async () => {
+      const first = await createAndPublish('p1');
+      await retitle('p1', 'Newer');
+      const before = [...fake.data];
+
+      expect(await change('p1', first.etag)).toEqual({
+        ok: false,
+        reason: 'conflict',
+      });
+      expect([...fake.data]).toEqual(before);
+    });
+
+    it('reports a post that is not there', async () => {
+      expect(await change('nope', '"1"')).toEqual({
+        ok: false,
+        reason: 'missing',
+      });
+    });
+  });
+});
+
+describe('purgeOldTrash', () => {
+  const trash = async (id: string, extra: { kind?: 'post' | 'page' } = {}) => {
+    await createAndPublish(id, { title: id }, extra);
+    await ok(trashPost(id, await etagOf(id)));
+  };
+  const DAY = 24 * 60;
+
+  it('deletes posts and their versions after 30 days', async () => {
+    await trash('old');
+    later(2 * DAY);
+    await trash('recent');
+    await createAndPublish('live', { title: 'live' });
+    later(29 * DAY);
+
+    expect(await purgeOldTrash()).toBe(1);
+
+    expect((await listPosts()).map((post) => post.id).sort()).toEqual([
+      'live',
+      'recent',
+    ]);
+    expect(versions('old')).toEqual([]);
+    expect(versions('recent')).toHaveLength(1);
+  });
+
+  it('keeps legal pages and what an import would bring back', async () => {
+    await trash('legal', { kind: 'page' });
+    await trash('wp-7');
+
+    expect(await purgeOldTrash(new Date('2027-06-01T00:00:00Z'))).toBe(0);
+
+    expect(await listPosts()).toHaveLength(2);
   });
 });

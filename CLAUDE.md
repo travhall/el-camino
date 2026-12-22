@@ -145,7 +145,8 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   sessions signed before accounts existed are read as "Admin". A session's key is
   made from its own account's password, so changing one person's password signs out
   only that person. Every handler in `src/pages/api/admin/` must call
-  `isAdminAuthenticated` before doing any work and `recordActivity` after it succeeds
+  `isAdminAuthenticated` before doing any work and `recordActivity` after it succeeds,
+  except the routes named in `NO_ACTIVITY` there (autosave and the like)
   (`__tests__/auth-coverage.test.ts` fails otherwise); the middleware does not guard
   `/api/admin/*`. `recordActivity` (`src/lib/admin/activityLog.ts`) never throws,
   writes one sentence per action (what, and an order's short id, never a customer's
