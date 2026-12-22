@@ -8,7 +8,7 @@ import AccentCard from '@/components/admin/AccentCard.astro';
 import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
 import Flash from '@/components/admin/Flash.astro';
-import { getNewsSource } from '@/lib/content/source';
+import { getNewsSource, LEGAL_SLUGS } from '@/lib/content/source';
 import { readImportReport } from '@/lib/posts/importWordPress';
 
 const ERRORS: Record<string, string> = {
@@ -17,10 +17,21 @@ const ERRORS: Record<string, string> = {
   report:
     'The import ran, but its result could not be saved. Run it again: what could not be copied is kept, and will be listed.',
   switch: 'Could not change the news source. Nothing changed.',
+  unreadable:
+    'Not switched. The posts stored here could not be read. Try again in a minute.',
 };
 
 const saved = Astro.url.searchParams.has('saved');
-const error = ERRORS[Astro.url.searchParams.get('error') ?? ''];
+const code = Astro.url.searchParams.get('error') ?? '';
+// Only names this page knows: the parameter is from the address bar.
+const missing = (Astro.url.searchParams.get('missing') ?? '')
+  .split(',')
+  .filter((name) => name === 'posts' || LEGAL_SLUGS.includes(name))
+  .map((name) => (name === 'posts' ? 'any post' : `the ${name} page`));
+const error =
+  code === 'incomplete'
+    ? `Not switched. Still missing here: ${missing.join(', ')}. Import from WordPress and check its list first.`
+    : ERRORS[code];
 const [source, report] = await Promise.all([
   getNewsSource(),
   readImportReport(),
@@ -40,7 +51,17 @@ const ranAt =
   description="Copy the WordPress posts and pages here, and choose where the site reads them from."
 >
   <LastChanged page="news" />
-  {saved && <Flash tone="success">Done.</Flash>}
+  {
+    saved &&
+      (report?.problems.length ? (
+        <Flash tone="warning">
+          Done, but the last import left something to check. See the list under
+          “To check” below.
+        </Flash>
+      ) : (
+        <Flash tone="success">Done.</Flash>
+      ))
+  }
   {error && <Flash tone="danger">{error}</Flash>}
 
   <AccentCard tone="highlight">
@@ -93,6 +114,10 @@ const ranAt =
       </p>
       <Button type="submit">Import from WordPress</Button>
     </form>
+    <p class="px-4 pb-3.5 text-sm text-(--content-body)">
+      Edits made in WordPress after an import are not picked up, so import just
+      before switching.
+    </p>
 
     {
       report && report.problems.length > 0 && (
