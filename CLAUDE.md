@@ -35,7 +35,10 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   admin password is a test value set in that config), runs in CI after the
   e2e gate. The default config ignores these specs. Netlify Blobs works in the
   stub dev server (a local store under `.netlify/`, which persists between
-  runs), so specs that write to it must clean up after themselves
+  runs), so specs that write to it must clean up after themselves. The posts
+  spec cannot remove all it makes (trashed posts and the imported legal pages
+  stay), so records pile up there and have made local runs slow and flaky;
+  deleting `.netlify/blobs-serve` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lint` — ESLint (flat config in `eslint.config.mjs`, covers
   `.ts`/`.tsx`/`.astro`)

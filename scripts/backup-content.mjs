@@ -124,7 +124,7 @@ export async function backup({
   const complete = failed.length === 0;
   await writeFile(
     join(folder, 'manifest.json'),
-    JSON.stringify({ complete, blobs: copied, failed }, null, 2)
+    JSON.stringify({ siteID, complete, blobs: copied, failed }, null, 2)
   );
   if (complete) log(`Backed up to ${folder}`);
   else complain(`INCOMPLETE backup in ${folder}: ${failed.length} failed.`);

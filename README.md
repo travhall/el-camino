@@ -137,7 +137,8 @@ NETLIFY_SITE_ID=<site id> NETLIFY_AUTH_TOKEN=<token> node scripts/backup-content
 ```
 
 - `NETLIFY_SITE_ID`: the site to copy. Staging and production are separate
-  sites (Site configuration → Site ID).
+  sites. The ID is under Project configuration > General > Project
+  information, labelled "Project ID". `manifest.json` records it.
 - `NETLIFY_AUTH_TOKEN`: a Netlify personal access token (User settings →
   Applications).
 
