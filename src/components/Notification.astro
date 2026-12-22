@@ -98,19 +98,8 @@
     ).detail;
     notificationManager.showNotification(message, type, duration, action);
   };
+  // Once, for good. This is a module, which the router never runs again, and
+  // `document` outlives its page swaps; the container is looked up per message.
+  // (Taking the listener off at a swap left every later page without toasts.)
   document.addEventListener(EVENTS.SHOW_NOTIFICATION, handleShowNotification);
-
-  // This script re-runs on every Astro view-transition navigation (it isn't
-  // transition:persist'd), so without this the listener above would pile up
-  // — one extra copy per navigation — firing the same notification multiple
-  // times. Remove it right before the next swap tears down this script instance.
-  document.addEventListener(
-    'astro:before-swap',
-    () =>
-      document.removeEventListener(
-        EVENTS.SHOW_NOTIFICATION,
-        handleShowNotification
-      ),
-    { once: true }
-  );
 </script>

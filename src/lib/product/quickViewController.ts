@@ -848,7 +848,9 @@ export class QuickViewController {
       panel.setAttribute('inert', '');
       overlay.classList.add('opacity-0');
       panel.classList.add('-translate-x-full');
-      document.body.style.overflow = 'unset';
+      // Empty, not `unset`: that would override the body's own
+      // `overflow-x-hidden`.
+      document.body.style.overflow = '';
 
       // Restoring focus in the same tick as setting `inert` can be overridden
       // by the browser's own async blur-to-body handling for the now-inert

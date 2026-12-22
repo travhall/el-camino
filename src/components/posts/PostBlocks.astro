@@ -5,6 +5,7 @@ import { inlineHtml } from '@/lib/posts/inline';
 import type { Block } from '@/lib/posts/types';
 import PostEmbed from './PostEmbed.astro';
 import PostPhoto from './PostPhoto.astro';
+import PostProducts from './PostProducts.astro';
 
 interface Props {
   blocks: Block[];
@@ -47,9 +48,10 @@ const { blocks } = Astro.props;
         return <PostPhoto {...block.attrs} />;
       case 'embed':
         return <PostEmbed {...block.attrs} />;
-      // Uploaded video and product cards: plans 259 and 260.
-      case 'video':
       case 'products':
+        return <PostProducts items={block.attrs.items} />;
+      // Uploaded video: plan 260.
+      case 'video':
         return null;
     }
   })

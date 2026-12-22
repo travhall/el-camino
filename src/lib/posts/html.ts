@@ -53,7 +53,8 @@ function blockHtml(block: Block): string {
         ` rel="noopener noreferrer">${escapeHtml(label)}</a></p>`
       );
     }
-    // As on the page: nothing until plans 259 and 260.
+    // Nothing for an uploaded video until plan 260, nor for Products: their
+    // cards need the catalog and Quick View, which the policy window has not.
     case 'video':
     case 'products':
       return '';

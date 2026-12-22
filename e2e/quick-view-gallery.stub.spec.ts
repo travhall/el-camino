@@ -158,8 +158,8 @@ test.describe('QuickView gallery across opens and variants', () => {
 });
 
 test.describe('QuickView gallery swipe', () => {
-  // QuickView is desktop-only (lg and up); touch matters for tablets at that
-  // width, not phones.
+  // Touch at a tablet's width, where shop cards offer QuickView. (Phones reach
+  // it from post articles.)
   test.use({ hasTouch: true, viewport: { width: 1024, height: 800 } });
 
   async function drag(

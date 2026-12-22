@@ -1,6 +1,8 @@
 /** The rows of the admin's post list. */
 import { isDeepStrictEqual } from 'node:util';
 import { LEGAL_SLUGS } from '@/lib/content/source';
+import type { Product } from '@/lib/square/types';
+import { missingProductIds } from './productSearch';
 import type { PostRecord } from './types';
 
 export interface PostRow {
@@ -8,6 +10,8 @@ export interface PostRow {
   title: string;
   status: 'Draft' | 'Published' | 'Published · unpublished changes';
   date: string;
+  /** Picked Products the shop no longer has. */
+  missing: number;
 }
 
 /** As `purgeOldTrash`: older than this is gone, or is kept only for imports. */
@@ -28,7 +32,7 @@ function status({ draft, published }: PostRecord): PostRow['status'] {
     : 'Published · unpublished changes';
 }
 
-const row = (post: PostRecord): PostRow => ({
+const row = (post: PostRecord, catalog: Product[]): PostRow => ({
   id: post.id,
   title: post.draft.title.trim() || 'Untitled',
   status: status(post),
@@ -36,6 +40,7 @@ const row = (post: PostRecord): PostRow => ({
     post.published && post.publishedAt
       ? day(post.publishedAt, true)
       : `Saved ${day(post.updatedAt, false)}`,
+  missing: missingProductIds(post.draft.doc, catalog).length,
 });
 
 const sortedBy = (records: PostRecord[], key: (post: PostRecord) => string) =>
@@ -47,17 +52,23 @@ const footerOrder = ({ slug }: PostRecord) => {
   return at < 0 ? LEGAL_SLUGS.length : at;
 };
 
-export function listing(records: PostRecord[], now = new Date()) {
+/** `catalog` is empty when it was not needed or could not be read. */
+export function listing(
+  records: PostRecord[],
+  now = new Date(),
+  catalog: Product[] = []
+) {
+  const toRow = (post: PostRecord) => row(post, catalog);
   const kept = records.filter((post) => !post.trashedAt);
   return {
     posts: sortedBy(
       kept.filter((post) => post.kind === 'post'),
       (post) => (post.published && post.publishedAt) || post.updatedAt
-    ).map(row),
+    ).map(toRow),
     pages: kept
       .filter((post) => post.kind === 'page')
       .sort((a, b) => footerOrder(a) - footerOrder(b))
-      .map(row),
+      .map(toRow),
     trash: sortedBy(
       records.filter(
         (post) =>
@@ -65,6 +76,6 @@ export function listing(records: PostRecord[], now = new Date()) {
           now.getTime() - Date.parse(post.trashedAt) <= TRASH_MS
       ),
       (post) => post.trashedAt!
-    ).map(row),
+    ).map(toRow),
   };
 }

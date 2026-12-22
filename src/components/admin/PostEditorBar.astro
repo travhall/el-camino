@@ -1,8 +1,10 @@
 ---
 // The bar fixed above the phone keyboard (src/scripts/postEditor/toolbar.ts):
 // how the text looks, then what can be added to it. Rows wrap rather than
-// scroll, so every button is on screen and big enough for a thumb.
+// scroll, so every button is on screen and big enough for a thumb. Below it,
+// the search behind "+ Product" (src/scripts/postEditor/productPicker.ts).
 import { Icon } from 'astro-icon/components';
+import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
 const FORMATTING = [
   { command: 'bold', label: 'Bold', icon: 'uil:bold' },
@@ -19,6 +21,7 @@ const INSERTS = [
   { command: 'divider', label: 'Add divider', text: '+ Divider' },
   { command: 'photo', label: 'Add photo', text: '+ Photo' },
   { command: 'video', label: 'Add video', text: '+ Video', menu: true },
+  { command: 'product', label: 'Add product', text: '+ Product' },
 ];
 
 const button =
@@ -79,3 +82,56 @@ const button =
     }
   </div>
 </div>
+
+{
+  /* At the top of the screen, "Add" included, so that the phone's keyboard
+  covers only the end of the list. */
+}
+<dialog
+  data-product-picker
+  aria-labelledby="product-picker-title"
+  class="mx-auto mt-2 mb-auto w-[calc(100%-1rem)] max-w-lg rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+>
+  <div class="flex h-[85dvh] flex-col gap-2 p-3">
+    <div class="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        data-picker-close
+        class={buttonClasses({ variant: 'secondary' })}
+      >
+        Cancel
+      </button>
+      <h2 id="product-picker-title" class="font-semibold">Add Products</h2>
+      <button type="button" data-picker-add class={buttonClasses()} disabled>
+        Add
+      </button>
+    </div>
+    {/* 16px, or an iPhone zooms in on it. */}
+    <input
+      type="search"
+      data-picker-search
+      aria-label="Search Products"
+      placeholder="Search by name"
+      autocomplete="off"
+      enterkeyhint="search"
+      class={`${inputClasses()} min-h-11 text-base!`}
+    />
+    <p data-picker-status role="status" class="text-sm text-(--content-meta)">
+    </p>
+    <a
+      data-picker-sign-in
+      href="/admin/login?from=/admin"
+      target="_blank"
+      rel="noopener"
+      class="inline-flex min-h-11 items-center font-semibold underline"
+      hidden
+    >
+      Sign in
+    </a>
+    <ul
+      data-picker-results
+      class="post-picker-results min-h-0 flex-1 overflow-y-auto overscroll-contain"
+    >
+    </ul>
+  </div>
+</dialog>

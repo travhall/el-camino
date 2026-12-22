@@ -70,12 +70,13 @@ const orgSchema = siteCtx.structured;
     </main>
     <Footer />
 
-    <!-- Desktop-only features. This HTML is CDN-cached (public,
-    s-maxage) and must not vary by request — QuickView/MiniCart are always
-    rendered and hidden for non-desktop viewports via CSS, not a
-    User-Agent branch. See plans/archive/156-vary-ua-branched-html.md. -->
+    <!-- This HTML is CDN-cached (public, s-maxage) and must not vary by
+    request, so both are always rendered and CSS decides what shows, not a
+    User-Agent branch. See plans/archive/156-vary-ua-branched-html.md.
+    Quick View is for every width: post articles open it on phones (shop cards
+    offer it on desktop only). The MiniCart is desktop-only. -->
+    <QuickView />
     <div class="hidden lg:block">
-      <QuickView />
       <MiniCart />
     </div>
 

@@ -1,0 +1,71 @@
+---
+// The Products a post picked: the shop's own cards, each with a Quick view
+// button that shows at every width. One the shop no longer has is left out.
+// Nothing is drawn when the catalog cannot be read: neither /news/[slug] nor
+// /legal/[slug] is CDN-cached, and if one ever is, it must not keep that.
+import Button from '@/components/Button.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { readCatalog, soldOutIds } from '@/lib/posts/catalog';
+
+interface Props {
+  items: { id: string; name: string }[];
+}
+
+const { items } = Astro.props;
+const catalog = items.length ? await readCatalog() : [];
+const byId = new Map(catalog.map((product) => [product.id, product]));
+const products = items.flatMap(({ id }) => byId.get(id) ?? []);
+const soldOut = await soldOutIds(products);
+---
+
+{
+  products.length > 0 && (
+    <div
+      class:list={[
+        'post-products my-8',
+        products.length === 1
+          ? 'mx-auto max-w-96'
+          : 'grid grid-cols-2 gap-2 md:grid-cols-3',
+      ]}
+    >
+      {products.map((product) => (
+        <div class="flex min-w-0 flex-col gap-1">
+          <div class="grow">
+            {/* An index past 1: nothing here is the first thing on screen. */}
+            <ProductCard
+              product={product}
+              index={2}
+              inventoryStatus={{
+                isOutOfStock: soldOut.has(product.id),
+                hasLimitedOptions: false,
+              }}
+            />
+          </div>
+          <Button
+            classes="post-quick-view min-h-11 w-full"
+            data-product-id={product.id}
+            data-variation-id={product.variationId}
+            aria-label={`Quick view ${product.title}`}
+          >
+            Quick view
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+<script>
+  // Once per document: the router swaps the page under it, and a module does
+  // not run twice, so a tap opens Quick View once however the page was reached.
+  document.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      '.post-quick-view'
+    );
+    if (!button) return;
+    window.openQuickView?.(
+      button.dataset.productId!,
+      button.dataset.variationId || undefined
+    );
+  });
+</script>

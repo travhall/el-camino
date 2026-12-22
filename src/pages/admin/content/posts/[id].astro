@@ -8,7 +8,10 @@ import PostPublished from '@/components/admin/PostPublished.astro';
 import PostSettings from '@/components/admin/PostSettings.astro';
 import { flashClasses, buttonClasses } from '@/lib/admin/ui';
 import { getNewsSource } from '@/lib/content/source';
+import { readCatalog } from '@/lib/posts/catalog';
+import { missingProductIds } from '@/lib/posts/productSearch';
 import { getPost, listVersions, listPosts } from '@/lib/posts/store';
+import { productIds } from '@/lib/posts/text';
 import type { Tag } from '@/lib/posts/types';
 import '@/styles/post-body.css';
 import '@/styles/post-editor.css';
@@ -58,6 +61,12 @@ if (post && !isPage && !trashed) {
   }
 }
 const source = await getNewsSource();
+
+// Picked Products the shop no longer has. None if the catalog cannot be read.
+const missing =
+  post && !trashed && productIds(post.draft.doc).length
+    ? missingProductIds(post.draft.doc, await readCatalog())
+    : [];
 
 const DONE: Record<string, string> = {
   unpublished: 'Taken off the site. It is a draft now.',
@@ -138,6 +147,7 @@ const when = (at: string) =>
               etag,
               kind: post.kind,
               content: post.draft,
+              missing,
             })}
           >
             <div class="flex items-center gap-2">

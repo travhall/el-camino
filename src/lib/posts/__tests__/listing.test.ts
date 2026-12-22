@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { Product } from '@/lib/square/types';
 import { listing } from '../listing';
 import type { PostContent, PostRecord } from '../types';
 
@@ -100,6 +101,38 @@ describe('listing', () => {
 
     expect(posts).toEqual([]);
     expect(pages.map((row) => row.id)).toEqual(['p', 't', 'x']);
+  });
+
+  it('counts the picked Products the catalog no longer has', () => {
+    const draft = content('a', {
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'products',
+            attrs: {
+              items: [
+                { id: 'HERE', name: 'Here' },
+                { id: 'GONE', name: 'Gone' },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const records = [published('a', { draft }), record('b')];
+    const catalog = [{ id: 'HERE' } as Product];
+    const missing = (products: Product[]) =>
+      Object.fromEntries(
+        listing(records, NOW, products).posts.map((row) => [
+          row.id,
+          row.missing,
+        ])
+      );
+
+    expect(missing(catalog)).toEqual({ a: 1, b: 0 });
+    // A catalog that could not be read flags nothing.
+    expect(missing([])).toEqual({ a: 0, b: 0 });
   });
 
   it('lists the Trash of the last 30 days, the newest deletion first', () => {

@@ -6,6 +6,7 @@ import type { Editor } from '@tiptap/core';
 import { parseEmbedUrl } from '@/lib/posts/embeds';
 import { isHref } from '@/lib/posts/validate';
 import { insertEmbed } from './embed';
+import { addProducts } from './productsNode';
 
 interface Command {
   run: (editor: Editor, bar: HTMLElement) => void;
@@ -117,6 +118,7 @@ const COMMANDS: Record<string, Command> = {
       ),
   },
   videoLink: { run: videoLink },
+  product: { run: (editor) => addProducts(editor.view) },
 };
 
 export function initToolbar(bar: HTMLElement, editor: Editor): void {

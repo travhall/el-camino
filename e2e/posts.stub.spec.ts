@@ -1,5 +1,12 @@
-import { test, expect, type Cookie, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Cookie,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import sharp from 'sharp';
+import { DECK, TEE } from './fixtures/square-catalog.mjs';
 import { loginAsAdmin } from './helpers/admin';
 
 /**
@@ -156,7 +163,7 @@ test('writes a post on a phone, publishes it and reads it', async ({
     const bar = (await page.locator('[data-toolbar]').boundingBox())!;
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
     const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(12);
+    expect(buttons).toHaveLength(13);
     for (const button of buttons) {
       const name = `${await button.getAttribute('aria-label')} at ${width}px`;
       const box = (await button.boundingBox())!;
@@ -544,4 +551,276 @@ test('a legal page has no settings and cannot be taken down', async ({
   await expect(page.getByText('Post settings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unpublish' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});
+
+/** Screenshots to look at by eye, when asked for. */
+async function shot(page: Page, name: string) {
+  const folder = process.env.POSTS_SHOTS;
+  if (folder) await page.screenshot({ path: `${folder}/task-6-${name}.png` });
+}
+
+/** At least 44px each way, and all of it on the screen. */
+async function thumbSized(locator: Locator, name: string) {
+  const box = (await locator.boundingBox())!;
+  expect(box.width, name).toBeGreaterThanOrEqual(44);
+  expect(box.height, name).toBeGreaterThanOrEqual(44);
+  await expect(locator, name).toBeInViewport({ ratio: 1 });
+}
+
+const picker = (page: Page) =>
+  page.getByRole('dialog', { name: 'Add Products' });
+const quickView = (page: Page) => page.locator('#quick-view-panel');
+
+test('sells a Product from an article, through Quick view', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await titleBox(page).fill(`${TITLE} product`);
+  await body(page).click();
+  await page.keyboard.type('Grab one.');
+
+  await page.getByRole('button', { name: 'Add product' }).click();
+  await expect(picker(page)).toBeVisible();
+  await picker(page).getByRole('searchbox').fill('Test Tee');
+  const rows = picker(page).getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('$25.00');
+  await picker(page)
+    .getByRole('checkbox', { name: /Test Tee/ })
+    .check();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const control of [
+      picker(page).getByRole('button', { name: 'Cancel' }),
+      picker(page).getByRole('button', { name: 'Add 1' }),
+      picker(page).getByRole('searchbox'),
+      rows.locator('label'),
+    ]) {
+      await thumbSized(control, `picker at ${width}px`);
+    }
+  }
+  await shot(page, 'picker');
+  await saved(page, () =>
+    picker(page).getByRole('button', { name: 'Add 1' }).click()
+  );
+  await expect(page.locator('[data-products]')).toContainText('Test Tee');
+  await thumbSized(
+    page.getByRole('button', { name: 'Remove Test Tee' }),
+    'Remove'
+  );
+
+  // The preview shows the same, and its own bar stays out of Quick view's way.
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await expect(page).toHaveURL(/\/preview\//);
+  await page.waitForLoadState('load');
+  await page.getByRole('button', { name: 'Quick view Test Tee' }).click();
+  // Throws if anything lies over the lowest button.
+  await page.locator('#quick-view-full-details').click({ trial: true });
+  await page.getByRole('button', { name: 'Close quick view' }).click();
+  await page.getByRole('link', { name: 'Back to editing' }).click();
+  await page.waitForLoadState('load');
+
+  await publish(page);
+  const link = page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' });
+  const path = (await link.getAttribute('href'))!;
+
+  // Nothing may keep the page without Products it could not load.
+  const sent = (await page.request.get(path)).headers();
+  expect(sent['netlify-cdn-cache-control']).toBeUndefined();
+  expect(sent['cache-control'] ?? '').not.toContain('s-maxage');
+
+  let asked = 0;
+  page.on('request', (request) => {
+    if (request.url().includes('/api/quick-view-product')) asked++;
+  });
+  // Reached as readers reach it: from the News page, without a new document.
+  await page.goto('/news');
+  await page.waitForLoadState('load');
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  const open = async () => {
+    await page.locator(`a[href="${path}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.locator('.post-products')).toBeVisible();
+    expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+    // A tap during the page transition lands on the transition, and
+    // Playwright then scrolls about looking for the button.
+    await page.waitForFunction(
+      () => !document.documentElement.hasAttribute('data-astro-transition')
+    );
+  };
+  await open();
+
+  const button = page.getByRole('button', { name: 'Quick view Test Tee' });
+  await expect(button).toBeVisible();
+  await button.scrollIntoViewIfNeeded();
+  await thumbSized(button, 'Quick view');
+  await shot(page, 'article');
+
+  // Closed, it is out of the way of a keyboard or a screen reader.
+  await expect(quickView(page)).toHaveAttribute('inert', '');
+
+  const tapQuickView = async () => {
+    const before = asked;
+    await button.click();
+    await expect(page.locator('#quick-view-product')).toBeVisible();
+    // Once, however many times the page has been arrived at.
+    expect(asked - before).toBe(1);
+  };
+  const closed = async () => {
+    await expect(quickView(page)).toHaveClass(/-translate-x-full/);
+    await expect(page.locator('#quick-view-overlay')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+  };
+  const attribute = (type: string, value: string) =>
+    page.locator(
+      `#quick-view-attributes button[data-attribute-type="${type}"][data-attribute-value="${value}"]`
+    );
+
+  await tapQuickView();
+  const close = page.getByRole('button', { name: 'Close quick view' });
+  const add = page.locator('#quick-view-add-to-cart');
+  await shot(page, 'quick-view-390x844');
+  await thumbSized(close, 'close at 390x844');
+  await thumbSized(add, 'Add to Cart at 390x844');
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await close.click();
+  await closed();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+  // Away and back, on the smallest screen.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/news$/);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open();
+  await button.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await tapQuickView();
+  await thumbSized(close, 'close at 360x640');
+  await thumbSized(add, 'Add to Cart at 360x640');
+  await shot(page, 'quick-view-360x640');
+
+  await attribute('color', 'White').click();
+  await attribute('size', 'L').click();
+  await expect(attribute('size', 'L')).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, 'quick-view-360x640-chosen');
+  // The buttons stay put while the choices scroll.
+  await thumbSized(add, 'Add to Cart after choosing');
+  await thumbSized(close, 'close after choosing');
+
+  await add.click();
+  await expect(page.getByText('Added to cart')).toBeVisible();
+  await expect(page.locator('#mobile-cart-count')).toHaveText('1');
+  await expect(page.locator('#mobile-cart-count')).toBeVisible();
+  await closed();
+  await shot(page, 'added-360x640');
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await page.mouse.wheel(0, -200);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeLessThan(before);
+});
+
+test('flags a Product that has left the shop, and finds another', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const origin = new URL(baseURL!).origin;
+  // Picked while it was there: the picker cannot offer it now.
+  const draft = await page.request.post('/api/admin/post-create', {
+    headers: { Origin: origin, Accept: 'application/json' },
+    data: {
+      content: {
+        title: `${TITLE} gone`,
+        doc: {
+          type: 'doc',
+          content: [
+            {
+              type: 'products',
+              attrs: {
+                items: [
+                  { id: 'GONE0000000000000000000ZZ', name: 'Test Deck' },
+                  { id: TEE.id, name: TEE.name },
+                ],
+              },
+            },
+          ],
+        },
+        section: 'shop-news',
+        event: false,
+        featured: false,
+        tags: [],
+        summary: '',
+        cover: null,
+      },
+    },
+  });
+  const { id } = await draft.json();
+  made.add(id);
+
+  await page.goto(LIST);
+  const row = page.getByRole('link', { name: new RegExp(`${TITLE} gone`) });
+  await expect(row).toContainText('1 product missing');
+
+  await openEditor(page, `${LIST}/${id}`);
+  const block = page.locator('[data-products]');
+  await expect(block).toContainText('not in the shop any more');
+  await shot(page, 'editor-missing');
+
+  // Published as it is, the page leaves it out.
+  await publish(page);
+  await page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' })
+    .click();
+  await expect(page.locator('.post-products .product-card')).toHaveCount(1);
+  await expect(page.locator('.post-products')).not.toContainText('Test Deck');
+
+  await openEditor(page, `${LIST}/${id}`);
+  await block
+    .getByRole('button', {
+      name: 'Test Deck is not in the shop any more. Find it again',
+    })
+    .click();
+  await expect(picker(page).getByRole('searchbox')).toHaveValue('Test Deck');
+  await picker(page)
+    .getByRole('checkbox', { name: /Test Deck/ })
+    .check();
+  await saved(page, () =>
+    picker(page).getByRole('button', { name: 'Add 1' }).click()
+  );
+  await expect(block).not.toContainText('any more');
+
+  await publish(page);
+  await page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' })
+    .click();
+  const cards = page.locator('.post-products .product-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText(DECK.name);
+
+  // Side by side on the narrowest phones, each with its own button.
+  await page.setViewportSize({ width: 360, height: 640 });
+  const buttons = page.locator('.post-quick-view');
+  await buttons.first().scrollIntoViewIfNeeded();
+  const [left, right] = await Promise.all(
+    [0, 1].map((i) => buttons.nth(i).boundingBox())
+  );
+  expect(left!.y).toBe(right!.y);
+  expect(right!.x + right!.width).toBeLessThanOrEqual(360);
+  for (const i of [0, 1]) await thumbSized(buttons.nth(i), `button ${i}`);
+  await shot(page, 'article-grid-360x640');
+});
+
+test('keeps the Product search to the admin', async ({ page, context }) => {
+  await context.clearCookies();
+  const response = await page.request.get('/api/admin/product-search?q=tee', {
+    headers: { Accept: 'application/json' },
+  });
+  expect(response.status()).toBe(401);
 });

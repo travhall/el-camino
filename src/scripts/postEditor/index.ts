@@ -22,11 +22,12 @@ export function createEditor(
   el: HTMLElement,
   doc: PostDoc,
   onChange: (doc: PostDoc) => void,
-  uploads?: Uploads
+  uploads?: Uploads,
+  missing?: ReadonlySet<string>
 ): Editor {
   const editor = new Editor({
     element: el,
-    extensions: editorExtensions(uploads),
+    extensions: editorExtensions(uploads, missing),
     content: doc,
     editorProps: {
       attributes: { class: 'post-body', 'aria-label': 'Post text' },
@@ -53,6 +54,8 @@ export interface PostData {
   etag: string;
   kind: 'post' | 'page';
   content: PostContent;
+  /** Picked Products the shop no longer has. */
+  missing?: string[];
 }
 
 /** How long leaving the page waits for a save. */
@@ -135,7 +138,7 @@ export function init({
   if (!root) return () => {};
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
-  const { id, etag, kind, content } = JSON.parse(
+  const { id, etag, kind, content, missing } = JSON.parse(
     root.dataset.post!
   ) as PostData;
 
@@ -216,7 +219,8 @@ export function init({
     find('[data-editor]'),
     content.doc,
     changed,
-    uploads
+    uploads,
+    new Set(missing)
   );
   last = JSON.stringify(current());
 
@@ -414,11 +418,13 @@ export function init({
   const publish = find<HTMLButtonElement>('[data-publish]');
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
   const label = publish.textContent!.trim();
-  // A photo picked while the publish is on its way would be left behind.
+  // A photo or Product picked while the publish is on its way would be left
+  // behind.
   const whileSending = [
     publish,
     ...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
-      '[data-command="photo"], [data-photo-file], [data-cover-pick], [data-cover-file]'
+      '[data-command="photo"], [data-command="product"], [data-photo-file], ' +
+        '[data-cover-pick], [data-cover-file]'
     ),
   ];
   const lock = (on: boolean) => {

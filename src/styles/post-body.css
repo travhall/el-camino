@@ -82,6 +82,12 @@
     margin: 3rem 0;
   }
 
+  /* Product cards are the shop's own: the text styles above stay off them.
+     Keep this after those rules. */
+  .post-body .post-products :is(h2, p, a, img) {
+    all: revert-layer;
+  }
+
   .post-body figure,
   .post-body .post-embed {
     margin: 2rem 0;

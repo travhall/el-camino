@@ -5,8 +5,10 @@ import Button from '@/components/admin/Button.astro';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
+import { readCatalog } from '@/lib/posts/catalog';
 import { listing } from '@/lib/posts/listing';
 import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
+import { productIds } from '@/lib/posts/text';
 
 const params = Astro.url.searchParams;
 
@@ -18,7 +20,10 @@ try {
   await purgeOldTrash().catch((error) =>
     console.error('[posts] Could not empty the old Trash:', error)
   );
-  rows = listing(await listPosts());
+  const records = await listPosts();
+  // Square is asked only when some post has picked a Product.
+  const picked = records.some((post) => productIds(post.draft.doc).length);
+  rows = listing(records, new Date(), picked ? await readCatalog() : []);
   // Restoring needs the etag, which the list does not carry.
   trash = (
     await Promise.all(
@@ -93,10 +98,18 @@ const heading =
                         class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
                       >
                         <span class="block font-semibold wrap-anywhere text-(--content-heading)">
+                          {row.missing > 0 && (
+                            <span aria-hidden="true">⚠ </span>
+                          )}
                           {row.title}
                         </span>
                         <span class="block text-sm text-(--content-meta)">
                           <span>{row.status}</span>
+                          {row.missing > 0 && (
+                            <span class="font-semibold text-(--status-warning-text)">
+                              {` · ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
+                            </span>
+                          )}
                           <span class="ml-2">{row.date}</span>
                         </span>
                       </a>

@@ -7,11 +7,18 @@
  * browser modules (stubs that throw), so this file opts into node and parses
  * the rendered string with its own happy-dom window.
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import PostBody from '@/components/posts/PostBody.astro';
 import type { Block, PostDoc } from '@/lib/posts/types';
+
+const readCatalog = vi.fn();
+const soldOutIds = vi.fn();
+vi.mock('@/lib/posts/catalog', () => ({
+  readCatalog: () => readCatalog(),
+  soldOutIds: (products: unknown) => soldOutIds(products),
+}));
 
 const PHOTO = 'a'.repeat(32);
 const SMALL_PHOTO = 'b'.repeat(32);
@@ -85,12 +92,33 @@ const doc: PostDoc = {
 let html: string;
 let body: InstanceType<Window['HTMLElement']>;
 
-beforeAll(async () => {
-  const container = await AstroContainer.create();
-  html = await container.renderToString(PostBody, { props: { doc } });
+const product = (id: string, title: string) => ({
+  id,
+  title,
+  price: 25,
+  image: '',
+  url: `/product/${id}`,
+  variationId: `${id}-v`,
+});
+
+const parse = (rendered: string) => {
   const window = new Window();
-  window.document.body.innerHTML = html;
-  body = window.document.body;
+  window.document.body.innerHTML = rendered;
+  return window.document.body;
+};
+
+const render = async (blocks: Block[]) => {
+  const container = await AstroContainer.create();
+  return container.renderToString(PostBody, {
+    props: { doc: { type: 'doc', content: blocks } },
+  });
+};
+
+beforeAll(async () => {
+  readCatalog.mockResolvedValue([]);
+  soldOutIds.mockResolvedValue(new Set());
+  html = await render(doc.content);
+  body = parse(html);
 });
 
 const all = (selector: string) => [...body.querySelectorAll(selector)];
@@ -174,10 +202,59 @@ describe('PostBody', () => {
     expect(tiktok.getAttribute('style')).toContain('aspect-ratio: 9/16');
   });
 
-  it('renders nothing for product and uploaded video blocks', () => {
-    expect(html).not.toContain('Secret Deck');
-    expect(html).not.toContain('ITEM1');
+  it('renders nothing for uploaded video blocks', () => {
     expect(html).not.toContain('secret-video');
     expect(all('video')).toHaveLength(0);
+  });
+
+  // `readCatalog` is empty when the catalog could not be read.
+  it('renders nothing for Products when the catalog cannot be read', () => {
+    expect(html).not.toContain('Secret Deck');
+    expect(html).not.toContain('ITEM1');
+  });
+});
+
+describe('PostBody Products', () => {
+  const picks = (...ids: string[]): Block => ({
+    type: 'products',
+    attrs: { items: ids.map((id) => ({ id, name: `Stored ${id}` })) },
+  });
+
+  it('shows a card and a Quick view button for each, in the order picked', async () => {
+    readCatalog.mockResolvedValue([
+      product('A', 'Alpha Deck'),
+      product('B', 'Bravo Tee'),
+    ]);
+    soldOutIds.mockResolvedValue(new Set(['A']));
+
+    const shown = parse(await render([picks('B', 'GONE', 'A')]));
+    const buttons = [...shown.querySelectorAll('button.post-quick-view')];
+
+    expect(
+      buttons.map((button) => [
+        button.getAttribute('data-product-id'),
+        button.getAttribute('data-variation-id'),
+        button.getAttribute('type'),
+      ])
+    ).toEqual([
+      ['B', 'B-v', 'button'],
+      ['A', 'A-v', 'button'],
+    ]);
+    // Outside the card's link, so a tap does not open the product page.
+    expect(shown.querySelectorAll('a button.post-quick-view')).toHaveLength(0);
+    expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
+    expect(shown.textContent).toContain('Sold Out');
+    // The one the shop no longer has is left out, stored name and all.
+    expect(shown.textContent).not.toContain('Stored');
+  });
+
+  it('keeps one card narrow and lays several out in a grid', async () => {
+    readCatalog.mockResolvedValue([product('A', 'A'), product('B', 'B')]);
+    soldOutIds.mockResolvedValue(new Set());
+    const layout = async (block: Block) =>
+      parse(await render([block])).querySelector('.post-products')!.className;
+
+    expect(await layout(picks('A'))).toContain('max-w-96');
+    expect(await layout(picks('A', 'B'))).toContain('grid-cols-2');
   });
 });
