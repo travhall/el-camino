@@ -155,8 +155,8 @@ export function uploadView(
         signIn.className = buttonClasses();
         actions.append(signIn);
       }
-      // The same file would be no more readable the second time.
-      if (error && error.reason !== 'unreadable') {
+      // The same file would fare no better the second time.
+      if (error && !['unreadable', 'refused'].includes(error.reason)) {
         actions.append(
           button('Try again', () => uploads.retry(node.attrs.upload))
         );

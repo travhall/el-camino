@@ -551,6 +551,9 @@ test('uploads a clip from the phone and publishes it', async ({
   const clip = `${delivery}/c_limit,w_1280/vc_h264,q_auto/posts/e2e-clip.mp4`;
   const fetched = await fakeDelivery(page);
   await publish(page);
+  await expect(page.locator('[data-published]')).toContainText(
+    'The video may take a few minutes before it plays.'
+  );
   await page
     .locator('[data-published]')
     .getByRole('link', { name: 'View post' })

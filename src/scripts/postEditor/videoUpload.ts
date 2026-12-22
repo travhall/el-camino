@@ -14,6 +14,8 @@ const ANSWER_MS = 120_000;
 
 const NOT_SENT = 'That video did not upload.';
 const CALLED_OFF = 'That video was removed before it uploaded.';
+const REFUSED =
+  'The video service refused that clip. Put it on YouTube and paste the link.';
 
 /** Why this file will not be sent; null if it will. */
 export function checkClip(file: { size: number; type: string }): string | null {
@@ -115,6 +117,17 @@ const isClip = ({ publicId, width, height }: Record<string, unknown>) =>
   /^[\w\-/]{1,200}$/.test(publicId) &&
   [width, height].every((n) => Number.isInteger(n) && (n as number) > 0);
 
+/**
+ * Whether the same file would only be refused again. A refusal of our signature
+ * would not: each try is signed afresh, and Cloudinary takes one for an hour.
+ * Nor would one for being busy.
+ */
+const isRefusal = (status: number, why: string) =>
+  status >= 400 &&
+  status < 500 &&
+  ![401, 408, 420, 429].includes(status) &&
+  !/signature|stale request/i.test(why);
+
 /** `XMLHttpRequest`, as `fetch` cannot say how far it is. */
 export async function uploadClip(
   file: File,
@@ -138,6 +151,8 @@ export async function uploadClip(
   };
   if (status !== 200 || !isClip(clip)) {
     console.error('[posts] Cloudinary refused the clip:', status, body.error);
+    const why = String((body.error as { message?: unknown })?.message ?? '');
+    if (isRefusal(status, why)) throw new UploadError(REFUSED, 'refused');
     throw new UploadError(NOT_SENT);
   }
   return clip as Clip;

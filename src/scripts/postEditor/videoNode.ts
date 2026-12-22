@@ -78,13 +78,20 @@ export const video = (uploads: VideoUploads) =>
 
     addNodeView() {
       return uploadView('video', uploads, {
-        arrived: () => [make('strong', 'Uploaded video')],
+        arrived() {
+          const words = make('p');
+          words.append(
+            make('strong', 'Uploaded video.'),
+            ' It may take a few minutes before it plays.'
+          );
+          return [words];
+        },
         // A locked phone drops the upload.
         busy: ({ state, progress }) => {
           if (state === 'waiting') return 'Waiting to upload…';
           const doing =
             progress < 1 ? 'Uploading video' : 'Finishing the upload';
-          return `${doing}… Keep this page open.`;
+          return `${doing}… Keep this page open and the screen on.`;
         },
         showPercent: true,
       });

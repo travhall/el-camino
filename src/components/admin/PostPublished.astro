@@ -13,9 +13,11 @@ interface Props {
   isPage: boolean;
   /** The list of posts could not be rewritten. */
   unlisted: boolean;
+  /** It has an uploaded video, which Cloudinary may still be converting. */
+  hasClip: boolean;
 }
 
-const { source, url, preview, isPage, unlisted } = Astro.props;
+const { source, url, preview, isPage, unlisted, hasClip } = Astro.props;
 const live = source === 'admin';
 ---
 
@@ -50,6 +52,11 @@ const live = source === 'admin';
           Preview
         </a>
       </>
+    )
+  }
+  {
+    hasClip && (
+      <p class="mt-2">The video may take a few minutes before it plays.</p>
     )
   }
   {

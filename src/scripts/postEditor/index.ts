@@ -413,6 +413,8 @@ export function init({
     if (!file) return;
     const refused = checkClip(file);
     if (refused) return tell(refused);
+    // What was said of the last file picked is no longer so.
+    tell('');
     insertVideo(editor, videos.add(file));
   });
 

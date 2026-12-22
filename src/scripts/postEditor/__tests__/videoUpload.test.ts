@@ -28,6 +28,8 @@ const TOO_BIG =
   'That clip is over 100 MB. Post it on YouTube and paste the link.';
 const WAIT = 'Wait for the video to finish uploading.';
 const LOST = 'No connection. That video did not upload.';
+const REFUSED =
+  'The video service refused that clip. Put it on YouTube and paste the link.';
 
 /** A request the test answers. */
 class Sent {
@@ -195,6 +197,47 @@ describe('uploading a clip', () => {
 
     await expect(sent).rejects.toThrow('That video did not upload.');
   });
+
+  const answered = async (status: number, message: string) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sent } = send();
+    await sign();
+    last().respond(status, { error: { message } });
+    return sent;
+  };
+
+  it.each([
+    [400, 'File size too large. Got 104857601. Maximum is 104857600.'],
+    [400, 'Unsupported video format or file'],
+    [403, 'Not allowed'],
+    [413, ''],
+  ])(
+    'says a %i refusal is of the clip, which would be refused again',
+    async (status, message) => {
+      await expect(answered(status, message)).rejects.toMatchObject({
+        message: REFUSED,
+        reason: 'refused',
+      });
+    }
+  );
+
+  it.each([
+    [400, 'Stale request - reported time is more than 1 hour ago'],
+    [401, 'Invalid Signature 0a1b. String to sign - timestamp=1.'],
+    [401, ''],
+    [408, ''],
+    [420, 'Rate Limit Exceeded'],
+    [429, ''],
+    [500, 'General Error'],
+  ])(
+    'lets a %i with %j be tried again, as a new try may pass',
+    async (status, message) => {
+      await expect(answered(status, message)).rejects.toMatchObject({
+        message: 'That video did not upload.',
+        reason: 'failed',
+      });
+    }
+  );
 
   it('says there is no connection when the request fails', async () => {
     const { sent } = send();
@@ -449,13 +492,26 @@ describe('a clip in the editor', () => {
     expect(guarded()).toBe(false);
   });
 
+  it('takes back what was said of a refused file once a clip is taken', async () => {
+    open();
+    await pick(clip('big.mov', 'video/quicktime', 101 * 1024 * 1024));
+    expect(notice()).toBe(TOO_BIG);
+
+    await pick();
+
+    expect(notice()).toBe('');
+    expect(cards()).toHaveLength(1);
+  });
+
   it('shows how far it is, and saves nothing of the placeholder', async () => {
     open();
 
     await pick();
 
     expect(cards()).toHaveLength(1);
-    expect(cards()[0].textContent).toContain('Uploading video…');
+    expect(cards()[0].textContent).toContain(
+      'Uploading video… Keep this page open and the screen on.'
+    );
     await sign();
     last().progress(2);
     expect($<HTMLProgressElement>('progress').value).toBe(0.5);
@@ -490,7 +546,9 @@ describe('a clip in the editor', () => {
 
     await arrive();
 
-    expect(cards()[0].textContent).toContain('Uploaded video');
+    expect(cards()[0].textContent).toContain(
+      'Uploaded video. It may take a few minutes before it plays.'
+    );
     expect((await saved()).doc.content).toEqual([
       paragraph('Body'),
       videoBlock,
@@ -676,6 +734,21 @@ describe('a clip in the editor', () => {
       paragraph('Body'),
       videoBlock,
     ]);
+  });
+
+  it('does not offer to send a refused clip again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    open();
+    await pick();
+    await sign();
+
+    last().respond(400, { error: { message: 'File size too large.' } });
+    await wait();
+
+    expect(cards()[0].textContent).toContain(REFUSED);
+    expect(
+      [...cards()[0].querySelectorAll('button')].map((one) => one.textContent)
+    ).toEqual(['Remove']);
   });
 
   it('ends a stalled upload in "Try again"', async () => {

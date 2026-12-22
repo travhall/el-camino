@@ -20,7 +20,8 @@ const CALLED_OFF = 'That photo was removed before it uploaded.';
 export class UploadError extends Error {
   constructor(
     message: string,
-    readonly reason: 'unreadable' | 'signed-out' | 'failed' = 'failed'
+    readonly reason:
+      'unreadable' | 'refused' | 'signed-out' | 'failed' = 'failed'
   ) {
     super(message);
   }

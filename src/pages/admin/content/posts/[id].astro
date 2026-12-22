@@ -14,7 +14,7 @@ import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
 import { missingProductIds } from '@/lib/posts/productSearch';
 import { getPost, listVersions, listPosts } from '@/lib/posts/store';
-import { productIds } from '@/lib/posts/text';
+import { productIds, walk } from '@/lib/posts/text';
 import type { Tag } from '@/lib/posts/types';
 import '@/styles/post-body.css';
 import '@/styles/post-editor.css';
@@ -64,6 +64,13 @@ if (post && !isPage && !trashed) {
   }
 }
 const source = await getNewsSource();
+
+// An uploaded video may not play yet: Cloudinary converts it after the upload.
+const hasClip =
+  Boolean(cloudinaryConfig()) &&
+  [...walk(post?.published?.doc.content ?? [])].some(
+    (block) => block.type === 'video'
+  );
 
 // Picked Products the shop no longer has. None if the catalog cannot be read.
 const missing =
@@ -129,6 +136,7 @@ const when = (at: string) =>
               url={url}
               isPage={isPage}
               unlisted={params.has('unlisted')}
+              hasClip={hasClip}
             />
           )}
           {done && <p class={flashClasses('success')}>{DONE[done]}</p>}
