@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Block, PostDoc, PostRecord } from '../types';
 import fixtures from './fixtures/wordpress.json';
@@ -335,6 +336,71 @@ describe('convertWordPressHtml', () => {
     );
     expect(result.doc.content).toEqual([p(text(url))]);
     expect(result.unconverted).toEqual([`embed ${url}`]);
+  });
+
+  it.each([
+    [
+      'a frame',
+      '<iframe src="https://www.youtube.com/embed/LyOeNcN_xwA?start=90&amp;list=PL1"></iframe>',
+      'https://www.youtube.com/embed/LyOeNcN_xwA?start=90&list=PL1',
+      ['start=90', 'list=PL1'],
+    ],
+    [
+      'an embed link',
+      '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">\nhttps://www.youtube.com/watch?v=LyOeNcN_xwA&amp;t=90\n</div></figure>',
+      'https://www.youtube.com/watch?v=LyOeNcN_xwA&t=90',
+      ['t=90'],
+    ],
+  ])(
+    'reports the start time or playlist %s loses',
+    async (_name, html, address, settings) => {
+      const result = await convert(html);
+      expect(result.doc.content).toEqual([youtube]);
+      expect(result.unconverted).toEqual(
+        settings.map((setting) => `video setting ${setting} of ${address}`)
+      );
+    }
+  );
+
+  it('reports the start time written after the # of a Vimeo link', async () => {
+    const src = 'https://player.vimeo.com/video/123#t=30s';
+    const result = await convert(`<iframe src="${src}"></iframe>`);
+    expect(result.unconverted).toEqual([`video setting t=30s of ${src}`]);
+  });
+
+  it.each([
+    ['a frame', '<iframe src="https://youtu.be/LyOeNcN_xwA"></iframe>'],
+    [
+      'an embed link',
+      '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://youtu.be/LyOeNcN_xwA</div></figure>',
+    ],
+  ])('reports a link around %s', async (_name, html) => {
+    const result = await convert(`<a href="https://e.com">${html}</a>`);
+    expect(result.doc.content).toEqual([youtube]);
+    expect(result.unconverted).toEqual(['link on an embed to https://e.com']);
+  });
+
+  it.each([
+    ['<p class="has-text-align-center">Hi</p>', 'text aligned center'],
+    ['<p style="TEXT-ALIGN: right;">Hi</p>', 'text aligned right'],
+    ['<h2 class="has-text-align-justify">Hi</h2>', 'text aligned justify'],
+    ['<p align="center">Hi</p>', 'text aligned center'],
+    ['<center>Hi</center>', 'text aligned center'],
+    [
+      '<figure class="wp-block-image alignleft"><img src="https://x.test/a.jpg"></figure>',
+      'floated left',
+    ],
+    ['<img class="alignright" src="https://x.test/a.jpg">', 'floated right'],
+  ])('reports the alignment of %s', async (html, what) => {
+    expect((await convert(html)).unconverted).toEqual([what]);
+  });
+
+  it.each([
+    '<p class="has-text-align-left" style="text-align:left">Hi</p>',
+    '<span class="embed-youtube" style="text-align:center; display: block;"><iframe src="https://youtu.be/LyOeNcN_xwA"></iframe></span>',
+    '<figure class="aligncenter"><img src="https://x.test/a.jpg"></figure>',
+  ])('reports no alignment for %s', async (html) => {
+    expect((await convert(html)).unconverted).toEqual([]);
   });
 
   it('turns an image into a photo, sized from data-orig-size', async () => {
@@ -678,6 +744,7 @@ describe('importFromWordPress', () => {
           'Its address is now mouse-by-girl-skateboards-2: another one already uses mouse-by-girl-skateboards',
       },
     ]);
+    expect((await run(wordpress(data))).problems).toEqual(result.problems);
   });
 
   const COVER =
@@ -736,6 +803,178 @@ describe('importFromWordPress', () => {
         slug: 'mouse-by-girl-skateboards',
         reason: `Could not download ${COVER}: fetch failed`,
       },
+    ]);
+  });
+
+  /** Import with the first post's cover at `url`. */
+  async function importCover(
+    url: string,
+    answers: Record<string, () => Response> = {}
+  ) {
+    const data = firstPost(lists(), {
+      post_thumbnail: { URL: url, width: 10, height: 10 },
+    });
+    const fetcher = wordpress(data, answers);
+    const { problems } = await run(fetcher);
+    return {
+      problems: problems.map((problem) => problem.reason),
+      asked: fetcher.mock.calls.slice(2),
+      cover: (await record('wp-314')).published!.cover,
+    };
+  }
+
+  const refused = (url: string, why: string) => [
+    `Cover not imported: ${url} (${why})`,
+  ];
+
+  it.each([
+    'http://169.254.169.254/latest',
+    'https://169.254.169.254/latest',
+    'http://elcaminoskateshop.wordpress.com/a.jpg',
+    'https://elcaminoskateshop.wordpress.com:8443/a.jpg',
+    'https://elcaminoskateshop.wordpress.com.evil.example/a.jpg',
+    'https://evilfiles.wordpress.com/a.jpg',
+    'https://other.wordpress.com/a.jpg',
+    'https://i3.wp.com/a.jpg',
+    'data:image/png;base64,AAAA',
+  ])('never asks for %s', async (url) => {
+    const result = await importCover(url);
+    expect(result.asked.map(([asked]) => String(asked))).not.toContain(url);
+    expect(result.cover).toBeNull();
+    expect(result.problems).toEqual(refused(url, 'not a WordPress image'));
+  });
+
+  it('lists an image in a post that is not from WordPress', async () => {
+    const data = firstPost(lists(), {
+      content: '<img src="http://169.254.169.254/latest">',
+    });
+    const fetcher = wordpress(data);
+    const { problems } = await run(fetcher);
+    expect(problems.map((problem) => problem.reason)).toEqual([
+      'Not converted: image http://169.254.169.254/latest (not a WordPress image)',
+    ]);
+    expect(fetcher.mock.calls.map(([url]) => String(url))).not.toContain(
+      'http://169.254.169.254/latest'
+    );
+  });
+
+  it.each([
+    'https://elcaminoskateshop.files.wordpress.com/a.jpg',
+    'https://i0.wp.com/elcaminoskateshop.wordpress.com/a.jpg',
+    'https://i2.wp.com/a.jpg',
+  ])('imports an image from %s', async (url) => {
+    const result = await importCover(url);
+    expect(result.problems).toEqual([]);
+    expect(result.cover).not.toBeNull();
+  });
+
+  const START = 'https://elcaminoskateshop.wordpress.com/start.jpg';
+  const redirect = (location: string) => () =>
+    new Response(null, { status: 302, headers: { location } });
+
+  it('follows a redirect that stays with WordPress', async () => {
+    const next = 'https://elcaminoskateshop.files.wordpress.com/a.jpg';
+    const result = await importCover(START, { [START]: redirect(next) });
+    expect(result.problems).toEqual([]);
+    expect(result.cover).not.toBeNull();
+    const [first, second] = result.asked as unknown as [string, RequestInit][];
+    expect([first[0], second[0]]).toEqual([START, next]);
+    expect(first[1].redirect).toBe('manual');
+    expect(second[1].redirect).toBe('manual');
+  });
+
+  it('does not follow a redirect anywhere else', async () => {
+    const away = 'http://169.254.169.254/latest';
+    const result = await importCover(START, { [START]: redirect(away) });
+    expect(result.asked.map(([url]) => String(url))).not.toContain(away);
+    expect(result.cover).toBeNull();
+    expect(result.problems).toEqual(refused(START, 'not a WordPress image'));
+  });
+
+  it('gives up on a redirect that goes round', async () => {
+    const result = await importCover(START, {
+      [START]: redirect('/start.jpg'),
+    });
+    expect(result.problems).toEqual(refused(START, 'too many redirects'));
+    expect(result.asked.filter(([url]) => String(url) === START)).toHaveLength(
+      4
+    );
+  });
+
+  const MB = 1024 * 1024;
+
+  it('does not read an image said to be over 20 MB', async () => {
+    const pull = vi.fn();
+    const big = () =>
+      new Response(new ReadableStream({ pull }, { highWaterMark: 0 }), {
+        headers: { 'content-length': String(20 * MB + 1) },
+      });
+    const result = await importCover(START, { [START]: big });
+    expect(result.problems).toEqual(refused(START, 'larger than 20 MB'));
+    expect(pull).not.toHaveBeenCalled();
+  });
+
+  it('stops a download that passes 20 MB', async () => {
+    let sent = 0;
+    const cancel = vi.fn();
+    const endless = () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            const chunk = new Uint8Array(MB);
+            if (!sent) chunk.set([0xff, 0xd8, 0xff]);
+            sent++;
+            // An end, so that code with no limit fails instead of hanging.
+            if (sent > 40) return controller.close();
+            controller.enqueue(chunk);
+          },
+          cancel,
+        })
+      );
+    const result = await importCover(START, { [START]: endless });
+    expect(result.problems).toEqual(refused(START, 'larger than 20 MB'));
+    expect(cancel).toHaveBeenCalled();
+    expect(sent).toBeLessThan(25);
+  });
+
+  const lossy = () =>
+    firstPost(lists(), { content: '<table><tr><td>a</td></tr></table>' });
+  const lost = [
+    { slug: 'mouse-by-girl-skateboards', reason: 'Not converted: table' },
+  ];
+
+  it('still lists what a post lost when the import runs again', async () => {
+    expect((await run(wordpress(lossy()))).problems).toEqual(lost);
+    expect(await run(wordpress(lossy()))).toEqual({
+      created: 0,
+      skipped: 3,
+      problems: lost,
+    });
+  });
+
+  it('lists what a post lost after publishing what a stopped run left', async () => {
+    await run(wordpress(lossy()));
+    const found = (await getPost('wp-314'))!;
+    await savePost(
+      { ...found.post, published: null, publishedAt: null },
+      found.etag
+    );
+
+    expect(await run(wordpress(lossy()))).toEqual({
+      created: 1,
+      skipped: 2,
+      problems: lost,
+    });
+  });
+
+  it('creates no post whose losses it could not keep', async () => {
+    fake.state.broken = 'site-content-settings/wordpress-import-notes/wp-314';
+    const result = await run(wordpress(lossy()));
+    expect(result.created).toBe(2);
+    expect(await getPost('wp-314')).toBeNull();
+    expect(result.problems.map((problem) => problem.reason)).toEqual([
+      'Not converted: table',
+      'write failed',
     ]);
   });
 

@@ -1,7 +1,7 @@
 /**
  * Copies the shop's posts and legal pages from WordPress into the post store.
  * Running it again adds only what is missing. Whatever it cannot carry over is
- * named in `problems`.
+ * named in `problems`, on that run and on every later one.
  */
 import { getStore } from '@netlify/blobs';
 import {
@@ -22,6 +22,8 @@ const API =
   'https://public-api.wordpress.com/rest/v1.1/sites/elcaminoskateshop.wordpress.com/posts?number=100&fields=ID,title,date,excerpt,content,slug,post_thumbnail,author,categories,tags';
 const API_TIMEOUT_MS = 8000;
 const IMAGE_TIMEOUT_MS = 10_000;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
 /** For an image whose size WordPress does not say. */
 const DEFAULT_SIZE = { width: 1200, height: 800 };
 // The validator's limits: past them it refuses the whole post.
@@ -167,6 +169,37 @@ function writtenSize(img: HTMLElement) {
   return null;
 }
 
+/** Start and end times and playlists are not part of a stored embed. */
+function lostSettings(address: string): string[] {
+  if (!URL.canParse(address, SITE)) return [];
+  const { searchParams, hash } = new URL(address, SITE);
+  const lost = ['start', 'end', 't', 'list']
+    .filter((name) => searchParams.has(name))
+    .map((name) => `${name}=${searchParams.get(name)}`);
+  if (hash.startsWith('#t=')) lost.push(hash.slice(1));
+  return lost;
+}
+
+/** Text alignment and floated pictures, which the editor does not have. */
+function lostAlignment(el: HTMLElement): string | null {
+  for (const side of ['left', 'right']) {
+    if (el.classList.contains(`align${side}`)) return `floated ${side}`;
+  }
+  // A wrapper that only centres an embed or a picture has nothing to align.
+  if (!el.text.trim()) return null;
+  const side =
+    tagOf(el) === 'center'
+      ? 'center'
+      : (['center', 'right', 'justify'].find((name) =>
+          el.classList.contains(`has-text-align-${name}`)
+        ) ??
+        /text-align\s*:\s*(center|right|justify)/i.exec(
+          el.getAttribute('style') ?? ''
+        )?.[1] ??
+        /^(center|right|justify)$/i.exec(el.getAttribute('align') ?? '')?.[1]);
+  return side ? `text aligned ${side.toLowerCase()}` : null;
+}
+
 export async function convertWordPressHtml(
   html: string,
   addImage: AddImage
@@ -209,6 +242,22 @@ export async function convertWordPressHtml(
     };
     const styled = (styles: Mark[], mark: Mark) =>
       styles.some((m) => m.type === mark.type) ? styles : [...styles, mark];
+    /** Only text can be a link. */
+    const reportLink = (styles: Mark[], on: string) => {
+      const link = styles.find((mark) => mark.type === 'link');
+      if (link) report(`link on ${on} to ${link.attrs.href}`);
+    };
+    /** The embed for a video or social address, if it has one. */
+    function embedded(address: string, styles: Mark[]): Block | null {
+      const embed = parseEmbedUrl(address);
+      // `videoseries` is a YouTube playlist, not a video with that id.
+      if (!embed || embed.id === 'videoseries') return null;
+      for (const setting of lostSettings(address)) {
+        report(`video setting ${setting} of ${address}`);
+      }
+      reportLink(styles, 'an embed');
+      return { type: 'embed', attrs: embed };
+    }
 
     async function visit(node: HtmlNode, styles: Mark[]): Promise<void> {
       if (node instanceof TextNode) return write(node.text, styles);
@@ -217,6 +266,8 @@ export async function convertWordPressHtml(
       if (node.getAttribute('style')?.includes('background-image')) {
         report('background image');
       }
+      const alignment = lostAlignment(node);
+      if (alignment) report(alignment);
 
       if (tag === 'br') {
         line.push({ type: 'hardBreak' });
@@ -249,7 +300,7 @@ export async function convertWordPressHtml(
       } else if (tag === 'img') {
         await image(node, styles);
       } else if (tag === 'iframe') {
-        frame(node);
+        frame(node, styles);
       } else if (tag === 'table') {
         report('table');
         await paragraphs(node, styles);
@@ -336,8 +387,8 @@ export async function convertWordPressHtml(
         (el.classList.contains('tiktok-embed')
           ? el.getAttribute('cite')
           : undefined);
-      const embed = social ? parseEmbedUrl(social) : null;
-      if (embed) return add({ type: 'embed', attrs: embed });
+      const embed = social ? embedded(social, styles) : null;
+      if (embed) return add(embed);
 
       const content = await convert(el.childNodes, styles);
       if (content.length) add({ type: 'blockquote', content });
@@ -350,12 +401,12 @@ export async function convertWordPressHtml(
       const url = unframed
         ? collapse(el.querySelector('.wp-block-embed__wrapper')?.text ?? '')
         : '';
-      const embed = url ? parseEmbedUrl(url) : null;
+      const embed = url ? embedded(url, styles) : null;
       const captions = el.childNodes.filter(
         (child): child is HTMLElement => tagOf(child) === 'figcaption'
       );
       const inner: Block[] = embed
-        ? [{ type: 'embed', attrs: embed }]
+        ? [embed]
         : await convert(
             el.childNodes.filter((child) => tagOf(child) !== 'figcaption'),
             styles
@@ -402,10 +453,9 @@ export async function convertWordPressHtml(
         added = await addImage(url);
       } catch (error) {
         if (!(error instanceof UnusableImage)) throw error;
-        return report(`image ${url} (${error.message})`);
+        return report(`image ${url.slice(0, 200)} (${error.message})`);
       }
-      const link = styles.find((mark) => mark.type === 'link');
-      if (link) report(`link on an image to ${link.attrs.href}`);
+      reportLink(styles, 'an image');
       if (alt.length > MAX_CAPTION) report('long alt text, cut');
       add({
         type: 'photo',
@@ -421,12 +471,12 @@ export async function convertWordPressHtml(
       });
     }
 
-    function frame(el: HTMLElement) {
+    function frame(el: HTMLElement, styles: Mark[]) {
       const src = el.getAttribute('src') ?? el.getAttribute('data-src') ?? '';
-      const embed = parseEmbedUrl(src);
-      // `videoseries` is a YouTube playlist, not a video with that id.
-      if (!embed || embed.id === 'videoseries') return report(`iframe ${src}`);
-      add({ type: 'embed', attrs: embed });
+      const embed = embedded(src, styles);
+      if (embed) return add(embed);
+      reportLink(styles, 'a frame');
+      report(`iframe ${src}`);
     }
 
     function preformatted(el: HTMLElement) {
@@ -469,6 +519,20 @@ type RawItem = WordPressComRawPost & {
 
 type Note = (reason: string) => void;
 
+const importStore = () =>
+  getStore({ name: 'site-content-settings', consistency: 'strong' });
+
+// What could not be carried over, kept per post: a later run skips the post,
+// and must still be able to say it.
+const notesKey = (id: string) => `wordpress-import-notes/${id}`;
+
+const keptNotes = async (id: string): Promise<string[]> =>
+  (await importStore().get(notesKey(id), { type: 'json' })) ?? [];
+
+const keepNotes = async (id: string, notes: string[]): Promise<void> => {
+  await importStore().setJSON(notesKey(id), notes);
+};
+
 async function readList(
   fetcher: typeof fetch,
   what: 'posts' | 'pages',
@@ -493,29 +557,84 @@ async function readList(
   return data.posts;
 }
 
+/**
+ * Whether this is where WordPress keeps the shop's images. Addresses come from
+ * post HTML and the server fetches them, so nothing else is ever asked for.
+ */
+function isWordPressImage(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, hostname, port } = new URL(address);
+  return (
+    protocol === 'https:' &&
+    !port &&
+    (hostname === new URL(SITE).hostname ||
+      hostname.endsWith('.files.wordpress.com') ||
+      /^i[0-2]\.wp\.com$/.test(hostname))
+  );
+}
+
+/** The body, given up as soon as it is known to be over the limit. */
+async function readCapped(response: Response): Promise<Uint8Array> {
+  const tooBig = () => new UnusableImage('larger than 20 MB');
+  const reader = response.body?.getReader();
+  if (Number(response.headers.get('content-length')) > MAX_IMAGE_BYTES) {
+    await reader?.cancel();
+    throw tooBig();
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_IMAGE_BYTES) {
+      await reader.cancel();
+      throw tooBig();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function download(
+  fetcher: typeof fetch,
+  src: string
+): Promise<Uint8Array> {
+  // One time limit for every redirect and the whole body.
+  const signal = AbortSignal.timeout(IMAGE_TIMEOUT_MS);
+  let address = src;
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    if (!isWordPressImage(address)) {
+      throw new UnusableImage('not a WordPress image');
+    }
+    // By hand, so that each address is checked before it is asked for.
+    const response = await fetcher(address, { signal, redirect: 'manual' });
+    const { status } = response;
+    const location = response.headers.get('location');
+    if (status >= 300 && status < 400 && location) {
+      address = new URL(location, address).href;
+      continue;
+    }
+    // Too many requests and server errors may pass; the rest will not.
+    if (status >= 400 && status < 500 && status !== 429) {
+      throw new UnusableImage(`HTTP ${status}`);
+    }
+    if (!response.ok) throw new Error(`HTTP ${status}`);
+    return readCapped(response);
+  }
+  throw new UnusableImage('too many redirects');
+}
+
 /** Downloads each image once a run; the store names it by its bytes. */
 function imageAdder(fetcher: typeof fetch): AddImage {
   const added = new Map<string, string>();
   return async (src) => {
     let mediaId = added.get(src);
     if (!mediaId) {
-      if (!/^https?:\/\//i.test(src)) {
-        throw new UnusableImage('not a web address');
-      }
-      const response = await fetcher(src, {
-        signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
-      }).catch((error: Error) => {
+      const bytes = await download(fetcher, src).catch((error: Error) => {
+        if (error instanceof UnusableImage) throw error;
         throw new Error(`Could not download ${src}: ${error.message}`);
       });
-      const { status } = response;
-      // Too many requests and server errors may pass; the rest will not.
-      if (status >= 400 && status < 500 && status !== 429) {
-        throw new UnusableImage(`HTTP ${status}`);
-      }
-      if (!response.ok) {
-        throw new Error(`Could not download ${src}: HTTP ${status}`);
-      }
-      const bytes = new Uint8Array(await response.arrayBuffer());
       if (!sniffImageType(bytes)) {
         throw new UnusableImage('not a JPEG, PNG or WebP image');
       }
@@ -637,7 +756,9 @@ export async function importFromWordPress(
   for (const { kind, item } of items) {
     const id = `wp-${item.ID}`;
     const slug = item.slug || id;
-    const note: Note = (reason) => problems.push({ slug, reason });
+    /** What this post's copy lacks, and why it failed if it did. */
+    const reasons: string[] = [];
+    const note: Note = (reason) => void reasons.push(reason);
 
     const publish = async (etag: string) => {
       const result = await publishPost(id, etag, item.date);
@@ -650,12 +771,14 @@ export async function importFromWordPress(
         note(
           `Its address is now ${result.post.slug}: another one already uses ${item.slug}`
         );
+        await keepNotes(id, reasons);
       }
     };
 
     try {
       const existing = await getPost(id);
       if (existing) {
+        reasons.push(...(await keptNotes(id)));
         // A run that stopped half way left it unpublished.
         const { publishedAt, trashedAt } = existing.post;
         if (publishedAt || trashedAt) skipped++;
@@ -665,6 +788,8 @@ export async function importFromWordPress(
 
       const parsed = parsePostContent(await contentOf(item, addImage, note));
       if (!parsed.ok) throw new Error(parsed.error);
+      // Before the post: a run stopped right after it must still know this.
+      await keepNotes(id, reasons);
       const made = await createPost({
         id,
         kind,
@@ -677,6 +802,8 @@ export async function importFromWordPress(
     } catch (error) {
       console.error(`[import] ${id} failed:`, error);
       note(error instanceof Error ? error.message : String(error));
+    } finally {
+      problems.push(...reasons.map((reason) => ({ slug, reason })));
     }
   }
 
@@ -703,17 +830,17 @@ export interface ImportReport extends ImportResult {
 
 const REPORT = 'wordpress-import';
 
-const reports = () =>
-  getStore({ name: 'site-content-settings', consistency: 'strong' });
-
 /** Kept so the setup page can show it after the redirect. */
 export async function saveImportReport(result: ImportResult): Promise<void> {
-  await reports().setJSON(REPORT, { ...result, at: new Date().toISOString() });
+  await importStore().setJSON(REPORT, {
+    ...result,
+    at: new Date().toISOString(),
+  });
 }
 
 export async function readImportReport(): Promise<ImportReport | null> {
   try {
-    return await reports().get(REPORT, { type: 'json' });
+    return await importStore().get(REPORT, { type: 'json' });
   } catch (error) {
     console.error('[import] Could not read the last report:', error);
     return null;
