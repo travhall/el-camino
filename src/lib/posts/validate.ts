@@ -1,0 +1,286 @@
+/**
+ * The trust boundary for post content: everything saved or rendered passes
+ * through here. The result is built field by field from the input, so an
+ * attribute that is not named below never reaches the store or a page.
+ */
+import type {
+  Block,
+  Cover,
+  Inline,
+  ListItem,
+  Mark,
+  PostContent,
+  Tag,
+} from './types';
+
+const MAX_TITLE = 300;
+const MAX_SUMMARY = 1000;
+const MAX_TAGS = 50;
+const MAX_BLOCKS = 2000;
+const MAX_INLINE = 20_000;
+const MAX_TEXT = 200_000; // characters across every text node
+const MAX_DEPTH = 20; // a list level uses two (list, listItem)
+const MAX_HREF = 2048;
+const MAX_CAPTION = 1000; // also alt text and product names
+const MAX_PRODUCTS = 50;
+const MAX_PIXELS = 100_000;
+
+const MEDIA_ID = /^[a-f0-9]{32}$/;
+const PUBLIC_ID = /^[\w\-/]{1,200}$/; // no dot, so never `..`
+const EMBED_ID = /^[\w-]{1,64}$/;
+const EMBED_HASH = /^[a-f0-9]{6,20}$/;
+const PRODUCT_ID = /^[\w-]{1,192}$/;
+// Letters, numbers and `%` cover the slugs WordPress makes; nothing that could
+// change the path of `/news/tag/<slug>`.
+const TAG_SLUG = /^[\p{L}\p{M}\p{N}_%-]{1,200}$/u;
+// `/` must not be followed by `/` or `\`: browsers read both as another host.
+const HREF = /^(?:https?:\/\/|mailto:|\/(?![/\\]))/i;
+// Browsers delete tabs and newlines inside a URL, so `/<tab>/host` is `//host`.
+const CONTROL = /\p{Cc}/u;
+
+class Invalid extends Error {}
+
+function fail(what: string): never {
+  throw new Invalid(`Invalid ${what}`);
+}
+
+interface Budget {
+  blocks: number;
+  inline: number;
+  text: number;
+}
+
+function record(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    fail(what);
+  }
+  return value as Record<string, unknown>;
+}
+
+function list<T>(
+  value: unknown,
+  what: string,
+  parse: (item: unknown) => T,
+  max = Infinity
+): T[] {
+  if (!Array.isArray(value) || value.length > max) fail(what);
+  return Array.from(value, parse);
+}
+
+function str(value: unknown, what: string, max: number): string {
+  if (typeof value !== 'string' || value.length > max) fail(what);
+  return value;
+}
+
+function match(value: unknown, pattern: RegExp, what: string): string {
+  if (typeof value !== 'string' || !pattern.test(value)) fail(what);
+  return value;
+}
+
+function bool(value: unknown, what: string): boolean {
+  if (typeof value !== 'boolean') fail(what);
+  return value;
+}
+
+function oneOf<const T>(
+  value: unknown,
+  allowed: readonly T[],
+  what: string
+): T {
+  if (!allowed.includes(value as T)) fail(what);
+  return value as T;
+}
+
+function pixels(value: unknown): number {
+  if (!Number.isInteger(value)) fail('size');
+  const n = value as number;
+  if (n < 1 || n > MAX_PIXELS) fail('size');
+  return n;
+}
+
+function sized(a: Record<string, unknown>) {
+  return { width: pixels(a.width), height: pixels(a.height) };
+}
+
+function parseMark(input: unknown): Mark {
+  const mark = record(input, 'mark');
+  const type = oneOf(mark.type, ['bold', 'italic', 'link'], 'mark');
+  if (type !== 'link') return { type };
+  const href = str(record(mark.attrs, 'link').href, 'link', MAX_HREF);
+  if (CONTROL.test(href) || !HREF.test(href)) fail('link');
+  return { type, attrs: { href } };
+}
+
+/** Empty text nodes are dropped: the editor refuses to load them. */
+function parseInline(input: unknown, budget: Budget): Inline[] {
+  if (++budget.inline > MAX_INLINE) fail('document: too long');
+  const node = record(input, 'text');
+  const type = oneOf(node.type, ['text', 'hardBreak'], 'text');
+  if (type === 'hardBreak') return [{ type }];
+
+  if (typeof node.text !== 'string') fail('text');
+  budget.text += node.text.length;
+  if (budget.text > MAX_TEXT) fail('document: too long');
+  const marks =
+    node.marks === undefined ? [] : list(node.marks, 'mark', parseMark, 3);
+  if (!node.text) return [];
+  const unique = marks.filter(
+    (mark, i) => marks.findIndex((m) => m.type === mark.type) === i
+  );
+  return [{ type, text: node.text, ...(unique.length && { marks: unique }) }];
+}
+
+function parseListItem(
+  input: unknown,
+  budget: Budget,
+  depth: number
+): ListItem {
+  if (++budget.blocks > MAX_BLOCKS) fail('document: too many blocks');
+  const item = record(input, 'list item');
+  const type = oneOf(item.type, ['listItem'], 'list item');
+  return { type, content: parseBlocks(item.content, budget, depth + 1) };
+}
+
+function parseBlocks(input: unknown, budget: Budget, depth: number): Block[] {
+  if (depth > MAX_DEPTH) fail('document: nested too deeply');
+  return list(input, 'content', (item) => parseBlock(item, budget, depth));
+}
+
+function parseBlock(input: unknown, budget: Budget, depth: number): Block {
+  if (++budget.blocks > MAX_BLOCKS) fail('document: too many blocks');
+  const node = record(input, 'block');
+  const attrs = () => record(node.attrs, 'block settings');
+  const inline = () => {
+    if (node.content === undefined) return {};
+    const content = list(node.content, 'content', (item) =>
+      parseInline(item, budget)
+    ).flat();
+    return content.length ? { content } : {};
+  };
+
+  switch (node.type) {
+    case 'paragraph':
+      return { type: node.type, ...inline() };
+    case 'heading': {
+      const level = oneOf(attrs().level, [2, 3], 'heading level');
+      return { type: node.type, attrs: { level }, ...inline() };
+    }
+    case 'bulletList':
+    case 'orderedList':
+      return {
+        type: node.type,
+        content: list(node.content, 'list', (item) =>
+          parseListItem(item, budget, depth + 1)
+        ),
+      };
+    case 'blockquote':
+      return {
+        type: node.type,
+        content: parseBlocks(node.content, budget, depth + 1),
+      };
+    case 'horizontalRule':
+      return { type: node.type };
+    case 'photo': {
+      const a = attrs();
+      return {
+        type: node.type,
+        attrs: {
+          mediaId: match(a.mediaId, MEDIA_ID, 'photo'),
+          ...sized(a),
+          alt: str(a.alt, 'alt text', MAX_CAPTION),
+          caption: str(a.caption, 'caption', MAX_CAPTION),
+        },
+      };
+    }
+    case 'embed': {
+      const a = attrs();
+      return {
+        type: node.type,
+        attrs: {
+          provider: oneOf(
+            a.provider,
+            ['youtube', 'vimeo', 'instagram', 'tiktok'],
+            'video provider'
+          ),
+          id: match(a.id, EMBED_ID, 'video link'),
+          // The editor writes null for an attribute that is not set.
+          ...(a.hash != null && {
+            hash: match(a.hash, EMBED_HASH, 'video link'),
+          }),
+        },
+      };
+    }
+    case 'video': {
+      const a = attrs();
+      return {
+        type: node.type,
+        attrs: {
+          publicId: match(a.publicId, PUBLIC_ID, 'video'),
+          ...sized(a),
+        },
+      };
+    }
+    case 'products': {
+      const items = list(
+        attrs().items,
+        'products',
+        (input) => {
+          const item = record(input, 'product');
+          return {
+            id: match(item.id, PRODUCT_ID, 'product'),
+            name: str(item.name, 'product name', MAX_CAPTION),
+          };
+        },
+        MAX_PRODUCTS
+      );
+      return { type: node.type, attrs: { items } };
+    }
+    default:
+      return fail('block');
+  }
+}
+
+function parseTag(input: unknown): Tag {
+  const tag = record(input, 'tag');
+  const name = str(tag.name, 'tag', 100);
+  if (!name) fail('tag');
+  return { name, slug: match(tag.slug, TAG_SLUG, 'tag') };
+}
+
+function parseCover(input: unknown): Cover | null {
+  if (input === null) return null;
+  const cover = record(input, 'cover');
+  return {
+    mediaId: match(cover.mediaId, MEDIA_ID, 'cover'),
+    ...sized(cover),
+  };
+}
+
+export function parsePostContent(
+  input: unknown
+): { ok: true; content: PostContent } | { ok: false; error: string } {
+  try {
+    const post = record(input, 'post');
+    const doc = record(post.doc, 'document');
+    const budget: Budget = { blocks: 0, inline: 0, text: 0 };
+    return {
+      ok: true,
+      content: {
+        title: str(post.title, 'title', MAX_TITLE),
+        doc: {
+          type: oneOf(doc.type, ['doc'], 'document'),
+          content: parseBlocks(doc.content, budget, 1),
+        },
+        section: oneOf(post.section, ['shop-news', 'classic-vid'], 'section'),
+        event: bool(post.event, 'event'),
+        featured: bool(post.featured, 'featured'),
+        tags: list(post.tags, 'tags', parseTag, MAX_TAGS),
+        summary: str(post.summary, 'summary', MAX_SUMMARY),
+        cover: parseCover(post.cover),
+      },
+    };
+  } catch (error) {
+    if (error instanceof Invalid) return { ok: false, error: error.message };
+    throw error;
+  }
+}

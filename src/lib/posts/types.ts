@@ -1,0 +1,82 @@
+/**
+ * Post content as the admin editor saves it and the public pages render it.
+ * The shapes follow the editor's JSON; `parsePostContent` is the only way
+ * untrusted input should become one of these.
+ */
+export type Section = 'shop-news' | 'classic-vid';
+export type EmbedProvider = 'youtube' | 'vimeo' | 'instagram' | 'tiktok';
+
+export type Mark =
+  | { type: 'bold' }
+  | { type: 'italic' }
+  | { type: 'link'; attrs: { href: string } };
+
+export type Inline =
+  { type: 'text'; text: string; marks?: Mark[] } | { type: 'hardBreak' };
+
+export type ListItem = { type: 'listItem'; content: Block[] };
+
+export type Block =
+  | { type: 'paragraph'; content?: Inline[] }
+  | { type: 'heading'; attrs: { level: 2 | 3 }; content?: Inline[] }
+  | { type: 'bulletList' | 'orderedList'; content: ListItem[] }
+  | { type: 'blockquote'; content: Block[] }
+  | { type: 'horizontalRule' }
+  | {
+      type: 'photo';
+      attrs: {
+        mediaId: string;
+        width: number;
+        height: number;
+        alt: string;
+        caption: string;
+      };
+    }
+  | {
+      type: 'embed';
+      attrs: { provider: EmbedProvider; id: string; hash?: string };
+    }
+  | {
+      type: 'video';
+      attrs: { publicId: string; width: number; height: number };
+    }
+  | { type: 'products'; attrs: { items: { id: string; name: string }[] } };
+
+export interface PostDoc {
+  type: 'doc';
+  content: Block[];
+}
+
+export interface Tag {
+  name: string;
+  slug: string;
+}
+
+export interface Cover {
+  mediaId: string;
+  width: number;
+  height: number;
+}
+
+export interface PostContent {
+  title: string;
+  doc: PostDoc;
+  section: Section;
+  event: boolean;
+  featured: boolean;
+  tags: Tag[];
+  summary: string;
+  cover: Cover | null;
+}
+
+export interface PostRecord {
+  id: string;
+  kind: 'post' | 'page';
+  slug: string | null;
+  draft: PostContent;
+  published: PostContent | null;
+  author: string;
+  publishedAt: string | null;
+  updatedAt: string;
+  trashedAt: string | null;
+}
