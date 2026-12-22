@@ -34,6 +34,7 @@ export function signParams(
 
 /** H.264, no wider than 1280, never scaled up. */
 export const VIDEO_TRANSFORM = 'c_limit,w_1280/vc_h264,q_auto';
+export const POSTER_TRANSFORM = 'so_0,c_limit,w_1280,q_auto';
 
 const delivery = (cloud: string) =>
   `https://res.cloudinary.com/${cloud}/video/upload`;
@@ -43,4 +44,4 @@ export const videoUrl = (cloud: string, publicId: string) =>
 
 /** The first frame as a picture. */
 export const posterUrl = (cloud: string, publicId: string) =>
-  `${delivery(cloud)}/so_0,c_limit,w_1280,q_auto/${publicId}.jpg`;
+  `${delivery(cloud)}/${POSTER_TRANSFORM}/${publicId}.jpg`;

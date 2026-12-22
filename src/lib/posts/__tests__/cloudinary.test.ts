@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { issueSessionToken } from '@/lib/admin/auth';
 import {
   cloudinaryConfig,
+  POSTER_TRANSFORM,
   posterUrl,
   signParams,
   VIDEO_TRANSFORM,
@@ -82,6 +83,7 @@ describe('delivery addresses', () => {
   });
 
   it('takes the poster from the first frame', () => {
+    expect(POSTER_TRANSFORM).toBe('so_0,c_limit,w_1280,q_auto');
     expect(posterUrl('demo', 'posts/abc')).toBe(
       'https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_1280,q_auto/posts/abc.jpg'
     );
@@ -151,7 +153,9 @@ describe('POST /api/admin/video-signature', () => {
     expect(response.status).toBe(200);
     expect(text).not.toContain(API_SECRET);
 
-    const eager = 'c_limit,w_1280/vc_h264,q_auto/mp4';
+    // Both copies are made at upload time: the video and its poster.
+    const eager =
+      'c_limit,w_1280/vc_h264,q_auto/mp4|so_0,c_limit,w_1280,q_auto/jpg';
     const timestamp = String(Date.parse('2026-12-22T12:00:00Z') / 1000);
     const signed = `eager=${eager}&eager_async=true&folder=posts&timestamp=${timestamp}`;
     expect(JSON.parse(text)).toEqual({

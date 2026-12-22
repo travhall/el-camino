@@ -9,6 +9,7 @@ import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { json, POSTS_LOGIN } from '@/lib/posts/adminRoute';
 import {
   cloudinaryConfig,
+  POSTER_TRANSFORM,
   signParams,
   VIDEO_TRANSFORM,
 } from '@/lib/posts/cloudinary';
@@ -24,9 +25,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   }
 
   const params = {
-    // Converted after the upload answers. The `/mp4` makes the converted copy
-    // the one `videoUrl` asks for.
-    eager: `${VIDEO_TRANSFORM}/mp4`,
+    // The video and its poster, made after the upload answers. Left to the
+    // first visitor, Cloudinary can refuse to convert a large clip. Each
+    // entry's extension makes it the copy `videoUrl` or `posterUrl` asks for.
+    eager: `${VIDEO_TRANSFORM}/mp4|${POSTER_TRANSFORM}/jpg`,
     eager_async: 'true',
     folder: 'posts',
     timestamp: String(Math.floor(Date.now() / 1000)),
