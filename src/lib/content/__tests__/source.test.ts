@@ -671,18 +671,20 @@ describe('typed text', () => {
     }
   });
 
-  // Titles are also shown as plain text (browser tab, footer link, search),
-  // where an entity would show as written.
-  it('leaves ordinary punctuation alone', () => {
+  it('encodes every ampersand for HTML, and nothing else it need not', () => {
     const typed = 'Tom & Jerry\'s "deck" > R&D, 50% off';
+    const html = 'Tom &amp; Jerry\'s "deck" > R&amp;D, 50% off';
     const post = source.toWordPressPost(
       entry('a', { title: typed, summary: typed, text: typed })
     );
 
-    expect(post.title.rendered).toBe(typed);
-    expect(post.excerpt.rendered).toBe(typed);
-    expect(post.content.rendered).toBe(typed);
-    expect(parsed(post.title.rendered).textContent).toBe(typed);
+    for (const field of [post.title, post.excerpt, post.content]) {
+      expect(field.rendered).toBe(html);
+      expect(parsed(field.rendered).textContent).toBe(typed);
+      // Titles are also shown as plain text (browser tab, footer link,
+      // search), where an entity would show as written.
+      expect(plainText(field)).toBe(typed);
+    }
   });
 
   it('reads as typed in the card image description', () => {

@@ -111,15 +111,15 @@ export async function setNewsSource(source: NewsSource): Promise<void> {
 const isAdmin = async () => (await getNewsSource()) === 'admin';
 
 /**
- * Typed plain text, for the fields the pages write out as HTML. Some are also
- * shown as plain text (browser tab, footer link, search), where an entity shows
- * as written, so only what HTML would not read back as typed is encoded: `<`,
- * an `&` that starts a character reference, and the `=` of ` on…=`, which
- * `stripUnsafeHtml` would delete.
+ * Typed plain text, for the fields the pages write out as HTML: every `&` and
+ * `<` is encoded, and the `=` of ` on…=`, which `stripUnsafeHtml` would delete.
+ * Some fields are also shown as plain text (browser tab, footer link, search),
+ * where an entity would show as written: those places read `typed`, through
+ * `plainText`.
  */
 const asHtml = (text: string) =>
   text
-    .replace(/&(?=#|[a-z0-9]+;)/gi, '&amp;')
+    .replace(/&/g, '&amp;')
     .replace(/(\son[a-z]+\s*)=/gi, '$1&#61;')
     .replace(/</g, '&lt;');
 
