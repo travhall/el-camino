@@ -5,7 +5,8 @@
 import { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import { unlockForm } from '@/scripts/adminConfirm';
-import { publishProblems } from '@/lib/posts/publish';
+import { postStatus, publishProblems } from '@/lib/posts/publish';
+import { docLines } from '@/lib/posts/text';
 import type { PostContent, PostDoc } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 import { createAutosave, sendSave, type SaveState } from './autosave';
@@ -55,14 +56,22 @@ export interface PostData {
   etag: string;
   kind: 'post' | 'page';
   content: PostContent;
+  /** What is on the site, if anything is. */
+  published?: PostContent | null;
   /** Picked Products the shop no longer has. */
   missing?: string[];
 }
 
 /** How long leaving the page waits for a save. */
 const LEAVE_MS = 3000;
+/** A publish left hanging is given up, and asked again. */
+const PUBLISH_MS = 30_000;
+const ASK_AGAIN_MS = 2000;
 
-const message = (state: SaveState, onDevice: boolean) => {
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const message = (state: SaveState, onDevice: boolean, detail?: string) => {
   const kept = onDevice
     ? 'Kept on this phone.'
     : 'Not saved: keep this page open.';
@@ -71,7 +80,7 @@ const message = (state: SaveState, onDevice: boolean) => {
     saving: 'Saving…',
     offline: `No connection. ${kept}`,
     'signed-out': `Signed out. Sign in, then come back.${onDevice ? '' : ' Keep this page open.'}`,
-    error: `Could not save. ${kept}`,
+    error: `Could not save. ${detail ? `${detail.replace(/\.$/, '')}. ` : ''}${kept}`,
     conflict: 'This post changed somewhere else.',
   }[state];
 };
@@ -86,6 +95,48 @@ const CONFLICT = {
   saved:
     'It was changed on another device, so this was not published. Nothing you typed here is waiting to be saved.',
 };
+/**
+ * A policy page is not kept as a copy, which would be a news post holding
+ * policy text. The phone has it, or he copies it.
+ */
+const PAGE_CONFLICT: typeof CONFLICT = {
+  kept: 'It was changed on another device. What you typed here is kept on this phone: open the newer one and it is offered back.',
+  lost: 'It was changed on another device. What you typed here could not be kept on this phone. Copy my text, or it is lost.',
+  saved: CONFLICT.saved,
+};
+
+/** "Mar 3, 2:10 PM", by the shop's clock, as the list of versions is. */
+const stamp = (at: number) =>
+  new Date(at)
+    .toLocaleString('en-US', {
+      timeZone: 'America/Chicago',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+    .replace(/\u202f/g, ' ');
+
+/**
+ * The server's answer to a publish; null if none came, which says nothing
+ * about whether it happened.
+ */
+async function askToPublish(form: FormData) {
+  try {
+    const response = await fetch('/api/admin/post-publish', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: form,
+      signal: AbortSignal.timeout?.(PUBLISH_MS), // Missing on old phones.
+    });
+    const body = await response.json().catch(() => null);
+    // A gateway's error page: it may have gone through all the same.
+    if (!body && (response.ok || response.status >= 500)) return null;
+    return { response, body };
+  } catch {
+    return null;
+  }
+}
 
 /** The same content reads the same, whatever order its keys were written in. */
 const written = (content: PostContent) => {
@@ -139,23 +190,38 @@ export function init({
   if (!root) return () => {};
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
-  const { id, etag, kind, content, missing } = JSON.parse(
-    root.dataset.post!
-  ) as PostData;
+  const data = JSON.parse(root.dataset.post!) as PostData;
+  const { id, etag, kind, content, missing } = data;
+  const wording = kind === 'page' ? PAGE_CONFLICT : CONFLICT;
 
   const notice = find('[data-notice]');
   const problems = find('[data-problems]');
   const conflict = find('[data-conflict]');
   const signedOut = find('[data-signed-out]');
   const openNewer = find<HTMLButtonElement>('[data-open-newer]');
+  const keepCopy = find<HTMLButtonElement>('[data-keep-copy]');
+  const copyMine = root.querySelector<HTMLButtonElement>('[data-copy-text]');
+  keepCopy.hidden = kind === 'page';
+  if (copyMine) copyMine.hidden = kind !== 'page';
+  const banner = find('[data-recovered]');
+  const restore = find<HTMLButtonElement>('[data-restore]');
+  const keepRecovered = root.querySelector<HTMLButtonElement>(
+    '[data-keep-recovered]'
+  );
+  const publish = find<HTMLButtonElement>('[data-publish]');
+  let label = publish.textContent!.trim();
+  let published = data.published ?? null;
+  /** What was last sent to be published. */
+  let meant: PostContent | null = null;
   let state: SaveState = 'saved';
+  let detail: string | undefined;
   let onDevice = true;
   // The writer chose to drop or move the text: the browser must not ask too.
   let leaving = false;
 
   /** Opening the newer one asks first only when that loses the text. */
   function explainConflict(text: keyof typeof CONFLICT) {
-    find('[data-conflict-text]').textContent = CONFLICT[text];
+    find('[data-conflict-text]').textContent = wording[text];
     if (text === 'lost') {
       openNewer.dataset.confirm =
         'Open the newer one? What you typed here is not kept anywhere and will be lost.';
@@ -166,7 +232,7 @@ export function init({
   }
 
   function show(next: SaveState, kept = onDevice) {
-    find('[data-save-state]').textContent = message(next, kept);
+    find('[data-save-state]').textContent = message(next, kept, detail);
     signedOut.hidden = next !== 'signed-out';
     conflict.hidden = next !== 'conflict';
     if (next === 'conflict') explainConflict(kept ? 'kept' : 'lost');
@@ -180,16 +246,37 @@ export function init({
     if (text) notice.scrollIntoView?.({ block: 'nearest' });
   }
 
+  function drawStatus(shown: PostContent) {
+    const status = root!.querySelector('[data-post-status]');
+    if (!status) return;
+    status.textContent = postStatus(
+      published !== null,
+      published !== null && written(shown) !== written(published)
+    );
+  }
+  drawStatus(content);
+
   const storage = deviceStorage();
   const autosave = createAutosave({
     id,
     etag,
     send: sendSave,
     storage,
-    onState: (next, kept) => {
+    onState: (next, kept, why) => {
       state = next;
+      detail = why;
       onDevice = kept;
       show(next, kept);
+      // A save moves the draft on from under a copy being offered.
+      if (next === 'saved' && !banner.hidden) describeCopy();
+    },
+    // The answer to a publish was lost, and this is the first word of it.
+    onPublished: () => {
+      if (!meant) return;
+      published = meant;
+      label = 'Publish changes';
+      publish.textContent = label;
+      drawStatus(current());
     },
   });
 
@@ -209,11 +296,16 @@ export function init({
     last = text;
     tell('');
     problems.hidden = true;
+    drawStatus(next);
     autosave.change(next);
   }
 
-  const fields = createFields(root, content, changed, () =>
-    editor.commands.focus('start')
+  const fields = createFields(
+    root,
+    content,
+    changed,
+    () => editor.commands.focus('start'),
+    tell
   );
   const uploads = createUploads();
   const editor = createEditor(
@@ -335,16 +427,20 @@ export function init({
   window.addEventListener('pagehide', flush);
   window.addEventListener('online', flush);
 
-  /** Waits for what was typed to be saved. False if it could not be. */
-  async function settle(): Promise<boolean> {
+  const why = () => message(state, onDevice, detail);
+  /**
+   * Waits for what was typed to be saved. Null once it is, else why not: it
+   * could not be, or a tag still in its box could not be added.
+   */
+  async function settle(): Promise<string | null> {
+    const refused = fields.commitTags();
     // More than once: typing during a save leaves something to send.
     for (let attempt = 0; attempt < 3; attempt++) {
       await autosave.flush();
       if (state !== 'saving') break;
     }
-    return state === 'saved';
+    return state === 'saved' ? refused || null : why();
   }
-  const why = () => message(state, onDevice);
 
   /** Leaving now would lose what was typed: not on the server, nor here. */
   const unsafe = () => !leaving && state !== 'saved' && !onDevice;
@@ -353,7 +449,9 @@ export function init({
       return 'Still saving, and this phone could not keep a copy. Wait a moment.';
     }
     if (state === 'conflict') {
-      return 'What you typed is not kept on this phone. Keep mine as a copy first.';
+      return kind === 'page'
+        ? 'What you typed is not kept on this phone. Copy my text first.'
+        : 'What you typed is not kept on this phone. Keep mine as a copy first.';
     }
     return why();
   }
@@ -366,8 +464,34 @@ export function init({
 
   // ---- Unsaved text from an earlier visit ----------------------------------
 
-  const banner = find('[data-recovered]');
   let older = false;
+  /** How old the copy on offer is, and what restoring it would replace. */
+  function describeCopy() {
+    const from = autosave.recoveredFrom();
+    if (!from) return;
+    const when = from.at ? ` from ${stamp(from.at)}` : '';
+    // By the saved draft it was typed over, not by clocks: another device may
+    // have saved before this was typed on a phone that had not seen it.
+    const overtaken = from.base !== autosave.etag();
+    find('[data-recovered-text]').textContent =
+      (older
+        ? `There is also an older unsaved copy on this phone${when}.`
+        : `There is unsaved text on this phone${when}.`) +
+      (overtaken
+        ? ' The draft here has changed since, so restoring it would replace newer text.'
+        : ' Restoring it replaces what is in the editor.');
+    if (overtaken) {
+      restore.dataset.confirm = `Replace the newer draft with the text${when}? The newer draft cannot be brought back.`;
+      restore.dataset.confirmAction = 'Replace it';
+    } else {
+      delete restore.dataset.confirm;
+    }
+    if (keepRecovered) {
+      keepRecovered.hidden = !overtaken;
+      keepRecovered.textContent =
+        kind === 'page' ? 'Copy that text' : 'Keep it as a new draft';
+    }
+  }
   function offer() {
     let copy = autosave.recovered();
     // Saved after all, and only the answer was lost.
@@ -376,28 +500,68 @@ export function init({
       copy = autosave.recovered();
     }
     banner.hidden = !copy;
-    find('[data-recovered-text]').textContent = older
-      ? 'There is also an older unsaved copy on this phone. Restoring it replaces what is in the editor.'
-      : 'There is unsaved text on this phone from before. Restoring it replaces what is in the editor.';
+    describeCopy();
   }
-  find('[data-restore]').addEventListener('click', () => {
+  /** Done with the copy on offer; the next is an older one. */
+  function nextCopy() {
+    older = true;
+    offer();
+  }
+  restore.addEventListener('click', () => {
     const copy = autosave.recovered();
     if (!copy || held()) return;
     fields.write(copy);
     cover.draw();
     editor.commands.setContent(copy.doc, { emitUpdate: false });
     last = JSON.stringify(current());
+    drawStatus(copy);
     autosave.change(copy);
     autosave.discardRecovered();
-    older = true;
     tell('');
-    offer();
+    nextCopy();
   });
   find('[data-discard-recovered]').addEventListener('click', () => {
     autosave.discardRecovered();
     tell('');
-    older = true;
-    offer();
+    nextCopy();
+  });
+
+  /** As text alone, for where there is no other way to keep it. */
+  async function copyText(
+    button: HTMLButtonElement,
+    { title, doc }: PostContent,
+    otherwise: string
+  ) {
+    try {
+      await navigator.clipboard.writeText(
+        [title, ...docLines(doc)].filter(Boolean).join('\n\n')
+      );
+      button.textContent = 'Copied';
+    } catch {
+      tell(otherwise);
+    }
+  }
+  keepRecovered?.addEventListener('click', async () => {
+    const copy = autosave.recovered();
+    if (!copy) return;
+    if (kind === 'page') {
+      return copyText(
+        keepRecovered,
+        copy,
+        'Could not copy it. It is still on this phone.'
+      );
+    }
+    keepRecovered.disabled = true;
+    try {
+      await createDraft(copy);
+    } catch (failure) {
+      return tell((failure as Error).message);
+    } finally {
+      keepRecovered.disabled = false;
+    }
+    autosave.discardRecovered();
+    nextCopy();
+    tell('That text is now a new draft in Posts.');
   });
   offer();
 
@@ -408,28 +572,29 @@ export function init({
     leaving = true;
     reload();
   });
-  find<HTMLButtonElement>('[data-keep-copy]').addEventListener(
-    'click',
-    async (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
-      if (held()) return;
-      button.disabled = true;
-      try {
-        const copy = await createDraft(current());
-        leaving = true;
-        go(`${POSTS_PAGE}/${copy}`);
-      } catch (failure) {
-        button.disabled = false;
-        tell((failure as Error).message);
-      }
+  keepCopy.addEventListener('click', async () => {
+    if (held()) return;
+    keepCopy.disabled = true;
+    try {
+      const copy = await createDraft(current());
+      leaving = true;
+      go(`${POSTS_PAGE}/${copy}`);
+    } catch (failure) {
+      keepCopy.disabled = false;
+      tell((failure as Error).message);
     }
-  );
+  });
+  copyMine?.addEventListener('click', () => {
+    void copyText(
+      copyMine,
+      current(),
+      'Could not copy. Select the text in the editor and copy it.'
+    );
+  });
 
   // ---- Publishing ----------------------------------------------------------
 
-  const publish = find<HTMLButtonElement>('[data-publish]');
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
-  const label = publish.textContent!.trim();
   // A photo, Product or event picked while the publish is on its way would be
   // left behind.
   const whileSending = [
@@ -465,9 +630,9 @@ export function init({
       return tell('Not published. Restore or discard the unsaved text first.');
     }
     publish.disabled = true;
-    const ready = await settle();
+    const notReady = await settle();
     publish.disabled = false;
-    if (!ready) return tell(`Not published. ${why()}`);
+    if (notReady) return tell(`Not published. ${notReady}`);
     // One may have been picked while that saved.
     if (held('Not published. ')) return;
 
@@ -494,28 +659,47 @@ export function init({
   async function send() {
     if (held('Not published. ')) return;
     lock(true);
+    publish.textContent = 'Publishing…';
+    const stay = () => {
+      lock(false);
+      publish.textContent = label;
+      void autosave.resume();
+    };
+    // Nothing may be on its way: the etag is that of what is published.
+    const notReady = await settle();
+    if (notReady) {
+      stay();
+      return tell(`Not published. ${notReady}`);
+    }
+    // A save from here on would move the etag, and the publish be refused.
+    autosave.pause();
+    meant = current();
     const form = new FormData();
     form.set('id', id);
     form.set('etag', autosave.etag());
-    let response: Response;
-    try {
-      response = await fetch('/api/admin/post-publish', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: form,
-      });
-    } catch {
-      lock(false);
+    // So that asked again, the server can tell whether this is what is live.
+    form.set('content', JSON.stringify(meant));
+
+    let answer = await askToPublish(form);
+    // No answer does not mean not published.
+    if (!answer) {
+      await pause(ASK_AGAIN_MS);
+      answer = await askToPublish(form);
+    }
+    if (!answer) {
+      stay();
       return tell(
-        'No connection. Reload the page to see whether it was published.'
+        'No answer, so it may or may not be published. Press Publish again to check.'
       );
     }
-    const body = await response.json().catch(() => null);
+    const { response, body } = answer;
     if (response.ok && body?.ok) {
+      // What was typed while it was on its way is saved before leaving.
+      await Promise.race([autosave.resume(), pause(LEAVE_MS)]);
       const behind = body.indexed === false ? '&unlisted=1' : '';
       return go(`${POSTS_PAGE}/${id}?published=1${behind}`);
     }
-    lock(false);
+    stay();
     if (response.status === 409) {
       show('conflict');
       // It was saved before asking, but the writer may have typed since.
@@ -554,19 +738,19 @@ export function init({
     event.preventDefault();
     tell('');
     // The preview shows what the server has.
-    if (!(await settle())) return tell(why());
+    const notReady = await settle();
+    if (notReady) return tell(notReady);
     if (!held()) go(preview.getAttribute('href')!);
   });
 
   const back = find<HTMLAnchorElement>('a[data-back]');
   back.addEventListener('click', async (event) => {
     event.preventDefault();
-    await Promise.race([
-      autosave.flush(),
-      new Promise((resolve) => setTimeout(resolve, LEAVE_MS)),
-    ]);
+    const refused = fields.commitTags();
+    await Promise.race([autosave.flush(), pause(LEAVE_MS)]);
     if (unsafe()) return tell(whyStay());
     if (held()) return;
+    if (refused) return tell(refused);
     go(back.getAttribute('href')!);
   });
 

@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 /** The editor page's wiring: saving, publishing, and what can go wrong. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  type MockInstance,
+} from 'vitest';
 import type { PostContent } from '@/lib/posts/types';
 import { init as initConfirm } from '@/scripts/adminConfirm';
 import { init } from '../index';
@@ -27,6 +35,7 @@ const content = (over: Partial<PostContent> = {}): PostContent => ({
 const PAGE = `
   <div data-post-editor>
     <a data-back href="/admin/content/posts">Posts</a>
+    <p data-post-status></p>
     <p data-save-state></p>
     <a data-signed-out hidden href="/admin/login">Sign in</a>
     <a data-preview href="/admin/content/posts/preview/p1">Preview</a>
@@ -37,11 +46,13 @@ const PAGE = `
     <div data-conflict hidden>
       <p data-conflict-text></p>
       <button type="button" data-open-newer></button>
-      <button type="button" data-keep-copy></button>
+      <button type="button" data-keep-copy>Keep mine as a copy</button>
+      <button type="button" data-copy-text hidden>Copy my text</button>
     </div>
     <div data-recovered hidden>
       <p data-recovered-text></p>
       <button type="button" data-restore></button>
+      <button type="button" data-keep-recovered hidden></button>
       <button type="button" data-discard-recovered></button>
     </div>
     <textarea data-field="title"></textarea>
@@ -90,7 +101,12 @@ function server(url: string) {
 function open({
   draft = content(),
   kind = 'post',
-}: { draft?: PostContent; kind?: string } = {}) {
+  published = null,
+}: {
+  draft?: PostContent;
+  kind?: string;
+  published?: PostContent | null;
+} = {}) {
   document.body.innerHTML = PAGE;
   const root = document.querySelector<HTMLElement>('[data-post-editor]')!;
   root.dataset.post = JSON.stringify({
@@ -98,6 +114,7 @@ function open({
     etag: 'e1',
     kind,
     content: draft,
+    published,
   });
   root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
     draft.title;
@@ -136,8 +153,8 @@ const copyOnDevice = (value: PostContent, key = KEY) =>
     key,
     JSON.stringify(
       key === KEY
-        ? { content: value, at: 2 }
-        : [JSON.stringify({ content: value, at: 1 })]
+        ? { content: value, at: 2, base: 'e1' }
+        : [JSON.stringify({ content: value, at: 1, base: 'e1' })]
     )
   );
 
@@ -533,7 +550,10 @@ describe('publishing', () => {
     expect(asked().confirm).toBe('Publish this post?');
     expect(asked().confirmWarning).toBe('No cover photo');
     const [, options] = calls('/api/admin/post-publish')[0];
-    expect(Object.fromEntries(options.body)).toEqual({ id: ID, etag: 's1' });
+    const { content: meant, ...fields } = Object.fromEntries(options.body);
+    expect(fields).toEqual({ id: ID, etag: 's1' });
+    // So that asked again, the server can tell whether it is live.
+    expect(JSON.parse(meant as string)).toEqual(content({ title: 'Ready' }));
     expect(options.headers).toEqual({ Accept: 'application/json' });
     expect(go).toHaveBeenCalledWith('/admin/content/posts/p1?published=1');
   });
@@ -773,5 +793,417 @@ describe('the success panel', () => {
     expect(share).toHaveBeenCalledWith({
       url: `${window.location.origin}/news/a-post`,
     });
+  });
+});
+
+const COPY = 'Copy my text';
+const STAMP = Date.parse('2026-03-03T20:10:00Z'); // 2:10 PM at the shop.
+
+/** A publish whose answers the test hands out in order. */
+function publishAnswers(...answers: (() => Promise<Response>)[]) {
+  fetchMock.mockImplementation((url: string) =>
+    url === '/api/admin/post-publish'
+      ? (answers.length > 1 ? answers.shift()! : answers[0])()
+      : Promise.resolve(server(url))
+  );
+}
+const lost = () => Promise.reject(new TypeError('connection lost'));
+const done = async () => respond(200, { ok: true, etag: 'p', indexed: true });
+const publishes = () =>
+  calls('/api/admin/post-publish').map(([, options]) =>
+    Object.fromEntries(options.body as FormData)
+  );
+const notice = () =>
+  $('[data-notice]').hidden ? '' : $('[data-notice]').textContent;
+const label = () => $('[data-publish]').textContent;
+const status = () => $('[data-post-status]').textContent;
+
+describe('a publish whose answer is lost', () => {
+  it('is asked once more, the same way, and is then done', async () => {
+    publishAnswers(lost, done);
+    open();
+
+    await click('[data-publish]');
+    await wait(2000);
+
+    expect(publishes()).toHaveLength(2);
+    expect(publishes()[1]).toEqual(publishes()[0]);
+    expect(go).toHaveBeenCalledWith('/admin/content/posts/p1?published=1');
+    expect($('[data-conflict]').hidden).toBe(true);
+  });
+
+  it('takes a gateway’s error page for no answer', async () => {
+    publishAnswers(
+      async () => new Response('<html>Bad gateway</html>', { status: 502 }),
+      done
+    );
+    open();
+
+    await click('[data-publish]');
+    await wait(2000);
+
+    expect(publishes()).toHaveLength(2);
+    expect(go).toHaveBeenCalled();
+  });
+
+  it('says it may be live, and nothing about another device', async () => {
+    publishAnswers(lost);
+    open();
+
+    await click('[data-publish]');
+    await wait(2000);
+
+    expect(publishes()).toHaveLength(2);
+    expect(notice()).toContain('may or may not be published');
+    expect(notice()).toContain('Press Publish again');
+    expect($('[data-conflict]').hidden).toBe(true);
+    expect($<HTMLButtonElement>('[data-publish]').disabled).toBe(false);
+    expect(label()).toBe('Publish');
+  });
+
+  it('shows that it is publishing, and gives the request a time limit', async () => {
+    publishAnswers(() => new Promise<Response>(() => {}));
+    open();
+
+    await click('[data-publish]');
+
+    expect(label()).toBe('Publishing…');
+    const [, options] = calls('/api/admin/post-publish')[0];
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('tells of another device when asked again and refused', async () => {
+    publishAnswers(lost, async () =>
+      respond(409, { ok: false, reason: 'conflict' })
+    );
+    open();
+
+    await click('[data-publish]');
+    await wait(2000);
+
+    expect($('[data-conflict]').hidden).toBe(false);
+  });
+
+  // A save of it would move the etag, and the publish would be refused as
+  // "changed on another device".
+  it('holds what is typed meanwhile until it is answered', async () => {
+    let answer!: (response: Response) => void;
+    publishAnswers(
+      () => new Promise<Response>((resolve) => (answer = resolve))
+    );
+    open();
+    await click('[data-publish]');
+
+    title('Typed meanwhile');
+    await wait(10_000);
+    expect(saved()).toEqual([]);
+
+    answer(await done());
+    await wait(0);
+
+    expect(saved().map((body) => body.content.title)).toEqual([
+      'Typed meanwhile',
+    ]);
+    expect(go).toHaveBeenCalled();
+  });
+
+  it('learns from the next save that it is live, and says so', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/admin/post-publish') throw new TypeError('lost');
+      return respond(200, { ok: true, etag: 's1', published: true });
+    });
+    open();
+    expect(status()).toBe('Draft');
+    await click('[data-publish]');
+    await wait(2000);
+
+    title('Typed after');
+    await wait();
+
+    expect(saved()).toHaveLength(1);
+    expect(status()).toBe('Published · unpublished changes');
+    expect(label()).toBe('Publish changes');
+    expect($('[data-conflict]').hidden).toBe(true);
+  });
+});
+
+describe('whether the post is on the site', () => {
+  it('says Draft for one never published', () => {
+    open();
+
+    expect(status()).toBe('Draft');
+  });
+
+  it('says whether there are changes that are not on the site', async () => {
+    open({ published: content() });
+    expect(status()).toBe('Published');
+
+    title('Changed');
+    expect(status()).toBe('Published · unpublished changes');
+
+    title('A post');
+    expect(status()).toBe('Published');
+  });
+
+  it('says so for a draft already ahead when opened', () => {
+    open({ draft: content({ title: 'Ahead' }), published: content() });
+
+    expect(status()).toBe('Published · unpublished changes');
+  });
+});
+
+describe('a save the server will not take', () => {
+  it('says what the server said was wrong', async () => {
+    fetchMock.mockImplementation(async () =>
+      respond(422, { ok: false, message: 'Invalid summary' })
+    );
+    open();
+
+    title('Too much');
+    await wait();
+
+    expect(state()).toBe(
+      'Could not save. Invalid summary. Kept on this phone.'
+    );
+  });
+});
+
+describe('how old the unsaved text is', () => {
+  let stopConfirm: () => void;
+  const ask = vi.fn<(message: string) => boolean>();
+  beforeEach(() => {
+    ask.mockReset();
+    stopConfirm = initConfirm();
+    vi.stubGlobal('confirm', ask);
+  });
+  afterEach(() => stopConfirm());
+
+  const stored = (base: string) =>
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        content: content({ title: 'From the phone' }),
+        at: STAMP,
+        base,
+      })
+    );
+  const said = () => $('[data-recovered-text]').textContent;
+  const titleNow = () => $<HTMLTextAreaElement>('[data-field="title"]').value;
+
+  it('is said, and restoring asks nothing over the draft it was typed on', async () => {
+    stored('e1');
+    open();
+
+    expect(said()).toContain('from Mar 3, 2:10 PM');
+    expect(said()).not.toContain('changed since');
+    expect($('[data-keep-recovered]').hidden).toBe(true);
+    await click('[data-restore]');
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(titleNow()).toBe('From the phone');
+  });
+
+  it('asks before replacing a draft that has changed since', async () => {
+    stored('e0');
+    open({ draft: content({ title: 'From the laptop' }) });
+
+    expect(said()).toContain('from Mar 3, 2:10 PM');
+    expect(said()).toContain('has changed since');
+
+    ask.mockReturnValueOnce(false);
+    await click('[data-restore]');
+    expect(ask.mock.calls[0][0]).toContain('newer');
+    expect(titleNow()).toBe('From the laptop');
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+
+    ask.mockReturnValueOnce(true);
+    await click('[data-restore]');
+    expect(titleNow()).toBe('From the phone');
+  });
+
+  it('asks once this visit has saved over the draft too', async () => {
+    stored('e1');
+    open();
+
+    title('Typed just now');
+    await wait();
+
+    expect(said()).toContain('has changed since');
+    expect($('[data-restore]').dataset.confirm).toBeDefined();
+  });
+
+  it('can be kept as a new draft, leaving the newer one alone', async () => {
+    stored('e0');
+    open({ draft: content({ title: 'From the laptop' }) });
+    const keep = $('[data-keep-recovered]');
+    expect(keep.hidden).toBe(false);
+    expect(keep.textContent).toBe('Keep it as a new draft');
+
+    await click('[data-keep-recovered]');
+
+    const [, options] = calls('/api/admin/post-create')[0];
+    expect(JSON.parse(options.body).content.title).toBe('From the phone');
+    expect(titleNow()).toBe('From the laptop');
+    expect($('[data-recovered]').hidden).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(notice()).toContain('new draft in Posts');
+  });
+
+  it('stays on the phone when the new draft could not be made', async () => {
+    stored('e0');
+    open({ draft: content({ title: 'From the laptop' }) });
+    offline();
+
+    await click('[data-keep-recovered]');
+
+    expect(notice()).toBe('No connection. Try again.');
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    expect($('[data-recovered]').hidden).toBe(false);
+  });
+
+  it('is copied instead for a policy page, which has no drafts to add', async () => {
+    const writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined);
+    stored('e0');
+    open({ kind: 'page', draft: content({ title: 'From the laptop' }) });
+    expect($('[data-keep-recovered]').textContent).toBe('Copy that text');
+
+    await click('[data-keep-recovered]');
+
+    expect(writeText).toHaveBeenCalledWith('From the phone\n\nBody');
+    expect(calls('/api/admin/post-create')).toEqual([]);
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+  });
+});
+
+describe('a policy page changed somewhere else', () => {
+  let writeText: MockInstance<Clipboard['writeText']>;
+  beforeEach(() => {
+    writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined);
+    fetchMock.mockImplementation(async () =>
+      respond(409, { ok: false, reason: 'conflict' })
+    );
+  });
+
+  it('offers to copy the text, not to make a news post of it', async () => {
+    open({ kind: 'page' });
+    title('Returns');
+    await wait();
+
+    expect($('[data-keep-copy]').hidden).toBe(true);
+    expect($('[data-copy-text]').hidden).toBe(false);
+    expect($('[data-conflict-text]').textContent).toContain('offered back');
+
+    await click('[data-copy-text]');
+
+    expect(writeText).toHaveBeenCalledWith('Returns\n\nBody');
+    expect($('[data-copy-text]').textContent).toBe('Copied');
+    expect(calls('/api/admin/post-create')).toEqual([]);
+  });
+
+  it('says to copy it when the phone could not keep it', async () => {
+    fullStorage();
+    open({ kind: 'page' });
+    title('Returns');
+    await wait();
+
+    expect($('[data-conflict-text]').textContent).toContain(
+      `${COPY}, or it is lost`
+    );
+    await click('[data-back]');
+    expect(notice()).toContain(`${COPY} first`);
+  });
+
+  it('says to select it when it cannot be copied', async () => {
+    writeText.mockRejectedValue(new Error('not allowed'));
+    open({ kind: 'page' });
+    title('Returns');
+    await wait();
+
+    await click('[data-copy-text]');
+
+    expect(notice()).toContain('Could not copy');
+  });
+
+  it('is not offered for a post', async () => {
+    open();
+    title('Mine');
+    await wait();
+
+    expect($('[data-keep-copy]').hidden).toBe(false);
+    expect($('[data-copy-text]').hidden).toBe(true);
+  });
+});
+
+describe('a tag still in its box', () => {
+  const leaveInBox = (value: string) => {
+    $<HTMLInputElement>('[data-tag-input]').value = value;
+  };
+
+  it('goes out with the publish', async () => {
+    open();
+    leaveInBox('summer sale');
+
+    await click('[data-publish]');
+
+    expect(saved().at(-1)!.content.tags).toEqual([
+      { name: 'Summer Sale', slug: 'summer' },
+    ]);
+    expect(publishes()).toHaveLength(1);
+  });
+
+  it.each(['[data-preview]', '[data-back]'])(
+    'is kept on leaving by %s',
+    async (link) => {
+      open();
+      leaveInBox('decks');
+
+      await click(link);
+
+      expect(saved().at(-1)!.content.tags).toEqual([
+        { name: 'decks', slug: 'decks' },
+      ]);
+      expect(go).toHaveBeenCalled();
+    }
+  );
+
+  it('that cannot be a tag is said so, and holds the publish once', async () => {
+    open();
+    leaveInBox('!!!');
+
+    await click('[data-publish]');
+
+    expect(notice()).toContain('Not published.');
+    expect(notice()).toContain('“!!!”');
+    expect(publishes()).toEqual([]);
+
+    await click('[data-publish]');
+    expect(publishes()).toHaveLength(1);
+  });
+
+  it('typed with no letter or number is said so', () => {
+    open();
+
+    type('[data-tag-input]', '!!!, decks', 'change');
+
+    expect(notice()).toBe(
+      '“!!!” was not added: a tag needs a letter or a number.'
+    );
+    expect($('[data-tag-list]').textContent).toContain('decks');
+  });
+
+  it('past the fiftieth is said so', () => {
+    const tags = Array.from({ length: 50 }, (_, i) => ({
+      name: `t${i}`,
+      slug: `t${i}`,
+    }));
+    open({ draft: content({ tags }) });
+
+    type('[data-tag-input]', 'one more', 'change');
+
+    expect(notice()).toBe('“one more” was not added: a post can have 50 tags.');
   });
 });

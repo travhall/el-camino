@@ -102,6 +102,11 @@ export interface PostRecord {
    * must not move. Absent until a publish writes it.
    */
   modifiedAt?: string;
+  /**
+   * The etag the last publish was made over. A phone that lost that answer
+   * still holds it, and may save what was typed since (see post-save).
+   */
+  publishedFrom?: string;
   updatedAt: string;
   trashedAt: string | null;
 }

@@ -799,3 +799,134 @@ describe('media-upload', () => {
     expect(response.status).toBe(503);
   });
 });
+
+/**
+ * The answer to a publish can be lost on the way back to the phone, which then
+ * holds the etag from before it. What was published must not be reported as
+ * refused, and another device's work must still be.
+ */
+describe('a publish whose answer was lost', () => {
+  const sent = (over: Partial<PostContent> = {}) =>
+    JSON.stringify(content(over));
+  const publishing = (etag: string, over: Partial<PostContent> = {}) =>
+    call(publish, form({ id: 'p1', etag, content: sent(over) }));
+  const saving = (etag: string, over: Partial<PostContent> = {}) =>
+    json(save, { id: 'p1', etag, content: content(over) });
+  const etagNow = async () => (await getPost('p1'))!.etag;
+
+  it('is answered as published when asked again', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+    const before = snapshot().filter(([key]) => key !== 'index');
+    vi.mocked(recordActivity).mockClear();
+
+    const res = await publishing(etag);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      etag: await etagNow(),
+      warnings: [],
+      indexed: true,
+    });
+    // Nothing is published twice: no write, and no second line in the log.
+    expect(snapshot().filter(([key]) => key !== 'index')).toEqual(before);
+    expect(recordActivity).not.toHaveBeenCalled();
+    expect(purgePosts).toHaveBeenCalled();
+  });
+
+  it('is answered as published when both tries arrive at once', async () => {
+    const { etag } = await draft('p1');
+
+    const both = await Promise.all([publishing(etag), publishing(etag)]);
+
+    expect(both.map((res) => res.status)).toEqual([200, 200]);
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('is refused if it does not say what it meant to publish', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+
+    const res = await call(publish, form({ id: 'p1', etag }));
+
+    expect(res.status).toBe(409);
+  });
+
+  it('is refused for text the server does not have', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+
+    const res = await publishing(etag, { title: 'Never saved' });
+
+    expect(res.status).toBe(409);
+    expect((await recordOf('p1')).published!.title).toBe('New Decks In');
+  });
+
+  it.each([
+    ['only saved', false],
+    ['saved and published', true],
+  ])('is refused when another device %s since', async (_what, published) => {
+    const { etag } = await draft('p1');
+    await retitle('p1', 'From the laptop');
+    if (published) await act(publish, 'p1');
+
+    const res = await publishing(etag);
+
+    expect(res.status).toBe(409);
+    expect((await recordOf('p1')).draft.title).toBe('From the laptop');
+  });
+
+  it('takes the text typed after it, over the etag from before', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+
+    const res = await saving(etag, { title: 'Typed after' });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      etag: await etagNow(),
+      published: true,
+    });
+    const record = await recordOf('p1');
+    expect(record.draft.title).toBe('Typed after');
+    expect(record.published!.title).toBe('New Decks In');
+  });
+
+  it('refuses that text when another device saved after the publish', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+    await retitle('p1', 'From the laptop');
+    const before = snapshot();
+
+    const res = await saving(etag, { title: 'From the phone' });
+
+    expect(res.status).toBe(409);
+    expect(snapshot()).toEqual(before);
+  });
+
+  // The publish that is on the record was made over the laptop's save, not
+  // over what the phone had.
+  it('refuses it when the publish was of another device’s text', async () => {
+    const { etag } = await draft('p1');
+    await retitle('p1', 'From the laptop');
+    await act(publish, 'p1');
+    const before = snapshot();
+
+    const res = await saving(etag, { title: 'From the phone' });
+
+    expect(res.status).toBe(409);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('refuses it when the post was taken off the site since', async () => {
+    const { etag } = await draft('p1');
+    await publishing(etag);
+    await act(unpublish, 'p1');
+
+    const res = await saving(etag, { title: 'From the phone' });
+
+    expect(res.status).toBe(409);
+  });
+});

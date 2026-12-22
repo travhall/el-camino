@@ -889,6 +889,7 @@ describe('photos in the editor', () => {
 
       await click('[data-publish]');
       await click('[data-publish-confirmed]');
+      await vi.advanceTimersByTimeAsync(2000); // Asked once more first.
 
       expect(off()).toEqual([false, false, false, false]);
     });

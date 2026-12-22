@@ -39,12 +39,20 @@ function quietly<T>(run: () => T): T | null {
   }
 }
 
-/** A device copy, or null for anything that is not one. */
+/**
+ * A device copy, or null for anything that is not one. `base` is the etag of
+ * the saved draft the text was typed over.
+ */
 const parseCopy = (raw: string | null) =>
   quietly(() => {
-    const { content, at } = JSON.parse(raw!);
+    const { content, at, base } = JSON.parse(raw!);
     return content?.doc
-      ? { raw: raw!, content: content as PostContent, at: Number(at) || 0 }
+      ? {
+          raw: raw!,
+          content: content as PostContent,
+          at: Number(at) || 0,
+          base: typeof base === 'string' ? base : null,
+        }
       : null;
   });
 
@@ -61,14 +69,20 @@ export function createAutosave({
   send,
   storage,
   onState,
+  onPublished,
 }: {
   id: string;
   etag: string;
   delayMs?: number;
   send: (body: SaveBody) => Promise<Response>;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-  /** `onDevice` is false when the newest text could not be kept on the device. */
-  onState: (state: SaveState, onDevice: boolean) => void;
+  /**
+   * `onDevice` is false when the newest text could not be kept on the device.
+   * `why` is what the server said was wrong with it.
+   */
+  onState: (state: SaveState, onDevice: boolean, why?: string) => void;
+  /** A save found the draft before it live: its publish answer was lost. */
+  onPublished?: () => void;
 }) {
   const key = `post-draft:${id}`;
   // A list of the copies set aside before `key` was written over.
@@ -118,15 +132,24 @@ export function createAutosave({
   let unanswered: Save | null = null; // sent, and the server may have it
   let state: SaveState = 'saved';
   let reportedOnDevice = true;
+  let reportedWhy: string | undefined;
+  let paused = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sending: Promise<void> | null = null;
   let again = false; // asked to send while a send was on its way
 
-  function setState(next: SaveState) {
-    if (next === state && onDevice === reportedOnDevice) return;
+  function setState(next: SaveState, why?: string) {
+    if (
+      next === state &&
+      onDevice === reportedOnDevice &&
+      why === reportedWhy
+    ) {
+      return;
+    }
     state = next;
     reportedOnDevice = onDevice;
-    onState(next, onDevice);
+    reportedWhy = why;
+    onState(next, onDevice, why);
   }
 
   /** Puts `content` under `key`. False if it could not be. */
@@ -140,7 +163,7 @@ export function createAutosave({
       if (foreign && parseCopy(held)) {
         keepAside([...new Set([...setAside(), held!])]);
       }
-      const next = JSON.stringify({ content, at: Date.now() });
+      const next = JSON.stringify({ content, at: Date.now(), base: current });
       storage.setItem(key, next);
       copy = next;
       // Another tab set this visit's last copy aside; this one replaces it.
@@ -162,21 +185,34 @@ export function createAutosave({
     }
     const { status } = response;
     const body =
-      status === 200 ? await response.json().catch(() => null) : null;
-    if (body?.ok !== true || typeof body.etag !== 'string' || !body.etag) {
+      status === 200 || status === 422
+        ? await response.json().catch(() => null)
+        : null;
+    if (
+      status !== 200 ||
+      body?.ok !== true ||
+      typeof body.etag !== 'string' ||
+      !body.etag
+    ) {
       // The server may have taken it. Asked again with the same etag, it then
       // answers with its own (post-save accepts content it already holds). A
       // 401 says nothing about an earlier try.
       if (status === 200 || status >= 500) unanswered = save;
       else if (status === 422) unanswered = null;
       if (status === 401) setState('signed-out');
-      else setState(status === 409 ? 'conflict' : 'error');
+      else if (status === 422 && typeof body?.message === 'string') {
+        // What is wrong with it: without this he sees it fail for ever.
+        setState('error', body.message);
+      } else setState(status === 409 ? 'conflict' : 'error');
       return false;
     }
 
     unanswered = null;
     current = body.etag;
+    if (body.published) onPublished?.();
     if (changes !== save.changes) {
+      // What is still waiting is now typed over this save.
+      if (latest) onDevice = keep(latest);
       setState('saving');
     } else {
       latest = null;
@@ -203,7 +239,7 @@ export function createAutosave({
       return sending;
     }
     // After a conflict every save would be refused.
-    if (!latest || state === 'conflict') return Promise.resolve();
+    if (paused || !latest || state === 'conflict') return Promise.resolve();
     sending = run().finally(() => {
       sending = null;
     });
@@ -224,8 +260,22 @@ export function createAutosave({
       timer = setTimeout(() => void flush(), delayMs);
     },
     flush,
+    /**
+     * Keep what is typed on the device and send nothing: while a publish is on
+     * its way, a save would move the etag under it.
+     */
+    pause(): void {
+      paused = true;
+    },
+    resume(): Promise<void> {
+      paused = false;
+      return flush();
+    },
     /** The newest device copy left unconfirmed and not yet discarded. */
     recovered: (): PostContent | null => unseen[0]?.content ?? null,
+    /** When that copy was typed, and over which saved draft. */
+    recoveredFrom: (): { at: number; base: string | null } | null =>
+      unseen[0] ? { at: unseen[0].at, base: unseen[0].base } : null,
     /** Removes the copy `recovered()` showed; it then offers the next. */
     discardRecovered(): void {
       const [shown, ...rest] = unseen;

@@ -10,6 +10,7 @@ import PostSettings from '@/components/admin/PostSettings.astro';
 import { flashClasses, buttonClasses } from '@/lib/admin/ui';
 import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
+import { statusOf } from '@/lib/posts/listing';
 import { missingProductIds } from '@/lib/posts/productSearch';
 import { getPost, listVersions, listPosts } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
@@ -148,6 +149,7 @@ const when = (at: string) =>
               etag,
               kind: post.kind,
               content: post.draft,
+              published: post.published,
               missing,
             })}
           >
@@ -173,6 +175,9 @@ const when = (at: string) =>
             </div>
 
             <div class="mb-3 flex flex-wrap items-center gap-x-3 text-sm">
+              <p data-post-status class="font-semibold">
+                {statusOf(post)}
+              </p>
               <p data-save-state role="status" class="text-(--content-meta)" />
               <a
                 data-signed-out
@@ -205,8 +210,11 @@ const when = (at: string) =>
                 <Button data-open-newer variant="secondary">
                   Open the newer one
                 </Button>
-                <Button data-keep-copy variant="secondary">
+                <Button data-keep-copy variant="secondary" hidden={isPage}>
                   Keep mine as a copy
+                </Button>
+                <Button data-copy-text variant="secondary" hidden={!isPage}>
+                  Copy my text
                 </Button>
               </div>
             </div>
@@ -217,6 +225,7 @@ const when = (at: string) =>
                 <Button data-restore variant="secondary">
                   Restore unsaved text
                 </Button>
+                <Button data-keep-recovered variant="secondary" hidden />
                 <Button
                   data-discard-recovered
                   variant="quiet-danger"

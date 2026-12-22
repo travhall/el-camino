@@ -4,7 +4,7 @@
  */
 import { actionResult } from '@/lib/admin/actionResponse';
 import { parseAdminFormData } from '@/lib/admin/auth';
-import { getPost, rebuildIndex } from './store';
+import { getPost, rebuildIndex, type Stored } from './store';
 import type { PostContent, PostRecord } from './types';
 
 export const POSTS_PAGE = '/admin/content/posts';
@@ -69,12 +69,18 @@ export interface PostAction {
 
 /**
  * A form post naming a post by `id` and the `etag` the page was drawn with.
- * `run` gets the record only while it is still that one.
+ * `run` gets the record only while it is still that one. `done` may answer for
+ * a record that has moved on: null if what was asked has not happened.
  */
 export async function postAction(
   request: Request,
   redirect: (location: string) => Response,
-  run: (action: PostAction) => Promise<Response>
+  run: (action: PostAction) => Promise<Response>,
+  done?: (
+    found: Stored,
+    form: FormData,
+    reply: Reply
+  ) => Promise<Response> | null
 ): Promise<Response> {
   const reply: Reply = (status, location, body) =>
     actionResult(request, redirect, location, status, body);
@@ -100,7 +106,9 @@ export async function postAction(
             reason,
             message: 'This post changed somewhere else. Reload the page.',
           });
-    if (found.etag !== etag) return refuse('conflict');
+    if (found.etag !== etag) {
+      return (await done?.(found, form, reply)) ?? refuse('conflict');
+    }
 
     return await run({ post: found.post, etag, form, reply, refuse });
   } catch (error) {

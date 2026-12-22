@@ -9,6 +9,7 @@
  *
  * A store that fails is a `ContentUnavailable`, never "no posts".
  */
+import { isDeepStrictEqual } from 'node:util';
 import { getStore } from '@netlify/blobs';
 import { createSlug } from '@/lib/square/slugUtils';
 import { youtubeThumbnail } from './embeds';
@@ -252,15 +253,20 @@ export function publishPost(
       publishedAt:
         record.publishedAt ?? (at ? new Date(at).toISOString() : now),
       modifiedAt: now,
+      publishedFrom: etag,
       updatedAt: now,
     };
 
-    if (record.published) await keepVersion(id, record.published, now);
+    // Publishing the same again replaces nothing: a version of it would push
+    // a real one out.
+    const replaced =
+      record.published && !isDeepStrictEqual(record.published, record.draft);
+    if (replaced) await keepVersion(id, record.published!, now);
     const next = await writeIf(postKey(id), post, { onlyIfMatch: etag });
     if (next === null) return conflict;
 
     const indexed = await reindex(id);
-    if (record.published) await pruneQuietly(id);
+    if (replaced) await pruneQuietly(id);
     return { ok: true, etag: next, post, indexed };
   });
 }

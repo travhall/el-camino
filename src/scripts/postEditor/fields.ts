@@ -23,11 +23,18 @@ const slugOf = (name: string) =>
     .replace(/[^\p{L}\p{M}\p{N}_]+/gu, '-')
     .replace(/^-|-$/g, '');
 
+/** What to say of tags that could not be added, or nothing. */
+const notAdded = (names: string[], why: string) =>
+  names.length
+    ? `${names.map((name) => `“${name}”`).join(', ')} ${names.length > 1 ? 'were' : 'was'} not added: ${why}.`
+    : '';
+
 export function createFields(
   root: HTMLElement,
   initial: PostContent,
   onChange: () => void,
-  onTitleEnter: () => void
+  onTitleEnter: () => void,
+  say: (words: string) => void
 ) {
   let values = fieldsOf(initial);
 
@@ -79,30 +86,43 @@ export function createFields(
     );
   }
 
-  /** What is in the tag box, several if typed with commas. */
-  function addTags() {
-    if (!tagInput?.value.trim()) return;
+  /**
+   * Adds what is in the tag box, several if typed with commas. Answers with
+   * what to say of any it could not add.
+   */
+  function addTags(): string {
+    if (!tagInput?.value.trim()) return '';
     const tags = [...values.tags];
     let isEvent = values.event;
+    const wordless: string[] = [];
+    const over: string[] = [];
     for (const typed of tagInput.value.split(',')) {
       const name = typed.trim().slice(0, MAX_TAG_NAME);
+      if (!name) continue;
       const tag = known.get(name.toLowerCase()) ?? {
         name,
         slug: slugOf(name),
       };
       if (tag.slug === EVENT) isEvent = true;
-      else if (
-        tag.slug &&
-        tags.length < MAX_TAGS &&
-        !tags.some((other) => other.slug === tag.slug)
-      ) {
-        tags.push(tag);
-      }
+      else if (!tag.slug) wordless.push(name);
+      else if (tags.some((other) => other.slug === tag.slug)) continue;
+      else if (tags.length >= MAX_TAGS) over.push(name);
+      else tags.push(tag);
     }
     tagInput.value = '';
     if (event) event.checked = isEvent;
     set({ tags, event: isEvent });
     drawTags();
+    return [
+      notAdded(wordless, 'a tag needs a letter or a number'),
+      notAdded(over, `a post can have ${MAX_TAGS} tags`),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  function commit() {
+    const refused = addTags();
+    if (refused) say(refused);
   }
 
   title?.addEventListener('input', () =>
@@ -122,16 +142,18 @@ export function createFields(
     set({ featured: featured.checked })
   );
   // Picking a suggestion, or leaving the box, adds what is in it.
-  tagInput?.addEventListener('change', addTags);
+  tagInput?.addEventListener('change', commit);
   tagInput?.addEventListener('keydown', (key) => {
     if (key.key !== 'Enter') return;
     key.preventDefault();
-    addTags();
+    commit();
   });
-  find('[data-tag-add]')?.addEventListener('click', addTags);
+  find('[data-tag-add]')?.addEventListener('click', commit);
   drawTags();
 
   return {
+    /** For moments that may not take the focus out of the tag box. */
+    commitTags: addTags,
     read: (): Fields => ({
       ...values,
       tags: values.event

@@ -37,12 +37,25 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     if (isDeepStrictEqual(found.post.draft, parsed.content)) {
       return json(200, { ok: true, etag: found.etag });
     }
-    if (found.etag !== etag) return conflict();
+    // The one change since that etag may be this draft going live: the answer
+    // to the publish was lost, and the writer has typed on. Nothing of
+    // anyone's is under it.
+    const published =
+      found.etag !== etag &&
+      found.post.publishedFrom === etag &&
+      isDeepStrictEqual(found.post.draft, found.post.published);
+    if (found.etag !== etag && !published) return conflict();
     const saved = await savePost(
       { ...found.post, draft: parsed.content },
-      etag
+      found.etag
     );
-    return saved.ok ? json(200, { ok: true, etag: saved.etag }) : conflict();
+    return saved.ok
+      ? json(200, {
+          ok: true,
+          etag: saved.etag,
+          ...(published && { published }),
+        })
+      : conflict();
   } catch (error) {
     console.error(`[posts] Could not save "${id}":`, error);
     return json(503, { ok: false, message: STORE_DOWN });

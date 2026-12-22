@@ -36,8 +36,12 @@ function blockText(block: Block): string {
   }
 }
 
+/** The words of each block that has any, in reading order. */
+export const docLines = (doc: PostDoc): string[] =>
+  Array.from(walk(doc.content), blockText).filter(Boolean);
+
 export function docText(doc: PostDoc): string {
-  return collapse(Array.from(walk(doc.content), blockText).join(' '));
+  return collapse(docLines(doc).join(' '));
 }
 
 function cut(text: string): string {

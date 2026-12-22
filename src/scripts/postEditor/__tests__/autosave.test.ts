@@ -90,6 +90,7 @@ describe('a change', () => {
     expect(JSON.parse(storage.data.get(KEY)!)).toEqual({
       content: content('A'),
       at: Date.now(),
+      base: 'e1',
     });
     await wait(1499);
     expect(send).not.toHaveBeenCalled();
@@ -707,5 +708,96 @@ describe('sendSave', () => {
       signal: timeout.mock.results[0]!.value,
     });
     expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
+  });
+});
+
+describe('what the server says of a save', () => {
+  const said: (string | undefined)[] = [];
+  const listening = () =>
+    createAutosave({
+      id: 'p1',
+      etag: 'e1',
+      send,
+      storage,
+      onState: (_state, _kept, why) => said.push(why),
+      onPublished: () => said.push('published'),
+    });
+  beforeEach(() => (said.length = 0));
+
+  it('passes on why it was refused', async () => {
+    send.mockImplementation(async () =>
+      answer(422, { ok: false, message: 'Invalid link' })
+    );
+    const autosave = listening();
+
+    autosave.change(content('Bad'));
+    await wait();
+
+    expect(said.at(-1)).toBe('Invalid link');
+  });
+
+  it('says when the draft went live without the editor hearing of it', async () => {
+    send.mockImplementation(async () =>
+      answer(200, { ok: true, etag: 'e3', published: true })
+    );
+    const autosave = listening();
+
+    autosave.change(content('Typed after'));
+    await wait();
+
+    expect(said).toContain('published');
+  });
+});
+
+describe('held while a publish is on its way', () => {
+  it('keeps what is typed on the device and sends it afterwards', async () => {
+    const autosave = make();
+    autosave.pause();
+
+    autosave.change(content('Typed meanwhile'));
+    await wait(60_000);
+    await autosave.flush();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(copy()).toBe('Typed meanwhile');
+
+    await autosave.resume();
+    expect(sent()).toEqual([['e1', 'Typed meanwhile']]);
+  });
+});
+
+describe('the device copy', () => {
+  const kept = () => JSON.parse(storage.data.get(KEY)!);
+
+  it('says when it was typed, and over which saved draft', async () => {
+    vi.setSystemTime(new Date('2026-03-03T20:10:00Z'));
+    send.mockImplementation(async () => {
+      throw new TypeError('offline');
+    });
+    make().change(content('Lost'));
+
+    const later = make();
+
+    expect(later.recoveredFrom()).toEqual({
+      at: Date.parse('2026-03-03T20:10:00Z'),
+      base: 'e1',
+    });
+  });
+
+  // Otherwise this phone's own save reads as another device's next visit.
+  it('moves to the newer etag once an earlier part of it is saved', async () => {
+    const first = held();
+    send.mockImplementationOnce(() => first.promise);
+    send.mockImplementation(() => new Promise(() => {}));
+    const autosave = make();
+    autosave.change(content('One'));
+    await wait();
+    autosave.change(content('Two'));
+    expect(kept().base).toBe('e1');
+
+    first.release(ok('e2'));
+    await wait(0);
+
+    expect(kept()).toMatchObject({ base: 'e2', content: { title: 'Two' } });
   });
 });

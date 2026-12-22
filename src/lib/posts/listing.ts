@@ -3,12 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { LEGAL_SLUGS } from '@/lib/content/source';
 import type { Product } from '@/lib/square/types';
 import { missingProductIds } from './productSearch';
+import { postStatus, type PostStatus } from './publish';
 import type { PostRecord } from './types';
 
 export interface PostRow {
   id: string;
   title: string;
-  status: 'Draft' | 'Published' | 'Published · unpublished changes';
+  status: PostStatus;
   date: string;
   /** Picked Products the shop no longer has. */
   missing: number;
@@ -25,17 +26,13 @@ const day = (iso: string, year: boolean) =>
     ...(year && { year: 'numeric' }),
   });
 
-function status({ draft, published }: PostRecord): PostRow['status'] {
-  if (!published) return 'Draft';
-  return isDeepStrictEqual(draft, published)
-    ? 'Published'
-    : 'Published · unpublished changes';
-}
+export const statusOf = ({ draft, published }: PostRecord) =>
+  postStatus(Boolean(published), !isDeepStrictEqual(draft, published));
 
 const row = (post: PostRecord, catalog: Product[]): PostRow => ({
   id: post.id,
   title: post.draft.title.trim() || 'Untitled',
-  status: status(post),
+  status: statusOf(post),
   date:
     post.published && post.publishedAt
       ? day(post.publishedAt, true)

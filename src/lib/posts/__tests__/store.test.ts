@@ -451,10 +451,22 @@ describe('publishPost', () => {
     expect(fake.read(versions('p1')[0])).toEqual(content({ title: 'One' }));
   });
 
+  it('keeps no version of content that is published again unchanged', async () => {
+    const first = (await publishPost('p1', (await create('p1')).etag)) as {
+      etag: string;
+    };
+
+    for (let i = 0, etag = first.etag; i < 3; i++) {
+      etag = ((await publishPost('p1', etag)) as { etag: string }).etag;
+    }
+
+    expect(versions('p1')).toEqual([]);
+  });
+
   it('keeps only the newest 10 versions of each post', async () => {
     await createAndPublish('p1', { title: 'v0' });
     await createAndPublish('p2');
-    await publish('p2', (await getPost('p2'))!.etag);
+    await publish('p2', await retitle('p2', 'w1'));
 
     for (let i = 1; i <= 12; i++) {
       later();
@@ -481,12 +493,13 @@ describe('publishPost', () => {
     await createAndPublish('p1');
     for (let i = 1; i <= 10; i++) {
       later();
-      await publish('p1', (await getPost('p1'))!.etag);
+      await publish('p1', await retitle('p1', `v${i}`));
     }
     later();
+    const etag = await retitle('p1', 'last');
     fake.store.delete.mockRejectedValueOnce(new Error('delete failed'));
 
-    const result = await publishPost('p1', (await getPost('p1'))!.etag);
+    const result = await publishPost('p1', etag);
 
     expect(result.ok).toBe(true);
     expect(logged).toHaveBeenCalled();

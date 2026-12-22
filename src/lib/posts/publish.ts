@@ -12,6 +12,15 @@ const TEXT_BLOCKS = new Set<Block['type']>([
   'horizontalRule',
 ]);
 
+export type PostStatus =
+  'Draft' | 'Published' | 'Published · unpublished changes';
+
+/** What the list and the editor say of a post. */
+export function postStatus(published: boolean, changed: boolean): PostStatus {
+  if (!published) return 'Draft';
+  return changed ? 'Published · unpublished changes' : 'Published';
+}
+
 export function publishProblems(c: PostContent): {
   blocking: string[];
   warnings: string[];
