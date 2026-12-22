@@ -51,6 +51,25 @@
   overflow-wrap: anywhere;
 }
 
+.post-editor-block strong,
+.post-editor-block > span {
+  display: block;
+}
+
+/* YouTube's picture has black bars above and below, which 16:9 crops off. */
+.post-editor-block img {
+  width: 100%;
+  max-width: 20rem;
+  margin: 0 auto 0.75rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+.post-editor-block button {
+  margin-top: 0.5rem;
+}
+
 .post-editor-block.ProseMirror-selectednode {
   border-style: solid;
   border-color: var(--content-emphasis);

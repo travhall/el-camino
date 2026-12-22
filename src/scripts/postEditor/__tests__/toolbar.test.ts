@@ -22,9 +22,14 @@ const COMMANDS = [
 let editor: Editor | undefined;
 
 function open(text = 'Words') {
-  document.body.innerHTML = `<div id="editor"></div><div id="bar">${COMMANDS.map(
-    (name) => `<button type="button" data-command="${name}"></button>`
-  ).join('')}</div>`;
+  const buttons = (names: string[]) =>
+    names
+      .map((name) => `<button type="button" data-command="${name}"></button>`)
+      .join('');
+  document.body.innerHTML = `<div id="editor"></div><div id="bar">${buttons([
+    ...COMMANDS,
+    'video',
+  ])}<div data-video-menu hidden>${buttons(['videoLink'])}</div></div>`;
   const doc: PostDoc = {
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
@@ -165,6 +170,76 @@ describe('asHref', () => {
     '//a.com',
   ])('refuses %s', (typed) => {
     expect(asHref(typed)).toBeNull();
+  });
+});
+
+describe('+ Video', () => {
+  const LINK = 'https://youtu.be/dQw4w9WgXcQ';
+  const menu = () => document.querySelector<HTMLElement>('[data-video-menu]')!;
+
+  /** Opens the menu and picks "Paste a link", answering the question. */
+  function paste(typed: string | null) {
+    const alert = vi.fn();
+    vi.stubGlobal('prompt', () => typed);
+    vi.stubGlobal('alert', alert);
+    button('video').click();
+    button('videoLink').click();
+    return alert;
+  }
+
+  it('opens and closes its menu', () => {
+    open();
+    expect(menu().hidden).toBe(true);
+
+    button('video').click();
+    expect(menu().hidden).toBe(false);
+    expect(button('video').getAttribute('aria-expanded')).toBe('true');
+
+    button('video').click();
+    expect(menu().hidden).toBe(true);
+    expect(button('video').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the menu when the writer goes back to the text', () => {
+    open();
+    button('video').click();
+
+    editor!.commands.setTextSelection(3);
+
+    expect(menu().hidden).toBe(true);
+  });
+
+  it('adds the video after the line being written, keeping its words', () => {
+    open().commands.setTextSelection({ from: 1, to: 6 });
+
+    const alert = paste(` ${LINK} `);
+
+    expect(menu().hidden).toBe(true);
+    expect(alert).not.toHaveBeenCalled();
+    expect(toDoc(editor!.getJSON()).content).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Words' }] },
+      { type: 'embed', attrs: { provider: 'youtube', id: 'dQw4w9WgXcQ' } },
+    ]);
+  });
+
+  it('says which links work, and adds nothing', () => {
+    open();
+
+    const alert = paste('https://example.com/video');
+
+    expect(alert).toHaveBeenCalledWith(
+      "That link can't be embedded. YouTube, Vimeo, Instagram and TikTok work."
+    );
+    expect(saved()).not.toContain('embed');
+  });
+
+  it.each([null, '  '])('does nothing for %j', (typed) => {
+    open();
+
+    const alert = paste(typed);
+
+    expect(alert).not.toHaveBeenCalled();
+    expect(saved()).not.toContain('embed');
   });
 });
 

@@ -11,6 +11,7 @@
  */
 import { getStore } from '@netlify/blobs';
 import { createSlug } from '@/lib/square/slugUtils';
+import { youtubeThumbnail } from './embeds';
 import { mediaPath } from './mediaPath';
 import { docText, summaryOf, walk } from './text';
 import type { Cover, PostContent, PostRecord, Section, Tag } from './types';
@@ -419,7 +420,7 @@ function thumbUrl({ cover, doc }: PostContent): string | null {
   if (cover) return mediaPath(cover.mediaId);
   for (const block of walk(doc.content)) {
     if (block.type === 'embed' && block.attrs.provider === 'youtube') {
-      return `https://i.ytimg.com/vi/${block.attrs.id}/hqdefault.jpg`;
+      return youtubeThumbnail(block.attrs.id);
     }
   }
   return null;

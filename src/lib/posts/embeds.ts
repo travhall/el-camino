@@ -4,7 +4,7 @@
  */
 import type { EmbedProvider } from './types';
 
-interface Embed {
+export interface Embed {
   provider: EmbedProvider;
   id: string;
   hash?: string;
@@ -89,6 +89,9 @@ function read({ hostname, pathname, searchParams }: URL): Embed | null {
 
 export function parseEmbedUrl(input: string): Embed | null {
   const text = input.trim();
+  // One link and nothing else. `URL` would take the words after a link into
+  // its query, and join two lines into one address.
+  if (/\s/.test(text)) return null;
   let url: URL;
   try {
     // A link pasted without a scheme is https; `read` still checks the host.
@@ -100,6 +103,9 @@ export function parseEmbedUrl(input: string): Embed | null {
   const embed = read(url);
   return embed && isEmbed(embed) ? embed : null;
 }
+
+export const youtubeThumbnail = (id: string): string =>
+  `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
 /** Takes stored values, so it checks them again before building any URL. */
 export function embedFrame(embed: Embed): EmbedFrame {

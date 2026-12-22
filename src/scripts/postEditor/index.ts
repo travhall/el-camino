@@ -368,8 +368,8 @@ export function init({
     publish.disabled = false;
     if (response.status === 409) {
       show('conflict');
-      // It was saved before asking: nothing here is waiting.
-      explainConflict('saved');
+      // It was saved before asking, but the writer may have typed since.
+      explainConflict(state === 'saved' ? 'saved' : onDevice ? 'kept' : 'lost');
     } else if (response.status === 401) show('signed-out');
     else if (body?.problems?.length) list(body.problems);
     else tell(body?.message ?? 'That could not be published. Try again.');

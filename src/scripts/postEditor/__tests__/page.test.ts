@@ -417,6 +417,32 @@ describe('what a changed post says about the text typed here', () => {
   });
 });
 
+describe('typing while a publish is refused', () => {
+  it.each([
+    ['is kept on this phone', () => {}],
+    ['could not be kept on this phone', fullStorage],
+  ])('says the newer text %s, not that all was saved', async (text, phone) => {
+    let answer!: (response: Response) => void;
+    fetchMock.mockImplementation((url: string) =>
+      url === '/api/admin/post-publish'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : Promise.resolve(server(url))
+    );
+    phone();
+    open();
+    await click('[data-publish]');
+    await click('[data-publish-confirmed]');
+
+    title('Typed while it was publishing');
+    answer(respond(409, { ok: false, reason: 'conflict' }));
+    await wait(0);
+
+    const said = $('[data-conflict-text]').textContent;
+    expect(said).toContain(text);
+    expect(said).not.toContain('waiting to be saved');
+  });
+});
+
 describe('text that is neither saved nor kept', () => {
   it('keeps the writer on the page at "Posts", and says why', async () => {
     fullStorage();

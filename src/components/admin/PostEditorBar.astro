@@ -17,6 +17,7 @@ const FORMATTING = [
 
 const INSERTS = [
   { command: 'divider', label: 'Add divider', text: '+ Divider' },
+  { command: 'video', label: 'Add video', text: '+ Video', menu: true },
 ];
 
 const button =
@@ -29,6 +30,16 @@ const button =
   aria-label="Formatting"
   class="fixed inset-x-0 bottom-0 z-40 border-t border-(--border-primary) bg-(--surface-secondary) px-1 py-0.5"
 >
+  {/* Above the rows, so that no button moves when it opens. */}
+  <div id="video-menu" data-video-menu class="flex justify-center" hidden>
+    <button
+      type="button"
+      data-command="videoLink"
+      class:list={[button, 'px-3 underline']}
+    >
+      Paste a link
+    </button>
+  </div>
   <div class="flex flex-wrap justify-center">
     {
       FORMATTING.map(({ command, label, icon, text }) => (
@@ -50,11 +61,13 @@ const button =
   </div>
   <div class="flex flex-wrap justify-center gap-1">
     {
-      INSERTS.map(({ command, label, text }) => (
+      INSERTS.map(({ command, label, text, menu }) => (
         <button
           type="button"
           data-command={command}
           aria-label={label}
+          aria-expanded={menu ? 'false' : undefined}
+          aria-controls={menu ? 'video-menu' : undefined}
           class:list={[button, 'px-3']}
         >
           {text}

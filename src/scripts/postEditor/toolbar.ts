@@ -3,10 +3,12 @@
  * keyboard.
  */
 import type { Editor } from '@tiptap/core';
+import { parseEmbedUrl } from '@/lib/posts/embeds';
 import { isHref } from '@/lib/posts/validate';
+import { insertEmbed } from './embed';
 
 interface Command {
-  run: (editor: Editor) => void;
+  run: (editor: Editor, bar: HTMLElement) => void;
   /** For a button that shows whether it is on. */
   active?: (editor: Editor) => boolean;
 }
@@ -53,6 +55,28 @@ function link(editor: Editor) {
   }
 }
 
+function videoLink(editor: Editor) {
+  const typed = window.prompt('Paste a link');
+  if (!typed?.trim()) return;
+  const embed = parseEmbedUrl(typed);
+  if (!embed) {
+    return window.alert(
+      "That link can't be embedded. YouTube, Vimeo, Instagram and TikTok work."
+    );
+  }
+  insertEmbed(editor.view, embed);
+}
+
+/** The choices under "+ Video". */
+function showVideoMenu(bar: HTMLElement, open: boolean) {
+  const menu = bar.querySelector<HTMLElement>('[data-video-menu]');
+  if (!menu) return;
+  menu.hidden = !open;
+  bar
+    .querySelector('[data-command="video"]')
+    ?.setAttribute('aria-expanded', String(open));
+}
+
 const COMMANDS: Record<string, Command> = {
   bold: {
     run: (editor) => editor.chain().focus().toggleBold().run(),
@@ -80,6 +104,14 @@ const COMMANDS: Record<string, Command> = {
   divider: {
     run: (editor) => editor.chain().focus().setHorizontalRule().run(),
   },
+  video: {
+    run: (_, bar) =>
+      showVideoMenu(
+        bar,
+        Boolean(bar.querySelector<HTMLElement>('[data-video-menu]')?.hidden)
+      ),
+  },
+  videoLink: { run: videoLink },
 };
 
 export function initToolbar(bar: HTMLElement, editor: Editor): void {
@@ -90,8 +122,13 @@ export function initToolbar(bar: HTMLElement, editor: Editor): void {
     const command = COMMANDS[button.dataset.command!];
     // Taking focus would close the keyboard and lose the selection.
     button.addEventListener('mousedown', (event) => event.preventDefault());
-    button.addEventListener('click', () => command.run(editor));
+    button.addEventListener('click', () => {
+      if (button.dataset.command !== 'video') showVideoMenu(bar, false);
+      command.run(editor, bar);
+    });
   }
+  // Back in the text: the menu is in the way.
+  editor.on('selectionUpdate', () => showVideoMenu(bar, false));
 
   const update = () => {
     for (const button of buttons) {

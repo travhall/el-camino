@@ -96,6 +96,10 @@ const NOT_EMBEDS = [
   `instagram.com/reel/${'a'.repeat(60)}/`,
   'tiktok.com/@user/video/abc',
   'tiktok.com/user/video/123',
+  // A link with other words is text. `new URL` would take these: it keeps
+  // spaces in a query and drops line breaks.
+  'https://youtu.be/dQw4w9WgXcQ?si=x watch this',
+  'https://youtu.be/dQw4w9\nWgXcQ',
 ];
 
 describe('parseEmbedUrl', () => {

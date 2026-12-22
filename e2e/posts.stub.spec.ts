@@ -146,12 +146,16 @@ test('writes a post on a phone, publishes it and reads it', async ({
 
   // The bar stays at the bottom of the screen, with every button on it and
   // big enough for a thumb, on the narrowest phones too.
+  const videoMenu = page.locator('[data-video-menu]');
+  await expect(videoMenu).toBeHidden();
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    await page.getByRole('button', { name: 'Add video' }).click();
+    await expect(videoMenu).toBeVisible();
     const bar = (await page.locator('[data-toolbar]').boundingBox())!;
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
     const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(9);
+    expect(buttons).toHaveLength(11);
     for (const button of buttons) {
       const name = `${await button.getAttribute('aria-label')} at ${width}px`;
       const box = (await button.boundingBox())!;
@@ -159,6 +163,8 @@ test('writes a post on a phone, publishes it and reads it', async ({
       expect(box.height, name).toBeGreaterThanOrEqual(44);
       await expect(button, name).toBeInViewport({ ratio: 1 });
     }
+    await page.getByRole('button', { name: 'Add video' }).click();
+    await expect(videoMenu).toBeHidden();
   }
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute(
     'aria-pressed',
@@ -191,6 +197,73 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(page).toHaveURL(/\/news\/e2e-post-\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
   await expect(page.getByText(BODY)).toBeVisible();
+});
+
+test('pastes a video link into an embed, and publishes a player', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const link = 'https://youtu.be/dQw4w9WgXcQ?si=x';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Nothing here needs YouTube itself.
+  await page.route(/youtube(-nocookie)?\.com|ytimg\.com/, (route) =>
+    route.abort()
+  );
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  const paste = async (text: string) => {
+    await page.evaluate((copy) => navigator.clipboard.writeText(copy), text);
+    await page.keyboard.press('ControlOrMeta+V');
+  };
+  const cards = page.locator('[data-embed]');
+
+  await titleBox(page).fill(`${TITLE} video`);
+  await body(page).click();
+  await paste(` ${link}\n`);
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('YouTube');
+  await expect(cards.locator('img')).toHaveAttribute(
+    'src',
+    'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+  );
+  await expect(body(page).locator('iframe')).toHaveCount(0);
+
+  const remove = cards.getByRole('button', { name: 'Remove YouTube video' });
+  const size = (await remove.boundingBox())!;
+  expect(size.width).toBeGreaterThanOrEqual(44);
+  expect(size.height).toBeGreaterThanOrEqual(44);
+  await remove.click();
+  await expect(cards).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(cards).toHaveCount(1);
+
+  // The same link over selected words is a link.
+  await body(page).locator('p').last().click();
+  await page.keyboard.type('Watch this');
+  // Not Shift+Home, which selects nothing on a Mac.
+  for (let i = 0; i < 'Watch this'.length; i++) {
+    await page.keyboard.press('Shift+ArrowLeft');
+  }
+  await saved(page, () => paste(link));
+  await expect(cards).toHaveCount(1);
+  await expect(
+    body(page).getByRole('link', { name: 'Watch this' })
+  ).toHaveAttribute('href', link);
+
+  await publish(page);
+  await page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' })
+    .click();
+  await expect(page.locator('.post-body iframe')).toHaveAttribute(
+    'src',
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+  );
+  await expect(page.getByRole('link', { name: 'Watch this' })).toHaveAttribute(
+    'href',
+    link
+  );
 });
 
 test('keeps changes to a published post off the site until published', async ({
