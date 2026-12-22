@@ -110,9 +110,12 @@ export const photo = (uploads: Uploads) =>
           const made = button(
             'Remove',
             () => {
+              const { upload } = node.attrs;
               const from = getPos()!;
               const tr = editor.state.tr.delete(from, from + node.nodeSize);
               editor.view.dispatch(closeHistory(tr));
+              // Only here: a cut photo may be pasted back.
+              uploads.cancel(upload);
             },
             'quiet-danger'
           );
@@ -194,9 +197,11 @@ export const photo = (uploads: Uploads) =>
             : !found || found.state === 'failed'
               ? 'failed'
               : 'onItsWay';
-          // Built once for each, so that a field being typed in stays put.
-          if (phase !== drawn) {
-            drawn = phase;
+          // Built once for each, so that a field being typed in stays put. The
+          // same view may be handed another photo.
+          const key = phase === 'arrived' ? mediaId : phase;
+          if (key !== drawn) {
+            drawn = key;
             if (phase === 'arrived') arrived();
             else if (phase === 'failed') failed();
             else onItsWay();

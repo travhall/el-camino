@@ -414,6 +414,16 @@ export function init({
   const publish = find<HTMLButtonElement>('[data-publish]');
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
   const label = publish.textContent!.trim();
+  // A photo picked while the publish is on its way would be left behind.
+  const whileSending = [
+    publish,
+    ...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+      '[data-command="photo"], [data-photo-file], [data-cover-pick], [data-cover-file]'
+    ),
+  ];
+  const lock = (on: boolean) => {
+    for (const control of whileSending) control.disabled = on;
+  };
 
   function list(found: string[]) {
     problems.replaceChildren(
@@ -463,7 +473,7 @@ export function init({
 
   async function send() {
     if (held('Not published. ')) return;
-    publish.disabled = true;
+    lock(true);
     const form = new FormData();
     form.set('id', id);
     form.set('etag', autosave.etag());
@@ -475,7 +485,7 @@ export function init({
         body: form,
       });
     } catch {
-      publish.disabled = false;
+      lock(false);
       return tell(
         'No connection. Reload the page to see whether it was published.'
       );
@@ -485,7 +495,7 @@ export function init({
       const behind = body.indexed === false ? '&unlisted=1' : '';
       return go(`${POSTS_PAGE}/${id}?published=1${behind}`);
     }
-    publish.disabled = false;
+    lock(false);
     if (response.status === 409) {
       show('conflict');
       // It was saved before asking, but the writer may have typed since.

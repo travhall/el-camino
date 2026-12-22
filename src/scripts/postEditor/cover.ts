@@ -73,7 +73,9 @@ export function createCover(
   });
   remove.addEventListener('click', () => {
     if (coming) {
+      const dropped = coming;
       coming = null;
+      uploads.cancel(dropped);
       cancelled();
     } else {
       set(null);

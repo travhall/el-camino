@@ -13,6 +13,7 @@ const SEND_MS = 120_000;
 export const UNREADABLE =
   "That photo couldn't be read. Try a JPEG or take a screenshot of it.";
 const NOT_SENT = 'That photo did not upload.';
+const CALLED_OFF = 'That photo was removed before it uploaded.';
 
 class PhotoError extends Error {
   constructor(
@@ -78,7 +79,8 @@ export async function resizePhoto(
 /** The new photo's id. `XMLHttpRequest`, as `fetch` cannot say how far it is. */
 export function sendPhoto(
   blob: Blob,
-  onProgress: (sent: number) => void
+  onProgress: (sent: number) => void,
+  signal?: AbortSignal
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -117,6 +119,7 @@ export function sendPhoto(
     const form = new FormData();
     form.set('file', blob, 'photo.jpg');
     request.send(form);
+    signal?.addEventListener('abort', () => request.abort());
   });
 }
 
@@ -128,28 +131,40 @@ export interface Upload {
   result?: { mediaId: string; width: number; height: number };
 }
 
+/** A picked file, and what calls its latest try off. */
+type Job = Upload & { file: File; abort?: AbortController };
+
 /** The photos picked on this page. They live only as long as it does. */
 export function createUploads() {
-  const all = new Map<string, Upload & { file: File }>();
+  const all = new Map<string, Job>();
   const listeners = new Set<() => void>();
   // One after another: decoding several at once can run a phone out of memory.
   let queue = Promise.resolve();
 
   const changed = () => listeners.forEach((listener) => listener());
 
-  async function run(upload: Upload & { file: File }) {
+  /** One try. Once called off, it no longer has a say in how the photo is. */
+  async function run(upload: Job, signal: AbortSignal) {
+    if (signal.aborted) return;
     upload.state = 'uploading';
     upload.progress = 0;
     changed();
     try {
       const { blob, width, height } = await resizePhoto(upload.file);
-      const mediaId = await sendPhoto(blob, (sent) => {
-        upload.progress = sent;
-        changed();
-      });
+      if (signal.aborted) return;
+      const mediaId = await sendPhoto(
+        blob,
+        (sent) => {
+          upload.progress = sent;
+          changed();
+        },
+        signal
+      );
+      if (signal.aborted) return;
       upload.result = { mediaId, width, height };
       upload.state = 'done';
     } catch (failure) {
+      if (signal.aborted) return;
       upload.error =
         failure instanceof PhotoError
           ? { message: failure.message, reason: failure.reason }
@@ -159,8 +174,9 @@ export function createUploads() {
     changed();
   }
 
-  const enqueue = (upload: Upload & { file: File }) => {
-    queue = queue.then(() => run(upload)).catch(console.error);
+  const enqueue = (upload: Job) => {
+    const { signal } = (upload.abort = new AbortController());
+    queue = queue.then(() => run(upload, signal)).catch(console.error);
   };
 
   return {
@@ -180,6 +196,18 @@ export function createUploads() {
       upload.error = undefined;
       changed();
       enqueue(upload);
+    },
+    /**
+     * The writer dropped it: it is not sent, or no longer. It is left as
+     * failed, so that undo brings back something that can be tried again.
+     */
+    cancel(id: string) {
+      const upload = all.get(id);
+      if (upload?.state !== 'waiting' && upload?.state !== 'uploading') return;
+      upload.abort!.abort();
+      upload.state = 'failed';
+      upload.error = { message: CALLED_OFF, reason: 'failed' };
+      changed();
     },
     get: (id: string): Upload | undefined => all.get(id),
     subscribe(listener: () => void): () => void {

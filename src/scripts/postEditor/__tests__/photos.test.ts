@@ -64,6 +64,11 @@ class Sent {
     this.body = body;
     Sent.all.push(this);
   }
+  aborted = false;
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+  }
   respond(status: number, body: unknown) {
     this.status = status;
     this.responseText = JSON.stringify(body);
@@ -231,6 +236,89 @@ describe('several photos', () => {
       '1.jpg',
       '2.jpg',
     ]);
+  });
+});
+
+describe('a photo that is called off', () => {
+  const picked = (uploads: ReturnType<typeof createUploads>, name: string) =>
+    uploads.add(photoFile(name));
+  const decoded = () => bitmap.mock.calls.map(([file]) => file.name);
+
+  it('is never read or sent if it was still waiting', async () => {
+    const uploads = createUploads();
+    picked(uploads, '1.jpg');
+    const second = picked(uploads, '2.jpg');
+    picked(uploads, '3.jpg');
+    await wait();
+
+    uploads.cancel(second);
+    await arrive(A);
+
+    expect(decoded()).toEqual(['1.jpg', '3.jpg']);
+    expect(Sent.all).toHaveLength(2);
+    expect(uploads.get(second)!.state).toBe('failed');
+  });
+
+  it('stops the request on its way, and the next one goes', async () => {
+    const uploads = createUploads();
+    const first = picked(uploads, '1.jpg');
+    const second = picked(uploads, '2.jpg');
+    await wait();
+
+    uploads.cancel(first);
+    await wait();
+
+    expect(Sent.all[0].aborted).toBe(true);
+    expect(uploads.get(first)!.state).toBe('failed');
+    expect(uploads.get(first)!.error!.message).not.toContain('connection');
+    expect(Sent.all).toHaveLength(2);
+    await arrive(B);
+    expect(uploads.get(second)!.result!.mediaId).toBe(B);
+  });
+
+  it('is not sent if called off while being read', async () => {
+    let read!: () => void;
+    bitmap.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          read = () => resolve({ width: 4, height: 3, close: vi.fn() });
+        })
+    );
+    const uploads = createUploads();
+    const id = picked(uploads, '1.jpg');
+    await wait();
+
+    uploads.cancel(id);
+    read();
+    await wait();
+
+    expect(Sent.all).toHaveLength(0);
+    expect(uploads.get(id)!.state).toBe('failed');
+  });
+
+  it('can be tried again, even before the first try has wound down', async () => {
+    const uploads = createUploads();
+    const id = picked(uploads, '1.jpg');
+    await wait();
+
+    uploads.cancel(id);
+    uploads.retry(id);
+    await wait();
+
+    expect(uploads.get(id)!.state).toBe('uploading');
+    await arrive(A);
+    expect(uploads.get(id)!.result!.mediaId).toBe(A);
+  });
+
+  it('leaves a finished one as it is', async () => {
+    const uploads = createUploads();
+    const id = picked(uploads, '1.jpg');
+    await wait();
+    await arrive(A);
+
+    uploads.cancel(id);
+
+    expect(uploads.get(id)!.state).toBe('done');
   });
 });
 
@@ -695,7 +783,14 @@ describe('photos in the editor', () => {
     };
     const html = editor.getHTML();
 
-    await press('Remove');
+    let at = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'photo') at = pos;
+    });
+    editor.commands.setNodeSelection(at);
+    editor.commands.deleteSelection();
+    expect(photos()).toHaveLength(0);
+    expect(Sent.all[0].aborted).toBe(false);
     editor.commands.insertContent(html.slice(html.indexOf('<div')));
     await arrive(A);
 
@@ -703,6 +798,112 @@ describe('photos in the editor', () => {
     expect((await saved()).doc.content).toContainEqual(
       expect.objectContaining({ type: 'photo' })
     );
+  });
+
+  it('stops the upload of a removed photo, and undo offers another try', async () => {
+    open();
+    await pickPhotos('a.jpg', 'b.jpg');
+
+    // The one still waiting, then the one on its way.
+    all('[data-editor] [aria-label="Remove photo"]')[1].click();
+    all('[data-editor] [aria-label="Remove photo"]')[0].click();
+    await wait();
+
+    expect(Sent.all).toHaveLength(1);
+    expect(Sent.all[0].aborted).toBe(true);
+    expect(bitmap).toHaveBeenCalledTimes(1);
+    expect(guarded()).toBe(false);
+
+    $('[data-editor] .ProseMirror').dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'z',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await wait();
+
+    await press('Try again');
+    await arrive(A);
+    expect(photos()[0].querySelector('img')).not.toBeNull();
+  });
+
+  it('shows the restored photo where another one was', async () => {
+    const other: Block = {
+      type: 'photo',
+      attrs: { mediaId: B, width: 300, height: 400, alt: 'B', caption: '' },
+    };
+    localStorage.setItem(
+      `post-draft:${ID}`,
+      JSON.stringify({
+        content: content({ doc: { type: 'doc', content: [other] } }),
+        at: 1,
+      })
+    );
+    open(content({ doc: { type: 'doc', content: [photoBlock(A)] } }));
+
+    await click('[data-restore]');
+
+    const picture = photos()[0].querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe(`/media/${B}`);
+    expect([picture.width, picture.height]).toEqual([300, 400]);
+    expect(photos()[0].querySelector('input')!.value).toBe('B');
+  });
+
+  describe('while publishing', () => {
+    const pickers = [
+      '[data-command="photo"]',
+      '[data-photo-file]',
+      '[data-cover-pick]',
+      '[data-cover-file]',
+    ];
+    const off = () =>
+      pickers.map((picker) => $<HTMLButtonElement>(picker).disabled);
+    let answer!: (response: Response) => void;
+
+    beforeEach(() => {
+      fetchMock.mockImplementation(
+        () => new Promise<Response>((resolve) => (answer = resolve))
+      );
+    });
+
+    it('takes no new photo, and does again if it is refused', async () => {
+      open();
+      await click('[data-publish]');
+      await click('[data-publish-confirmed]');
+      expect(published()).not.toHaveLength(0);
+
+      expect(off()).toEqual([true, true, true, true]);
+      answer(respond(500, { ok: false, message: 'No.' }));
+      await wait();
+
+      expect(off()).toEqual([false, false, false, false]);
+    });
+
+    it('takes them again after a lost connection', async () => {
+      fetchMock.mockImplementation(async () => {
+        throw new TypeError('offline');
+      });
+      open();
+
+      await click('[data-publish]');
+      await click('[data-publish-confirmed]');
+
+      expect(off()).toEqual([false, false, false, false]);
+    });
+
+    it('stays shut on the way to the published page', async () => {
+      open();
+      await click('[data-publish]');
+      await click('[data-publish-confirmed]');
+
+      answer(respond(200, { ok: true, etag: 'p' }));
+      await wait();
+
+      expect(go).toHaveBeenCalled();
+      expect(off()).toEqual([true, true, true, true]);
+    });
   });
 
   describe('the cover', () => {
@@ -773,7 +974,7 @@ describe('photos in the editor', () => {
       expect($('[data-cover-remove]').textContent).toBe('Cancel this photo');
 
       await click('[data-cover-remove]');
-      await arrive(B);
+      expect(Sent.all[0].aborted).toBe(true);
 
       expect(image().getAttribute('src')).toBe(`/media/${A}`);
       expect(guarded()).toBe(false);
