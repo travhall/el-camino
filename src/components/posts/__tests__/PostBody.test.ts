@@ -219,7 +219,7 @@ describe('PostBody uploaded video', () => {
     type: 'video',
     attrs: { publicId: 'posts/clip', width, height },
   });
-  const delivery = 'https://res.cloudinary.com/demo/video/upload';
+  const delivery = 'https://res.cloudinary.com/demo/video/private';
 
   beforeAll(() => {
     vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo');

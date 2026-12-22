@@ -36,8 +36,11 @@ export function signParams(
 export const VIDEO_TRANSFORM = 'c_limit,w_1280/vc_h264,q_auto';
 export const POSTER_TRANSFORM = 'so_0,c_limit,w_1280,q_auto';
 
+// Clips are uploaded as `private`: Cloudinary then gives out the original,
+// which can say where it was filmed, only to a signed address. The converted
+// copies below are public.
 const delivery = (cloud: string) =>
-  `https://res.cloudinary.com/${cloud}/video/upload`;
+  `https://res.cloudinary.com/${cloud}/video/private`;
 
 export const videoUrl = (cloud: string, publicId: string) =>
   `${delivery(cloud)}/${VIDEO_TRANSFORM}/${publicId}.mp4`;

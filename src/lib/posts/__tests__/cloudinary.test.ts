@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { issueSessionToken } from '@/lib/admin/auth';
+import { parsePostContent } from '@/lib/posts/validate';
 import {
   cloudinaryConfig,
   POSTER_TRANSFORM,
@@ -78,14 +79,14 @@ describe('delivery addresses', () => {
   it('converts the video to a 1280 wide H.264 MP4', () => {
     expect(VIDEO_TRANSFORM).toBe('c_limit,w_1280/vc_h264,q_auto');
     expect(videoUrl('demo', 'posts/abc')).toBe(
-      'https://res.cloudinary.com/demo/video/upload/c_limit,w_1280/vc_h264,q_auto/posts/abc.mp4'
+      'https://res.cloudinary.com/demo/video/private/c_limit,w_1280/vc_h264,q_auto/posts/abc.mp4'
     );
   });
 
   it('takes the poster from the first frame', () => {
     expect(POSTER_TRANSFORM).toBe('so_0,c_limit,w_1280,q_auto');
     expect(posterUrl('demo', 'posts/abc')).toBe(
-      'https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_1280,q_auto/posts/abc.jpg'
+      'https://res.cloudinary.com/demo/video/private/so_0,c_limit,w_1280,q_auto/posts/abc.jpg'
     );
   });
 });
@@ -153,23 +154,51 @@ describe('POST /api/admin/video-signature', () => {
     expect(response.status).toBe(200);
     expect(text).not.toContain(API_SECRET);
 
+    const { uploadUrl, fields } = JSON.parse(text);
     // Both copies are made at upload time: the video and its poster.
     const eager =
       'c_limit,w_1280/vc_h264,q_auto/mp4|so_0,c_limit,w_1280,q_auto/jpg';
     const timestamp = String(Date.parse('2026-12-22T12:00:00Z') / 1000);
-    const signed = `eager=${eager}&eager_async=true&folder=posts&timestamp=${timestamp}`;
-    expect(JSON.parse(text)).toEqual({
-      uploadUrl: 'https://api.cloudinary.com/v1_1/demo/video/upload',
-      fields: {
-        api_key: '1234',
-        timestamp,
-        folder: 'posts',
-        eager,
-        eager_async: 'true',
-        signature: createHash('sha1')
-          .update(signed + API_SECRET)
-          .digest('hex'),
-      },
+    // Private: the original, which can say where it was filmed, is not served.
+    const signed = `eager=${eager}&eager_async=true&overwrite=false&public_id=${fields.public_id}&timestamp=${timestamp}&type=private`;
+    expect(uploadUrl).toBe('https://api.cloudinary.com/v1_1/demo/video/upload');
+    expect(fields).toEqual({
+      api_key: '1234',
+      timestamp,
+      public_id: fields.public_id,
+      overwrite: 'false',
+      type: 'private',
+      eager,
+      eager_async: 'true',
+      signature: createHash('sha1')
+        .update(signed + API_SECRET)
+        .digest('hex'),
     });
+  });
+
+  it('names each clip itself, as the post store will take it', async () => {
+    const name = async () =>
+      (await (await call()).json()).fields.public_id as string;
+
+    const first = await name();
+
+    expect(first).toMatch(/^posts\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(await name()).not.toBe(first);
+    const parsed = parsePostContent({
+      title: '',
+      doc: {
+        type: 'doc',
+        content: [
+          { type: 'video', attrs: { publicId: first, width: 1, height: 1 } },
+        ],
+      },
+      section: 'shop-news',
+      event: false,
+      featured: false,
+      tags: [],
+      summary: '',
+      cover: null,
+    });
+    expect(parsed.ok).toBe(true);
   });
 });

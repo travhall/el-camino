@@ -16,7 +16,8 @@ const CLOUD = 'https://api.cloudinary.com/v1_1/demo/video/upload';
 const FIELDS = {
   eager: 'e',
   eager_async: 'true',
-  folder: 'posts',
+  public_id: 'posts/abc123',
+  type: 'private',
   timestamp: '1700000000',
   api_key: 'k',
   signature: 's',

@@ -546,7 +546,7 @@ test('uploads a clip from the phone and publishes it', async ({
   await page.locator('[data-video-file]').dispatchEvent('cancel');
   await expect(card).toContainText('Uploaded video');
 
-  const delivery = 'https://res.cloudinary.com/e2e-cloud/video/upload';
+  const delivery = 'https://res.cloudinary.com/e2e-cloud/video/private';
   const poster = `${delivery}/so_0,c_limit,w_1280,q_auto/posts/e2e-clip.jpg`;
   const clip = `${delivery}/c_limit,w_1280/vc_h264,q_auto/posts/e2e-clip.mp4`;
   const fetched = await fakeDelivery(page);

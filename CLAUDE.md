@@ -14,7 +14,12 @@ Tailwind CSS v4.
 
 The three `CLOUDINARY_*` variables are optional. Unless all are set, the editor
 hides "Upload a clip", pages leave out clips already in posts (no player or
-link), and no listing thumbnail is made from one.
+link), and no listing thumbnail is made from one. Clips are uploaded as
+`type: private` and played from `/video/private/`, because the original can say
+where it was filmed; keep both. The Cloudinary account should have "Strict
+transformations" on, which leaves only the copies made at upload time (the
+`eager` list in `video-signature.ts`) loadable, so a new delivery
+transformation must be added to that list too.
 
 ## Commands
 

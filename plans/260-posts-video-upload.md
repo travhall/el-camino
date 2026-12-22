@@ -21,6 +21,8 @@
 
 Create a free Cloudinary account for staging (Travis) and, for production, one Tyler owns. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` on each Netlify site and in `.env`. No card is needed.
 
+In each account, turn on **Strict transformations** (Settings > Security). Clips are uploaded as `type: private`, so Cloudinary serves the original (which can carry GPS) only to a signed URL, while the converted copies stay public at `/video/private/`. Strict mode also stops anyone asking for other copies (for example with `fl_keep_iptc`, or in another format) and spending credits; the two `eager` copies made at upload are still delivered unsigned. Cloudinary strips GPS from converted videos only in product environments created from 21 June 2026 (older ones are being moved over), so use new accounts, and after the first real upload check that the played MP4 carries no location.
+
 ## Review Focus
 
 1. Signal drops or screen locks mid-upload: message, retry, post intact (Task 2).
