@@ -89,13 +89,13 @@
   font-weight: 400;
 }
 
-.post-editor-block[data-photo] progress {
+.post-editor-block:is([data-photo], [data-video]) progress {
   display: block;
   width: 100%;
   margin: 0.5rem 0;
 }
 
-.post-editor-block[data-photo] > div {
+.post-editor-block:is([data-photo], [data-video]) > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -103,12 +103,12 @@
   gap: 0.5rem;
 }
 
-.post-editor-block[data-photo] > div button {
+.post-editor-block:is([data-photo], [data-video]) > div button {
   margin-top: 0;
 }
 
 /* "Sign in" is a button here, not a link in the post. */
-.post-editor-block[data-photo] a {
+.post-editor-block:is([data-photo], [data-video]) a {
   color: var(--ui-button-text);
   text-decoration: none;
 }

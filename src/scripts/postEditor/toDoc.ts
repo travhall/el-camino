@@ -45,10 +45,14 @@ function marks(node: Json) {
   });
 }
 
-/** Null for a photo that has not arrived: it is not part of the post yet. */
+/**
+ * Null for a photo or video that has not arrived: it is not part of the post
+ * yet.
+ */
 function clean(node: Json): Json | null {
   const { type = '' } = node;
   if (type === 'photo' && !node.attrs?.mediaId) return null;
+  if (type === 'video' && !node.attrs?.publicId) return null;
   if (type === 'text') {
     const kept = marks(node);
     return { type, text: node.text, ...(kept.length && { marks: kept }) };
@@ -60,7 +64,7 @@ function clean(node: Json): Json | null {
     return value === null || value === undefined ? [] : [[name, value]];
   });
   let content = node.content?.flatMap((child) => clean(child) ?? []);
-  // These cannot be empty: one may have held only a photo still on its way.
+  // These cannot be empty: one may have held only an upload still on its way.
   if (content && !content.length) {
     if (type === 'listItem' || type === 'blockquote') {
       content = [{ type: 'paragraph' }];

@@ -7,26 +7,19 @@ import { ListItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { isHref } from '@/lib/posts/validate';
-import { box } from './box';
 import { embed } from './embed';
 import { event } from './eventNode';
 import { photo } from './photoNode';
 import { createUploads, type Uploads } from './photos';
 import { products } from './productsNode';
-
-const BOXES = [
-  embed,
-  box(
-    'video',
-    { publicId: null, width: null, height: null },
-    () => 'Uploaded video'
-  ),
-];
+import { video } from './videoNode';
+import { createVideoUploads, type VideoUploads } from './videoUpload';
 
 export const editorExtensions = (
   uploads: Uploads = createUploads(),
   /** Ids of picked Products the shop no longer has. */
-  missing: ReadonlySet<string> = new Set()
+  missing: ReadonlySet<string> = new Set(),
+  videos: VideoUploads = createVideoUploads()
 ): Extensions => [
   StarterKit.configure({
     heading: { levels: [2, 3] },
@@ -47,7 +40,8 @@ export const editorExtensions = (
   ListItem.extend({ content: '(paragraph | block) block*' }),
   Placeholder.configure({ placeholder: 'Write your post…' }),
   photo(uploads),
-  ...BOXES,
+  embed,
+  video(videos),
   products(missing),
   event,
 ];

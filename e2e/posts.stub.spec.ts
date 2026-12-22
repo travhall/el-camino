@@ -4,6 +4,7 @@ import {
   type Cookie,
   type Locator,
   type Page,
+  type Route,
 } from '@playwright/test';
 import sharp from 'sharp';
 import { DECK, TEE } from './fixtures/square-catalog.mjs';
@@ -92,6 +93,8 @@ test.beforeAll(async ({ browser, baseURL }) => {
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies(cookies);
+  // The stub's Cloudinary account is made up: nothing may go to the real one.
+  await context.route(/cloudinary\.com/, (route) => route.abort());
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
@@ -168,7 +171,7 @@ test('writes a post on a phone, publishes it and reads it', async ({
     expect(resting.height, `bar at ${width}px`).toBeLessThanOrEqual(104);
     await page.getByRole('button', { name: 'Add video' }).click();
     const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(14);
+    expect(buttons).toHaveLength(15);
     for (const button of buttons) {
       const name = `${await button.getAttribute('aria-label')} at ${width}px`;
       const box = (await button.boundingBox())!;
@@ -434,6 +437,155 @@ test('keeps a photo to try again after signing in', async ({
     photo.getByRole('button', { name: 'Try again' }).click()
   );
   await expect(photo.locator('img')).toBeVisible();
+});
+
+const CLOUDINARY = 'https://api.cloudinary.com/v1_1/e2e-cloud/video/upload';
+const CLIP = {
+  name: 'clip.mov',
+  mimeType: 'video/quicktime',
+  buffer: Buffer.from('stands in for a clip'),
+};
+
+/**
+ * Our signing route and Cloudinary, both faked. Each upload waits in `uploads`
+ * until the test answers it.
+ */
+async function fakeCloudinary(page: Page) {
+  const seen = { signed: 0, uploads: [] as Route[] };
+  await page.route('**/api/admin/video-signature', (route) => {
+    seen.signed++;
+    return route.fulfill({
+      json: {
+        uploadUrl: CLOUDINARY,
+        fields: { api_key: 'e2e-key', timestamp: '1', signature: 'faked' },
+      },
+    });
+  });
+  await page.route(CLOUDINARY, (route) => {
+    seen.uploads.push(route);
+  });
+  return seen;
+}
+
+const arrive = (upload: Route) =>
+  upload.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { public_id: 'posts/e2e-clip', width: 720, height: 1280 },
+  });
+
+const clipCard = (page: Page) => page.locator('[data-editor] [data-video]');
+
+async function pickClip(page: Page) {
+  await page.getByRole('button', { name: 'Add video' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload a clip' }).click();
+  await (await chooser).setFiles(CLIP);
+}
+
+test('uploads a clip from the phone and publishes it', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const cloud = await fakeCloudinary(page);
+  await newPost(page);
+  const path = new URL(page.url()).pathname;
+  await saved(page, () => titleBox(page).fill(`${TITLE} clip`));
+
+  // Above "Paste a link", and both big enough for a thumb.
+  await page.getByRole('button', { name: 'Add video' }).click();
+  const upload = page.getByRole('button', { name: 'Upload a clip' });
+  const link = page.getByRole('button', { name: 'Paste a link' });
+  await thumbSized(upload, 'Upload a clip');
+  await thumbSized(link, 'Paste a link');
+  await shot(page, 'clip-menu');
+  expect((await upload.boundingBox())!.y).toBeLessThan(
+    (await link.boundingBox())!.y
+  );
+  await page.getByRole('button', { name: 'Add video' }).click();
+
+  await pickClip(page);
+  const card = clipCard(page);
+  await expect(card).toContainText('Uploading video');
+  await expect(card.getByRole('progressbar')).toBeVisible();
+  const remove = card.getByRole('button', { name: 'Remove video' });
+  await remove.scrollIntoViewIfNeeded();
+  await thumbSized(remove, 'Remove video');
+  await shot(page, 'clip-uploading');
+
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('[data-notice]')).toHaveText(
+    'Not published. Wait for the video to finish uploading.'
+  );
+  await expect(page.locator('#admin-confirm')).toBeHidden();
+
+  await expect.poll(() => cloud.uploads.length).toBe(1);
+  await saved(page, () => arrive(cloud.uploads[0]));
+  await expect(card).toContainText('Uploaded video');
+  await expect(page.locator('[data-notice]')).toBeHidden();
+
+  // Dismissing the file picker undoes nothing.
+  await page.locator('[data-video-file]').dispatchEvent('cancel');
+  await expect(card).toContainText('Uploaded video');
+
+  // The player on the published page comes with plan 260, task 3.
+  await publish(page);
+  await openEditor(page, path);
+  await expect(card).toContainText('Uploaded video');
+});
+
+test('keeps a failed clip to try again, with a fresh signature', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const cloud = await fakeCloudinary(page);
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} lost clip`));
+
+  await pickClip(page);
+  await expect.poll(() => cloud.uploads.length).toBe(1);
+  await cloud.uploads[0].abort('connectionreset');
+
+  const card = clipCard(page);
+  await expect(card).toContainText('No connection. That video did not upload.');
+  await expect(card.getByRole('progressbar')).toHaveCount(0);
+  // Nor can it be left behind by going elsewhere.
+  await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/content\/posts\/[\w-]{36}$/);
+
+  const again = card.getByRole('button', { name: 'Try again' });
+  await again.scrollIntoViewIfNeeded();
+  await thumbSized(again, 'Try again');
+  await shot(page, 'clip-failed');
+  await again.click();
+  await expect.poll(() => cloud.uploads.length).toBe(2);
+  expect(cloud.signed).toBe(2);
+  await saved(page, () => arrive(cloud.uploads[1]));
+  await expect(card).toContainText('Uploaded video');
+});
+
+test('says a clip was lost when the page was dropped mid-upload', async ({
+  page,
+  context: tab,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const cloud = await fakeCloudinary(page);
+  const path = await newPost(page);
+  await saved(page, () => titleBox(page).fill(`${TITLE} dropped clip`));
+  await pickClip(page);
+  await expect.poll(() => cloud.uploads.length).toBe(1);
+
+  // As iOS drops a tab: without asking.
+  await page.close({ runBeforeUnload: false });
+  const again = await tab.newPage();
+  await openEditor(again, path);
+
+  await expect(again.locator('[data-notice]')).toContainText(
+    'A video had not finished uploading when this page was last closed.'
+  );
+  await expect(clipCard(again)).toHaveCount(0);
 });
 
 test('adds an event and publishes its card', async ({ page, baseURL }) => {

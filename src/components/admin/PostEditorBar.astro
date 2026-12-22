@@ -6,6 +6,13 @@
 import { Icon } from 'astro-icon/components';
 import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
+interface Props {
+  /** Whether Cloudinary is set up to take clips. */
+  videoUploads: boolean;
+}
+
+const { videoUploads } = Astro.props;
+
 const FORMATTING = [
   { command: 'bold', label: 'Bold', icon: 'uil:bold' },
   { command: 'italic', label: 'Italic', icon: 'uil:italic' },
@@ -37,8 +44,29 @@ const button =
 >
   {/* The phone's own picker: camera or library, several at once. */}
   <input type="file" data-photo-file accept="image/*" multiple hidden />
+  {
+    videoUploads && (
+      <input type="file" data-video-file accept="video/*" hidden />
+    )
+  }
   {/* Above the rows, so that no button moves when it opens. */}
-  <div id="video-menu" data-video-menu class="flex justify-center" hidden>
+  <div
+    id="video-menu"
+    data-video-menu
+    class="flex flex-col items-center"
+    hidden
+  >
+    {
+      videoUploads && (
+        <button
+          type="button"
+          data-command="videoUpload"
+          class:list={[button, 'px-3 underline']}
+        >
+          Upload a clip
+        </button>
+      )
+    }
     <button
       type="button"
       data-command="videoLink"

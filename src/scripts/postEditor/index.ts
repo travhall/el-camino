@@ -21,17 +21,24 @@ import { fillPhotos, insertPhotos, waitingPhotos } from './photoNode';
 import { createUploads, waitingMessage, type Uploads } from './photos';
 import { initToolbar, keepAboveKeyboard } from './toolbar';
 import { toDoc } from './toDoc';
+import { fillVideos, insertVideo, waitingVideos } from './videoNode';
+import {
+  checkClip,
+  createVideoUploads,
+  type VideoUploads,
+} from './videoUpload';
 
 export function createEditor(
   el: HTMLElement,
   doc: PostDoc,
   onChange: (doc: PostDoc) => void,
   uploads?: Uploads,
-  missing?: ReadonlySet<string>
+  missing?: ReadonlySet<string>,
+  videos?: VideoUploads
 ): Editor {
   const editor = new Editor({
     element: el,
-    extensions: editorExtensions(uploads, missing),
+    extensions: editorExtensions(uploads, missing, videos),
     content: doc,
     editorProps: {
       attributes: { class: 'post-body', 'aria-label': 'Post text' },
@@ -324,16 +331,19 @@ export function init({
     tell
   );
   const uploads = createUploads();
+  // Their own line: a long clip must not hold the photos up.
+  const videos = createVideoUploads();
   const editor = createEditor(
     find('[data-editor]'),
     content.doc,
     changed,
     uploads,
-    new Set(missing)
+    new Set(missing),
+    videos
   );
   last = JSON.stringify(current());
 
-  // ---- Photos --------------------------------------------------------------
+  // ---- Photos and clips ----------------------------------------------------
 
   const cover = createCover(
     root,
@@ -389,18 +399,40 @@ export function init({
     }
   });
 
-  /** Why the page should not be left or published yet. */
-  const waiting = () =>
+  // Dismissing the picker changes nothing, so only a choice is heard.
+  const clip = root.querySelector<HTMLInputElement>('[data-video-file]');
+  clip?.addEventListener('change', () => {
+    const file = clip.files?.[0];
+    // So that picking the same file again is still a change.
+    clip.value = '';
+    if (!file) return;
+    const refused = checkClip(file);
+    if (refused) return tell(refused);
+    insertVideo(editor, videos.add(file));
+  });
+
+  const nothing = { busy: 0, failed: 0 };
+  const photosWaiting = () =>
     waitingMessage(
       waitingPhotos(editor, uploads),
       cover.waiting(),
       cover.unreadable()
     );
-  /** What was last said about photos, to take back once it is not so. */
+  const videosWaiting = () =>
+    waitingMessage(nothing, null, false, waitingVideos(editor, videos));
+  /** Why the page should not be left or published yet. */
+  const waiting = () =>
+    waitingMessage(
+      waitingPhotos(editor, uploads),
+      cover.waiting(),
+      cover.unreadable(),
+      waitingVideos(editor, videos)
+    );
+  /** What was last said about uploads, to take back once it is not so. */
   let said = '';
   /**
-   * True, and says why, while a photo is on its way or did not make it, or an
-   * event's form holds what is not in the post yet.
+   * True, and says why, while a photo or clip is on its way or did not make it,
+   * or an event's form holds what is not in the post yet.
    */
   function held(before = ''): boolean {
     const why = events.isOpen() ? 'Save or cancel the event first.' : waiting();
@@ -408,38 +440,49 @@ export function init({
     return why !== null;
   }
 
-  // A phone may drop the page without asking, and the photo with it.
-  const mark = `post-uploads:${id}`;
+  // A phone may drop the page without asking, and the upload with it.
+  const marks = [
+    {
+      key: `post-uploads:${id}`,
+      on: () => photosWaiting() !== null || events.uploading(),
+      lost: 'A photo had not finished uploading when this page was last closed. Check your photos and add any that are missing.',
+    },
+    {
+      key: `post-video-uploads:${id}`,
+      on: () => videosWaiting() !== null,
+      lost: 'A video had not finished uploading when this page was last closed. Check your post and add it again if it is missing.',
+    },
+  ];
   try {
-    if (storage.getItem(mark)) {
-      storage.removeItem(mark);
-      tell(
-        'A photo had not finished uploading when this page was last closed. Check your photos and add any that are missing.'
-      );
-    }
+    const lost = marks.filter(({ key }) => storage.getItem(key));
+    for (const { key } of lost) storage.removeItem(key);
+    if (lost.length) tell(lost.map((one) => one.lost).join(' '));
   } catch {
     // No storage: nothing was noted.
   }
   function note() {
-    const why = waiting();
-    if (!why && notice.textContent === said) tell('');
+    if (!waiting() && notice.textContent === said) tell('');
     try {
-      if (why || events.uploading()) storage.setItem(mark, '1');
-      else storage.removeItem(mark);
+      for (const { key, on } of marks) {
+        if (on()) storage.setItem(key, '1');
+        else storage.removeItem(key);
+      }
     } catch {
       // No storage.
     }
   }
 
-  const photosChanged = () => {
+  const uploadsChanged = () => {
     fillPhotos(editor, uploads);
+    fillVideos(editor, videos);
     note();
   };
-  uploads.subscribe(photosChanged);
-  // Undo can bring back a photo that has since arrived, or take one away.
-  editor.on('update', photosChanged);
+  uploads.subscribe(uploadsChanged);
+  videos.subscribe(uploadsChanged);
+  // Undo can bring back a file that has since arrived, or take one away.
+  editor.on('update', uploadsChanged);
 
-  // Leaving by a link or a form in this tab would drop the photos.
+  // Leaving by a link or a form in this tab would drop the uploads.
   const stays = (event: Event) => {
     const target = event.target as Element;
     // The event form's own "Save" leaves nothing behind.
@@ -647,13 +690,15 @@ export function init({
   // ---- Publishing ----------------------------------------------------------
 
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
-  // A photo, Product or event picked while the publish is on its way would be
-  // left behind.
+  // A photo, video, Product or event picked while the publish is on its way
+  // would be left behind.
   const whileSending = [
     publish,
     ...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
       '[data-command="photo"], [data-command="product"], ' +
         '[data-command="event"], [data-photo-file], ' +
+        '[data-command="video"], [data-video-menu] button, ' +
+        '[data-video-file], ' +
         '[data-cover-pick], [data-cover-file]'
     ),
   ];

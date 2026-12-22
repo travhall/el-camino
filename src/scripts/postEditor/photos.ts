@@ -1,5 +1,6 @@
 /**
  * A photo from the phone: shrunk here, sent to `media-upload`, one at a time.
+ * Clips from the phone wait in the same kind of line (videoUpload.ts).
  * No editor code: the cover picker uses it too.
  */
 
@@ -15,7 +16,8 @@ export const UNREADABLE =
 const NOT_SENT = 'That photo did not upload.';
 const CALLED_OFF = 'That photo was removed before it uploaded.';
 
-class PhotoError extends Error {
+/** Why a file did not make it, in words for the writer. */
+export class UploadError extends Error {
   constructor(
     message: string,
     readonly reason: 'unreadable' | 'signed-out' | 'failed' = 'failed'
@@ -50,7 +52,7 @@ export async function resizePhoto(
     // default; older ones did not.
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new PhotoError(UNREADABLE, 'unreadable');
+    throw new UploadError(UNREADABLE, 'unreadable');
   }
   const { width, height } = fitWithin(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas');
@@ -68,7 +70,7 @@ export async function resizePhoto(
       if (!blob) break;
       if (blob.size <= MAX_BYTES) return { blob, width, height };
     }
-    throw new PhotoError(UNREADABLE, 'unreadable');
+    throw new UploadError(UNREADABLE, 'unreadable');
   } finally {
     bitmap.close();
     // A phone caps the memory all canvases share.
@@ -94,7 +96,7 @@ export function sendPhoto(
     request.onload = () => {
       if (request.status === 401) {
         return reject(
-          new PhotoError(
+          new UploadError(
             'You are signed out. Sign in, then try again.',
             'signed-out'
           )
@@ -110,12 +112,12 @@ export function sendPhoto(
         return resolve(body.mediaId);
       }
       const why = typeof body.message === 'string' ? body.message : NOT_SENT;
-      reject(new PhotoError(why));
+      reject(new UploadError(why));
     };
     request.onerror =
       request.ontimeout =
       request.onabort =
-        () => reject(new PhotoError(`No connection. ${NOT_SENT}`));
+        () => reject(new UploadError(`No connection. ${NOT_SENT}`));
     const form = new FormData();
     form.set('file', blob, 'photo.jpg');
     request.send(form);
@@ -123,37 +125,52 @@ export function sendPhoto(
   });
 }
 
-export interface Upload {
+export interface Photo {
+  mediaId: string;
+  width: number;
+  height: number;
+}
+
+export interface Upload<R = Photo> {
   state: 'waiting' | 'uploading' | 'done' | 'failed';
   /** From 0 to 1. */
   progress: number;
-  error?: { message: string; reason: PhotoError['reason'] };
-  result?: { mediaId: string; width: number; height: number };
+  error?: { message: string; reason: UploadError['reason'] };
+  result?: R;
 }
 
 /** A picked file, and what calls its latest try off. */
-type Job = Upload & { file: File; abort?: AbortController };
+type Job<R> = Upload<R> & { file: File; abort?: AbortController };
 
-/** The photos picked on this page. They live only as long as it does. */
-export function createUploads() {
-  const all = new Map<string, Job>();
+/**
+ * Files picked on this page, sent one at a time. They live only as long as it
+ * does. `send` rejects with an `UploadError`.
+ */
+export function createQueue<R>(
+  send: (
+    file: File,
+    onProgress: (sent: number) => void,
+    signal: AbortSignal
+  ) => Promise<R>,
+  words: { notSent: string; calledOff: string }
+) {
+  const all = new Map<string, Job<R>>();
   const listeners = new Set<() => void>();
-  // One after another: decoding several at once can run a phone out of memory.
+  // One after another: decoding several photos at once can run a phone out of
+  // memory, and several clips would share a weak signal.
   let queue = Promise.resolve();
 
   const changed = () => listeners.forEach((listener) => listener());
 
-  /** One try. Once called off, it no longer has a say in how the photo is. */
-  async function run(upload: Job, signal: AbortSignal) {
+  /** One try. Once called off, it no longer has a say in how the file is. */
+  async function run(upload: Job<R>, signal: AbortSignal) {
     if (signal.aborted) return;
     upload.state = 'uploading';
     upload.progress = 0;
     changed();
     try {
-      const { blob, width, height } = await resizePhoto(upload.file);
-      if (signal.aborted) return;
-      const mediaId = await sendPhoto(
-        blob,
+      const result = await send(
+        upload.file,
         (sent) => {
           upload.progress = sent;
           changed();
@@ -161,20 +178,20 @@ export function createUploads() {
         signal
       );
       if (signal.aborted) return;
-      upload.result = { mediaId, width, height };
+      upload.result = result;
       upload.state = 'done';
     } catch (failure) {
       if (signal.aborted) return;
       upload.error =
-        failure instanceof PhotoError
+        failure instanceof UploadError
           ? { message: failure.message, reason: failure.reason }
-          : { message: NOT_SENT, reason: 'failed' };
+          : { message: words.notSent, reason: 'failed' };
       upload.state = 'failed';
     }
     changed();
   }
 
-  const enqueue = (upload: Job) => {
+  const enqueue = (upload: Job<R>) => {
     const { signal } = (upload.abort = new AbortController());
     queue = queue.then(() => run(upload, signal)).catch(console.error);
   };
@@ -206,10 +223,10 @@ export function createUploads() {
       if (upload?.state !== 'waiting' && upload?.state !== 'uploading') return;
       upload.abort!.abort();
       upload.state = 'failed';
-      upload.error = { message: CALLED_OFF, reason: 'failed' };
+      upload.error = { message: words.calledOff, reason: 'failed' };
       changed();
     },
-    get: (id: string): Upload | undefined => all.get(id),
+    get: (id: string): Upload<R> | undefined => all.get(id),
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -217,9 +234,25 @@ export function createUploads() {
   };
 }
 
+async function shrinkAndSend(
+  file: File,
+  onProgress: (sent: number) => void,
+  signal: AbortSignal
+): Promise<Photo> {
+  const { blob, width, height } = await resizePhoto(file);
+  // Called off while being read.
+  if (signal.aborted) throw new UploadError(CALLED_OFF);
+  const mediaId = await sendPhoto(blob, onProgress, signal);
+  return { mediaId, width, height };
+}
+
+/** The photos picked on this page. */
+export const createUploads = () =>
+  createQueue(shrinkAndSend, { notSent: NOT_SENT, calledOff: CALLED_OFF });
+
 export type Uploads = ReturnType<typeof createUploads>;
 
-/** Photos on their way, and photos that did not make it. */
+/** Files on their way, and files that did not make it. */
 export interface Waiting {
   busy: number;
   failed: number;
@@ -230,7 +263,8 @@ export function waitingMessage(
   body: Waiting,
   cover: Upload['state'] | null,
   /** The cover picked cannot be tried again. */
-  coverUnreadable = false
+  coverUnreadable = false,
+  videos: Waiting = { busy: 0, failed: 0 }
 ): string | null {
   const words: string[] = [];
   const many = (n: number, one: string, several: string) =>
@@ -243,6 +277,15 @@ export function waitingMessage(
     words.push(
       `${many(body.busy, 'is still uploading. Wait for it to finish, or remove it', 'are still uploading. Wait for them to finish, or remove them')}.`
     );
+  }
+  if (videos.failed) {
+    words.push(
+      videos.failed === 1
+        ? 'A video did not upload. Try again or remove it.'
+        : `${videos.failed} videos did not upload. Try again or remove them.`
+    );
+  } else if (videos.busy) {
+    words.push('Wait for the video to finish uploading.');
   }
   if (coverUnreadable) {
     words.push(

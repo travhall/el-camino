@@ -108,6 +108,11 @@ const COMMANDS: Record<string, Command> = {
         Boolean(bar.querySelector<HTMLElement>('[data-video-menu]')?.hidden)
       ),
   },
+  // The phone's picker; index.ts takes what is chosen.
+  videoUpload: {
+    run: (_, bar) =>
+      bar.querySelector<HTMLInputElement>('[data-video-file]')?.click(),
+  },
   videoLink: { run: videoLink },
   product: { run: (editor) => addProducts(editor.view) },
   event: { run: (editor) => addEvent(editor.view) },

@@ -10,6 +10,7 @@ import PostSettings from '@/components/admin/PostSettings.astro';
 import { flashClasses, buttonClasses } from '@/lib/admin/ui';
 import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
+import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
 import { missingProductIds } from '@/lib/posts/productSearch';
 import { getPost, listVersions, listPosts } from '@/lib/posts/store';
@@ -358,7 +359,7 @@ const when = (at: string) =>
               )}
             </div>
 
-            <PostEditorBar />
+            <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
             <PostEventForm />
           </div>
         </>
