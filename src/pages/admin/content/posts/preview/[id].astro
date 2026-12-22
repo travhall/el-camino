@@ -70,6 +70,7 @@ const title = draft.title.trim() || 'Untitled';
     </p>
     <!-- A full load: the editor's page has its own scripts to start. -->
     <a
+      data-back-to-editing
       href={`/admin/content/posts/${found.post.id}`}
       data-astro-reload
       class="inline-flex min-h-11 shrink-0 items-center rounded-sm border-2 border-(--ui-button-border) bg-(--ui-button-surface) px-4 text-sm font-semibold text-(--ui-button-text)"
@@ -78,3 +79,15 @@ const title = draft.title.trim() || 'Untitled';
     </a>
   </div>
 </Layout>
+
+<script>
+  // The editor is still open in the tab this one came from, so going "back"
+  // is closing this one: a second editor would fight the first over saves.
+  document
+    .querySelector('[data-back-to-editing]')
+    ?.addEventListener('click', (event) => {
+      if (history.length > 1 && !window.opener) return;
+      event.preventDefault();
+      window.close();
+    });
+</script>

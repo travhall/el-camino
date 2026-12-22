@@ -84,6 +84,9 @@ const respond = (status: number, body: unknown) =>
 const fetchMock = vi.fn();
 const go = vi.fn();
 const reload = vi.fn();
+/** The tab the preview opens in. */
+const tab = { location: { replace: vi.fn() }, close: vi.fn(), focus: vi.fn() };
+const openTab = vi.fn(() => tab as unknown as Window);
 let stop: (() => void) | undefined;
 let saves = 0;
 
@@ -118,7 +121,7 @@ function open({
   });
   root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
     draft.title;
-  stop = init({ go, reload });
+  stop = init({ go, reload, openTab });
   return root;
 }
 
@@ -180,6 +183,9 @@ beforeEach(() => {
   saves = 0;
   go.mockReset();
   reload.mockReset();
+  openTab.mockClear();
+  tab.location.replace.mockClear();
+  tab.close.mockClear();
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string) => server(url));
   vi.stubGlobal('fetch', fetchMock);
@@ -804,13 +810,37 @@ describe('leaving the editor', () => {
     expect($('[data-notice]').textContent).toContain('No connection');
   });
 
-  it('previews what was saved', async () => {
+  it('previews what was saved, in a tab of its own', async () => {
     open();
     title('Latest');
 
     await click('[data-preview]');
 
     expect(saved()).toHaveLength(1);
+    expect(tab.location.replace).toHaveBeenCalledWith(
+      '/admin/content/posts/preview/p1'
+    );
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('opens the preview tab during the tap, before the save', async () => {
+    open();
+    title('Latest');
+
+    $('[data-preview]').click();
+
+    // Browsers refuse a new tab once the tap is over.
+    expect(openTab).toHaveBeenCalled();
+    expect(tab.location.replace).not.toHaveBeenCalled();
+    await wait(0);
+  });
+
+  it('previews here when the browser refuses a new tab', async () => {
+    openTab.mockReturnValueOnce(null as unknown as Window);
+    open();
+
+    await click('[data-preview]');
+
     expect(go).toHaveBeenCalledWith('/admin/content/posts/preview/p1');
   });
 
@@ -821,6 +851,8 @@ describe('leaving the editor', () => {
 
     await click('[data-preview]');
 
+    expect(tab.location.replace).not.toHaveBeenCalled();
+    expect(tab.close).toHaveBeenCalled();
     expect(go).not.toHaveBeenCalled();
     expect($('[data-notice]').textContent).toContain('No connection');
   });
@@ -1260,7 +1292,9 @@ describe('a tag still in its box', () => {
       expect(saved().at(-1)!.content.tags).toEqual([
         { name: 'decks', slug: 'decks' },
       ]);
-      expect(go).toHaveBeenCalled();
+      expect(
+        link === '[data-preview]' ? tab.location.replace : go
+      ).toHaveBeenCalled();
     }
   );
 

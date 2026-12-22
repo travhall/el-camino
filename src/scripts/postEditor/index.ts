@@ -202,6 +202,7 @@ function initShare(panel: HTMLElement) {
 export function init({
   go = (url: string) => window.location.assign(url),
   reload = () => window.location.reload(),
+  openTab = (name: string) => window.open('', name),
 } = {}): () => void {
   const panel = document.querySelector<HTMLElement>('[data-post-url]');
   if (panel) initShare(panel);
@@ -856,10 +857,21 @@ export function init({
   preview?.addEventListener('click', async (event) => {
     event.preventDefault();
     tell('');
+    if (held()) return;
+    // Opened now, filled after the save: a browser only allows a new tab
+    // during the tap itself. Named, so a second preview reuses it.
+    const tab = openTab(`preview-${id}`);
     // The preview shows what the server has.
     const notReady = await settle();
-    if (notReady) return tell(notReady);
-    if (!held()) go(preview.getAttribute('href')!);
+    if (notReady || held()) {
+      tab?.close();
+      if (notReady) tell(notReady);
+      return;
+    }
+    const href = preview.getAttribute('href')!;
+    if (!tab) return go(href);
+    tab.location.replace(href);
+    tab.focus();
   });
 
   const back = find<HTMLAnchorElement>('a[data-back]');

@@ -71,6 +71,23 @@ async function saved(page: Page, typing: () => Promise<unknown>) {
   await expect(saveState(page)).toHaveText('Saved ✓');
 }
 
+/** "View post" opens a tab of its own; most tests read the post in this one. */
+async function viewPost(page: Page) {
+  const link = page
+    .locator('[data-published]')
+    .getByRole('link', { name: 'View post' });
+  await page.goto((await link.getAttribute('href'))!);
+}
+
+/** Clicks a link that opens a new tab, and returns that tab. */
+async function inNewTab(page: Page, link: Locator): Promise<Page> {
+  const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  // It opens blank and is sent to its address after the save.
+  await tab.waitForURL((url) => url.protocol !== 'about:');
+  await tab.waitForLoadState('load');
+  return tab;
+}
+
 async function publish(page: Page) {
   await page.locator('[data-publish]').click();
   await page.locator('#admin-confirm-ok').click();
@@ -209,15 +226,21 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(panel.getByText('Published ✓', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Copy link' })).toBeVisible();
   await expect(panel).toContainText('catch up');
-  await panel.getByRole('link', { name: 'View post' }).click();
-  await expect(page).toHaveURL(/\/news\/e2e-post-\d+$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
-  await expect(page.getByText(BODY)).toBeVisible();
+  const view = await inNewTab(
+    page,
+    panel.getByRole('link', { name: 'View post' })
+  );
+  await expect(view).toHaveURL(/\/news\/e2e-post-\d+$/);
+  await expect(view.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  await expect(view.getByText(BODY)).toBeVisible();
+  // The editor is still where it was.
+  await expect(page).toHaveURL(/\?published=1$/);
   // No cover: the logo stands in for it.
-  await expect(page.locator('article header img')).toHaveAttribute(
+  await expect(view.locator('article header img')).toHaveAttribute(
     'src',
     /^data:image\/svg/
   );
+  await view.close();
 });
 
 test('pastes a video link into an embed, and publishes a player', async ({
@@ -273,10 +296,7 @@ test('pastes a video link into an embed, and publishes a player', async ({
   ).toHaveAttribute('href', link);
 
   await publish(page);
-  await page
-    .locator('[data-published]')
-    .getByRole('link', { name: 'View post' })
-    .click();
+  await viewPost(page);
   await expect(page.locator('.post-body iframe')).toHaveAttribute(
     'src',
     'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
@@ -394,10 +414,7 @@ test('adds photos from the phone and publishes them', async ({
   }
 
   await publish(page);
-  await page
-    .locator('[data-published]')
-    .getByRole('link', { name: 'View post' })
-    .click();
+  await viewPost(page);
   const shown = page.locator('.post-body figure img');
   await expect(shown).toHaveCount(2);
   await expect(shown.first()).toHaveAttribute('alt', 'A red square');
@@ -556,10 +573,7 @@ test('uploads a clip from the phone and publishes it', async ({
   await expect(page.locator('[data-published]')).toContainText(
     'The video may take a few minutes before it plays.'
   );
-  await page
-    .locator('[data-published]')
-    .getByRole('link', { name: 'View post' })
-    .click();
+  await viewPost(page);
   await expect(page).toHaveURL(/\/news\/e2e-post-\d+-clip$/);
   await page.waitForLoadState('load');
 
@@ -751,10 +765,7 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   };
   const published = async () => {
     await publish(page);
-    await page
-      .locator('[data-published]')
-      .getByRole('link', { name: 'View post' })
-      .click();
+    await viewPost(page);
     await expect(page.locator('.post-event h2')).toHaveText('Board art night');
     return JSON.parse(
       (await page
@@ -797,13 +808,19 @@ test('keeps changes to a published post off the site until published', async ({
   ).toContainText('Published · unpublished changes');
 
   await openEditor(page, postPath);
-  await page.getByRole('link', { name: 'Preview' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+  const preview = await inNewTab(
+    page,
+    page.getByRole('link', { name: 'Preview' })
+  );
+  await expect(preview.getByRole('heading', { level: 1 })).toHaveText(
     `${TITLE} edited`
   );
-  await expect(page.getByText(BODY)).toBeVisible();
-  await page.getByRole('link', { name: 'Back to editing' }).click();
-  await page.waitForLoadState('load');
+  await expect(preview.getByText(BODY)).toBeVisible();
+  // Going back closes the preview's tab; the editor never left.
+  await Promise.all([
+    preview.waitForEvent('close'),
+    preview.getByRole('link', { name: 'Back to editing' }).click(),
+  ]);
 
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await page.locator('#admin-confirm-ok').click();
@@ -1114,15 +1131,16 @@ test('sells a Product from an article, through Quick view', async ({
   );
 
   // The preview shows the same, and its own bar stays out of Quick view's way.
-  await page.getByRole('link', { name: 'Preview' }).click();
-  await expect(page).toHaveURL(/\/preview\//);
-  await page.waitForLoadState('load');
-  await page.getByRole('button', { name: 'Quick view Test Tee' }).click();
+  const preview = await inNewTab(
+    page,
+    page.getByRole('link', { name: 'Preview' })
+  );
+  await expect(preview).toHaveURL(/\/preview\//);
+  await preview.getByRole('button', { name: 'Quick view Test Tee' }).click();
   // Throws if anything lies over the lowest button.
-  await page.locator('#quick-view-full-details').click({ trial: true });
-  await page.getByRole('button', { name: 'Close quick view' }).click();
-  await page.getByRole('link', { name: 'Back to editing' }).click();
-  await page.waitForLoadState('load');
+  await preview.locator('#quick-view-full-details').click({ trial: true });
+  await preview.getByRole('button', { name: 'Close quick view' }).click();
+  await preview.close();
 
   await publish(page);
   const link = page
@@ -1275,10 +1293,7 @@ test('flags a Product that has left the shop, and finds another', async ({
 
   // Published as it is, the page leaves it out.
   await publish(page);
-  await page
-    .locator('[data-published]')
-    .getByRole('link', { name: 'View post' })
-    .click();
+  await viewPost(page);
   await expect(page.locator('.post-products .product-card')).toHaveCount(1);
   await expect(page.locator('.post-products')).not.toContainText('Test Deck');
 
@@ -1298,10 +1313,7 @@ test('flags a Product that has left the shop, and finds another', async ({
   await expect(block).not.toContainText('any more');
 
   await publish(page);
-  await page
-    .locator('[data-published]')
-    .getByRole('link', { name: 'View post' })
-    .click();
+  await viewPost(page);
   const cards = page.locator('.post-products .product-card');
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText(DECK.name);

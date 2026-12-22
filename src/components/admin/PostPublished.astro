@@ -33,7 +33,7 @@ const live = source === 'admin';
   {
     live ? (
       <div class="flex flex-wrap gap-2">
-        <a href={url} class={buttonClasses()}>
+        <a href={url} target="_blank" class={buttonClasses()}>
           {isPage ? 'View page' : 'View post'}
         </a>
         <Button data-share variant="secondary" hidden>
@@ -48,7 +48,7 @@ const live = source === 'admin';
         <p class="mb-2">
           It will appear on the site after the switch from WordPress.
         </p>
-        <a href={preview} class={buttonClasses()}>
+        <a href={preview} target="_blank" class={buttonClasses()}>
           Preview
         </a>
       </>
