@@ -239,13 +239,13 @@ describe('PostBody uploaded video', () => {
     expect(video.hasAttribute('autoplay')).toBe(false);
     expect(video.getAttribute('preload')).toBe('none');
     expect(video.getAttribute('poster')).toBe(
-      `${delivery}/so_0,c_limit,w_1280,q_auto/posts/clip.jpg`
+      `${delivery}/so_0,c_limit,w_1280,h_1280,q_auto/posts/clip.jpg`
     );
     expect(video.getAttribute('width')).toBe('1920');
     expect(video.getAttribute('height')).toBe('1080');
     const source = video.querySelector('source')!;
     expect(source.getAttribute('src')).toBe(
-      `${delivery}/c_limit,w_1280/vc_h264,q_auto/posts/clip.mp4`
+      `${delivery}/c_limit,w_1280,h_1280/vc_h264,q_auto/posts/clip.mp4`
     );
     expect(source.getAttribute('type')).toBe('video/mp4');
     expect(rendered).not.toContain('shhh');

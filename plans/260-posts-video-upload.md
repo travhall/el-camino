@@ -42,7 +42,7 @@ In each account, turn on **Strict transformations** (Settings > Security). Clips
 ```ts
 export function cloudinaryConfig(): { cloudName: string; apiKey: string; apiSecret: string } | null;
 export function signParams(params: Record<string, string>, secret: string): string; // SHA-1 hex
-export const VIDEO_TRANSFORM = 'c_limit,w_1280/vc_h264,q_auto';
+export const VIDEO_TRANSFORM = 'c_limit,w_1280,h_1280/vc_h264,q_auto';
 export function videoUrl(cloud: string, publicId: string): string;
 export function posterUrl(cloud: string, publicId: string): string;
 ```
@@ -53,9 +53,9 @@ export function posterUrl(cloud: string, publicId: string): string;
 expect(signParams({ timestamp: '1315060510' }, 'abcd'))
   .toBe('a21ad0f63beb4de2e5575204b79ab90bffb02c10');
 expect(videoUrl('demo', 'posts/abc'))
-  .toBe('https://res.cloudinary.com/demo/video/upload/c_limit,w_1280/vc_h264,q_auto/posts/abc.mp4');
+  .toBe('https://res.cloudinary.com/demo/video/upload/c_limit,w_1280,h_1280/vc_h264,q_auto/posts/abc.mp4');
 expect(posterUrl('demo', 'posts/abc'))
-  .toBe('https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_1280,q_auto/posts/abc.jpg');
+  .toBe('https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_1280,h_1280,q_auto/posts/abc.jpg');
 ```
 
 plus: params are sorted by name and joined with `&`; route 401s signed out, 404s unconfigured, and returns `{ uploadUrl: 'https://api.cloudinary.com/v1_1/<cloud>/video/upload', fields: { api_key, timestamp, folder: 'posts', eager, eager_async: 'true', signature } }` with no secret anywhere in the body.

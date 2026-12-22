@@ -646,7 +646,7 @@ describe('the index', () => {
       });
 
       expect(await thumbs()).toEqual({
-        p1: 'https://res.cloudinary.com/demo/video/private/so_0,c_limit,w_1280,q_auto/posts/first.jpg',
+        p1: 'https://res.cloudinary.com/demo/video/private/so_0,c_limit,w_1280,h_1280,q_auto/posts/first.jpg',
       });
     });
 

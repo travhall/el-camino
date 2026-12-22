@@ -76,17 +76,25 @@ describe('signParams', () => {
 });
 
 describe('delivery addresses', () => {
-  it('converts the video to a 1280 wide H.264 MP4', () => {
-    expect(VIDEO_TRANSFORM).toBe('c_limit,w_1280/vc_h264,q_auto');
+  // A width cap alone leaves an upright 1080x1920 clip at full size.
+  it.each([VIDEO_TRANSFORM, POSTER_TRANSFORM])(
+    'caps the height as well as the width: %s',
+    (transform) => {
+      expect(transform).toContain('c_limit,w_1280,h_1280');
+    }
+  );
+
+  it('converts the video to an H.264 MP4 no side longer than 1280', () => {
+    expect(VIDEO_TRANSFORM).toBe('c_limit,w_1280,h_1280/vc_h264,q_auto');
     expect(videoUrl('demo', 'posts/abc')).toBe(
-      'https://res.cloudinary.com/demo/video/private/c_limit,w_1280/vc_h264,q_auto/posts/abc.mp4'
+      'https://res.cloudinary.com/demo/video/private/c_limit,w_1280,h_1280/vc_h264,q_auto/posts/abc.mp4'
     );
   });
 
   it('takes the poster from the first frame', () => {
-    expect(POSTER_TRANSFORM).toBe('so_0,c_limit,w_1280,q_auto');
+    expect(POSTER_TRANSFORM).toBe('so_0,c_limit,w_1280,h_1280,q_auto');
     expect(posterUrl('demo', 'posts/abc')).toBe(
-      'https://res.cloudinary.com/demo/video/private/so_0,c_limit,w_1280,q_auto/posts/abc.jpg'
+      'https://res.cloudinary.com/demo/video/private/so_0,c_limit,w_1280,h_1280,q_auto/posts/abc.jpg'
     );
   });
 });
@@ -157,7 +165,7 @@ describe('POST /api/admin/video-signature', () => {
     const { uploadUrl, fields } = JSON.parse(text);
     // Both copies are made at upload time: the video and its poster.
     const eager =
-      'c_limit,w_1280/vc_h264,q_auto/mp4|so_0,c_limit,w_1280,q_auto/jpg';
+      'c_limit,w_1280,h_1280/vc_h264,q_auto/mp4|so_0,c_limit,w_1280,h_1280,q_auto/jpg';
     const timestamp = String(Date.parse('2026-12-22T12:00:00Z') / 1000);
     // Private: the original, which can say where it was filmed, is not served.
     const signed = `eager=${eager}&eager_async=true&overwrite=false&public_id=${fields.public_id}&timestamp=${timestamp}&type=private`;

@@ -99,7 +99,7 @@ describe('docHtml', () => {
 
     expect(html(clip)).toBe(
       '<p><a href="https://res.cloudinary.com/demo/video/private/' +
-        'c_limit,w_1280/vc_h264,q_auto/posts/x.mp4" target="_blank"' +
+        'c_limit,w_1280,h_1280/vc_h264,q_auto/posts/x.mp4" target="_blank"' +
         ' rel="noopener noreferrer">Watch the video</a></p>'
     );
   });
