@@ -203,6 +203,9 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   growing `age` mean it is cached). A cached page is served with its one nonce to
   every visitor for the cache window, so the CSP nonce is not secret there
   (accepted, plan 235).
+- Public pages import news and legal content from `@/lib/content/source`, not
+  `wordpress/api`: it reads WordPress (the default) or our own post store, as set
+  on the setup page under Content (`/admin/content/news-setup`).
 - WordPress content routing: every post appears on the News page (`/news`),
   where `shop-news`, `news` and the `event` tag are filters. The Shop page
   (`/the-shop`) shows no posts: its news teaser and category strip were removed

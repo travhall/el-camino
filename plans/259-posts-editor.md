@@ -19,6 +19,7 @@
 - Touch targets at least 44 px; every button has a text label or accessible name; toolbar toggles set `aria-pressed`.
 - Admin kit (`src/components/admin/`) and `data-confirm`; a spec reaching a `data-confirm` form waits for `load` first.
 - Draft saves are conditional; nothing is discarded silently.
+- Before the editor ships, verify on a Netlify deploy preview that the etag from `getWithMetadata` is accepted by `onlyIfMatch`.
 
 ## Review Focus
 
@@ -52,6 +53,8 @@ type SaveResult = { ok: true; etag: string } | { ok: false; reason: 'conflict' |
 // publish.ts
 export function publishProblems(c: PostContent): { blocking: string[]; warnings: string[] };
 ```
+
+Notes: `publishPost` returns `indexed`; retry `rebuildIndex()` when it is false. `unpublishPost` and `trashPost` call `rebuildIndex()`. Unpublish keeps `slug` and `publishedAt` (the importer depends on it). A draft save must not change a post's public modified date (`savePost` sets `updatedAt`, which the index publishes). Purging old trash must not let a later import bring a `wp-` post back.
 
 Protocol: `post-save` takes JSON `{ id, etag, content }`; `200 {ok:true, etag}`, `409 {ok:false, reason:'conflict'}`, `422 {ok:false, message}`, `401` via `unauthenticatedResult`. `post-create` takes `{ content? }` and returns `{ ok, id, etag }`. The others take a form with `id`, `etag` and use `actionResult`.
 
@@ -99,9 +102,9 @@ Device copy key `post-draft:<id>`, value `{ content, at }`.
 - [ ] **Step 1:** Failing test for `toDoc` (drops Tiptap's extra attrs so `parsePostContent` accepts the result). Failing e2e at viewport 390×844, signed in as in `admin.stub.spec.ts`: New post → type title and body → "Saved" appears → reload keeps text → Publish → confirm (`#admin-confirm-ok`) → success panel has "View post" → that URL shows title and body (set the news source to `admin` in the spec and restore it). The spec trashes what it creates (Blobs persists between runs).
 - [ ] **Step 2:** FAIL.
 - [ ] **Step 3:** List page: rows with title, status (`Published`, `Draft`, `Published · unpublished changes`), date; "New post"; the four legal pages; a Trash section with Restore. Calls `purgeOldTrash()` on load.
-- [ ] **Step 4:** Editor page, in this order: back link, save state, Preview, Publish; title; body; `<details>` "Post settings" (cover, section, event, feature on home page, tags with a `<datalist>` of existing ones, summary); Versions, Unpublish, Delete. Toolbar sticks above the on-screen keyboard (`visualViewport` offset). StarterKit with heading levels 2 and 3 and `code`, `codeBlock`, `strike`, `underline` off; link protocols as in plan 258. `autosave.flush()` on `visibilitychange` hidden and `pagehide`. State messages: "Saved ✓", "Saving…", "No connection. Kept on this phone.", "Signed out. Sign in, then come back." (link opens in a new tab), and on conflict two buttons "Open the newer one" / "Keep mine as a copy" (`post-create` with current content). A recovered copy offers "Restore unsaved text" / "Discard". Legal pages hide the post settings and Delete. Unpublish, Delete and Discard changes use `data-confirm`.
+- [ ] **Step 4:** Editor page, in this order: back link, save state, Preview, Publish; title; body; `<details>` "Post settings" (cover, section, event, feature on home page, tags with a `<datalist>` of existing ones, summary); Versions, Unpublish, Delete. Toolbar sticks above the on-screen keyboard (`visualViewport` offset). StarterKit with heading levels 2 and 3 and `code`, `codeBlock`, `strike`, `underline` off, so the only marks enabled are bold, italic and link; link protocols as in plan 258. Photo nodes default `alt` and `caption` to `''`. `autosave.flush()` on `visibilitychange` hidden and `pagehide`. State messages: "Saved ✓", "Saving…", "No connection. Kept on this phone.", "Signed out. Sign in, then come back." (link opens in a new tab), and on conflict two buttons "Open the newer one" / "Keep mine as a copy" (`post-create` with current content). A recovered copy offers "Restore unsaved text" / "Discard". Legal pages hide the post settings and Delete. Unpublish, Delete and Discard changes use `data-confirm`.
 - [ ] **Step 5:** Publish: await `autosave.flush()` and submit `autosave.etag()`; blocking problems shown inline; otherwise `data-confirm` listing warnings, then redirect to `?published=1`, which renders the success panel: "Published ✓", View post, Share (`navigator.share`, hidden if absent), Copy link, "The News page and home page catch up within a few minutes." A published post shows "Publish changes" / "Discard changes". While the news source is `wordpress`, a banner says "Publishing is not live yet."
-- [ ] **Step 6:** Preview page: auth as other admin pages, renders the draft with the public `Layout` and the same components as `/news/[slug]`, `Cache-Control: private, no-store`, a "Back to editing" bar.
+- [ ] **Step 6:** Preview page: auth as other admin pages, renders the draft with the public `Layout` and the same components as `/news/[slug]`, `Cache-Control: private, no-store`, a "Back to editing" bar. `toWordPressPost` takes an `IndexEntry`, so export a way to build one from a draft (`indexEntries` in `store.ts` is private).
 - [ ] **Step 7:** `pnpm test:run && pnpm test:e2e:stub`; `navigation.test.ts` passes. Commit `feat(posts): write, preview and publish posts`.
 
 ### Task 4: Pasting links makes embeds
@@ -144,7 +147,7 @@ Device copy key `post-draft:<id>`, value `{ content, at }`.
 
 **Files:** Create `scripts/backup-content.mjs`; Modify `CLAUDE.md`, `README.md`, `.gitignore`.
 
-- [ ] **Step 1:** Script uses `getStore({ name, siteID: process.env.NETLIFY_SITE_ID, token: process.env.NETLIFY_AUTH_TOKEN })` to write every key of `posts` and `post-media` into `backups/<date>/` (add `backups/` to `.gitignore`); exits non-zero naming the missing variable.
+- [ ] **Step 1:** Script uses `getStore({ name, siteID: process.env.NETLIFY_SITE_ID, token: process.env.NETLIFY_AUTH_TOKEN })` to write every key of `posts` and `media` into `backups/<date>/` (add `backups/` to `.gitignore`); exits non-zero naming the missing variable.
 - [ ] **Step 2:** Run against staging; the folder holds one JSON per post.
 - [ ] **Step 3:** CLAUDE.md gotcha: content source setting, block types live in `src/lib/posts/types.ts`, the activity exemption list, run the backup before bulk changes.
 - [ ] **Step 4:** Commit `chore(posts): content backup and notes`.
