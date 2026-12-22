@@ -1,0 +1,117 @@
+---
+// src/pages/admin/content/news-setup.astro
+// Copy the WordPress posts and pages into our own store, and choose which of
+// the two the public pages read (plan 258).
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
+import AccentCard from '@/components/admin/AccentCard.astro';
+import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
+import Button from '@/components/admin/Button.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { getNewsSource } from '@/lib/content/source';
+import { readImportReport } from '@/lib/posts/importWordPress';
+
+const ERRORS: Record<string, string> = {
+  import:
+    'Could not import from WordPress. Nothing was added. Try again in a minute.',
+  report:
+    'The import ran, but its result could not be saved. Run it again to see what is left.',
+  switch: 'Could not change the news source. Nothing changed.',
+};
+
+const saved = Astro.url.searchParams.has('saved');
+const error = ERRORS[Astro.url.searchParams.get('error') ?? ''];
+const [source, report] = await Promise.all([
+  getNewsSource(),
+  readImportReport(),
+]);
+const fromAdmin = source === 'admin';
+const ranAt =
+  report &&
+  new Date(report.at).toLocaleString('en-US', {
+    timeZone: 'America/Chicago',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+---
+
+<AdminLayout
+  title="News setup"
+  description="Copy the WordPress posts and pages here, and choose where the site reads them from."
+>
+  <LastChanged page="news" />
+  {saved && <Flash tone="success">Done.</Flash>}
+  {error && <Flash tone="danger">{error}</Flash>}
+
+  <AccentCard tone="highlight">
+    <AccentCardHeader
+      title="Where visitors read from"
+      subtitle="News, posts and the policy pages."
+    />
+    <form
+      method="POST"
+      action="/api/admin/news-source"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+      data-confirm={fromAdmin
+        ? 'Visitors will see WordPress again.'
+        : 'Visitors will see the posts stored here.'}
+      data-confirm-action="Switch source"
+    >
+      <input
+        type="hidden"
+        name="source"
+        value={fromAdmin ? 'wordpress' : 'admin'}
+      />
+      <p class="text-sm text-(--content-body)">
+        Visitors now see{' '}
+        <strong id="news-source"
+          >{fromAdmin ? 'the posts stored here' : 'WordPress'}</strong
+        >.
+      </p>
+      <Button type="submit" variant="secondary">
+        {fromAdmin ? 'Switch back to WordPress' : 'Switch to posts stored here'}
+      </Button>
+    </form>
+  </AccentCard>
+
+  <AccentCard tone="info" class="mt-6">
+    <AccentCardHeader
+      title="Import from WordPress"
+      subtitle="Adds what is missing. Posts already here are left as they are."
+    />
+    <form
+      method="POST"
+      action="/api/admin/import-wordpress"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+    >
+      <p class="text-sm text-(--content-body)">
+        {
+          report
+            ? `Last run ${ranAt}: ${report.created} added, ${report.skipped} already here, ${report.problems.length} to check.`
+            : 'Not run yet.'
+        }
+      </p>
+      <Button type="submit">Import from WordPress</Button>
+    </form>
+
+    {
+      report && report.problems.length > 0 && (
+        <div class="px-4 py-3.5 border-t border-(--border-primary)">
+          <p class="mb-2 text-sm font-semibold text-(--content-heading)">
+            To check
+          </p>
+          <ul
+            id="import-problems"
+            class="space-y-1 text-sm text-(--content-body) wrap-anywhere"
+          >
+            {report.problems.map(({ slug, reason }) => (
+              <li>
+                <span class="font-mono">{slug}</span>: {reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+  </AccentCard>
+</AdminLayout>

@@ -48,6 +48,7 @@
     "@tailwindcss/vite": "^4.3.0",
     "astro": "^7.4.12",
     "astro-icon": "1.1.5",
+    "node-html-parser": "^9.0.22",
     "resend": "^6.12.4",
     "sharp": "^0.35.5",
     "square-legacy": "npm:square@^44.1.0",

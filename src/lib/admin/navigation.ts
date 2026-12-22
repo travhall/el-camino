@@ -66,6 +66,7 @@ export const adminSections: NavSection[] = [
     items: [
       { label: 'SKU reference', href: '/admin/content/sku-reference' },
       { label: 'Event generator', href: '/admin/content/event-reference' },
+      { label: 'News setup', href: '/admin/content/news-setup' },
     ],
   },
   {

@@ -37,6 +37,12 @@ const HREF = /^(?:https?:\/\/|mailto:|\/(?![/\\]))/i;
 // Browsers delete tabs and newlines inside a URL, so `/<tab>/host` is `//host`.
 const CONTROL = /\p{Cc}/u;
 
+/** Whether a link may be stored. */
+export const isHref = (href: string): boolean =>
+  href.length <= MAX_HREF && !CONTROL.test(href) && HREF.test(href);
+
+export const isTagSlug = (slug: string): boolean => TAG_SLUG.test(slug);
+
 class Invalid extends Error {}
 
 function fail(what: string): never {
@@ -106,7 +112,7 @@ function parseMark(input: unknown): Mark {
   const type = oneOf(mark.type, ['bold', 'italic', 'link'], 'mark');
   if (type !== 'link') return { type };
   const href = str(record(mark.attrs, 'link').href, 'link', MAX_HREF);
-  if (CONTROL.test(href) || !HREF.test(href)) fail('link');
+  if (!isHref(href)) fail('link');
   return { type, attrs: { href } };
 }
 
