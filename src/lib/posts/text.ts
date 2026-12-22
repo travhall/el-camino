@@ -4,7 +4,7 @@ import type { Block, Inline, PostContent, PostDoc } from './types';
 const SUMMARY_MAX = 160;
 
 /** Every block in reading order, including those inside lists and quotes. */
-function* walk(blocks: Block[]): Generator<Block> {
+export function* walk(blocks: Block[]): Generator<Block> {
   for (const block of blocks) {
     yield block;
     if (block.type === 'blockquote') yield* walk(block.content);
