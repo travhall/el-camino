@@ -38,6 +38,9 @@ Thumbs.db
 # Netlify
 .netlify/
 
+# Content backups (scripts/backup-content.mjs)
+backups/
+
 # AI / local dev
 .claude/
 .kilo/

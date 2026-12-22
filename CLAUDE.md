@@ -29,7 +29,9 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   `e2e/fixtures/`, `playwright.stub.config.ts`) and a stubbed Resend (no spec
   can send real mail; a `FAILONCE-`/`FAILALWAYS-` token in a tracking number
   makes that send fail, and a `FAILUPDATE-` token makes Square refuse the order
-  update; see `square-stub.mjs`); no credentials needed (the
+  update; see `square-stub.mjs`) and a stubbed WordPress API (one post and four
+  legal pages, `wordpress-content.mjs`; the posts spec imports them and leaves
+  the legal pages in `.netlify/` between runs); no credentials needed (the
   admin password is a test value set in that config), runs in CI after the
   e2e gate. The default config ignores these specs. Netlify Blobs works in the
   stub dev server (a local store under `.netlify/`, which persists between
@@ -207,6 +209,10 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
 - Public pages import news and legal content from `@/lib/content/source`, not
   `wordpress/api`: it reads WordPress (the default) or our own post store, as set
   on the setup page under Content (`/admin/content/news-setup`).
+- Our posts and photos (Blobs stores `posts` and `media`) are the only copy of
+  what the shop writes: run `scripts/backup-content.mjs` (README, "Back up
+  content") before a bulk change. A post body is made of the block types in
+  `src/lib/posts/types.ts`.
 - WordPress content routing: every post appears on the News page (`/news`),
   where `shop-news`, `news` and the `event` tag are filters. The Shop page
   (`/the-shop`) shows no posts: its news teaser and category strip were removed
