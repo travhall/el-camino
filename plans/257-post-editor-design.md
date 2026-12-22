@@ -1,7 +1,8 @@
 # 257: Write posts in the admin, without WordPress (design)
 
 - **Status**: Approved by Travis 2026-12-22 (with video upload, more embeds and
-  Quick View added). Implemented by plans 258 to 261.
+  Quick View added; event blocks added the same day). Implemented by plans 258
+  to 261.
 - **Date**: 2026-12-22
 - **Reviewed**: 2026-12-22, checked against the code and Netlify/Tiptap docs.
 
@@ -29,8 +30,8 @@ not happen until he has.
 
 ## Not goals
 
-Page layouts, columns, galleries, slideshows, buttons, event and team-member
-blocks, comments, scheduled publishing, author roles, sharing a draft with
+Page layouts, columns, galleries, slideshows, buttons, team-member blocks, an
+event calendar or collecting RSVPs, comments, scheduled publishing, author roles, sharing a draft with
 someone who is not signed in, embeds from providers not listed below.
 
 ## This has failed if
@@ -76,7 +77,7 @@ rest sits under "Post settings".
 
 ▸ Post settings: cover, section, event, feature, tags, summary
 
-[ B  I  H  list  quote  link │ + Photo  + Video  + Product ]
+[ B  I  H  list  quote  link │ + Photo  + Video  + Product  + Event ]
 ```
 
 The toolbar stays above the phone keyboard. Targets are at least 44 px. Every
@@ -131,6 +132,19 @@ A Product deleted in Square is left out of the public page and flagged in the
 list and editor, with its stored name prefilled in the search. **A failed
 catalog read is not a deleted Product:** nothing is flagged, and the page is not
 cached without it.
+
+### Events
+
+"+ Event" opens a short form: name and date (both required), start and end time,
+location (starts as "El Camino Skate Shop"), description, sign-up link with a
+"registration required" box, and an optional photo from the phone. It shows as a
+card in the article, can be reopened and changed, and ticks the post's "Event"
+box so the News filter finds it. Featured gear is an ordinary "+ Product" below
+the card. Once the date has passed the card says so and drops the sign-up link.
+
+Search engines get schema.org `Event` data with the shop's real address
+(`site-config.ts`) when the location is the shop, and only the place name
+otherwise. The old WordPress block sends a placeholder address; do not copy it.
 
 ### Saving, publishing, undoing
 

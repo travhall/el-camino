@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Tyler writes, previews and publishes posts on his phone, with photos, embeds and Products that open Quick View.
+**Goal:** Tyler writes, previews and publishes posts on his phone, with photos, embeds, events and Products that open Quick View.
 
 **Architecture:** Admin pages under `/admin/content/posts`, flat JSON routes under `/api/admin/`, and a bundled client editor in `src/scripts/postEditor/` whose Tiptap schema mirrors the block types of plan 258.
 
@@ -143,7 +143,35 @@ Device copy key `post-draft:<id>`, value `{ content, at }`.
 - [ ] **Step 5:** `Layout.astro`: move `<QuickView />` out of the `hidden lg:block` div (leave `MiniCart` inside) and update the comment. `QuickView.astro`: `h-screen` → `h-dvh`. Shop cards are unchanged (their button stays desktop-only).
 - [ ] **Step 6:** At 390×844 check by eye: panel fits, "Add to Cart" reachable, close button works, cart badge updates, page scroll restores. `pnpm test:e2e:stub` (all Quick View specs still pass). Commit `feat(posts): embed Products with Quick View on every screen`.
 
-### Task 7: Backup script and help
+### Task 7: Events
+
+**Files:**
+- Create: `src/components/posts/PostEvent.astro`, `src/lib/posts/eventDate.ts`, `src/scripts/postEditor/eventForm.ts`
+- Modify: `src/lib/posts/{types,validate,text}.ts`, `src/components/posts/PostBlocks.astro`, `src/scripts/postEditor/{extensions,toolbar,toDoc}.ts`, `posts/[id].astro`
+- Test: extend `validate.test.ts`, `text.test.ts`, `__tests__/eventDate.test.ts`, `e2e/posts.stub.spec.ts`
+
+**Interfaces — Produces:**
+
+```ts
+// types.ts, added to Block
+| { type: 'event'; attrs: {
+    name: string; date: string /* YYYY-MM-DD */; start: string; end: string /* HH:MM or '' */;
+    location: string; description: string; url: string; registrationRequired: boolean;
+    photo: Cover | null } }
+// eventDate.ts
+export function formatEventDate(date: string): string; // "Saturday, January 9, 2027", no time zone shift
+export function formatEventTime(start: string, end: string): string; // "2:00 PM – 6:00 PM", "2:00 PM", ""
+export function hasPassed(date: string, now?: Date): boolean; // after that day in America/Chicago
+```
+
+Limits: `name` 1..200; `date` a real calendar date; `end` only with `start`; `location` <= 200; `description` <= 1000; `url` '' or `isHref`; `photo` null or a `Cover`.
+
+- [ ] **Step 1:** Failing tests: the validator rejects an empty name, `2027-02-30`, `25:00`, an end without a start and a `javascript:` link; `docText` includes name and description; `hasPassed` is false on the event's own evening in Chicago; a body with only an event is not "Write something first". Failing e2e at 390x844: "+ Event" → fill name and date → card in the editor → reopen and change the location → publish → the post shows the card, the sign-up link and `application/ld+json` with `310 Water Street` when the location is the shop.
+- [ ] **Step 2:** FAIL.
+- [ ] **Step 3:** Form is a native `<dialog>`; photo goes through `resizePhoto` and `media-upload`. Inserting ticks the post's "Event" box. `PostEvent` renders name, date, time, location, description, "Registration required", "Sign up" (hidden once passed, with "This event has passed"), photo via `PostPhoto`, and JSON-LD with `safeJsonForScript`, address from `site-config.ts` only when the location is the default.
+- [ ] **Step 4:** PASS. Commit `feat(posts): add events to a post`.
+
+### Task 8: Backup script and help
 
 **Files:** Create `scripts/backup-content.mjs`; Modify `CLAUDE.md`, `README.md`, `.gitignore`.
 
