@@ -665,13 +665,13 @@ test('offers a choice when the post changed on another device', async ({
   // The phone's text is still on the phone for the first post.
   await openEditor(page, postPath);
   await expect(titleBox(page)).toHaveValue(`${TITLE} from the laptop`);
-  // It says how old it is, and that the laptop's draft would be replaced.
+  // It says how old it is, and that the draft here would be replaced.
   await expect(page.locator('[data-recovered-text]')).toContainText(
-    /from [A-Z][a-z]{2} \d{1,2}, .*The draft here has changed since/
+    /from [A-Z][a-z]{2} \d{1,2}, .*The draft here was saved separately/
   );
   await page.getByRole('button', { name: 'Restore unsaved text' }).click();
   await expect(page.locator('#admin-confirm')).toContainText(
-    'Replace the newer draft'
+    'Replace the draft in the editor'
   );
   await page.locator('#admin-confirm-ok').click();
   await expect(titleBox(page)).toHaveValue(`${TITLE} from the phone`);

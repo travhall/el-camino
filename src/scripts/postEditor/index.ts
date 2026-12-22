@@ -87,6 +87,9 @@ const message = (state: SaveState, onDevice: boolean, detail?: string) => {
   }[state];
 };
 
+/** After a publish got no answer, a refusal cannot say it did not happen. */
+const MAY_BE_LIVE = 'It may have been published: check the post.';
+
 /**
  * What the box about a post changed elsewhere says of the text typed here: on
  * the phone, nowhere but the screen, or all saved (publishing was refused).
@@ -97,6 +100,9 @@ const CONFLICT = {
   saved:
     'It was changed on another device, so this was not published. Nothing you typed here is waiting to be saved.',
 };
+/** In place of `saved` above, after a publish that got no answer. */
+const SAVED_MAY_BE_LIVE =
+  'It was changed on another device. Nothing you typed here is waiting to be saved.';
 /**
  * A policy page is not kept as a copy, which would be a news post holding
  * policy text. The phone has it, or he copies it.
@@ -215,6 +221,9 @@ export function init({
   let published = data.published ?? null;
   /** What was last sent to be published. */
   let meant: PostContent | null = null;
+  /** A publish got no answer, and nothing since has shown whether it landed. */
+  let unsure = false;
+  const notPublished = () => (unsure ? MAY_BE_LIVE : 'Not published.');
   let state: SaveState = 'saved';
   let detail: string | undefined;
   let onDevice = true;
@@ -223,7 +232,11 @@ export function init({
 
   /** Opening the newer one asks first only when that loses the text. */
   function explainConflict(text: keyof typeof CONFLICT) {
-    find('[data-conflict-text]').textContent = wording[text];
+    let said = wording[text];
+    if (unsure) {
+      said = `${text === 'saved' ? SAVED_MAY_BE_LIVE : said} ${MAY_BE_LIVE}`;
+    }
+    find('[data-conflict-text]').textContent = said;
     if (text === 'lost') {
       openNewer.dataset.confirm =
         'Open the newer one? What you typed here is not kept anywhere and will be lost.';
@@ -275,6 +288,7 @@ export function init({
     // The answer to a publish was lost, and this is the first word of it.
     onPublished: () => {
       if (!meant) return;
+      unsure = false;
       published = meant;
       label = 'Publish changes';
       publish.textContent = label;
@@ -508,22 +522,24 @@ export function init({
     const when = from.at ? ` from ${stamp(from.at)}` : '';
     // By the saved draft it was typed over, not by clocks: another device may
     // have saved before this was typed on a phone that had not seen it.
-    const overtaken = from.base !== autosave.etag();
+    // Either may be the newer: it is often this copy, typed while a save was on
+    // its way.
+    const apart = from.base !== autosave.etag();
     find('[data-recovered-text]').textContent =
       (older
         ? `There is also an older unsaved copy on this phone${when}.`
         : `There is unsaved text on this phone${when}.`) +
-      (overtaken
-        ? ' The draft here has changed since, so restoring it would replace newer text.'
+      (apart
+        ? ' The draft here was saved separately from this text, so check which one you want. Restoring it replaces the draft in the editor.'
         : ' Restoring it replaces what is in the editor.');
-    if (overtaken) {
-      restore.dataset.confirm = `Replace the newer draft with the text${when}? The newer draft cannot be brought back.`;
+    if (apart) {
+      restore.dataset.confirm = `Replace the draft in the editor with the text${when}? The draft was saved separately from that text, so check which one you want. The draft cannot be brought back.`;
       restore.dataset.confirmAction = 'Replace it';
     } else {
       delete restore.dataset.confirm;
     }
     if (keepRecovered) {
-      keepRecovered.hidden = !overtaken;
+      keepRecovered.hidden = !apart;
       keepRecovered.textContent =
         kind === 'page' ? 'Copy that text' : 'Keep it as a new draft';
     }
@@ -660,20 +676,25 @@ export function init({
   publish.addEventListener('click', async () => {
     tell('');
     problems.hidden = true;
-    if (held('Not published. ')) return;
+    if (held(`${notPublished()} `)) return;
     // The recovered text may be newer than the draft that would go live.
     if (!banner.hidden) {
-      return tell('Not published. Restore or discard the unsaved text first.');
+      return tell(
+        `${notPublished()} Restore or discard the unsaved text first.`
+      );
     }
     publish.disabled = true;
     const notReady = await settle();
     publish.disabled = false;
-    if (notReady) return tell(`Not published. ${notReady}`);
+    if (notReady) return tell(`${notPublished()} ${notReady}`);
     // One may have been picked while that saved.
-    if (held('Not published. ')) return;
+    if (held(`${notPublished()} `)) return;
 
     const { blocking, warnings } = publishProblems(current());
-    if (blocking.length) return list(blocking);
+    if (blocking.length) {
+      if (unsure) tell(MAY_BE_LIVE);
+      return list(blocking);
+    }
 
     const ask = confirmed.dataset;
     ask.confirm =
@@ -693,7 +714,7 @@ export function init({
   });
 
   async function send() {
-    if (held('Not published. ')) return;
+    if (held(`${notPublished()} `)) return;
     lock(true);
     publish.textContent = 'Publishing…';
     const stay = () => {
@@ -705,7 +726,7 @@ export function init({
     const notReady = await settle();
     if (notReady) {
       stay();
-      return tell(`Not published. ${notReady}`);
+      return tell(`${notPublished()} ${notReady}`);
     }
     // A save from here on would move the etag, and the publish be refused.
     autosave.pause();
@@ -719,6 +740,7 @@ export function init({
     let answer = await askToPublish(form);
     // No answer does not mean not published.
     if (!answer) {
+      unsure = true;
       await pause(ASK_AGAIN_MS);
       answer = await askToPublish(form);
     }
@@ -740,9 +762,17 @@ export function init({
       show('conflict');
       // It was saved before asking, but the writer may have typed since.
       explainConflict(state === 'saved' ? 'saved' : onDevice ? 'kept' : 'lost');
-    } else if (response.status === 401) show('signed-out');
+      return;
+    }
+    if (response.status === 401) show('signed-out');
     else if (body?.problems?.length) list(body.problems);
-    else tell(body?.message ?? 'That could not be published. Try again.');
+    else {
+      const why =
+        body?.message ??
+        (unsure ? 'Try again.' : 'That could not be published. Try again.');
+      return tell(unsure ? `${MAY_BE_LIVE} ${why}` : why);
+    }
+    if (unsure) tell(MAY_BE_LIVE);
   }
   confirmed.addEventListener('click', () => void send());
 

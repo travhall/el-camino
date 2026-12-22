@@ -427,6 +427,7 @@ describe('what a changed post says about the text typed here', () => {
 
     expect($('[data-conflict]').hidden).toBe(false);
     expect(said()).toContain('Nothing you typed here is waiting to be saved');
+    expect(said()).toContain('so this was not published');
     expect(said()).not.toContain('this phone');
     await click('[data-open-newer]');
     expect(ask).not.toHaveBeenCalled();
@@ -457,6 +458,92 @@ describe('typing while a publish is refused', () => {
     const said = $('[data-conflict-text]').textContent;
     expect(said).toContain(text);
     expect(said).not.toContain('waiting to be saved');
+  });
+});
+
+// The first try may have landed, and another device saved before the next.
+describe('a refusal after a publish that got no answer', () => {
+  const MAY = 'It may have been published: check the post.';
+  const conflict = { ok: false, reason: 'conflict' };
+  const text = () => $('[data-conflict-text]').textContent;
+  const notice = () => $('[data-notice]').textContent;
+
+  /** Each publish takes the next answer; null is none at all. */
+  function answers(...next: ([number, unknown] | null)[]) {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url !== '/api/admin/post-publish') return server(url);
+      const answer = next.shift();
+      if (!answer) throw new TypeError('no answer');
+      return respond(...answer);
+    });
+  }
+  const publishTwice = async () => {
+    await click('[data-publish]');
+    await wait(2000);
+  };
+
+  it.each([
+    ['asked again at once', [null, [409, conflict]]],
+    ['pressed again later', [null, null, [409, conflict]]],
+  ])('does not say it was not published, %s', async (_how, given) => {
+    answers(...(given as ([number, unknown] | null)[]));
+    open();
+
+    await publishTwice();
+    if (given.length > 2) await click('[data-publish]');
+
+    expect($('[data-conflict]').hidden).toBe(false);
+    expect(text()).toContain(MAY);
+    expect(text()).toContain('Nothing you typed here is waiting to be saved');
+    expect(text()).not.toContain('not published');
+  });
+
+  it('says so too when the save before publishing is refused', async () => {
+    answers(null, null);
+    open();
+    await publishTwice();
+    fetchMock.mockImplementation(async () => respond(409, conflict));
+    title('Typed since');
+    await wait();
+
+    expect(text()).toContain(MAY);
+    await click('[data-publish]');
+
+    expect(notice()).toContain(MAY);
+    expect(notice()).not.toContain('Not published');
+  });
+
+  it.each([
+    [401, { ok: false }],
+    [422, { ok: false, problems: ['Add a title'] }],
+    [503, { ok: false, message: 'Try again.' }],
+    [503, {}],
+  ])('says so with an answer of %i', async (status, body) => {
+    answers(null, [status, body]);
+    open();
+
+    await publishTwice();
+
+    expect(notice()).toContain(MAY);
+    expect(notice()).not.toContain('could not be published');
+  });
+
+  it('is sure again once a save finds it went live', async () => {
+    answers(null, null, [409, conflict]);
+    open();
+    await publishTwice();
+    fetchMock.mockImplementation(async (url: string) =>
+      url === '/api/admin/post-save'
+        ? respond(200, { ok: true, etag: 's9', published: true })
+        : respond(409, conflict)
+    );
+    title('Typed since');
+    await wait();
+
+    await click('[data-publish]');
+
+    expect(text()).toContain('so this was not published');
+    expect(text()).not.toContain(MAY);
   });
 });
 
@@ -995,7 +1082,7 @@ describe('how old the unsaved text is', () => {
     open();
 
     expect(said()).toContain('from Mar 3, 2:10 PM');
-    expect(said()).not.toContain('changed since');
+    expect(said()).not.toContain('saved separately');
     expect($('[data-keep-recovered]').hidden).toBe(true);
     await click('[data-restore]');
 
@@ -1003,16 +1090,23 @@ describe('how old the unsaved text is', () => {
     expect(titleNow()).toBe('From the phone');
   });
 
-  it('asks before replacing a draft that has changed since', async () => {
+  // The copy is often the newest text: sent "One", typed "Two", page dropped.
+  it('asks before replacing a draft saved separately, naming neither as newer', async () => {
     stored('e0');
     open({ draft: content({ title: 'From the laptop' }) });
 
     expect(said()).toContain('from Mar 3, 2:10 PM');
-    expect(said()).toContain('has changed since');
+    expect(said()).toContain('saved separately');
+    expect(said()).toContain('check which one you want');
+    expect(said()).toContain('replaces the draft in the editor');
+    expect(said()).not.toMatch(/newer|changed since/);
 
     ask.mockReturnValueOnce(false);
     await click('[data-restore]');
-    expect(ask.mock.calls[0][0]).toContain('newer');
+    expect(ask.mock.calls[0][0]).toContain('Replace the draft in the editor');
+    expect(ask.mock.calls[0][0]).toContain('from Mar 3, 2:10 PM');
+    expect(ask.mock.calls[0][0]).toContain('saved separately');
+    expect(ask.mock.calls[0][0]).not.toContain('newer');
     expect(titleNow()).toBe('From the laptop');
     expect(localStorage.getItem(KEY)).not.toBeNull();
 
@@ -1028,7 +1122,7 @@ describe('how old the unsaved text is', () => {
     title('Typed just now');
     await wait();
 
-    expect(said()).toContain('has changed since');
+    expect(said()).toContain('saved separately');
     expect($('[data-restore]').dataset.confirm).toBeDefined();
   });
 
