@@ -80,5 +80,5 @@ plus: params are sorted by name and joined with `&`; route 401s signed out, 404s
 
 - [ ] **Step 1:** Failing tests: CSP contains `media-src 'self' https://res.cloudinary.com`; index `thumbUrl` for a post with only a clip is its poster.
 - [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** `<video controls playsinline preload="none" poster={posterUrl} width height>` with `<source type="video/mp4">`, `max-height: 80vh`, aspect from stored size; renders nothing if unconfigured. Add `https://res\\.cloudinary\\.com/.*` to `remote_images` in `netlify.toml`.
+- [ ] **Step 3:** `<video controls playsinline preload="none" poster={posterUrl} width height>` with `<source type="video/mp4">`, `max-height: 80vh`, shape from the stored size until the poster loads (an iPhone clip can be stored sideways); renders nothing if unconfigured. Posters load straight from Cloudinary, so `netlify.toml` needs no `remote_images` entry for it.
 - [ ] **Step 4:** PASS. On a staging deploy preview (commit message `[preview]`): upload a real iPhone clip, play it in iPhone Safari and desktop Chrome, and check that an Instagram embed and a TikTok embed display (Instagram's iframe address is undocumented; if it does not render, stop and report). Commit `feat(posts): play uploaded videos [preview]`.
