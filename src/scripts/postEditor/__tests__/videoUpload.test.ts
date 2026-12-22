@@ -4,6 +4,7 @@
  * what the editor does while it is on its way or did not make it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { Editor } from '@tiptap/core';
 import type { Block, PostContent } from '@/lib/posts/types';
 import { createEditor, init } from '../index';
 import { toDoc } from '../toDoc';
@@ -538,6 +539,117 @@ describe('a clip in the editor', () => {
       paragraph('Body'),
       { type: 'paragraph' },
     ]);
+  });
+
+  const editor = () =>
+    ($('[data-editor] .ProseMirror') as unknown as { editor: Editor }).editor;
+  /** As Backspace does on a card that is selected: no "Remove" tapped. */
+  async function deleteCard(index = 0) {
+    // Apart from what was done before, so that undo undoes only this.
+    await wait(600);
+    const found: number[] = [];
+    editor().state.doc.descendants((node, pos) => {
+      if (node.type.name === 'video') found.push(pos);
+    });
+    editor().commands.setNodeSelection(found[index]);
+    editor().commands.deleteSelection();
+    await wait();
+  }
+
+  it('stops a clip deleted from the text, and starts the next', async () => {
+    open();
+    await pick(clip('wrong.mov'));
+    await pick(clip('right.mov'));
+    await sign();
+    const upload = last();
+
+    await deleteCard(0);
+    // Not at once: it may be on its way to being pasted back.
+    await wait(9000);
+    expect(upload.aborted).toBe(false);
+    expect(asked()).toHaveLength(1);
+    await wait(1000);
+
+    expect(upload.aborted).toBe(true);
+    expect(asked()).toHaveLength(2);
+    await sign();
+    expect((last().body!.get('file') as File).name).toBe('right.mov');
+  });
+
+  it('stops one taken out by select-all', async () => {
+    open();
+    await pick();
+    await sign();
+    const upload = last();
+
+    editor().commands.selectAll();
+    editor().commands.deleteSelection();
+    await wait(10_000);
+
+    expect(cards()).toHaveLength(0);
+    expect(upload.aborted).toBe(true);
+  });
+
+  it('never sends a waiting one that was taken out', async () => {
+    open();
+    await pick(clip('1.mov'));
+    await pick(clip('2.mov'));
+    await sign();
+
+    await deleteCard(1);
+    await wait(10_000);
+    await arrive();
+
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('leaves alone one that is soon back, as after cut and paste', async () => {
+    open();
+    await pick();
+    await sign();
+    const upload = last();
+
+    await deleteCard();
+    await wait(5000);
+    editor().commands.undo();
+    await wait(20_000);
+
+    expect(cards()).toHaveLength(1);
+    expect(upload.aborted).toBe(false);
+    // Taken out again, it has the whole time again.
+    await deleteCard();
+    await wait(9000);
+    expect(upload.aborted).toBe(false);
+  });
+
+  it('offers to try again when one stopped that way is brought back', async () => {
+    open();
+    await pick();
+    await sign();
+    await deleteCard();
+    await wait(10_000);
+
+    editor().commands.undo();
+    await wait();
+
+    expect(cards()[0].textContent).toContain(
+      'That video was removed before it uploaded.'
+    );
+    await press('Try again');
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('stops one whose adding was undone', async () => {
+    open();
+    await pick();
+    await sign();
+    const upload = last();
+
+    editor().commands.undo();
+    await wait(10_000);
+
+    expect(cards()).toHaveLength(0);
+    expect(upload.aborted).toBe(true);
   });
 
   it('keeps the file after a failure, and signs afresh to try again', async () => {

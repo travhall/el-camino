@@ -24,6 +24,40 @@ export const fillVideos = (editor: Editor, uploads: VideoUploads): void =>
 export const waitingVideos = (editor: Editor, uploads: VideoUploads): Waiting =>
   countWaiting(editor, 'video', uploads);
 
+/** A cut clip is often pasted back: this long before its upload is stopped. */
+const CUT_MS = 10_000;
+
+/**
+ * Stops the upload of a clip that has left the text by Backspace, select-all or
+ * undo, none of which the card hears of. Unseen, it would go on using his data
+ * and hold up the next one. Brought back later, it offers "Try again". Returns
+ * a function that forgets the ones being timed.
+ */
+export function stopRemovedVideos(editor: Editor, uploads: VideoUploads) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  editor.on('update', () => {
+    const inText = new Set<string>();
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'video') inText.add(node.attrs.upload);
+    });
+    for (const id of uploads.onTheWay()) {
+      if (inText.has(id)) {
+        clearTimeout(timers.get(id));
+        timers.delete(id);
+      } else if (!timers.has(id)) {
+        timers.set(
+          id,
+          setTimeout(() => {
+            timers.delete(id);
+            uploads.cancel(id);
+          }, CUT_MS)
+        );
+      }
+    }
+  });
+  return () => timers.forEach(clearTimeout);
+}
+
 export const video = (uploads: VideoUploads) =>
   box(
     'video',

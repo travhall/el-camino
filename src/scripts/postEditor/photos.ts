@@ -227,6 +227,12 @@ export function createQueue<R>(
       changed();
     },
     get: (id: string): Upload<R> | undefined => all.get(id),
+    /** Those waiting to be sent, or being sent. */
+    onTheWay: (): string[] =>
+      [...all.keys()].filter((id) => {
+        const { state } = all.get(id)!;
+        return state === 'waiting' || state === 'uploading';
+      }),
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => void listeners.delete(listener);

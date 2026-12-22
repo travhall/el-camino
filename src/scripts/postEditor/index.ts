@@ -21,7 +21,12 @@ import { fillPhotos, insertPhotos, waitingPhotos } from './photoNode';
 import { createUploads, waitingMessage, type Uploads } from './photos';
 import { initToolbar, keepAboveKeyboard } from './toolbar';
 import { toDoc } from './toDoc';
-import { fillVideos, insertVideo, waitingVideos } from './videoNode';
+import {
+  fillVideos,
+  insertVideo,
+  stopRemovedVideos,
+  waitingVideos,
+} from './videoNode';
 import {
   checkClip,
   createVideoUploads,
@@ -481,6 +486,7 @@ export function init({
   videos.subscribe(uploadsChanged);
   // Undo can bring back a file that has since arrived, or take one away.
   editor.on('update', uploadsChanged);
+  const forgetRemoved = stopRemovedVideos(editor, videos);
 
   // Leaving by a link or a form in this tab would drop the uploads.
   const stays = (event: Event) => {
@@ -875,6 +881,7 @@ export function init({
     cover.stop();
     events.stop();
     stopKeyboard();
+    forgetRemoved();
     editor.destroy();
   };
 }
