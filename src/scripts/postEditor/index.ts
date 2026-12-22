@@ -26,8 +26,8 @@ export function createEditor(
     editorProps: {
       attributes: { class: 'post-body', 'aria-label': 'Post text' },
       // Room below the cursor for the bar fixed to the bottom.
-      scrollThreshold: 96,
-      scrollMargin: 96,
+      scrollThreshold: 112,
+      scrollMargin: 112,
     },
     onUpdate: ({ editor }) => onChange(toDoc(editor.getJSON())),
   });
@@ -56,6 +56,17 @@ const message = (state: SaveState, onDevice: boolean) => {
     error: `Could not save. ${kept}`,
     conflict: 'This post changed somewhere else.',
   }[state];
+};
+
+/**
+ * What the box about a post changed elsewhere says of the text typed here: on
+ * the phone, nowhere but the screen, or all saved (publishing was refused).
+ */
+const CONFLICT = {
+  kept: 'It was changed on another device. What you typed here is kept on this phone.',
+  lost: 'It was changed on another device. What you typed here could not be kept on this phone. Keep mine as a copy, or it is lost.',
+  saved:
+    'It was changed on another device, so this was not published. Nothing you typed here is waiting to be saved.',
 };
 
 /** The same content reads the same, whatever order its keys were written in. */
@@ -118,13 +129,29 @@ export function init({
   const problems = find('[data-problems]');
   const conflict = find('[data-conflict]');
   const signedOut = find('[data-signed-out]');
+  const openNewer = find<HTMLButtonElement>('[data-open-newer]');
   let state: SaveState = 'saved';
   let onDevice = true;
+  // The writer chose to drop or move the text: the browser must not ask too.
+  let leaving = false;
+
+  /** Opening the newer one asks first only when that loses the text. */
+  function explainConflict(text: keyof typeof CONFLICT) {
+    find('[data-conflict-text]').textContent = CONFLICT[text];
+    if (text === 'lost') {
+      openNewer.dataset.confirm =
+        'Open the newer one? What you typed here is not kept anywhere and will be lost.';
+      openNewer.dataset.confirmAction = 'Open the newer one';
+    } else {
+      delete openNewer.dataset.confirm;
+    }
+  }
 
   function show(next: SaveState, kept = onDevice) {
     find('[data-save-state]').textContent = message(next, kept);
     signedOut.hidden = next !== 'signed-out';
     conflict.hidden = next !== 'conflict';
+    if (next === 'conflict') explainConflict(kept ? 'kept' : 'lost');
   }
   show(state);
 
@@ -192,6 +219,22 @@ export function init({
   }
   const why = () => message(state, onDevice);
 
+  /** Leaving now would lose what was typed: not on the server, nor here. */
+  const unsafe = () => !leaving && state !== 'saved' && !onDevice;
+  function whyStay() {
+    if (state === 'saving') {
+      return 'Still saving, and this phone could not keep a copy. Wait a moment.';
+    }
+    if (state === 'conflict') {
+      return 'What you typed is not kept on this phone. Keep mine as a copy first.';
+    }
+    return why();
+  }
+  const guard = (event: BeforeUnloadEvent) => {
+    if (unsafe()) event.preventDefault();
+  };
+  window.addEventListener('beforeunload', guard);
+
   // ---- Unsaved text from an earlier visit ----------------------------------
 
   const banner = find('[data-recovered]');
@@ -217,10 +260,12 @@ export function init({
     autosave.change(copy);
     autosave.discardRecovered();
     older = true;
+    tell('');
     offer();
   });
   find('[data-discard-recovered]').addEventListener('click', () => {
     autosave.discardRecovered();
+    tell('');
     older = true;
     offer();
   });
@@ -228,14 +273,19 @@ export function init({
 
   // ---- A post changed on another device ------------------------------------
 
-  find('[data-open-newer]').addEventListener('click', () => reload());
+  openNewer.addEventListener('click', () => {
+    leaving = true;
+    reload();
+  });
   find<HTMLButtonElement>('[data-keep-copy]').addEventListener(
     'click',
     async (event) => {
       const button = event.currentTarget as HTMLButtonElement;
       button.disabled = true;
       try {
-        go(`${POSTS_PAGE}/${await createDraft(current())}`);
+        const copy = await createDraft(current());
+        leaving = true;
+        go(`${POSTS_PAGE}/${copy}`);
       } catch (failure) {
         button.disabled = false;
         tell((failure as Error).message);
@@ -263,6 +313,10 @@ export function init({
   publish.addEventListener('click', async () => {
     tell('');
     problems.hidden = true;
+    // The recovered text may be newer than the draft that would go live.
+    if (!banner.hidden) {
+      return tell('Not published. Restore or discard the unsaved text first.');
+    }
     publish.disabled = true;
     const ready = await settle();
     publish.disabled = false;
@@ -312,8 +366,11 @@ export function init({
       return go(`${POSTS_PAGE}/${id}?published=1${behind}`);
     }
     publish.disabled = false;
-    if (response.status === 409) show('conflict');
-    else if (response.status === 401) show('signed-out');
+    if (response.status === 409) {
+      show('conflict');
+      // It was saved before asking: nothing here is waiting.
+      explainConflict('saved');
+    } else if (response.status === 401) show('signed-out');
     else if (body?.problems?.length) list(body.problems);
     else tell(body?.message ?? 'That could not be published. Try again.');
   }
@@ -357,6 +414,7 @@ export function init({
       autosave.flush(),
       new Promise((resolve) => setTimeout(resolve, LEAVE_MS)),
     ]);
+    if (unsafe()) return tell(whyStay());
     go(back.getAttribute('href')!);
   });
 
@@ -364,6 +422,7 @@ export function init({
     document.removeEventListener('visibilitychange', flush);
     window.removeEventListener('pagehide', flush);
     window.removeEventListener('online', flush);
+    window.removeEventListener('beforeunload', guard);
     stopKeyboard();
     editor.destroy();
   };

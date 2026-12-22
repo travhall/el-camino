@@ -112,6 +112,8 @@ const when = (at: string) =>
           )}
           {params.has('published') && url && (
             <PostPublished
+              source={source}
+              preview={`${LIST}/preview/${post.id}`}
               url={url}
               isPage={isPage}
               unlisted={params.has('unlisted')}
@@ -187,10 +189,7 @@ const when = (at: string) =>
             />
 
             <div data-conflict class={flashClasses('warning')} hidden>
-              <p class="mb-2">
-                It was changed on another device. What you typed here is kept on
-                this phone.
-              </p>
+              <p data-conflict-text class="mb-2" />
               <div class="flex flex-wrap gap-2">
                 <Button data-open-newer variant="secondary">
                   Open the newer one

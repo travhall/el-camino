@@ -144,12 +144,26 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(body(page)).toContainText(BODY);
   await expect(page.locator('[data-recovered]')).toBeHidden();
 
-  // The bar stays at the bottom of the screen, with targets a thumb can hit.
-  const bar = (await page.locator('[data-toolbar]').boundingBox())!;
-  expect(bar.y + bar.height).toBeCloseTo(844, 0);
-  const bold = page.getByRole('button', { name: 'Bold' });
-  expect((await bold.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+  // The bar stays at the bottom of the screen, with every button on it and
+  // big enough for a thumb, on the narrowest phones too.
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bar = (await page.locator('[data-toolbar]').boundingBox())!;
+    expect(bar.y + bar.height).toBeCloseTo(844, 0);
+    const buttons = await page.locator('[data-toolbar] button').all();
+    expect(buttons).toHaveLength(9);
+    for (const button of buttons) {
+      const name = `${await button.getAttribute('aria-label')} at ${width}px`;
+      const box = (await button.boundingBox())!;
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      await expect(button, name).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
 
   await page.locator('[data-publish]').click();
   await expect(page.locator('#admin-confirm')).toContainText(
@@ -158,11 +172,22 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(page.locator('#admin-confirm')).toContainText('No cover photo');
   await page.locator('#admin-confirm-ok').click();
   await expect(page).toHaveURL(/\?published=1$/);
-  await expect(page.getByText('Published ✓')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  // While visitors read WordPress there is no post to view or send.
+  const panel = page.locator('[data-published]');
+  await expect(panel).toContainText('Saved as published');
+  await expect(panel).toContainText('after the switch');
+  await expect(panel.getByRole('link', { name: 'Preview' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'View post' })).toHaveCount(0);
+  await expect(panel.locator('button')).toHaveCount(0);
+  await expect(panel).not.toContainText('catch up');
 
   await setSource(page, baseURL!, 'admin');
-  await page.getByRole('link', { name: 'View post' }).click();
+  await page.reload();
+  await page.waitForLoadState('load');
+  await expect(panel.getByText('Published ✓', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await expect(panel).toContainText('catch up');
+  await panel.getByRole('link', { name: 'View post' }).click();
   await expect(page).toHaveURL(/\/news\/e2e-post-\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
   await expect(page.getByText(BODY)).toBeVisible();

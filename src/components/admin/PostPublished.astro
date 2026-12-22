@@ -1,35 +1,66 @@
 ---
 // Shown after publishing: where it is, and how to send it to someone.
-// src/scripts/postEditor wires Share and Copy link.
+// src/scripts/postEditor wires Share and Copy link. While visitors still read
+// WordPress there is nothing at that address, so only the preview is offered.
 import Button from '@/components/admin/Button.astro';
 import { buttonClasses, flashClasses } from '@/lib/admin/ui';
+import type { NewsSource } from '@/lib/content/source';
 
 interface Props {
+  source: NewsSource;
   url: string;
+  preview: string;
   isPage: boolean;
   /** The list of posts could not be rewritten. */
   unlisted: boolean;
 }
 
-const { url, isPage, unlisted } = Astro.props;
+const { source, url, preview, isPage, unlisted } = Astro.props;
+const live = source === 'admin';
 ---
 
-<div role="status" data-post-url={url} class={flashClasses('success')}>
-  <p class="mb-2 text-base font-semibold">Published ✓</p>
-  <div class="flex flex-wrap gap-2">
-    <a href={url} class={buttonClasses()}>
-      {isPage ? 'View page' : 'View post'}
-    </a>
-    <Button data-share variant="secondary" hidden>Share</Button>
-    <Button data-copy-link variant="secondary">Copy link</Button>
-  </div>
+<div
+  role="status"
+  data-published
+  data-post-url={live ? url : undefined}
+  class={flashClasses('success')}
+>
+  <p class="mb-2 text-base font-semibold">
+    {live ? 'Published ✓' : 'Saved as published ✓'}
+  </p>
+  {
+    live ? (
+      <div class="flex flex-wrap gap-2">
+        <a href={url} class={buttonClasses()}>
+          {isPage ? 'View page' : 'View post'}
+        </a>
+        <Button data-share variant="secondary" hidden>
+          Share
+        </Button>
+        <Button data-copy-link variant="secondary">
+          Copy link
+        </Button>
+      </div>
+    ) : (
+      <>
+        <p class="mb-2">
+          It will appear on the site after the switch from WordPress.
+        </p>
+        <a href={preview} class={buttonClasses()}>
+          Preview
+        </a>
+      </>
+    )
+  }
   {
     unlisted ? (
       <p class="mt-2">
-        The list of posts could not be updated, so the News page may be behind.
-        Press Publish again in a minute.
+        The list of posts could not be updated
+        {live && ', so the News page may be behind'}. Press Publish again in a
+        minute.
       </p>
     ) : (
+      live &&
       !isPage && (
         <p class="mt-2">
           The News page and home page catch up within a few minutes.

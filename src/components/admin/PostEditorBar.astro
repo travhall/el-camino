@@ -1,9 +1,10 @@
 ---
-// The formatting bar, fixed above the phone keyboard
-// (src/scripts/postEditor/toolbar.ts). Every button fits across a phone.
+// The bar fixed above the phone keyboard (src/scripts/postEditor/toolbar.ts):
+// how the text looks, then what can be added to it. Rows wrap rather than
+// scroll, so every button is on screen and big enough for a thumb.
 import { Icon } from 'astro-icon/components';
 
-const BUTTONS = [
+const FORMATTING = [
   { command: 'bold', label: 'Bold', icon: 'uil:bold' },
   { command: 'italic', label: 'Italic', icon: 'uil:italic' },
   { command: 'heading', label: 'Heading', text: 'H2' },
@@ -12,31 +13,53 @@ const BUTTONS = [
   { command: 'bulletList', label: 'Bullet list', icon: 'uil:list-ul' },
   { command: 'orderedList', label: 'Numbered list', icon: 'uil:list-ol-alt' },
   { command: 'quote', label: 'Quote', text: '“ ”' },
-  { command: 'divider', label: 'Divider', icon: 'uil:minus' },
 ];
+
+const INSERTS = [
+  { command: 'divider', label: 'Add divider', text: '+ Divider' },
+];
+
+const button =
+  'flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-semibold whitespace-nowrap aria-pressed:bg-(--ui-button-surface) aria-pressed:text-(--ui-button-text)';
 ---
 
 <div
   data-toolbar
   role="toolbar"
   aria-label="Formatting"
-  class="fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t border-(--border-primary) bg-(--surface-secondary) p-1 sm:justify-center"
+  class="fixed inset-x-0 bottom-0 z-40 border-t border-(--border-primary) bg-(--surface-secondary) px-1 py-0.5"
 >
-  {
-    BUTTONS.map(({ command, label, icon, text }) => (
-      <button
-        type="button"
-        data-command={command}
-        aria-label={label}
-        title={label}
-        class="flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-sm text-sm font-semibold whitespace-nowrap aria-pressed:bg-(--ui-button-surface) aria-pressed:text-(--ui-button-text) sm:max-w-14"
-      >
-        {icon ? (
-          <Icon name={icon} class="size-5" aria-hidden="true" />
-        ) : (
-          <span aria-hidden="true">{text}</span>
-        )}
-      </button>
-    ))
-  }
+  <div class="flex flex-wrap justify-center">
+    {
+      FORMATTING.map(({ command, label, icon, text }) => (
+        <button
+          type="button"
+          data-command={command}
+          aria-label={label}
+          title={label}
+          class:list={[button, 'flex-1 sm:max-w-14']}
+        >
+          {icon ? (
+            <Icon name={icon} class="size-5" aria-hidden="true" />
+          ) : (
+            <span aria-hidden="true">{text}</span>
+          )}
+        </button>
+      ))
+    }
+  </div>
+  <div class="flex flex-wrap justify-center gap-1">
+    {
+      INSERTS.map(({ command, label, text }) => (
+        <button
+          type="button"
+          data-command={command}
+          aria-label={label}
+          class:list={[button, 'px-3']}
+        >
+          {text}
+        </button>
+      ))
+    }
+  </div>
 </div>

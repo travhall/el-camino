@@ -2,6 +2,7 @@
 /** The editor page's wiring: saving, publishing, and what can go wrong. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { PostContent } from '@/lib/posts/types';
+import { init as initConfirm } from '@/scripts/adminConfirm';
 import { init } from '../index';
 
 const ID = 'p1';
@@ -34,6 +35,7 @@ const PAGE = `
     <p data-notice hidden></p>
     <ul data-problems hidden></ul>
     <div data-conflict hidden>
+      <p data-conflict-text></p>
       <button type="button" data-open-newer></button>
       <button type="button" data-keep-copy></button>
     </div>
@@ -138,6 +140,22 @@ const copyOnDevice = (value: PostContent, key = KEY) =>
         : [JSON.stringify({ content: value, at: 1 })]
     )
   );
+
+/** A phone that cannot keep a copy. */
+const fullStorage = () =>
+  vi.stubGlobal('localStorage', {
+    getItem: () => null,
+    removeItem: () => {},
+    setItem: () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    },
+  });
+/** Whether closing or leaving the page now would ask first. */
+const guarded = () => {
+  const leaving = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leaving);
+  return leaving.defaultPrevented;
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -258,13 +276,7 @@ describe('saving', () => {
 
   it('does not say so when the phone could not keep it', async () => {
     offline();
-    vi.stubGlobal('localStorage', {
-      getItem: () => null,
-      removeItem: () => {},
-      setItem: () => {
-        throw new DOMException('full', 'QuotaExceededError');
-      },
-    });
+    fullStorage();
     open();
 
     title('Offline');
@@ -330,6 +342,156 @@ describe('a post changed somewhere else', () => {
 
     expect($('[data-notice]').textContent).toBe('No connection. Try again.');
     expect(go).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a changed post says about the text typed here', () => {
+  let stopConfirm: () => void;
+  const ask = vi.fn<(message: string) => boolean>();
+
+  beforeEach(() => {
+    ask.mockReset();
+    stopConfirm = initConfirm();
+    vi.stubGlobal('confirm', ask);
+  });
+  afterEach(() => stopConfirm());
+
+  const refuse = (route: string) =>
+    fetchMock.mockImplementation(async (url: string) =>
+      url === route
+        ? respond(409, { ok: false, reason: 'conflict' })
+        : server(url)
+    );
+  const said = () => $('[data-conflict-text]').textContent;
+
+  it('is kept on the phone, so opening the newer one asks nothing', async () => {
+    refuse('/api/admin/post-save');
+    open();
+    title('Mine');
+    await wait();
+
+    expect(said()).toContain('is kept on this phone');
+    await click('[data-open-newer]');
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('is not kept when the phone could not, and asks before dropping it', async () => {
+    fullStorage();
+    refuse('/api/admin/post-save');
+    open();
+    title('Mine');
+    await wait();
+
+    expect(said()).toContain('could not be kept on this phone');
+    expect(said()).not.toContain('is kept on this phone');
+
+    ask.mockReturnValueOnce(false);
+    await click('[data-open-newer]');
+    expect(ask).toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+
+    ask.mockReturnValueOnce(true);
+    await click('[data-open-newer]');
+    expect(reload).toHaveBeenCalled();
+    // Already asked: the browser does not ask again.
+    expect(guarded()).toBe(false);
+  });
+
+  it('was all saved when it is publishing that was refused', async () => {
+    fullStorage();
+    refuse('/api/admin/post-publish');
+    open();
+
+    ask.mockReturnValueOnce(true); // Yes, publish.
+    await click('[data-publish]');
+    ask.mockClear();
+
+    expect($('[data-conflict]').hidden).toBe(false);
+    expect(said()).toContain('Nothing you typed here is waiting to be saved');
+    expect(said()).not.toContain('this phone');
+    await click('[data-open-newer]');
+    expect(ask).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
+  });
+});
+
+describe('text that is neither saved nor kept', () => {
+  it('keeps the writer on the page at "Posts", and says why', async () => {
+    fullStorage();
+    offline();
+    open();
+    title('Only here');
+
+    await click('[data-back]');
+
+    expect(go).not.toHaveBeenCalled();
+    expect($('[data-notice]').textContent).toContain('keep this page open');
+    expect(guarded()).toBe(true);
+  });
+
+  it('does so while the save is still on its way', async () => {
+    fullStorage();
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    open();
+    title('Only here');
+
+    await click('[data-back]');
+    await wait(3000);
+
+    expect(go).not.toHaveBeenCalled();
+    expect($('[data-notice]').textContent).toContain('Still saving');
+  });
+
+  it('lets the writer go once the server has it', async () => {
+    fullStorage();
+    open();
+    title('Saved after all');
+
+    await click('[data-back]');
+
+    expect(go).toHaveBeenCalledWith('/admin/content/posts');
+    expect(guarded()).toBe(false);
+  });
+
+  it('lets the writer go when the phone has it', async () => {
+    offline();
+    open();
+    title('On the phone');
+
+    await click('[data-back]');
+
+    expect(go).toHaveBeenCalledWith('/admin/content/posts');
+    expect(guarded()).toBe(false);
+  });
+
+  it('does not ask on leaving a post only opened', () => {
+    fullStorage();
+    open();
+
+    expect(guarded()).toBe(false);
+  });
+});
+
+describe('publishing with unsaved text found on the phone', () => {
+  // Publishing now would put the older draft live.
+  it('waits for it to be restored or discarded', async () => {
+    copyOnDevice(content({ title: 'Lost' }));
+    open();
+
+    await click('[data-publish]');
+
+    expect(calls('/api/admin/post-publish')).toEqual([]);
+    expect($('[data-publish-confirmed]').dataset.confirm).toBeUndefined();
+    expect($('[data-notice]').textContent).toContain(
+      'Restore or discard the unsaved text first'
+    );
+
+    await click('[data-discard-recovered]');
+    expect($('[data-notice]').hidden).toBe(true);
+    await click('[data-publish]');
+    expect(calls('/api/admin/post-publish')).toHaveLength(1);
   });
 });
 

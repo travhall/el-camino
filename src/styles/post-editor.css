@@ -65,7 +65,7 @@
   cursor: pointer;
 }
 
-/* Room for the fixed formatting bar under the footer. */
+/* Room for the two rows of the fixed formatting bar under the footer. */
 body:has([data-toolbar]) {
-  padding-bottom: 4rem;
+  padding-bottom: 6.5rem;
 }
