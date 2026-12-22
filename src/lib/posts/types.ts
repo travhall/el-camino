@@ -40,7 +40,27 @@ export type Block =
       type: 'video';
       attrs: { publicId: string; width: number; height: number };
     }
-  | { type: 'products'; attrs: { items: { id: string; name: string }[] } };
+  | { type: 'products'; attrs: { items: { id: string; name: string }[] } }
+  | {
+      type: 'event';
+      attrs: {
+        name: string;
+        /** YYYY-MM-DD */
+        date: string;
+        /** HH:MM, or '' when not said. */
+        start: string;
+        /** HH:MM, or ''. Only ever set with a start. */
+        end: string;
+        location: string;
+        description: string;
+        /** The sign-up link, or ''. */
+        url: string;
+        registrationRequired: boolean;
+        photo: Cover | null;
+      };
+    };
+
+export type EventAttrs = Extract<Block, { type: 'event' }>['attrs'];
 
 export interface PostDoc {
   type: 'doc';

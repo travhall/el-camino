@@ -100,3 +100,24 @@ describe('publishProblems', () => {
     expect(publishProblems(content([list])).blocking).toEqual([]);
   });
 });
+
+describe('a body that is only an event', () => {
+  it('is something written', () => {
+    const event: Block = {
+      type: 'event',
+      attrs: {
+        name: 'Board art night',
+        date: '2027-01-09',
+        start: '',
+        end: '',
+        location: '',
+        description: '',
+        url: '',
+        registrationRequired: false,
+        photo: null,
+      },
+    };
+
+    expect(publishProblems(content([event])).blocking).toEqual([]);
+  });
+});

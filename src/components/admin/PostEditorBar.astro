@@ -22,6 +22,7 @@ const INSERTS = [
   { command: 'photo', label: 'Add photo', text: '+ Photo' },
   { command: 'video', label: 'Add video', text: '+ Video', menu: true },
   { command: 'product', label: 'Add product', text: '+ Product' },
+  { command: 'event', label: 'Add event', text: '+ Event' },
 ];
 
 const button =
@@ -74,7 +75,7 @@ const button =
           aria-label={label}
           aria-expanded={menu ? 'false' : undefined}
           aria-controls={menu ? 'video-menu' : undefined}
-          class:list={[button, 'px-3']}
+          class:list={[button, 'px-2 sm:px-3']}
         >
           {text}
         </button>

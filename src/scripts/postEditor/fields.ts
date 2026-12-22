@@ -139,6 +139,12 @@ export function createFields(
         : values.tags.filter((tag) => tag.slug !== EVENT),
     }),
     setCover: (cover: Fields['cover']) => set({ cover }),
+    /** An event went into the post: tick "Event", so the News filter finds it. */
+    tickEvent() {
+      if (!event) return;
+      event.checked = true;
+      set({ event: true });
+    },
     /** Put other values on the page, without counting it as typing. */
     write(content: PostContent) {
       const next = fieldsOf(content);

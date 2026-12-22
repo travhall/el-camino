@@ -1,10 +1,22 @@
 /**
- * The cover photo under "Post settings": set, replace, remove. A legal page has
- * none. The old cover stays until a new one has arrived.
+ * One photo that is set, replaced or removed: the cover under "Post settings"
+ * (a legal page has none), and an event's photo in its form. The old one stays
+ * until a new one has arrived.
  */
 import type { Cover } from '@/lib/posts/types';
 import { mediaPath } from '@/lib/posts/mediaPath';
 import type { Upload, Uploads } from './photos';
+
+/** Which elements are its own (`data-<prefix>-…`), and what it says. */
+const COVER = {
+  prefix: 'cover',
+  words: {
+    add: 'Add a cover photo',
+    replace: 'Replace cover photo',
+    remove: 'Remove cover photo',
+    uploading: 'Uploading the cover photo…',
+  },
+};
 
 export function createCover(
   root: HTMLElement,
@@ -12,22 +24,30 @@ export function createCover(
   get: () => Cover | null,
   set: (cover: Cover | null) => void,
   /** An upload was dropped, which nothing else would hear of. */
-  cancelled: () => void
+  cancelled: () => void,
+  { prefix, words }: typeof COVER = COVER
 ) {
-  const holder = root.querySelector<HTMLElement>('[data-cover]');
+  const holder = root.querySelector<HTMLElement>(`[data-${prefix}]`);
   if (!holder) {
-    return { draw: () => {}, waiting: () => null, stop: () => {} };
+    return {
+      draw: () => {},
+      drop: () => {},
+      waiting: () => null,
+      stop: () => {},
+    };
   }
   const find = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
     holder.querySelector<T>(selector)!;
-  const image = find<HTMLImageElement>('[data-cover-image]');
-  const status = find<HTMLElement>('[data-cover-status]');
-  const signIn = find<HTMLAnchorElement>('[data-cover-sign-in]');
-  const pick = find('[data-cover-pick]');
-  const retry = find('[data-cover-retry]');
-  const remove = find('[data-cover-remove]');
-  const input = find<HTMLInputElement>('[data-cover-file]');
-  /** The upload that is to be the cover. */
+  const part = <T extends HTMLElement = HTMLButtonElement>(name: string) =>
+    find<T>(`[data-${prefix}-${name}]`);
+  const image = part<HTMLImageElement>('image');
+  const status = part<HTMLElement>('status');
+  const signIn = part<HTMLAnchorElement>('sign-in');
+  const pick = part('pick');
+  const retry = part('retry');
+  const remove = part('remove');
+  const input = part<HTMLInputElement>('file');
+  /** The upload that is to be the photo. */
   let coming: string | null = null;
 
   function draw() {
@@ -52,12 +72,20 @@ export function createCover(
       ? ''
       : failed
         ? found.error!.message
-        : `Uploading the cover photo… ${Math.round(found.progress * 100)}%`;
+        : `${words.uploading} ${Math.round(found.progress * 100)}%`;
     signIn.hidden = found?.error?.reason !== 'signed-out';
     retry.hidden = !failed || found!.error!.reason === 'unreadable';
     remove.hidden = !found && !cover;
-    remove.textContent = found ? 'Cancel this photo' : 'Remove cover photo';
-    pick.textContent = cover ? 'Replace cover photo' : 'Add a cover photo';
+    remove.textContent = found ? 'Cancel this photo' : words.remove;
+    pick.textContent = cover ? words.replace : words.add;
+  }
+
+  /** The photo on its way is not wanted any more. */
+  function drop() {
+    if (!coming) return;
+    const dropped = coming;
+    coming = null;
+    uploads.cancel(dropped);
   }
 
   pick.addEventListener('click', () => input.click());
@@ -73,9 +101,7 @@ export function createCover(
   });
   remove.addEventListener('click', () => {
     if (coming) {
-      const dropped = coming;
-      coming = null;
-      uploads.cancel(dropped);
+      drop();
       cancelled();
     } else {
       set(null);
@@ -87,7 +113,12 @@ export function createCover(
 
   return {
     draw,
-    /** How the cover on its way is getting on; null if there is none. */
+    /** Calls off what is on its way, and draws what there is. */
+    drop() {
+      drop();
+      draw();
+    },
+    /** How the photo on its way is getting on; null if there is none. */
     waiting: (): Upload['state'] | null =>
       coming ? (uploads.get(coming)?.state ?? null) : null,
     stop,

@@ -21,6 +21,17 @@ const KEEPS: Record<string, string[]> = {
   embed: ['provider', 'id', 'hash'],
   video: ['publicId', 'width', 'height'],
   products: ['items'],
+  event: [
+    'name',
+    'date',
+    'start',
+    'end',
+    'location',
+    'description',
+    'url',
+    'registrationRequired',
+    'photo',
+  ],
 };
 
 function marks(node: Json) {
@@ -44,6 +55,8 @@ function clean(node: Json): Json | null {
   }
   const attrs = (KEEPS[type] ?? []).flatMap((name) => {
     const value = node.attrs?.[name];
+    // An event says that it has no photo, rather than saying nothing.
+    if (name === 'photo') return [[name, value ?? null]];
     return value === null || value === undefined ? [] : [[name, value]];
   });
   let content = node.content?.flatMap((child) => clean(child) ?? []);

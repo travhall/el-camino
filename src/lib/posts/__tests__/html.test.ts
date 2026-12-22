@@ -89,3 +89,40 @@ describe('docHtml', () => {
     ).toBe('');
   });
 });
+
+describe('docHtml events', () => {
+  const event = (over: Partial<Extract<Block, { type: 'event' }>['attrs']>) =>
+    html({
+      type: 'event',
+      attrs: {
+        name: 'Art <night>',
+        date: '2999-01-09',
+        start: '14:00',
+        end: '',
+        location: 'The "shop"',
+        description: 'Paint & skate',
+        url: 'https://example.com/a?b=1&c=2',
+        registrationRequired: true,
+        photo: null,
+        ...over,
+      },
+    });
+
+  it('writes the words and the sign-up link, escaped', () => {
+    expect(event({})).toBe(
+      '<h3>Art &lt;night&gt;</h3><p>Wednesday, January 9, 2999, 2:00 PM</p>' +
+        '<p>The &quot;shop&quot;</p><p>Paint &amp; skate</p>' +
+        '<p>Registration required</p>' +
+        '<p><a href="https://example.com/a?b=1&amp;c=2" target="_blank"' +
+        ' rel="noopener noreferrer">Sign up</a></p>'
+    );
+  });
+
+  it('says a past event has passed, and drops the link', () => {
+    const past = event({ date: '2000-01-01' });
+
+    expect(past).toContain('<p>This event has passed</p>');
+    expect(past).not.toContain('href');
+    expect(past).not.toContain('Registration');
+  });
+});

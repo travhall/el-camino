@@ -1,0 +1,101 @@
+---
+// An event in a post: its card, and what search engines are told about it
+// (schema.org `Event`). Every word is typed by hand, so all of it goes through
+// `{}` or `safeJsonForScript`. "Has passed" is decided as the page renders:
+// /news/[slug] and /legal/[slug] are not CDN-cached.
+import {
+  formatEventDate,
+  formatEventTime,
+  hasPassed,
+} from '@/lib/posts/eventDate';
+import { mediaPath } from '@/lib/posts/mediaPath';
+import type { EventAttrs } from '@/lib/posts/types';
+import { safeJsonForScript } from '@/lib/safeJson';
+import { siteConfig } from '@/lib/site-config';
+import PostPhoto from './PostPhoto.astro';
+
+type Props = EventAttrs;
+
+const {
+  name,
+  date,
+  start,
+  end,
+  location,
+  description,
+  url,
+  registrationRequired,
+  photo,
+} = Astro.props;
+
+const passed = hasPassed(date);
+const when = [formatEventDate(date), formatEventTime(start, end)]
+  .filter(Boolean)
+  .join(' · ');
+const away = /^https?:/i.test(url);
+
+// The shop's address is known; another place is only its name.
+const { street, city, state, zip } = siteConfig.contact.address;
+const place = location && {
+  '@type': 'Place',
+  name: location,
+  ...(location === siteConfig.name && {
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: street,
+      addressLocality: city,
+      addressRegion: state,
+      postalCode: zip,
+      addressCountry: 'US',
+    },
+  }),
+};
+const data = {
+  '@context': 'https://schema.org',
+  '@type': 'Event',
+  name,
+  // Without an offset, a time is read as the time where the event is.
+  startDate: start ? `${date}T${start}` : date,
+  // An end that reads as earlier is past midnight, on a day not asked for.
+  ...(end > start && { endDate: `${date}T${end}` }),
+  ...(description && { description }),
+  ...(photo && { image: `${siteConfig.url}${mediaPath(photo.mediaId)}` }),
+  ...(place && { location: place }),
+};
+---
+
+<div class="post-event">
+  {photo && <PostPhoto {...photo} alt={name} caption="" />}
+  <h2>{name}</h2>
+  <p class="post-event-when"><time datetime={date}>{when}</time></p>
+  {location && <p>{location}</p>}
+  {description && <p class="post-event-words">{description}</p>}
+  {
+    passed && (
+      <p>
+        <strong>This event has passed</strong>
+      </p>
+    )
+  }
+  {!passed && registrationRequired && <p>Registration required</p>}
+  {
+    !passed && url && (
+      <p>
+        <a
+          class="post-event-signup"
+          href={url}
+          target={away ? '_blank' : undefined}
+          rel={away ? 'noopener noreferrer' : undefined}
+        >
+          Sign up
+        </a>
+      </p>
+    )
+  }
+  {/* A data block, not a script that runs. */}
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={safeJsonForScript(data)}
+  />
+</div>

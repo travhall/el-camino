@@ -410,3 +410,74 @@ describe('parsePostContent', () => {
     rejects(withBlock(block));
   });
 });
+
+describe('an event', () => {
+  const attrs = {
+    name: 'Board art night',
+    date: '2027-01-09',
+    start: '14:00',
+    end: '18:00',
+    location: 'El Camino Skate Shop',
+    description: 'Paint a deck.\nBring a friend.',
+    url: 'https://example.com/signup',
+    registrationRequired: true,
+    photo: { mediaId, width: 1200, height: 800 },
+  };
+  const event = (over: Record<string, unknown> = {}) =>
+    withBlock({ type: 'event', attrs: { ...attrs, ...over } });
+  const kept = (over: Record<string, unknown>) =>
+    parsed(event(over)).doc.content[0];
+
+  it('round-trips', () => {
+    expect(parsed(event())).toEqual(event());
+  });
+
+  it('may have only a name and a date', () => {
+    const bare = {
+      start: '',
+      end: '',
+      location: '',
+      description: '',
+      url: '',
+      registrationRequired: false,
+      photo: null,
+    };
+    expect(kept(bare)).toEqual({
+      type: 'event',
+      attrs: { name: attrs.name, date: attrs.date, ...bare },
+    });
+  });
+
+  it('keeps nothing it does not name', () => {
+    expect(kept({ onclick: 'x', address: '1 Main St' })).toEqual({
+      type: 'event',
+      attrs,
+    });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['an empty name', { name: '' }],
+    ['a name of spaces', { name: '   ' }],
+    ['a name too long', { name: 'x'.repeat(201) }],
+    ['a date that does not exist', { date: '2027-02-30' }],
+    ['no date', { date: '' }],
+    ['an hour that does not exist', { start: '25:00' }],
+    ['an end that is not a time', { end: 'late' }],
+    ['an end without a start', { start: '' }],
+    ['a location too long', { location: 'x'.repeat(201) }],
+    ['a description too long', { description: 'x'.repeat(1001) }],
+    ['a script link', { url: 'javascript:alert(1)' }],
+    ['a link to another host in disguise', { url: '//example.com' }],
+    [
+      'a registration setting that is not yes or no',
+      { registrationRequired: 'yes' },
+    ],
+    [
+      'a photo from elsewhere',
+      { photo: { mediaId: '../x', width: 1, height: 1 } },
+    ],
+    ['a missing photo setting', { photo: undefined }],
+  ])('refuses %s', (_, over) => {
+    rejects(event(over));
+  });
+});

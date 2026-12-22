@@ -258,3 +258,150 @@ describe('PostBody Products', () => {
     expect(await layout(picks('A', 'B'))).toContain('grid-cols-2');
   });
 });
+
+describe('PostBody events', () => {
+  type Attrs = Extract<Block, { type: 'event' }>['attrs'];
+  const event = (over: Partial<Attrs> = {}): Block => ({
+    type: 'event',
+    attrs: {
+      name: 'Board art night',
+      date: '2999-01-09',
+      start: '14:00',
+      end: '18:00',
+      location: 'El Camino Skate Shop',
+      description: 'Paint a deck.\nBring a friend.',
+      url: 'https://example.com/signup',
+      registrationRequired: true,
+      photo: { mediaId: PHOTO, width: 1200, height: 800 },
+      ...over,
+    },
+  });
+  const shown = async (over: Partial<Attrs> = {}) => {
+    const rendered = await render([event(over)]);
+    const card = parse(rendered).querySelector('.post-event')!;
+    const data = JSON.parse(
+      card.querySelector('script[type="application/ld+json"]')!.textContent!
+    );
+    return { rendered, card, data };
+  };
+  const lines = (card: InstanceType<Window['Element']>) =>
+    [...card.querySelectorAll('h2, p')].map((el) => el.textContent?.trim());
+
+  it('shows everything that was said about it, and a sign-up link', async () => {
+    const { card } = await shown();
+
+    expect(lines(card)).toEqual([
+      'Board art night',
+      'Wednesday, January 9, 2999 · 2:00 PM – 6:00 PM',
+      'El Camino Skate Shop',
+      'Paint a deck.\nBring a friend.',
+      'Registration required',
+      'Sign up',
+    ]);
+    expect(card.querySelector('time')!.getAttribute('datetime')).toBe(
+      '2999-01-09'
+    );
+    const link = card.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('https://example.com/signup');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    const picture = card.querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe(resized(PHOTO, 1200));
+    expect(picture.getAttribute('alt')).toBe('Board art night');
+  });
+
+  it('opens a link to this site, or an email, where it is', async () => {
+    for (const url of ['/shop/all', 'mailto:shop@example.com']) {
+      const { card } = await shown({ url });
+      expect(card.querySelector('a')!.getAttribute('target')).toBeNull();
+    }
+  });
+
+  it('leaves out what was not said', async () => {
+    const { card, data } = await shown({
+      start: '',
+      end: '',
+      location: '',
+      description: '',
+      url: '',
+      registrationRequired: false,
+      photo: null,
+    });
+
+    expect(lines(card)).toEqual([
+      'Board art night',
+      'Wednesday, January 9, 2999',
+    ]);
+    expect(card.querySelectorAll('a, img')).toHaveLength(0);
+    expect(data).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Board art night',
+      startDate: '2999-01-09',
+    });
+  });
+
+  it('says it has passed, and drops the sign-up link', async () => {
+    const { card } = await shown({ date: '2000-01-01' });
+
+    expect(card.textContent).toContain('This event has passed');
+    expect(card.textContent).not.toContain('Sign up');
+    expect(card.textContent).not.toContain('Registration required');
+    expect(card.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('gives search engines the shop’s address when it is at the shop', async () => {
+    const { data } = await shown();
+
+    expect(data).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Board art night',
+      startDate: '2999-01-09T14:00',
+      endDate: '2999-01-09T18:00',
+      description: 'Paint a deck.\nBring a friend.',
+      image: `https://www.elcaminoskateshop.com/media/${PHOTO}`,
+      location: {
+        '@type': 'Place',
+        name: 'El Camino Skate Shop',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '310 Water Street',
+          addressLocality: 'Eau Claire',
+          addressRegion: 'WI',
+          postalCode: '54703',
+          addressCountry: 'US',
+        },
+      },
+    });
+  });
+
+  it('gives only the place’s name when it is somewhere else', async () => {
+    const { data } = await shown({ location: 'Boyd Park' });
+
+    expect(data.location).toEqual({ '@type': 'Place', name: 'Boyd Park' });
+  });
+
+  // An end that reads as earlier is past midnight, on a day we do not know.
+  it('gives no end that is not after the start', async () => {
+    const { data } = await shown({ start: '20:00', end: '01:00' });
+
+    expect(data.startDate).toBe('2999-01-09T20:00');
+    expect(data).not.toHaveProperty('endDate');
+  });
+
+  it('keeps markup typed as text as text, in the card and the data', async () => {
+    const hostile = '</script><img src=x onerror=alert(1)>';
+    const { rendered, card, data } = await shown({
+      name: hostile,
+      location: hostile,
+      description: hostile,
+      photo: null,
+    });
+
+    expect(card.querySelectorAll('img')).toHaveLength(0);
+    expect(card.querySelector('h2')!.textContent).toBe(hostile);
+    expect(data.name).toBe(hostile);
+    expect(rendered).not.toContain('</script><img');
+  });
+});

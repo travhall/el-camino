@@ -10,6 +10,7 @@ import type { PostContent, PostDoc } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 import { createAutosave, sendSave, type SaveState } from './autosave';
 import { createCover } from './cover';
+import { createEventForm } from './eventForm';
 import { editorExtensions } from './extensions';
 import { createFields } from './fields';
 import { createDraft, POSTS_PAGE } from './newPost';
@@ -233,6 +234,10 @@ export function init({
     fields.setCover,
     () => note()
   );
+  const events = createEventForm(root, uploads, {
+    added: () => fields.tickEvent(),
+    closed: () => note(),
+  });
   const picker = root.querySelector<HTMLInputElement>('[data-photo-file]');
   picker?.addEventListener('change', () => {
     const files = [...(picker.files ?? [])];
@@ -251,9 +256,12 @@ export function init({
     waitingMessage(waitingPhotos(editor, uploads), cover.waiting());
   /** What was last said about photos, to take back once it is not so. */
   let said = '';
-  /** True, and says why, while a photo is on its way or did not make it. */
+  /**
+   * True, and says why, while a photo is on its way or did not make it, or an
+   * event's form holds what is not in the post yet.
+   */
   function held(before = ''): boolean {
-    const why = waiting();
+    const why = events.isOpen() ? 'Save or cancel the event first.' : waiting();
     if (why) tell((said = before + why));
     return why !== null;
   }
@@ -274,7 +282,7 @@ export function init({
     const why = waiting();
     if (!why && notice.textContent === said) tell('');
     try {
-      if (why) storage.setItem(mark, '1');
+      if (why || events.uploading()) storage.setItem(mark, '1');
       else storage.removeItem(mark);
     } catch {
       // No storage.
@@ -292,6 +300,8 @@ export function init({
   // Leaving by a link or a form in this tab would drop the photos.
   const stays = (event: Event) => {
     const target = event.target as Element;
+    // The event form's own "Save" leaves nothing behind.
+    if (target.closest?.('[data-event-form]')) return;
     if (event.type === 'click') {
       const link = target.closest?.('a[href]');
       if (
@@ -348,7 +358,9 @@ export function init({
     return why();
   }
   const guard = (event: BeforeUnloadEvent) => {
-    if (unsafe() || (!leaving && waiting())) event.preventDefault();
+    if (unsafe() || (!leaving && (waiting() || events.dirty()))) {
+      event.preventDefault();
+    }
   };
   window.addEventListener('beforeunload', guard);
 
@@ -418,17 +430,19 @@ export function init({
   const publish = find<HTMLButtonElement>('[data-publish]');
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
   const label = publish.textContent!.trim();
-  // A photo or Product picked while the publish is on its way would be left
-  // behind.
+  // A photo, Product or event picked while the publish is on its way would be
+  // left behind.
   const whileSending = [
     publish,
     ...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
-      '[data-command="photo"], [data-command="product"], [data-photo-file], ' +
+      '[data-command="photo"], [data-command="product"], ' +
+        '[data-command="event"], [data-photo-file], ' +
         '[data-cover-pick], [data-cover-file]'
     ),
   ];
   const lock = (on: boolean) => {
     for (const control of whileSending) control.disabled = on;
+    events.lock(on);
   };
 
   function list(found: string[]) {
@@ -564,6 +578,7 @@ export function init({
     document.removeEventListener('click', stays, true);
     document.removeEventListener('submit', stays, true);
     cover.stop();
+    events.stop();
     stopKeyboard();
     editor.destroy();
   };

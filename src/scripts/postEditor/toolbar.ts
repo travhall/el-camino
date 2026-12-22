@@ -4,8 +4,9 @@
  */
 import type { Editor } from '@tiptap/core';
 import { parseEmbedUrl } from '@/lib/posts/embeds';
-import { isHref } from '@/lib/posts/validate';
+import { asHref } from '@/lib/posts/validate';
 import { insertEmbed } from './embed';
+import { addEvent } from './eventNode';
 import { addProducts } from './productsNode';
 
 interface Command {
@@ -18,16 +19,6 @@ const heading = (level: 2 | 3): Command => ({
   run: (editor) => editor.chain().focus().toggleHeading({ level }).run(),
   active: (editor) => editor.isActive('heading', { level }),
 });
-
-/** What was typed as a link: a web address or an email, scheme or not. */
-export function asHref(typed: string): string | null {
-  const text = typed.trim();
-  if (isHref(text)) return text;
-  // Nothing with a scheme of its own is dressed up as another.
-  if (/\s|^[a-z][a-z\d+-]*:/i.test(text)) return null;
-  if (/^[^@/]+@[^@/]+\.[^@/]+$/.test(text)) return `mailto:${text}`;
-  return /^[^/.]+(\.[^/.]+)+(\/|$)/.test(text) ? `https://${text}` : null;
-}
 
 function link(editor: Editor) {
   const current = editor.getAttributes('link').href as string | undefined;
@@ -119,6 +110,7 @@ const COMMANDS: Record<string, Command> = {
   },
   videoLink: { run: videoLink },
   product: { run: (editor) => addProducts(editor.view) },
+  event: { run: (editor) => addEvent(editor.view) },
 };
 
 export function initToolbar(bar: HTMLElement, editor: Editor): void {

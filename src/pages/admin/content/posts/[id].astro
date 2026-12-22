@@ -4,6 +4,7 @@
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import Button from '@/components/admin/Button.astro';
 import PostEditorBar from '@/components/admin/PostEditorBar.astro';
+import PostEventForm from '@/components/admin/PostEventForm.astro';
 import PostPublished from '@/components/admin/PostPublished.astro';
 import PostSettings from '@/components/admin/PostSettings.astro';
 import { flashClasses, buttonClasses } from '@/lib/admin/ui';
@@ -332,6 +333,7 @@ const when = (at: string) =>
             </div>
 
             <PostEditorBar />
+            <PostEventForm />
           </div>
         </>
       )

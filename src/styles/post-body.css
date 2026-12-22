@@ -101,6 +101,55 @@
     border: 1px solid var(--border-secondary);
   }
 
+  /* An event's card. Keep this after the text and picture rules. */
+  .post-body .post-event {
+    margin: 2rem 0;
+    padding: 1.25rem;
+    border: 2px solid var(--border-tertiary);
+    border-radius: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .post-body .post-event figure {
+    margin: 0 0 1rem;
+  }
+
+  .post-body .post-event h2 {
+    @apply text-2xl md:text-3xl;
+    margin: 0 0 0.75rem;
+  }
+
+  .post-body .post-event p {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-body .post-event p:last-of-type {
+    margin-bottom: 0;
+  }
+
+  .post-body .post-event-when {
+    font-weight: 700;
+  }
+
+  /* The line breaks typed in the form. */
+  .post-body .post-event-words {
+    white-space: pre-line;
+  }
+
+  .post-body .post-event a.post-event-signup {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+    padding: 0 1.5rem;
+    border: 2px solid var(--ui-button-border);
+    border-radius: 0.25rem;
+    background: var(--ui-button-surface);
+    color: var(--ui-button-text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
   .post-body figcaption {
     margin-top: 0.5rem;
     font-size: 0.875rem;

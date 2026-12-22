@@ -6,11 +6,40 @@
  */
 import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 import { embedFrame } from './embeds';
+import { formatEventDate, formatEventTime, hasPassed } from './eventDate';
 import { escapeHtml, inlineHtml } from './inline';
 import { mediaPath } from './mediaPath';
-import type { Block, PostDoc } from './types';
+import type { Block, EventAttrs, PostDoc } from './types';
 
 const PHOTO_WIDTH = 800;
+
+const link = (href: string, words: string) =>
+  `<p><a href="${escapeHtml(href)}" target="_blank"` +
+  ` rel="noopener noreferrer">${escapeHtml(words)}</a></p>`;
+
+/** The words of an event and its link; no card, and no photo. */
+function eventHtml(event: EventAttrs): string {
+  const passed = hasPassed(event.date);
+  const time = formatEventTime(event.start, event.end);
+  const lines = [
+    [formatEventDate(event.date), time].filter(Boolean).join(', '),
+    event.location,
+    event.description,
+    passed
+      ? 'This event has passed'
+      : event.registrationRequired
+        ? 'Registration required'
+        : '',
+  ];
+  return (
+    `<h3>${escapeHtml(event.name)}</h3>` +
+    lines
+      .filter(Boolean)
+      .map((line) => `<p>${escapeHtml(line)}</p>`)
+      .join('') +
+    (event.url && !passed ? link(event.url, 'Sign up') : '')
+  );
+}
 
 function blockHtml(block: Block): string {
   switch (block.type) {
@@ -48,11 +77,10 @@ function blockHtml(block: Block): string {
     }
     case 'embed': {
       const { href, label } = embedFrame(block.attrs);
-      return (
-        `<p><a href="${escapeHtml(href)}" target="_blank"` +
-        ` rel="noopener noreferrer">${escapeHtml(label)}</a></p>`
-      );
+      return link(href, label);
     }
+    case 'event':
+      return eventHtml(block.attrs);
     // Nothing for an uploaded video until plan 260, nor for Products: their
     // cards need the catalog and Quick View, which the policy window has not.
     case 'video':

@@ -71,6 +71,26 @@ describe('docText', () => {
     );
     expect(docText(blocks)).toBe('Head one two Cap Name A');
   });
+
+  it('finds an event by its name and what is said about it', () => {
+    const event: Block = {
+      type: 'event',
+      attrs: {
+        name: 'Board art night',
+        date: '2027-01-09',
+        start: '',
+        end: '',
+        location: 'Somewhere else',
+        description: 'Paint a deck.\nBring a friend.',
+        url: 'https://example.com/signup',
+        registrationRequired: false,
+        photo: null,
+      },
+    };
+    expect(docText(doc(p('Before'), event))).toBe(
+      'Before Board art night Paint a deck. Bring a friend.'
+    );
+  });
 });
 
 describe('summaryOf', () => {

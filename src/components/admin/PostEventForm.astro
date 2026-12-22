@@ -1,0 +1,122 @@
+---
+// The form behind "+ Event" and an event's "Change"
+// (src/scripts/postEditor/eventForm.ts). Its fields are read by `name`. "Save"
+// and "Cancel" are at the top and only the fields scroll, so that the phone's
+// keyboard covers neither: the form sets the height, not the dialog, so there
+// is one thing that scrolls. Every field is 16px: below that an iPhone zooms in.
+import Button from '@/components/admin/Button.astro';
+import { inputClasses } from '@/lib/admin/ui';
+
+const input = `${inputClasses()} block min-h-11 min-w-0 text-base!`;
+const label = 'mb-1 block text-sm font-semibold';
+---
+
+<dialog
+  data-event-form
+  aria-labelledby="event-form-title"
+  class="mx-auto mt-2 mb-auto max-h-none w-[calc(100%-1rem)] max-w-lg overflow-hidden rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+>
+  {/* Checked by the script, which says what is wrong in one place. */}
+  <form data-event-sheet novalidate class="flex max-h-[85dvh] flex-col">
+    <div class="flex items-center justify-between gap-2 p-3">
+      <Button data-event-cancel variant="secondary">Cancel</Button>
+      <h2 data-event-heading id="event-form-title" class="font-semibold">
+        Add an event
+      </h2>
+      <Button type="submit" data-event-save>Save</Button>
+    </div>
+    <p
+      data-event-error
+      role="alert"
+      class="mx-3 mb-2 text-sm font-semibold text-(--status-danger-text)"
+      hidden
+    >
+    </p>
+    <div
+      data-event-fields
+      class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-3 pb-4"
+    >
+      <label>
+        <span class={label}>Name</span>
+        <input
+          name="name"
+          autocomplete="off"
+          aria-required="true"
+          class={input}
+        />
+      </label>
+      <label>
+        <span class={label}>Date</span>
+        <input type="date" name="date" aria-required="true" class={input} />
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="min-w-0">
+          <span class={label}>Start time</span>
+          <input type="time" name="start" class={input} />
+        </label>
+        <label class="min-w-0">
+          <span class={label}>End time</span>
+          <input type="time" name="end" class={input} />
+        </label>
+      </div>
+      <label>
+        <span class={label}>Location</span>
+        <input name="location" autocomplete="off" class={input} />
+      </label>
+      <label>
+        <span class={label}>Description</span>
+        <textarea name="description" rows="4" class={input}></textarea>
+      </label>
+      <label>
+        <span class={label}>Sign-up link</span>
+        <input
+          name="url"
+          inputmode="url"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Optional"
+          class={input}
+        />
+      </label>
+      <label class="flex min-h-11 items-center gap-3">
+        <input type="checkbox" name="registrationRequired" class="size-5" />
+        Registration required
+      </label>
+
+      {/* src/scripts/postEditor/cover.ts draws what the photo is. */}
+      <div data-event-photo>
+        <p class={label}>Photo</p>
+        <img
+          data-event-photo-image
+          alt=""
+          class="mb-2 h-auto max-w-48 rounded-sm"
+          hidden
+        />
+        <p data-event-photo-status role="status" class="mb-2 text-sm" hidden>
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <Button
+            href="/admin/login?from=/admin"
+            target="_blank"
+            rel="noopener"
+            data-event-photo-sign-in
+            hidden
+          >
+            Sign in
+          </Button>
+          <Button data-event-photo-retry variant="secondary" hidden>
+            Try again
+          </Button>
+          <Button data-event-photo-pick variant="secondary">
+            Add a photo
+          </Button>
+          <Button data-event-photo-remove variant="quiet-danger" hidden>
+            Remove photo
+          </Button>
+        </div>
+        <input type="file" data-event-photo-file accept="image/*" hidden />
+      </div>
+    </div>
+  </form>
+</dialog>

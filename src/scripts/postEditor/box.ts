@@ -7,7 +7,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import type { Block } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 
-type Name = 'photo' | 'embed' | 'video' | 'products';
+type Name = 'photo' | 'embed' | 'video' | 'products' | 'event';
 type Attrs<N extends Name> = Extract<Block, { type: N }>['attrs'];
 
 /** The stored settings of a block read back from HTML, if the store takes them. */

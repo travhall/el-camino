@@ -122,6 +122,26 @@
   border-color: var(--content-emphasis);
 }
 
+/* An event's card: its photo small, its two buttons side by side. */
+.post-editor-block[data-event] img {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  margin: 0 auto 0.75rem;
+}
+
+.post-editor-block[data-event] > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.post-editor-block[data-event] > div button {
+  margin-top: 0;
+}
+
 /* The Products block: a name to a line, its buttons beside it. */
 .post-editor-block[data-products] ul {
   margin-top: 0.5rem;

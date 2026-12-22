@@ -4,9 +4,11 @@
  * attribute that is not named below never reaches the store or a page.
  */
 import { isEmbed } from './embeds';
+import { isDate, isTime } from './eventDate';
 import type {
   Block,
   Cover,
+  EventAttrs,
   Inline,
   ListItem,
   Mark,
@@ -25,6 +27,8 @@ const MAX_HREF = 2048;
 const MAX_CAPTION = 1000; // also alt text and product names
 const MAX_PRODUCTS = 50;
 const MAX_PIXELS = 100_000;
+/** How long an event's words may be: the form says so before the store does. */
+export const EVENT_LIMITS = { name: 200, location: 200, description: 1000 };
 
 const MEDIA_ID = /^[a-f0-9]{32}$/;
 const PUBLIC_ID = /^[\w\-/]{1,200}$/; // no dot, so never `..`
@@ -40,6 +44,16 @@ const CONTROL = /\p{Cc}/u;
 /** Whether a link may be stored. */
 export const isHref = (href: string): boolean =>
   href.length <= MAX_HREF && !CONTROL.test(href) && HREF.test(href);
+
+/** What was typed as a link: a web address or an email, scheme or not. */
+export function asHref(typed: string): string | null {
+  const text = typed.trim();
+  if (isHref(text)) return text;
+  // Nothing with a scheme of its own is dressed up as another.
+  if (/\s|^[a-z][a-z\d+-]*:/i.test(text)) return null;
+  if (/^[^@/]+@[^@/]+\.[^@/]+$/.test(text)) return `mailto:${text}`;
+  return /^[^/.]+(\.[^/.]+)+(\/|$)/.test(text) ? `https://${text}` : null;
+}
 
 export const isTagSlug = (slug: string): boolean => TAG_SLUG.test(slug);
 
@@ -151,6 +165,38 @@ function parseBlocks(input: unknown, budget: Budget, depth: number): Block[] {
   return list(input, 'content', (item) => parseBlock(item, budget, depth));
 }
 
+function parseEvent(a: Record<string, unknown>): EventAttrs {
+  const name = str(a.name, 'event name', EVENT_LIMITS.name);
+  if (!name.trim()) fail('event name');
+  const date = str(a.date, 'event date', 10);
+  if (!isDate(date)) fail('event date');
+  const time = (value: unknown) => {
+    const text = str(value, 'event time', 5);
+    if (text && !isTime(text)) fail('event time');
+    return text;
+  };
+  const start = time(a.start);
+  const end = time(a.end);
+  if (end && !start) fail('event time: an end without a start');
+  const url = str(a.url, 'sign-up link', MAX_HREF);
+  if (url && !isHref(url)) fail('sign-up link');
+  return {
+    name,
+    date,
+    start,
+    end,
+    location: str(a.location, 'event location', EVENT_LIMITS.location),
+    description: str(
+      a.description,
+      'event description',
+      EVENT_LIMITS.description
+    ),
+    url,
+    registrationRequired: bool(a.registrationRequired, 'registration setting'),
+    photo: parseCover(a.photo),
+  };
+}
+
 function parseBlock(input: unknown, budget: Budget, depth: number): Block {
   if (++budget.blocks > MAX_BLOCKS) fail('document: too many blocks');
   const node = record(input, 'block');
@@ -237,6 +283,8 @@ function parseBlock(input: unknown, budget: Budget, depth: number): Block {
       );
       return { type: node.type, attrs: { items } };
     }
+    case 'event':
+      return { type: node.type, attrs: parseEvent(attrs()) };
     default:
       return fail('block');
   }

@@ -101,6 +101,34 @@ const everything: Block[] = [
       ],
     },
   },
+  {
+    type: 'event',
+    attrs: {
+      name: 'Art "night" <3',
+      date: '2027-01-09',
+      start: '14:00',
+      end: '18:00',
+      location: 'El Camino Skate Shop',
+      description: 'Paint.\nSkate.',
+      url: 'https://example.com/a?b=1&c=2',
+      registrationRequired: true,
+      photo: { mediaId: MEDIA, width: 1200, height: 800 },
+    },
+  },
+  {
+    type: 'event',
+    attrs: {
+      name: 'Bare',
+      date: '2027-02-01',
+      start: '',
+      end: '',
+      location: '',
+      description: '',
+      url: '',
+      registrationRequired: false,
+      photo: null,
+    },
+  },
 ];
 
 const doc = (...content: Block[]): PostDoc => ({ type: 'doc', content });

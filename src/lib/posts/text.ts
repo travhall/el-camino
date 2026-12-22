@@ -29,6 +29,8 @@ function blockText(block: Block): string {
       return block.attrs.caption;
     case 'products':
       return block.attrs.items.map((item) => item.name).join(' ');
+    case 'event':
+      return `${block.attrs.name} ${block.attrs.description}`;
     default:
       return '';
   }

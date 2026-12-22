@@ -162,8 +162,13 @@ test('writes a post on a phone, publishes it and reads it', async ({
     await expect(videoMenu).toBeVisible();
     const bar = (await page.locator('[data-toolbar]').boundingBox())!;
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
+    // The page keeps this much room under itself, so no more than two rows.
+    await page.getByRole('button', { name: 'Add video' }).click();
+    const resting = (await page.locator('[data-toolbar]').boundingBox())!;
+    expect(resting.height, `bar at ${width}px`).toBeLessThanOrEqual(104);
+    await page.getByRole('button', { name: 'Add video' }).click();
     const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(13);
+    expect(buttons).toHaveLength(14);
     for (const button of buttons) {
       const name = `${await button.getAttribute('aria-label')} at ${width}px`;
       const box = (await button.boundingBox())!;
@@ -411,6 +416,133 @@ test('keeps a photo to try again after signing in', async ({
     photo.getByRole('button', { name: 'Try again' }).click()
   );
   await expect(photo.locator('img')).toBeVisible();
+});
+
+test('adds an event and publishes its card', async ({ page, baseURL }) => {
+  await setSource(page, baseURL!, 'admin');
+  await newPost(page);
+  await titleBox(page).fill(`${TITLE} event`);
+
+  const form = page.getByRole('dialog', { name: /event/i });
+  const card = page.locator('[data-editor] [data-event]');
+  const save = form.getByRole('button', { name: 'Save' });
+  await page.getByRole('button', { name: 'Add event' }).click();
+  await expect(form.getByLabel('Location')).toHaveValue('El Camino Skate Shop');
+
+  // On the narrowest phones: thumb-sized, no zoom, nothing off the side.
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const control of await form
+      .locator('button, input:not([type="file"]), textarea')
+      .all()) {
+      if (!(await control.isVisible())) continue;
+      const name = `${await control.evaluate((el) => el.outerHTML.slice(0, 60))} at ${width}px`;
+      const box = (await control.boundingBox())!;
+      // A checkbox is small; the label around it is what is tapped.
+      const tapped =
+        (await control.getAttribute('type')) === 'checkbox'
+          ? (await control.locator('..').boundingBox())!
+          : box;
+      expect(tapped.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+    }
+    for (const field of await form.locator('input, textarea').all()) {
+      expect(await field.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+        '16px'
+      );
+    }
+  }
+
+  // With the keyboard up, "Save" stays in reach and the rest can be scrolled to.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  // Only the fields scroll, or "Save" could be scrolled away.
+  expect(
+    await form.evaluate((el) => el.scrollHeight - el.clientHeight)
+  ).toBeLessThanOrEqual(0);
+  const photo = form.getByRole('button', { name: 'Add a photo' });
+  await expect(photo).not.toBeInViewport();
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await save.click();
+  await expect(form.getByRole('alert')).toHaveText(
+    'Add the name of the event.'
+  );
+  await form.getByLabel('Name').fill('Board art night');
+  await form.getByLabel('Date').fill('2999-01-09');
+  await form.getByLabel('Start time').fill('14:00');
+  await form.getByLabel('End time').fill('18:00');
+  await form.getByLabel('Description').fill('Paint a deck.');
+  await form.getByLabel('Sign-up link').fill('example.com/signup');
+  await form.getByLabel('Registration required').check();
+  await pick(page, 'Add a photo', [await png('flyer.png', '#c60')]);
+  await expect(form.locator('img')).toBeVisible();
+
+  // Closing with words in it asks first; Escape is the same as "Cancel".
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#admin-confirm')).toContainText(
+    'Throw away this event?'
+  );
+  await page.locator('#admin-confirm-cancel').click();
+  await expect(form.getByLabel('Name')).toHaveValue('Board art night');
+
+  await saved(page, () => save.click());
+  await expect(form).toBeHidden();
+  await expect(card).toContainText('Board art night');
+  await expect(card).toContainText(
+    'Wednesday, January 9, 2999 · 2:00 PM – 6:00 PM'
+  );
+  await expect(card.locator('img')).toBeVisible();
+  for (const button of await card.locator('button').all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByText('Post settings').click();
+  await expect(page.getByLabel('Event', { exact: true })).toBeChecked();
+
+  const change = async (location: string) => {
+    await card.getByRole('button', { name: /^Change/ }).click();
+    await expect(form.getByLabel('Name')).toHaveValue('Board art night');
+    await form.getByLabel('Location').fill(location);
+    await saved(page, () => save.click());
+    await expect(card).toContainText(location);
+  };
+  const published = async () => {
+    await publish(page);
+    await page
+      .locator('[data-published]')
+      .getByRole('link', { name: 'View post' })
+      .click();
+    await expect(page.locator('.post-event h2')).toHaveText('Board art night');
+    return JSON.parse(
+      (await page
+        .locator('.post-event script[type="application/ld+json"]')
+        .textContent())!
+    );
+  };
+
+  await change('Boyd Park');
+  const path = new URL(page.url()).pathname;
+  expect((await published()).location).toEqual({
+    '@type': 'Place',
+    name: 'Boyd Park',
+  });
+
+  await openEditor(page, path);
+  await change('El Camino Skate Shop');
+  const data = await published();
+  expect(data['@type']).toBe('Event');
+  expect(data.startDate).toBe('2999-01-09T14:00');
+  expect(data.location.address.streetAddress).toBe('310 Water Street');
+
+  const event = page.locator('.post-event');
+  await expect(event).toContainText('Registration required');
+  await expect(event.locator('img')).toHaveAttribute('alt', 'Board art night');
+  const signUp = event.getByRole('link', { name: 'Sign up' });
+  await expect(signUp).toHaveAttribute('href', 'https://example.com/signup');
+  expect((await signUp.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
 test('keeps changes to a published post off the site until published', async ({

@@ -4,7 +4,8 @@ import type { Editor } from '@tiptap/core';
 import type { PostDoc } from '@/lib/posts/types';
 import { createEditor } from '../index';
 import { init as initNewPost } from '../newPost';
-import { asHref, initToolbar, keepAboveKeyboard } from '../toolbar';
+import { asHref } from '@/lib/posts/validate';
+import { initToolbar, keepAboveKeyboard } from '../toolbar';
 import { toDoc } from '../toDoc';
 
 const COMMANDS = [
