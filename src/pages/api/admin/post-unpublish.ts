@@ -1,5 +1,7 @@
 // src/pages/api/admin/post-unpublish.ts
-// Auth-gated endpoint that takes a post off the site and keeps its draft.
+// Auth-gated endpoint that takes a post off the site and keeps its draft. The
+// legal pages stay up: without one, the site shows fallback text that is not the
+// shop's policy.
 
 import type { APIRoute } from 'astro';
 import { unauthenticatedResult } from '@/lib/admin/actionResponse';
@@ -24,6 +26,12 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     request,
     redirect,
     async ({ post, etag, reply, refuse }) => {
+      if (post.kind === 'page') {
+        return reply(422, `${editorPage(post.id)}?error=page`, {
+          ok: false,
+          message: 'This page cannot be unpublished.',
+        });
+      }
       const result = await unpublishPost(post.id, etag);
       if (!result.ok) return refuse(result.reason);
 

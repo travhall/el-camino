@@ -2,6 +2,7 @@
 // Auth-gated autosave: writes the draft only, and only over the copy the editor
 // last saw. Not logged: see NO_ACTIVITY in auth-coverage.
 
+import { isDeepStrictEqual } from 'node:util';
 import type { APIRoute } from 'astro';
 import { unauthenticatedResult } from '@/lib/admin/actionResponse';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
@@ -30,7 +31,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const conflict = () => json(409, { ok: false, reason: 'conflict' });
   try {
     const found = await getPost(id);
-    if (!found || found.etag !== etag) return conflict();
+    if (!found) return conflict();
+    // Already stored: the answer to an earlier save was lost on the way back,
+    // so a stale etag here is not a conflict.
+    if (isDeepStrictEqual(found.post.draft, parsed.content)) {
+      return json(200, { ok: true, etag: found.etag });
+    }
+    if (found.etag !== etag) return conflict();
     const saved = await savePost(
       { ...found.post, draft: parsed.content },
       etag

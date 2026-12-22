@@ -328,6 +328,22 @@ describe('post-save', () => {
     expect(snapshot()).toEqual(before);
   });
 
+  // The answer to a save was lost on a weak connection, and the editor asks again.
+  it('accepts a stale etag when the draft already holds that content', async () => {
+    const { etag } = await draft('p1');
+    await json(save, body(etag, { title: 'Typed' }));
+    const before = snapshot();
+
+    const res = await json(save, body(etag, { title: 'Typed' }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      etag: (await getPost('p1'))!.etag,
+    });
+    expect(snapshot()).toEqual(before);
+  });
+
   it('409s for a post that is gone, so the text can be kept as a copy', async () => {
     const res = await json(save, body('"1"'));
 
@@ -532,6 +548,29 @@ describe('post-unpublish', () => {
 
     expect((await (await act(unpublish, 'p1')).json()).indexed).toBe(true);
     expect(await listed()).toEqual([]);
+  });
+});
+
+describe('post-unpublish of a legal page', () => {
+  it('is refused, so the policy stays up', async () => {
+    await live('p1', {}, 'page');
+    const before = snapshot();
+
+    const res = await act(unpublish, 'p1');
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ ok: false });
+    expect(snapshot()).toEqual(before);
+    expect(recordActivity).not.toHaveBeenCalled();
+    expect(purgePosts).not.toHaveBeenCalled();
+  });
+
+  it('sends a plain form back to the editor', async () => {
+    await live('p1', {}, 'page');
+
+    const res = await act(unpublish, 'p1', {}, 'text/html');
+
+    expect(res.headers.get('Location')).toBe(`${LIST}/p1?error=page`);
   });
 });
 
