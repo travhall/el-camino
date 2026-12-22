@@ -223,6 +223,61 @@ describe('the news source setting', () => {
   });
 });
 
+describe('a post WordPress does not have, before the setting was read', () => {
+  /** A new instance, and the WordPress it asks: none has the post. */
+  async function coldInstance() {
+    const fresh = await newInstance();
+    const wp = await import('@/lib/wordpress/api');
+    vi.mocked(wp.getPost).mockResolvedValue(null);
+    return { fresh, wp };
+  }
+
+  const unavailable = { name: 'ContentUnavailable' };
+
+  it('is unavailable while the setting cannot be read', async () => {
+    const { fresh } = await coldInstance();
+    fake.state.down = 'site-content-settings';
+
+    await expect(fresh.getPost('only-ours')).rejects.toMatchObject(unavailable);
+    await expect(fresh.getPost('only-ours')).rejects.toMatchObject(unavailable);
+  });
+
+  it('is unavailable when the setting read times out', async () => {
+    const { fresh } = await coldInstance();
+    vi.useFakeTimers();
+    fake.state.hanging = 'site-content-settings';
+
+    const refused = expect(fresh.getPost('only-ours')).rejects.toMatchObject(
+      unavailable
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    await refused;
+  });
+
+  it('is still served when WordPress has it', async () => {
+    const { fresh, wp } = await coldInstance();
+    fake.state.down = 'site-content-settings';
+    const found = { slug: 'from-wordpress' };
+    vi.mocked(wp.getPost).mockResolvedValue(found as never);
+
+    expect(await fresh.getPost('from-wordpress')).toBe(found);
+  });
+
+  it('is not found when the setting is missing, which is a read', async () => {
+    const { fresh } = await coldInstance();
+
+    expect(await fresh.getPost('nope')).toBeNull();
+  });
+
+  it('is not found once the setting has been read', async () => {
+    const { fresh } = await coldInstance();
+    await fresh.getNewsSource();
+    fake.state.down = 'site-content-settings';
+
+    expect(await fresh.getPost('nope')).toBeNull();
+  });
+});
+
 describe('when the source is WordPress', () => {
   it.each([
     ['getPosts', []],

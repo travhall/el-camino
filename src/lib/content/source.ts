@@ -35,7 +35,7 @@ const SETTING = 'news-source';
 // to answer for a page's own posts.
 const QUICK_LIMIT_MS = 2000;
 const READ_LIMIT_MS = 8000;
-const LEGAL_SLUGS = [
+export const LEGAL_SLUGS = [
   'privacy-policy',
   'return-policy',
   'shipping-policy',
@@ -79,12 +79,14 @@ const inTime = <T>(run: Promise<T>) =>
 // What this instance last read, so that a failed read does not switch the site
 // back to WordPress.
 let lastRead: NewsSource = 'wordpress';
+let everRead = false;
 let reading: Promise<NewsSource> | null = null;
 
 async function readNewsSource(): Promise<NewsSource> {
   try {
     const value = await quickly(settings().get(SETTING, { type: 'json' }));
     lastRead = value === 'admin' ? 'admin' : 'wordpress';
+    everRead = true;
   } catch (error) {
     console.error('[content] Could not read the news source:', error);
   }
@@ -276,9 +278,14 @@ export async function getPosts(): Promise<WordPressPost[]> {
 
 export async function getPost(slug: string): Promise<WordPressPost | null> {
   if (!slug) return null;
-  if (!(await isAdmin())) return wordpress.getPost(slug);
+  if (await isAdmin()) return inTime(adminPost(slug));
 
-  return inTime(adminPost(slug));
+  const post = await wordpress.getPost(slug);
+  // Never having read the setting, this may be a post that only we have.
+  if (!post && !everRead) {
+    throw new ContentUnavailable('The news source could not be read');
+  }
+  return post;
 }
 
 export async function getNewsPagePosts(): ReturnType<
