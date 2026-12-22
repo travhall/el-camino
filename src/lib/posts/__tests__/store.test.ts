@@ -15,8 +15,10 @@ const fake = vi.hoisted(() => {
     readsWithoutEtag: false,
     /** The client's answer to a conditional write the server failed. */
     conditionalWritesFail: false,
-    /** Keys (by prefix) whose unconditional writes or deletes reject. */
+    /** Keys (by prefix) whose writes or deletes reject. */
     broken: '',
+    /** Keys (by prefix) whose conditional writes are refused every time. */
+    refusing: '',
   };
 
   const check = () => {
@@ -53,8 +55,11 @@ const fake = vi.hoisted(() => {
         if (conditional && state.conditionalWritesFail) {
           return { modified: true, etag: '' };
         }
-        if (!conditional && state.broken && key.startsWith(state.broken)) {
+        if (state.broken && key.startsWith(state.broken)) {
           throw new Error('write failed');
+        }
+        if (conditional && state.refusing && key.startsWith(state.refusing)) {
+          return { modified: false };
         }
         const current = data.get(key);
         if (options.onlyIfNew && current) return { modified: false };
@@ -163,6 +168,22 @@ async function edit(id: string, change: (post: PostRecord) => PostRecord) {
 const retitle = (id: string, title: string) =>
   edit(id, (post) => ({ ...post, draft: { ...post.draft, title } }));
 
+/** Run `interfere` once, between a read of `key` and its caller getting it. */
+function afterReading(key: string, interfere: () => Promise<unknown>) {
+  const real = fake.store.get.getMockImplementation()!;
+  fake.store.get.mockImplementation(async (wanted: string) => {
+    const value = await real(wanted);
+    if (wanted === key) {
+      fake.store.get.mockImplementation(real);
+      await interfere();
+    }
+    return value;
+  });
+}
+
+const indexIds = () =>
+  (fake.read('index') as { id: string }[]).map((entry) => entry.id).sort();
+
 const versions = (id: string) =>
   [...fake.data.keys()]
     .filter((key) => key.startsWith(`version/${id}/`))
@@ -175,6 +196,7 @@ beforeEach(() => {
     readsWithoutEtag: false,
     conditionalWritesFail: false,
     broken: '',
+    refusing: '',
   });
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -302,6 +324,7 @@ describe('publishPost', () => {
     expect(result.post.slug).toBe('new-decks-in');
     expect(result.post.published).toEqual(content());
     expect(result.post.publishedAt).toBe('2026-12-01T10:00:00.000Z');
+    expect(result.indexed).toBe(true);
     expect(await getPost('p1')).toEqual({
       post: result.post,
       etag: result.etag,
@@ -461,11 +484,19 @@ describe('publishPost', () => {
     expect(logged).toHaveBeenCalled();
   });
 
-  it('rejects when the index cannot be written', async () => {
+  it('succeeds with the new etag when the index cannot be written', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { etag } = await create('p1');
     fake.state.broken = 'index';
 
-    await expect(publishPost('p1', etag)).rejects.toThrow(ContentUnavailable);
+    const result = await publish('p1', etag);
+
+    expect(result.indexed).toBe(false);
+    expect(logged).toHaveBeenCalled();
+    expect((await savePost(result.post, result.etag)).ok).toBe(true);
+
+    fake.state.broken = '';
+    expect((await rebuildIndex()).map((entry) => entry.id)).toEqual(['p1']);
   });
 });
 
@@ -575,15 +606,46 @@ describe('the index', () => {
     expect(await readIndex()).toEqual([]);
   });
 
-  it('a rebuild on read does not replace an index written meanwhile', async () => {
-    fake.store.list.mockImplementationOnce(async () => {
-      await fake.store.setJSON('index', [{ id: 'just-published' }]);
-      return { blobs: [], directories: [] };
-    });
+  it('keeps a post published while a slower rebuild was running', async () => {
+    await createAndPublish('a', { title: 'A' });
+    const b = await create('b', { title: 'B' });
+    // The slow rebuild has read B as a draft when B is published.
+    afterReading('post/b', () => publish('b', b.etag));
+
+    const entries = await rebuildIndex();
+
+    expect(entries.map((entry) => entry.id).sort()).toEqual(['a', 'b']);
+    expect(indexIds()).toEqual(['a', 'b']);
+  });
+
+  it('keeps it too when the slower rebuild found no index', async () => {
+    await createAndPublish('a', { title: 'A' });
+    const b = await create('b', { title: 'B' });
+    fake.data.delete('index');
+    afterReading('post/b', () => publish('b', b.etag));
 
     await readIndex();
 
-    expect(fake.read('index')).toEqual([{ id: 'just-published' }]);
+    expect(indexIds()).toEqual(['a', 'b']);
+  });
+
+  it('is replaced where reads carry no etag', async () => {
+    await createAndPublish('a', { title: 'A' });
+    fake.state.readsWithoutEtag = true;
+
+    const result = await createAndPublish('b', { title: 'B' });
+
+    expect(result.indexed).toBe(true);
+    expect(indexIds()).toEqual(['a', 'b']);
+  });
+
+  it('gives up on an index that keeps changing', async () => {
+    await createAndPublish('a');
+    fake.state.refusing = 'index';
+    fake.store.setJSON.mockClear();
+
+    await expect(rebuildIndex()).rejects.toThrow(ContentUnavailable);
+    expect(fake.store.setJSON).toHaveBeenCalledTimes(5);
   });
 });
 

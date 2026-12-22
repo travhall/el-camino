@@ -4,7 +4,8 @@
  * Keys in the `posts` store:
  *   post/<id>                  one `PostRecord`, written only on a condition
  *   version/<id>/<replacedAt>  published content that a republish replaced
- *   index                      what listings read; rebuilt from the records
+ *   index                      what listings read; rebuilt from the records,
+ *                              written only on a condition
  *
  * A store that fails is a `ContentUnavailable`, never "no posts".
  */
@@ -43,6 +44,7 @@ export interface IndexEntry {
 
 const INDEX = 'index';
 const VERSIONS_KEPT = 10;
+const INDEX_ATTEMPTS = 5;
 // Ids arrive from requests and go into a URL path, where `..` or `?` would
 // reach another key.
 const ID = /^[\w-]{1,64}$/;
@@ -74,13 +76,14 @@ async function writeIf(
   return result.etag;
 }
 
-async function readRecord(id: string): Promise<Stored | null> {
-  if (!ID.test(id)) return null;
+/** A value with the etag a conditional write of it needs. */
+async function readWithEtag<T>(
+  key: string
+): Promise<{ data: T; etag: string } | null> {
   const blobs = store();
-  const key = postKey(id);
   const found = await blobs.getWithMetadata(key, { type: 'json' });
   if (!found) return null;
-  if (found.etag) return { post: found.data, etag: found.etag };
+  if (found.etag) return { data: found.data, etag: found.etag };
 
   // The local Blobs server sends no etag with a read, only with a list. Take it
   // first and read again: an etag older than the data can only cause a
@@ -88,8 +91,14 @@ async function readRecord(id: string): Promise<Stored | null> {
   const listed = await blobs.list({ prefix: key });
   const etag = listed.blobs.find((blob) => blob.key === key)?.etag;
   if (!etag) throw new ContentUnavailable(`No etag for ${key}`);
-  const post = await blobs.get(key, { type: 'json' });
-  return post && { post, etag };
+  const data = await blobs.get(key, { type: 'json' });
+  return data && { data, etag };
+}
+
+async function readRecord(id: string): Promise<Stored | null> {
+  if (!ID.test(id)) return null;
+  const found = await readWithEtag<PostRecord>(postKey(id));
+  return found && { post: found.data, etag: found.etag };
 }
 
 async function readAll(): Promise<PostRecord[]> {
@@ -186,13 +195,16 @@ async function pruneVersions(id: string) {
 /**
  * Publish the draft. `at` dates a post that has never been published (the
  * importer keeps WordPress dates). The URL does not change after that.
+ *
+ * `ok` means the post is published and `etag` is its new one. `indexed: false`
+ * means listings do not show the change yet: call `rebuildIndex` again.
  */
 export function publishPost(
   id: string,
   etag: string,
   at?: string
 ): Promise<
-  | { ok: true; etag: string; post: PostRecord }
+  | { ok: true; etag: string; post: PostRecord; indexed: boolean }
   | { ok: false; reason: 'conflict' | 'missing' }
 > {
   return guarded('publish the post', async () => {
@@ -222,14 +234,21 @@ export function publishPost(
     const next = await writeIf(postKey(id), post, { onlyIfMatch: etag });
     if (next === null) return conflict;
 
-    await rebuildIndex();
+    // The record is written: from here on nothing may report a failure.
+    const indexed = await rebuildIndex().then(
+      () => true,
+      (error) => {
+        console.error(`[posts] ${id} is published but not indexed:`, error);
+        return false;
+      }
+    );
     if (record.published) {
-      // Housekeeping: the post is live, so this must not report a failure.
+      // Housekeeping only.
       await pruneVersions(id).catch((error) =>
         console.error(`[posts] Could not prune versions of ${id}:`, error)
       );
     }
-    return { ok: true, etag: next, post };
+    return { ok: true, etag: next, post, indexed };
   });
 }
 
@@ -276,11 +295,24 @@ function indexEntries(records: PostRecord[]): IndexEntry[] {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+/**
+ * Write the index from the records. The index etag is taken before the records
+ * are read, so a rebuild that another one has overtaken is refused and starts
+ * over instead of putting its older list back.
+ */
 export function rebuildIndex(): Promise<IndexEntry[]> {
   return guarded('rebuild the post index', async () => {
-    const entries = indexEntries(await readAll());
-    await store().setJSON(INDEX, entries);
-    return entries;
+    for (let attempt = 0; attempt < INDEX_ATTEMPTS; attempt++) {
+      const current = await readWithEtag<IndexEntry[]>(INDEX);
+      const entries = indexEntries(await readAll());
+      const written = await writeIf(
+        INDEX,
+        entries,
+        current ? { onlyIfMatch: current.etag } : { onlyIfNew: true }
+      );
+      if (written !== null) return entries;
+    }
+    throw new ContentUnavailable('The post index kept changing');
   });
 }
 
@@ -290,10 +322,6 @@ export function readIndex(): Promise<IndexEntry[]> {
     const index: IndexEntry[] | null = await store().get(INDEX, {
       type: 'json',
     });
-    if (index) return index;
-    const entries = indexEntries(await readAll());
-    // Only if still missing: a publish may have written a newer one meanwhile.
-    await writeIf(INDEX, entries, { onlyIfNew: true });
-    return entries;
+    return index ?? rebuildIndex();
   });
 }
