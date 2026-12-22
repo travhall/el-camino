@@ -182,9 +182,16 @@ function lostSettings(address: string): string[] {
 
 /** Text alignment and floated pictures, which the editor does not have. */
 function lostAlignment(el: HTMLElement): string | null {
-  for (const side of ['left', 'right']) {
-    if (el.classList.contains(`align${side}`)) return `floated ${side}`;
-  }
+  // On a picture, `align` left or right floats it rather than aligning text.
+  const float =
+    /(?:^|;)\s*float\s*:\s*(left|right)/i.exec(
+      el.getAttribute('style') ?? ''
+    )?.[1] ??
+    (tagOf(el) === 'img'
+      ? /^(left|right)$/i.exec(el.getAttribute('align') ?? '')?.[1]
+      : undefined) ??
+    ['left', 'right'].find((side) => el.classList.contains(`align${side}`));
+  if (float) return `floated ${float.toLowerCase()}`;
   // A wrapper that only centres an embed or a picture has nothing to align.
   if (!el.text.trim()) return null;
   const side =
@@ -242,6 +249,10 @@ export async function convertWordPressHtml(
     };
     const styled = (styles: Mark[], mark: Mark) =>
       styles.some((m) => m.type === mark.type) ? styles : [...styles, mark];
+    const reportAlignment = (el: HTMLElement) => {
+      const alignment = lostAlignment(el);
+      if (alignment) report(alignment);
+    };
     /** Only text can be a link. */
     const reportLink = (styles: Mark[], on: string) => {
       const link = styles.find((mark) => mark.type === 'link');
@@ -266,8 +277,7 @@ export async function convertWordPressHtml(
       if (node.getAttribute('style')?.includes('background-image')) {
         report('background image');
       }
-      const alignment = lostAlignment(node);
-      if (alignment) report(alignment);
+      reportAlignment(node);
 
       if (tag === 'br') {
         line.push({ type: 'hardBreak' });
@@ -364,6 +374,8 @@ export async function convertWordPressHtml(
       const items = [];
       for (const child of el.childNodes) {
         const isItem = tagOf(child) === 'li';
+        // Only an item's children are converted, so look at it here.
+        if (isItem) reportAlignment(child as HTMLElement);
         const value = isItem && (child as HTMLElement).getAttribute('value');
         if (value) report(`list item value="${value}"`);
         const content = await convert(
@@ -420,6 +432,7 @@ export async function convertWordPressHtml(
       if (photos.length === 1 && caption && caption.length <= MAX_CAPTION) {
         // A caption is plain text.
         for (const c of captions) {
+          for (const el of [c, ...c.querySelectorAll('*')]) reportAlignment(el);
           for (const a of c.querySelectorAll('a[href]')) {
             report(`link in a caption to ${a.getAttribute('href')}`);
           }

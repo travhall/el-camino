@@ -391,6 +391,14 @@ describe('convertWordPressHtml', () => {
       'floated left',
     ],
     ['<img class="alignright" src="https://x.test/a.jpg">', 'floated right'],
+    ['<ul><li style="text-align:center">Hi</li></ul>', 'text aligned center'],
+    ['<ol><li class="has-text-align-right">Hi</li></ol>', 'text aligned right'],
+    ['<img align="right" src="https://x.test/a.jpg">', 'floated right'],
+    ['<img style="float: left" src="https://x.test/a.jpg">', 'floated left'],
+    [
+      '<figure><img src="https://x.test/a.jpg"><figcaption class="has-text-align-right">Hi</figcaption></figure>',
+      'text aligned right',
+    ],
   ])('reports the alignment of %s', async (html, what) => {
     expect((await convert(html)).unconverted).toEqual([what]);
   });
