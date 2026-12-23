@@ -154,4 +154,11 @@ describe('ProductCard', () => {
     expect(words).toContain('px-3 pt-3');
     expect(card.querySelector('.card-foot')!.className).toContain('pl-3');
   });
+
+  // The action fills the row's height, so without this it sits against the name.
+  it('leaves air between the name and the price row', async () => {
+    const card = await render({ stock: inStock });
+
+    expect(card.querySelector('.card-foot')!.className).toContain('pt-2');
+  });
 });
