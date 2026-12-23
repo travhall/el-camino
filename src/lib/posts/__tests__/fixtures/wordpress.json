@@ -1,0 +1,65 @@
+{
+  "posts": {
+    "found": 2,
+    "posts": [
+      {
+        "ID": 314,
+        "title": "Girl Skateboard&#8217;s Mouse &amp; more",
+        "date": "2026-03-30T20:43:18-05:00",
+        "modified": "2026-04-02T09:00:00-05:00",
+        "excerpt": "<p>A video&nbsp;worth watching [&hellip;]</p>\n",
+        "content": "\n<p class=\"wp-block-paragraph\">Watch it.</p>\n\n<span class=\"embed-youtube\" style=\"display: block;\"><iframe loading=\"lazy\" class=\"youtube-player\" src=\"https://www.youtube.com/embed/LyOeNcN_xwA?version=3&#038;rel=1\"></iframe></span>\n",
+        "slug": "mouse-by-girl-skateboards",
+        "post_thumbnail": {
+          "URL": "https://elcaminoskateshop.wordpress.com/wp-content/uploads/mouse.jpg",
+          "width": 1080,
+          "height": 1080
+        },
+        "author": { "name": "Ty", "login": "elcaminoboardshop" },
+        "categories": {
+          "Classic Vid": { "name": "Classic Vid", "slug": "classic-vid" },
+          "Featured": { "name": "Featured", "slug": "featured" }
+        },
+        "tags": {
+          "Girl Skateboards": {
+            "name": "Girl Skateboards",
+            "slug": "girl-skateboards"
+          },
+          "Tim O&#8217;Connor": {
+            "name": "Tim O&#8217;Connor",
+            "slug": "tim-oconnor"
+          }
+        }
+      },
+      {
+        "ID": 271,
+        "title": "Summer Jam",
+        "date": "2026-03-31T00:46:08-05:00",
+        "excerpt": "",
+        "content": "<p>Come skate.</p>",
+        "slug": "summer-jam",
+        "post_thumbnail": null,
+        "author": { "login": "elcaminoboardshop" },
+        "categories": { "News": { "name": "News", "slug": "news" } },
+        "tags": { "Event": { "name": "Event", "slug": "event" } }
+      }
+    ]
+  },
+  "pages": {
+    "found": 1,
+    "posts": [
+      {
+        "ID": 43,
+        "title": "Return Policy",
+        "date": "2025-08-19T10:00:00-05:00",
+        "excerpt": "<p>Return &amp; Refund Policy</p>\n",
+        "content": "<p><strong>1. All Sales Are Final</strong><br>No returns.</p>\n<hr class=\"wp-block-separator\" />\n<p></p>",
+        "slug": "return-policy",
+        "post_thumbnail": null,
+        "author": { "name": "Ty" },
+        "categories": {},
+        "tags": {}
+      }
+    ]
+  }
+}

@@ -54,6 +54,33 @@ describe('middleware X-Robots-Tag', () => {
   });
 });
 
+describe('middleware CSP frame-src', () => {
+  it('allows the post embed players', async () => {
+    const res = await run('https://www.elcaminoskateshop.com/news');
+    const frameSrc = res.headers
+      .get('Content-Security-Policy')
+      ?.split('; ')
+      .find((directive) => directive.startsWith('frame-src '))
+      ?.split(' ');
+    expect(frameSrc).toEqual(
+      expect.arrayContaining([
+        'https://player.vimeo.com',
+        'https://www.instagram.com',
+        'https://www.tiktok.com',
+      ])
+    );
+  });
+});
+
+describe('middleware CSP media-src', () => {
+  it('lets uploaded clips play from Cloudinary, and from nowhere else', async () => {
+    const res = await run('https://www.elcaminoskateshop.com/news/a-post');
+    expect(res.headers.get('Content-Security-Policy')?.split('; ')).toContain(
+      "media-src 'self' https://res.cloudinary.com"
+    );
+  });
+});
+
 describe('middleware admin caching (plan 247)', () => {
   beforeEach(() => {
     vi.stubEnv('ADMIN_SECRET', 'test-secret');

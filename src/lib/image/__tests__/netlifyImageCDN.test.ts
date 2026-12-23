@@ -62,6 +62,15 @@ describe('toNetlifyImageCDN', () => {
 
   it('returns a relative path unchanged', () => {
     expect(toNetlifyImageCDN('/the-shop-01.png', 600)).toBe('/the-shop-01.png');
+    expect(toNetlifyImageCDN('/images/media/a.png', 600)).toBe(
+      '/images/media/a.png'
+    );
+  });
+
+  it('resizes an uploaded image, which is served from /media/', () => {
+    expect(toNetlifyImageCDN('/media/abc', 600)).toBe(
+      `${IMAGE_CDN_PREFIX}?url=%2Fmedia%2Fabc&w=600&q=80&fit=cover`
+    );
   });
 
   it('returns a data URI unchanged', () => {

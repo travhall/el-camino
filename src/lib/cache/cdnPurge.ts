@@ -1,6 +1,7 @@
 // src/lib/cache/cdnPurge.ts
 //
-// Netlify CDN invalidation for product pages. The PDP and the quick-view API
+// Netlify CDN invalidation for product pages, and for the pages that list
+// posts (`posts`, below). The PDP and the quick-view API
 // are cached at the edge (s-maxage=300, stale-while-revalidate on the PDP) and
 // carry cache tags; when Square says stock or the catalog changed, the
 // webhook purges those tags so the next request renders fresh data instead of
@@ -84,6 +85,26 @@ export async function purgeProductPages(
       `[CDN] Purged ${tags.length} cache tag(s):`,
       tags.slice(0, 20)
     );
+    return true;
+  } catch (error) {
+    console.warn(
+      '[CDN] Cache purge failed (TTL will expire the pages):',
+      error
+    );
+    return false;
+  }
+}
+
+/** Carried by the home, news and tag pages and the news sitemap. */
+export const POSTS_TAG = 'posts';
+
+/**
+ * Purge the pages that list posts, after a publish. Never throws: the post is
+ * published either way and the TTL catches up.
+ */
+export async function purgePosts(): Promise<boolean> {
+  try {
+    await purgeCache({ tags: [POSTS_TAG] });
     return true;
   } catch (error) {
     console.warn(

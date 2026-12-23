@@ -69,6 +69,11 @@ export default defineConfig({
          never used; the stub answers api.resend.com itself (see
          e2e/fixtures/square-stub.mjs) and nothing leaves the machine. */
       RESEND_API_KEY: 're_e2e_stub',
+      /* Made-up values so that "Upload a clip" shows. Specs fake both our
+         signing route and Cloudinary with `page.route`; none may reach it. */
+      CLOUDINARY_CLOUD_NAME: 'e2e-cloud',
+      CLOUDINARY_API_KEY: 'e2e-key',
+      CLOUDINARY_API_SECRET: 'e2e-secret',
     },
   },
 });

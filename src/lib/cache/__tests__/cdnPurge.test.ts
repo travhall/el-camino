@@ -8,6 +8,7 @@ import { purgeCache } from '@netlify/functions';
 import {
   productCacheTags,
   purgeProductPages,
+  purgePosts,
   productTag,
   variationTag,
 } from '../cdnPurge';
@@ -101,5 +102,18 @@ describe('purgeProductPages', () => {
       false
     );
     expect(console.warn).toHaveBeenCalled();
+  });
+});
+
+describe('purgePosts', () => {
+  it('purges the pages that list posts', async () => {
+    expect(await purgePosts()).toBe(true);
+    expect(purgeCache).toHaveBeenCalledWith({ tags: ['posts'] });
+  });
+
+  it('reports a failure instead of throwing', async () => {
+    vi.mocked(purgeCache).mockRejectedValue(new Error('no credentials'));
+
+    expect(await purgePosts()).toBe(false);
   });
 });

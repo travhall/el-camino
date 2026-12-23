@@ -1,0 +1,101 @@
+---
+// "Post settings" under the editor. src/scripts/postEditor/fields.ts reads
+// these fields by their data attributes. Legal pages have none of them.
+import { inputClasses } from '@/lib/admin/ui';
+import Button from '@/components/admin/Button.astro';
+import { SECTIONS, type PostContent, type Tag } from '@/lib/posts/types';
+
+interface Props {
+  content: PostContent;
+  /** Tags already in use, offered as suggestions. */
+  tags: Tag[];
+}
+
+const { content, tags } = Astro.props;
+const label = 'mb-1 block text-sm font-semibold';
+// Under 16px an iPhone zooms in.
+const input = `${inputClasses()} text-base!`;
+const note = 'mb-2 pl-8 text-sm text-(--content-meta)';
+const check = 'flex min-h-11 items-center gap-3';
+---
+
+<details class="mt-6 border-t border-(--border-primary)">
+  <summary class="min-h-11 cursor-pointer py-3 font-semibold">
+    Post settings
+  </summary>
+  <div class="flex flex-col gap-4 pt-2">
+    <label>
+      <span class={label}>Section</span>
+      <select data-field="section" class={input}>
+        {
+          SECTIONS.map(({ slug, name }) => (
+            <option value={slug} selected={content.section === slug}>
+              {name}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+
+    <div>
+      <label class={check}>
+        <input
+          type="checkbox"
+          data-field="event"
+          checked={content.event}
+          aria-describedby="post-event-note"
+          class="size-5"
+        />
+        Event
+      </label>
+      <p id="post-event-note" class={note}>
+        Marks the post as an event on the News page. + Event ticks it for you.
+      </p>
+      <label class={check}>
+        <input
+          type="checkbox"
+          data-field="featured"
+          checked={content.featured}
+          aria-describedby="post-featured-note"
+          class="size-5"
+        />
+        Big card on the home page
+      </label>
+      <p id="post-featured-note" class={note}>
+        The newest ticked post gets it. With none ticked, the newest post does.
+        The News page is not changed.
+      </p>
+    </div>
+
+    <div>
+      <label class={label} for="post-tag">Tags</label>
+      <ul data-tag-list class="mb-2 flex flex-wrap gap-2"></ul>
+      <div class="flex gap-2">
+        <input
+          id="post-tag"
+          data-tag-input
+          list="post-tags"
+          autocomplete="off"
+          enterkeyhint="done"
+          class={input}
+        />
+        <Button data-tag-add variant="secondary">Add</Button>
+      </div>
+      <datalist id="post-tags">
+        {tags.map((tag) => <option value={tag.name} data-slug={tag.slug} />)}
+      </datalist>
+    </div>
+
+    <label>
+      <span class={label}>Summary</span>
+      <textarea
+        data-field="summary"
+        rows="3"
+        maxlength="1000"
+        placeholder="Leave empty to use the first paragraph."
+        class={input}
+        set:text={content.summary}
+      />
+    </label>
+  </div>
+</details>

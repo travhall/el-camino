@@ -14,10 +14,12 @@ const contact = await getContactInfo();
 >
 </div>
 
-<!-- Slide Panel -->
+<!-- Slide Panel. `inert` while closed: it sits off the screen, not hidden, so
+without it a keyboard or screen reader would still walk through it. -->
 <div
   id="quick-view-panel"
-  class="fixed top-0 left-0 h-screen w-96 max-w-full bg-(--surface-secondary) border-4 border-(--border-secondary) z-50 transform -translate-x-full transition-transform duration-300 panel-shadow overflow-y-scroll"
+  inert
+  class="fixed top-0 left-0 h-dvh w-96 max-w-full bg-(--surface-secondary) border-4 border-(--border-secondary) z-50 transform -translate-x-full transition-transform duration-300 panel-shadow inert:shadow-none overflow-y-scroll"
   role="dialog"
   aria-modal="true"
   aria-labelledby="quick-view-title"
@@ -223,7 +225,7 @@ const contact = await getContactInfo();
               <button
                 type="button"
                 id="quick-view-decrease"
-                class="w-8 h-8 flex items-center justify-center border-r border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:opacity-50"
+                class="size-11 lg:size-8 flex items-center justify-center border-r border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:opacity-50"
                 disabled
                 aria-label="Decrease quantity"
               >
@@ -234,12 +236,12 @@ const contact = await getContactInfo();
                 id="quick-view-quantity"
                 min="0"
                 value="1"
-                class="w-10 h-8 text-sm text-center bg-(--ui-input-surface) text-(--ui-input-text) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                class="w-12 h-11 text-base lg:w-10 lg:h-8 lg:text-sm text-center bg-(--ui-input-surface) text-(--ui-input-text) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
               <button
                 type="button"
                 id="quick-view-increase"
-                class="w-8 h-8 flex items-center justify-center border-l border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:opacity-50"
+                class="size-11 lg:size-8 flex items-center justify-center border-l border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:opacity-50"
                 aria-label="Increase quantity"
               >
                 <span aria-hidden="true">+</span>
@@ -373,7 +375,7 @@ const contact = await getContactInfo();
           <Button
             id="quick-view-add-to-cart"
             variant="primary"
-            classes="w-full"
+            classes="w-full min-h-11"
             disabled
           >
             <span class="add-to-cart-text">Add to Cart</span>
@@ -386,7 +388,11 @@ const contact = await getContactInfo();
             </div>
           </Button>
         </div>
-        <Button id="quick-view-full-details" variant="outline" classes="w-full">
+        <Button
+          id="quick-view-full-details"
+          variant="outline"
+          classes="w-full min-h-11"
+        >
           View Full Details
         </Button>
       </div>

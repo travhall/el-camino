@@ -1,4 +1,5 @@
 // src/lib/wordpress/types.ts
+import type { PostDoc } from '@/lib/posts/types';
 
 // Raw shapes returned by the WordPress.com REST API (v1.1), before
 // processPost/processPage normalize them into WordPressPost/WordPressPage.
@@ -47,20 +48,30 @@ export interface WordPressComPostsResponse {
   posts?: WordPressComRawPost[];
 }
 
+/**
+ * HTML, as WordPress names it. `typed` is set only by our own store, when
+ * `rendered` had to encode what was typed: it is for the places that escape the
+ * text themselves, never for `set:html`.
+ */
+export interface RenderedText {
+  rendered: string;
+  typed?: string;
+}
+
+/** A field for a place that shows plain text (tab title, meta tag, search). */
+export const plainText = (field: RenderedText): string =>
+  field.typed ?? field.rendered;
+
 export interface WordPressPost {
   id: number;
   date: string;
   modified: string;
   slug: string;
-  title: {
-    rendered: string;
-  };
-  excerpt: {
-    rendered: string;
-  };
-  content: {
-    rendered: string;
-  };
+  title: RenderedText;
+  excerpt: RenderedText;
+  content: RenderedText;
+  /** Set on posts read one at a time from our own store. */
+  doc?: PostDoc;
   _embedded?: WordPressEmbedded;
 }
 
@@ -68,12 +79,12 @@ export interface WordPressPage {
   id: number;
   date: string;
   slug: string;
-  title: {
-    rendered: string;
-  };
+  title: RenderedText;
   content: {
     rendered: string;
   };
+  /** Set on pages from our own store. */
+  doc?: PostDoc;
   _embedded?: WordPressEmbedded;
 }
 
@@ -327,8 +338,11 @@ export function generateFallbackContent(
   post: WordPressPost
 ): WordPressFallbackContent {
   const cleanTitle =
-    sanitizeHtmlContent(post.title.rendered) || 'Untitled Article';
-  const cleanExcerpt = sanitizeHtmlContent(post.excerpt.rendered);
+    post.title.typed?.trim() ||
+    sanitizeHtmlContent(post.title.rendered) ||
+    'Untitled Article';
+  const cleanExcerpt =
+    post.excerpt.typed?.trim() || sanitizeHtmlContent(post.excerpt.rendered);
 
   return {
     title: cleanTitle,

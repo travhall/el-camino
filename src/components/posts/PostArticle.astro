@@ -1,0 +1,213 @@
+---
+// The top and text of a news post, as `/news/[slug]` and the editor's preview
+// both show it. Set up for `Layout`: the shimmer attributes need its script.
+import PostBody from '@/components/posts/PostBody.astro';
+import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
+import {
+  EL_CAMINO_LOADER_DATA_URI,
+  EL_CAMINO_LOGO_DATA_URI,
+} from '@/lib/constants/assets';
+import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
+import { heroImage } from '@/lib/posts/hero';
+import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+import {
+  extractEmbeddedData,
+  plainText,
+  type WordPressPost,
+} from '@/lib/wordpress/types';
+import { formatDate } from '@/utils/dates';
+
+interface Props {
+  post: WordPressPost;
+}
+
+const { post } = Astro.props;
+const { category, featuredMedia, author } = extractEmbeddedData(post);
+const pageTitle = plainText(post.title);
+const {
+  rawImageUrl,
+  width: heroImageWidth,
+  height: heroImageHeight,
+  imageSet,
+} = heroImage(post);
+---
+
+<article class="p-1 pb-0 flex flex-col gap-1">
+  <header
+    class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 bg-(--surface-primary)"
+  >
+    <div class="basis-1/2 p-4 mt-8">
+      {
+        category?.name && (
+          <span class="font-display font-semibold text-sm lg:text-lg tracking-wide uppercase text-(--ui-button-text) bg-(--ui-button-surface) px-2 py-0.5 mb-4 inline-block self-start">
+            {category.name}
+          </span>
+        )
+      }
+
+      <h1
+        class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) text-balance mb-8"
+        set:html={stripUnsafeHtml(post.title.rendered)}
+      />
+
+      {
+        author && (
+          <div class="flex items-center gap-4 text-(--content-meta) mb-6">
+            {author.avatar_urls?.['96'] && (
+              <div class="relative w-12 h-12">
+                {/* Avatar loading placeholder */}
+                <div
+                  class="loading-skeleton absolute inset-0 rounded-full"
+                  id="author-avatar-placeholder"
+                  aria-hidden="true"
+                >
+                  {/* El Camino logo as loading indicator */}
+                  <div
+                    class="absolute inset-0 flex items-center justify-center rounded-full opacity-70"
+                    style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 16px 14px; background-position: center; background-repeat: no-repeat;`}
+                  />
+                </div>
+
+                {/* Optimized avatar image */}
+                <img
+                  src={author.avatar_urls['96']}
+                  alt={author.name}
+                  width="96"
+                  height="96"
+                  class="w-12 h-12 rounded-full opacity-0 transition-opacity duration-300"
+                  loading="eager"
+                  data-shimmer-placeholder="author-avatar-placeholder"
+                  data-shimmer-load-opacity="0.9"
+                  data-shimmer-error-opacity="1"
+                />
+              </div>
+            )}
+            <div>
+              <span class="font-medium text-(--content-body) block">
+                {author.name}
+              </span>
+              <time datetime={post.date} class="text-sm">
+                {formatDate(post.date)}
+              </time>
+            </div>
+          </div>
+        )
+      }
+    </div>
+
+    <div
+      class="border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative basis-1/2 self-center w-full aspect-4/3 md:aspect-square"
+    >
+      {/* Hero image loading placeholder - sibling to picture element */}
+      {
+        imageSet && (
+          <div
+            class="loading-skeleton loading-image absolute inset-0 w-full h-full"
+            id="article-hero-placeholder"
+            aria-hidden="true"
+          >
+            {/* El Camino logo as loading indicator */}
+            <div
+              class="absolute inset-0 flex items-center justify-center h-full"
+              style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 48px 42px; background-position: center; background-repeat: no-repeat; opacity: 0.7;`}
+            />
+          </div>
+        )
+      }
+
+      {/* Pattern A: Picture element with AVIF/WebP/JPEG */}
+      {
+        imageSet ? (
+          <picture class="block w-full">
+            {/* AVIF format (best compression) */}
+            {imageSet.avif && (
+              <source
+                type="image/avif"
+                srcset={EnhancedImageOptimizer.generateResponsiveSrcSet(
+                  rawImageUrl!,
+                  'avif',
+                  {
+                    width: heroImageWidth,
+                    height: heroImageHeight,
+                    quality: 75,
+                  }
+                )}
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+              />
+            )}
+
+            {/* WebP format (good compression) */}
+            {imageSet.webp && (
+              <source
+                type="image/webp"
+                srcset={EnhancedImageOptimizer.generateResponsiveSrcSet(
+                  rawImageUrl!,
+                  'webp',
+                  {
+                    width: heroImageWidth,
+                    height: heroImageHeight,
+                    quality: 75,
+                  }
+                )}
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+              />
+            )}
+
+            {/* JPEG fallback */}
+            <img
+              src={imageSet.jpeg}
+              srcset={EnhancedImageOptimizer.generateResponsiveSrcSet(
+                rawImageUrl!,
+                'jpeg',
+                {
+                  width: heroImageWidth,
+                  height: heroImageHeight,
+                  quality: 75,
+                }
+              )}
+              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+              alt={featuredMedia?.alt_text || pageTitle}
+              width={heroImageWidth}
+              height={heroImageHeight}
+              class="w-full h-full max-w-full object-cover opacity-0 transition-opacity duration-300"
+              loading="eager"
+              fetchpriority="high"
+              data-shimmer-placeholder="article-hero-placeholder"
+              data-shimmer-load-opacity="0.9"
+              data-shimmer-error-opacity="1"
+            />
+          </picture>
+        ) : (
+          // No cover: the logo, as the listings show, not an empty box.
+          <img
+            src={EL_CAMINO_LOGO_DATA_URI}
+            alt=""
+            width="48"
+            height="44"
+            class="absolute inset-0 m-auto h-auto w-24"
+          />
+        )
+      }
+    </div>
+  </header>
+
+  <!-- The post text -->
+  <section class="bg-(--surface-secondary)">
+    <div
+      class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20"
+    >
+      <div>
+        {
+          post.doc ? (
+            <PostBody doc={post.doc} />
+          ) : (
+            <WordPressBlockParser
+              content={post.content.rendered}
+              enhanceBlocks={true}
+            />
+          )
+        }
+      </div>
+    </div>
+  </section>
+</article>

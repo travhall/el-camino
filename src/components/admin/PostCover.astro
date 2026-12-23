@@ -1,0 +1,45 @@
+---
+// The cover photo, above the title. src/scripts/postEditor/cover.ts draws what
+// it is. Legal pages have none.
+import Button from '@/components/admin/Button.astro';
+import { mediaPath } from '@/lib/posts/mediaPath';
+import type { Cover } from '@/lib/posts/types';
+
+interface Props {
+  cover: Cover | null;
+}
+
+const { cover } = Astro.props;
+---
+
+<div data-cover class="mb-3">
+  <img
+    data-cover-image
+    src={cover ? mediaPath(cover.mediaId) : undefined}
+    width={cover?.width}
+    height={cover?.height}
+    alt="Cover photo"
+    class="mb-2 h-40 w-full rounded-sm object-cover"
+    hidden={!cover}
+  />
+  <p data-cover-status role="status" class="mb-2 text-sm" hidden></p>
+  <div class="flex flex-wrap gap-2">
+    <Button
+      href="/admin/login?from=/admin"
+      target="_blank"
+      rel="noopener"
+      data-cover-sign-in
+      hidden
+    >
+      Sign in
+    </Button>
+    <Button data-cover-retry variant="secondary" hidden>Try again</Button>
+    <Button data-cover-pick variant="secondary">
+      {cover ? 'Replace cover photo' : 'Add a cover photo'}
+    </Button>
+    <Button data-cover-remove variant="quiet-danger" hidden={!cover}>
+      Remove cover photo
+    </Button>
+  </div>
+  <input type="file" data-cover-file accept="image/*" hidden />
+</div>

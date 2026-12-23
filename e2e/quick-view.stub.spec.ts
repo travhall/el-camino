@@ -46,6 +46,25 @@ const heroSrc = (page: Page) =>
     .evaluate((img) => decodeURIComponent((img as HTMLImageElement).src));
 
 test.describe('QuickView variant selection', () => {
+  // Posts put this panel on phones. Under 16px an iPhone zooms in on a field.
+  test('the quantity controls are thumb-sized and do not zoom on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openQuickView(page);
+    await expect(page.locator('#quick-view-quantity-section')).toBeVisible();
+
+    for (const id of ['decrease', 'quantity', 'increase']) {
+      const box = (await page.locator(`#quick-view-${id}`).boundingBox())!;
+      expect(box.width, id).toBeGreaterThanOrEqual(44);
+      expect(box.height, id).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.locator('#quick-view-quantity')).toHaveCSS(
+      'font-size',
+      '16px'
+    );
+  });
+
   test('a combination that does not exist snaps to a real variant', async ({
     page,
   }) => {

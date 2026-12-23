@@ -4,7 +4,10 @@ import Layout from '@/layouts/Layout.astro';
 import ArticleGrid from '@/components/ArticleGrid.astro';
 import EmptyState from '@/components/EmptyState.astro';
 import NewsPaginationControls from '@/components/NewsPaginationControls.astro';
-import { getPostsByTag } from '@/lib/wordpress/api';
+import { getPostsByTag } from '@/lib/content/source';
+import { ContentUnavailable } from '@/lib/posts/store';
+import { POSTS_TAG } from '@/lib/cache/cdnPurge';
+import { plainText, type WordPressPost } from '@/lib/wordpress/types';
 import { siteConfig } from '@/lib/site-config';
 import { safeJsonForScript } from '@/lib/safeJson';
 import { canonicalUrl as pageCanonical } from '@/lib/canonical';
@@ -12,7 +15,24 @@ import { canonicalUrl as pageCanonical } from '@/lib/canonical';
 const { slug = '' } = Astro.params;
 
 // Fetch posts for this tag
-const posts = await getPostsByTag(slug);
+let posts: WordPressPost[] = [];
+let unavailable = false;
+
+try {
+  posts = await getPostsByTag(slug);
+} catch (error) {
+  if (!(error instanceof ContentUnavailable)) throw error;
+  console.error('[news/tag] Could not load the posts:', error);
+  unavailable = true;
+}
+
+if (unavailable) {
+  // Never cached, so an outage cannot leave an empty list behind.
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  Astro.response.headers.set('Netlify-CDN-Cache-Control', 'no-store');
+} else {
+  Astro.response.headers.set('Netlify-Cache-Tag', POSTS_TAG);
+}
 
 // Get tagName from actual posts (no build-time props in SSR mode)
 let displayTagName: string | undefined;
@@ -53,7 +73,7 @@ const description = `Browse ${actualPostCount} articles tagged with ${tagName} f
 
 <Layout title={`${tagName} Articles | El Camino News`}>
   <Fragment slot="head">
-    <meta name="description" content={description} />
+    {!unavailable && <meta name="description" content={description} />}
 
     <!-- Pagination SEO -->
     {
@@ -71,31 +91,35 @@ const description = `Browse ${actualPostCount} articles tagged with ${tagName} f
     }
 
     <!-- Structured Data -->
-    <script
-      is:inline
-      type="application/ld+json"
-      set:html={safeJsonForScript({
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: `${tagName} Articles`,
-        description: description,
-        url: canonicalUrl,
-        mainEntity: {
-          '@type': 'ItemList',
-          numberOfItems: posts.length,
-          itemListElement: posts.map((post, index) => ({
-            '@type': 'ListItem',
-            position: index + 1,
-            item: {
-              '@type': 'Article',
-              headline: post.title.rendered,
-              url: `${siteUrl}/news/${post.slug}`,
-              datePublished: post.date,
+    {
+      !unavailable && (
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={safeJsonForScript({
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: `${tagName} Articles`,
+            description: description,
+            url: canonicalUrl,
+            mainEntity: {
+              '@type': 'ItemList',
+              numberOfItems: posts.length,
+              itemListElement: posts.map((post, index) => ({
+                '@type': 'ListItem',
+                position: index + 1,
+                item: {
+                  '@type': 'Article',
+                  headline: plainText(post.title),
+                  url: `${siteUrl}/news/${post.slug}`,
+                  datePublished: post.date,
+                },
+              })),
             },
-          })),
-        },
-      })}
-    />
+          })}
+        />
+      )
+    }
   </Fragment>
 
   <div class="min-h-screen bg-(--surface-primary)">
@@ -109,10 +133,14 @@ const description = `Browse ${actualPostCount} articles tagged with ${tagName} f
           >
             #{tagName}
           </h1>
-          <p class="text-(--content-meta) mt-2 text-lg">
-            {actualPostCount}
-            {actualPostCount === 1 ? 'article' : 'articles'}
-          </p>
+          {
+            !unavailable && (
+              <p class="text-(--content-meta) mt-2 text-lg">
+                {actualPostCount}
+                {actualPostCount === 1 ? 'article' : 'articles'}
+              </p>
+            )
+          }
         </div>
 
         <a
@@ -139,7 +167,9 @@ const description = `Browse ${actualPostCount} articles tagged with ${tagName} f
     <!-- Articles Grid -->
     <div class="p-1">
       {
-        posts.length > 0 ? (
+        unavailable ? (
+          <EmptyState emoji="🏷️" heading="News is unavailable right now." />
+        ) : posts.length > 0 ? (
           <>
             <ArticleGrid
               posts={paginatedPosts}

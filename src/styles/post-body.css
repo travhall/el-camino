@@ -1,0 +1,242 @@
+/*
+ * Post and legal page text (PostBody). Matches `.wp-content-block` in
+ * global.css, so our own documents look like the WordPress ones did. Blockquote
+ * styles are the element rules there, and apply here as they stand.
+ */
+@reference './global.css';
+
+/* Keeps Tailwind's layer order if this file is loaded before global.css. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* A pasted address has no spaces: break it rather than cut it off. */
+  .post-body {
+    overflow-wrap: break-word;
+  }
+
+  .post-body h2,
+  .post-body h3 {
+    font-family: var(--font-display);
+    color: var(--content-heading);
+    font-weight: 700;
+    line-height: 1.2;
+    text-wrap: balance;
+    margin-top: 2rem;
+    margin-bottom: 1rem;
+  }
+
+  .post-body h2 {
+    @apply text-3xl md:text-5xl lg:text-6xl;
+  }
+
+  .post-body h3 {
+    @apply text-2xl md:text-4xl lg:text-5xl;
+  }
+
+  .post-body p {
+    color: var(--content-body);
+    @apply text-base md:text-lg leading-relaxed;
+    margin-bottom: 1.5rem;
+    max-width: 72ch;
+  }
+
+  .post-body ul,
+  .post-body ol {
+    @apply pl-6 text-base md:text-lg leading-relaxed;
+    margin-bottom: 1.5rem;
+  }
+
+  .post-body ul {
+    @apply list-disc;
+  }
+
+  .post-body ol {
+    @apply list-decimal;
+  }
+
+  .post-body li {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-body li:last-child {
+    margin-bottom: 0;
+  }
+
+  /* The editor puts a paragraph inside each list item. */
+  .post-body li > * {
+    margin-bottom: 0;
+  }
+
+  .post-body li > * + * {
+    margin-top: 0.5rem;
+  }
+
+  .post-body a {
+    @apply font-sans font-semibold focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) text-(--content-link) focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-link)/0 hover:decoration-(--content-link)/80 hover:underline-offset-4 transition-all ease-in-out duration-300;
+  }
+
+  .post-body a:hover {
+    color: var(--content-heading);
+    text-decoration-color: currentColor;
+  }
+
+  /* Not --border-primary: that is the page's own background colour. */
+  .post-body hr {
+    border: none;
+    border-top: 1px solid var(--border-tertiary);
+    margin: 3rem 0;
+  }
+
+  /* Product cards are the shop's own: the text styles above stay off them.
+     Keep this after those rules. */
+  .post-body .post-products :is(h2, p, a, img) {
+    all: revert-layer;
+  }
+
+  .post-body figure,
+  .post-body .post-embed {
+    margin: 2rem 0;
+  }
+
+  .post-body img {
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    border-radius: 0.25rem;
+    border: 1px solid var(--border-secondary);
+  }
+
+  /* An event's card. Keep this after the text and picture rules. */
+  .post-body .post-event {
+    margin: 2rem 0;
+    padding: 1.25rem;
+    border: 2px solid var(--border-tertiary);
+    border-radius: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .post-body .post-event figure {
+    margin: 0 0 1rem;
+  }
+
+  .post-body .post-event h2 {
+    @apply text-2xl md:text-3xl;
+    margin: 0 0 0.75rem;
+  }
+
+  .post-body .post-event p {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-body .post-event p:last-of-type {
+    margin-bottom: 0;
+  }
+
+  .post-body .post-event-when {
+    font-weight: 700;
+  }
+
+  /* The line breaks typed in the form. */
+  .post-body .post-event-words {
+    white-space: pre-line;
+  }
+
+  .post-body .post-event a.post-event-signup {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+    padding: 0 1.5rem;
+    border: 2px solid var(--ui-button-border);
+    border-radius: 0.25rem;
+    background: var(--ui-button-surface);
+    color: var(--ui-button-text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-body figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--content-caption);
+    text-align: center;
+    font-style: italic;
+  }
+
+  /* An uploaded clip, as wide as the text. PostVideo gives it its shape. One
+     too tall for the screen is shown whole, with the background beside it. */
+  .post-body video {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 80vh;
+    margin: 2rem auto;
+    border-radius: 0.25rem;
+    background-color: var(--surface-tertiary);
+  }
+
+  .post-body .post-embed {
+    text-align: center;
+  }
+
+  .post-body .post-embed-frame {
+    margin: 0 auto 0.5rem;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background-color: var(--surface-tertiary);
+  }
+
+  /* Upright videos would be taller than the screen at full width. */
+  .post-body .post-embed-vertical {
+    max-width: 400px;
+  }
+
+  .post-body .youtube-facade {
+    position: relative;
+  }
+
+  .post-body .youtube-facade img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
+  }
+
+  .post-body .youtube-play-btn {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  /* The dark circle and its triangle. */
+  .post-body .youtube-play-btn svg {
+    width: 4rem;
+    height: 4rem;
+    padding: 1rem 0.75rem 1rem 1.25rem;
+    border-radius: 9999px;
+    fill: white;
+    background: rgb(0 0 0 / 0.7);
+  }
+
+  .post-body .post-embed iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  @media (max-width: 640px) {
+    .post-body {
+      font-size: 16px;
+    }
+
+    .post-body h2 {
+      @apply text-2xl;
+    }
+  }
+}

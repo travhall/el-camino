@@ -1,0 +1,26 @@
+---
+// A legal page written in our own store, as `/legal/[slug]` and the editor's
+// preview both show it. The WordPress content styles go around the heading
+// only: PostBody styles the document.
+import PostBody from '@/components/posts/PostBody.astro';
+import type { PostDoc } from '@/lib/posts/types';
+
+interface Props {
+  title: string;
+  doc: PostDoc;
+}
+
+const { title, doc } = Astro.props;
+---
+
+<article
+  class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20"
+>
+  <div class="wp-content-block">
+    <h1>{title}</h1>
+  </div>
+  <div class="mt-8">
+    <PostBody doc={doc} />
+  </div>
+  <slot />
+</article>

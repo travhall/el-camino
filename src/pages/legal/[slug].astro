@@ -1,8 +1,10 @@
 ---
 // src/pages/legal/[slug].astro - SSR Version
-import { getPages, getLegalPages } from '@/lib/wordpress/api';
-import type { WordPressPage } from '@/lib/wordpress/types';
+import { getPages, getLegalPages } from '@/lib/content/source';
+import { plainText, type WordPressPage } from '@/lib/wordpress/types';
 import Layout from '@/layouts/Layout.astro';
+import LegalArticle from '@/components/posts/LegalArticle.astro';
+import PageBeingUpdated from '@/components/posts/PageBeingUpdated.astro';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 
 // Get the slug from the URL params
@@ -101,56 +103,32 @@ if (!page) {
 }
 
 // Get the title and content from the page
-const pageTitle = page.title.rendered;
+const pageTitle = plainText(page.title);
 const fullTitle = `${pageTitle} | El Camino`;
 const pageContent = stripUnsafeHtml(page.content.rendered);
+
+// Our own documents have a component of their own, shared with the preview.
+const { doc } = page;
+const empty = !pageContent || pageContent.trim() === '';
+const columnClass =
+  'w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20 wp-content-block';
 ---
 
 <Layout title={fullTitle}>
   <div class="bg-(--surface-secondary)">
-    <article
-      class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20 wp-content-block"
-    >
-      <h1>
-        {pageTitle}
-      </h1>
+    {
+      doc ? (
+        <LegalArticle title={pageTitle} doc={doc}>
+          {empty && <PageBeingUpdated />}
+        </LegalArticle>
+      ) : (
+        <article class={columnClass}>
+          <h1>{pageTitle}</h1>
+          <div class="mt-8" set:html={pageContent} />
 
-      <!-- Debug information (only in dev mode) -->
-      <!-- {
-        import.meta.env.DEV && (
-          <div class="mb-8 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded">
-            <h3 class="text-sm font-semibold mb-2">🔧 Debug Info:</h3>
-            <div class="text-xs space-y-1">
-              <p>
-                <strong>Slug:</strong> {slug}
-              </p>
-              <p>
-                <strong>Page found:</strong> {page ? "Yes" : "No"}
-              </p>
-              <p>
-                <strong>Content length:</strong> {pageContent.length} characters
-              </p>
-              <p>
-                <strong>Mode:</strong> SSR (Server-Side Rendered)
-              </p>
-            </div>
-          </div>
-        )
-      } -->
-
-      <div class="mt-8" set:html={pageContent} />
-
-      <!-- Fallback if content is empty -->
-      {
-        (!pageContent || pageContent.trim() === '') && (
-          <div class="mt-8 p-6 bg-(--surface-tertiary) border border-(--border-tertiary) rounded">
-            <p class="text-(--content-body)">
-              This page content is currently being updated. Please check back
-              soon.
-            </p>
-          </div>
-        )
-      }
-    </article>
+          {empty && <PageBeingUpdated />}
+        </article>
+      )
+    }
   </div>
 </Layout>

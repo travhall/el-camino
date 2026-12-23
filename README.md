@@ -127,6 +127,26 @@ pnpm test
 pnpm test:e2e
 ```
 
+### Back up content
+
+Copy the posts and photos kept in Netlify Blobs into `backups/<date>/` (a
+second run on the same day makes `<date>-2`). Run it before a bulk change.
+Videos uploaded in posts live in Cloudinary and are not in the backup.
+
+```bash
+NETLIFY_SITE_ID=<site id> NETLIFY_AUTH_TOKEN=<token> node scripts/backup-content.mjs
+```
+
+- `NETLIFY_SITE_ID`: the site to copy. Staging and production are separate
+  sites. The ID is under Project configuration > General > Project
+  information, labelled "Project ID". `manifest.json` records it.
+- `NETLIFY_AUTH_TOKEN`: a Netlify personal access token (User settings →
+  Applications).
+
+Exit code 0 means every key was copied. Anything else says what failed; do not
+rely on a folder from that run (its `manifest.json`, if there is one, says
+`"complete": false`).
+
 ## 📁 Project Structure
 
 ```text

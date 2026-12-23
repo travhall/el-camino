@@ -1,0 +1,397 @@
+---
+// The editor (plan 259). `/admin/content/posts/<id>`. The page draws what the
+// server has; src/scripts/postEditor does the rest.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import PostCover from '@/components/admin/PostCover.astro';
+import PostEditorBar from '@/components/admin/PostEditorBar.astro';
+import PostEventForm from '@/components/admin/PostEventForm.astro';
+import PostPublished from '@/components/admin/PostPublished.astro';
+import PostSettings from '@/components/admin/PostSettings.astro';
+import { flashClasses, buttonClasses } from '@/lib/admin/ui';
+import { getNewsSource } from '@/lib/content/source';
+import { readCatalog } from '@/lib/posts/catalog';
+import { cloudinaryConfig } from '@/lib/posts/cloudinary';
+import { statusOf } from '@/lib/posts/listing';
+import { missingProductIds } from '@/lib/posts/productSearch';
+import { getPost, listVersions, listPosts, readIndex } from '@/lib/posts/store';
+import { productIds, walk } from '@/lib/posts/text';
+import type { Tag } from '@/lib/posts/types';
+import '@/styles/post-body.css';
+import '@/styles/post-editor.css';
+
+const LIST = '/admin/content/posts';
+const params = Astro.url.searchParams;
+const { id = '' } = Astro.params;
+
+let found: Awaited<ReturnType<typeof getPost>> = null;
+let versions: Awaited<ReturnType<typeof listVersions>> = [];
+let failed = false;
+try {
+  found = await getPost(id);
+  if (found) versions = await listVersions(id);
+} catch (error) {
+  console.error(`[posts] Could not open "${id}":`, error);
+  failed = true;
+  Astro.response.status = 503;
+}
+if (!failed && !found) return Astro.redirect(`${LIST}?error=missing`);
+
+const post = found?.post;
+const etag = found?.etag ?? '';
+const isPage = post?.kind === 'page';
+const live = Boolean(post?.published);
+const trashed = Boolean(post?.trashedAt);
+const url =
+  post?.published && post.slug
+    ? `/${isPage ? 'legal' : 'news'}/${post.slug}`
+    : null;
+
+/** Tags in use, offered as suggestions. */
+let tags: Tag[] = [];
+if (post && !isPage && !trashed) {
+  try {
+    tags = [
+      ...new Map(
+        (await listPosts())
+          .flatMap((one) => [...one.draft.tags, ...(one.published?.tags ?? [])])
+          .map((tag) => [tag.slug, tag])
+      ).values(),
+    ]
+      .filter((tag) => tag.slug !== 'event')
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch (error) {
+    console.error('[posts] Could not list the tags:', error);
+  }
+}
+const source = await getNewsSource();
+
+// Whether publishing this would put it in the home page's big card unasked.
+let noPick = false;
+if (source === 'admin' && post && !post.published) {
+  try {
+    const index = await readIndex();
+    noPick = !index.some((entry) => entry.kind === 'post' && entry.featured);
+  } catch (error) {
+    console.error('[posts] Could not read who has the big card:', error);
+  }
+}
+
+// An uploaded video may not play yet: Cloudinary converts it after the upload.
+const hasClip =
+  Boolean(cloudinaryConfig()) &&
+  [...walk(post?.published?.doc.content ?? [])].some(
+    (block) => block.type === 'video'
+  );
+
+// Picked Products the shop no longer has. None if the catalog cannot be read.
+const missing =
+  post && !trashed && productIds(post.draft.doc).length
+    ? missingProductIds(post.draft.doc, await readCatalog())
+    : [];
+
+const DONE: Record<string, string> = {
+  unpublished: 'Taken off the site. It is a draft now.',
+  discarded: 'Changes discarded. This is what is on the site.',
+  restored: 'Restored. Press Publish to put it on the site.',
+};
+const done = Object.keys(DONE).find((name) => params.has(name));
+const ERRORS: Record<string, string> = {
+  conflict: 'This post changed somewhere else. This is the newer one.',
+  incomplete: 'That needs a title and some text first.',
+  trashed: 'This post is in the Trash.',
+  page: 'A policy page stays on the site.',
+};
+const error = ERRORS[params.get('error') ?? ''];
+
+const when = (at: string) =>
+  new Date(at).toLocaleString('en-US', {
+    timeZone: 'America/Chicago',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+---
+
+<AdminLayout title={isPage ? 'Edit page' : 'Edit post'}>
+  <div class="mx-auto max-w-3xl px-2 pb-8">
+    {
+      !post ? (
+        <p role="alert" class={flashClasses('danger')}>
+          This post could not be read. Try again in a minute.
+        </p>
+      ) : trashed ? (
+        <>
+          <p class="mb-3">
+            <a href={LIST} class="underline">
+              Posts
+            </a>
+          </p>
+          <p class={flashClasses('warning')}>This post is in the Trash.</p>
+          <form method="POST" action="/api/admin/post-restore">
+            <input type="hidden" name="id" value={post.id} />
+            <input type="hidden" name="etag" value={etag} />
+            <Button type="submit">Restore</Button>
+          </form>
+        </>
+      ) : (
+        <>
+          {source === 'wordpress' && (
+            <p class={flashClasses('warning')}>
+              Publishing is not live yet. Visitors still read the WordPress
+              site.
+            </p>
+          )}
+          {params.has('published') && url && (
+            <PostPublished
+              source={source}
+              preview={`${LIST}/preview/${post.id}`}
+              url={url}
+              isPage={isPage}
+              unlisted={params.has('unlisted')}
+              hasClip={hasClip}
+            />
+          )}
+          {done && <p class={flashClasses('success')}>{DONE[done]}</p>}
+          {!params.has('published') && params.has('unlisted') && (
+            <p class={flashClasses('warning')}>
+              The News page may still show it for a few minutes.
+            </p>
+          )}
+          {error && (
+            <p role="alert" class={flashClasses('danger')}>
+              {error}
+            </p>
+          )}
+
+          <div
+            data-post-editor
+            data-post={JSON.stringify({
+              id: post.id,
+              etag,
+              kind: post.kind,
+              content: post.draft,
+              published: post.published,
+              missing,
+              noPick,
+            })}
+          >
+            <div class="flex items-center gap-2">
+              <a
+                data-back
+                href={LIST}
+                class="mr-auto inline-flex min-h-11 items-center font-semibold"
+              >
+                <span aria-hidden="true">‹&nbsp;</span>Posts
+              </a>
+              <a
+                data-preview
+                href={`${LIST}/preview/${post.id}`}
+                class={buttonClasses({ variant: 'secondary' })}
+              >
+                Preview
+              </a>
+              <Button data-publish>
+                {live ? 'Publish changes' : 'Publish'}
+              </Button>
+              <button type="button" data-publish-confirmed hidden />
+            </div>
+
+            <div class="mb-3 flex flex-wrap items-center gap-x-3 text-sm">
+              <p data-post-status class="font-semibold">
+                {statusOf(post)}
+              </p>
+              <p data-save-state role="status" class="text-(--content-meta)" />
+              <a
+                data-signed-out
+                href="/admin/login?from=/admin"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex min-h-11 items-center font-semibold underline"
+                hidden
+              >
+                Sign in
+              </a>
+            </div>
+
+            <p
+              data-notice
+              role="alert"
+              class={flashClasses('warning')}
+              hidden
+            />
+            <ul
+              data-problems
+              role="alert"
+              class={flashClasses('danger')}
+              hidden
+            />
+
+            <div data-conflict class={flashClasses('warning')} hidden>
+              <p data-conflict-text class="mb-2" />
+              <div class="flex flex-wrap gap-2">
+                <Button data-open-newer variant="secondary">
+                  Open the newer one
+                </Button>
+                <Button data-keep-copy variant="secondary" hidden={isPage}>
+                  Keep mine as a copy
+                </Button>
+                <Button data-copy-text variant="secondary" hidden={!isPage}>
+                  Copy my text
+                </Button>
+              </div>
+            </div>
+
+            <div data-recovered class={flashClasses('info')} hidden>
+              <p data-recovered-text class="mb-2" />
+              <div class="flex flex-wrap gap-2">
+                <Button data-restore variant="secondary">
+                  Restore unsaved text
+                </Button>
+                <Button data-keep-recovered variant="secondary" hidden />
+                <Button
+                  data-discard-recovered
+                  variant="quiet-danger"
+                  data-confirm="Throw away the unsaved text kept on this phone?"
+                  data-confirm-action="Discard"
+                >
+                  Discard
+                </Button>
+              </div>
+            </div>
+
+            <div data-event-kept class={flashClasses('info')} hidden>
+              <p data-event-kept-text class="mb-2" />
+              <div class="flex flex-wrap gap-2">
+                <Button data-event-kept-open variant="secondary">
+                  Open it
+                </Button>
+                <Button
+                  data-event-kept-drop
+                  variant="quiet-danger"
+                  data-confirm="Throw away the event you had not saved?"
+                  data-confirm-action="Throw away"
+                >
+                  Throw away
+                </Button>
+              </div>
+            </div>
+
+            {!isPage && <PostCover cover={post.draft.cover} />}
+            <textarea
+              data-field="title"
+              aria-label="Title"
+              placeholder="Title"
+              rows="2"
+              maxlength="300"
+              autocomplete="off"
+              class="post-editor-title"
+              set:text={post.draft.title}
+            />
+            {/* Before the text: on a computer it sits there, on a phone it is fixed to the bottom. */}
+            <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
+            <div data-editor />
+
+            {!isPage && <PostSettings content={post.draft} tags={tags} />}
+
+            <div class="mt-8 flex flex-col gap-4">
+              {live && (
+                <form
+                  data-post-action
+                  method="POST"
+                  action="/api/admin/post-discard"
+                  data-confirm="Discard your changes and go back to what is on the site?"
+                  data-confirm-action="Discard changes"
+                >
+                  <input type="hidden" name="id" value={post.id} />
+                  <input type="hidden" name="etag" value={etag} />
+                  <Button type="submit" variant="secondary">
+                    Discard changes
+                  </Button>
+                </form>
+              )}
+
+              {versions.length > 0 && (
+                <details>
+                  <summary class="min-h-11 cursor-pointer py-3 font-semibold">
+                    Versions
+                  </summary>
+                  <ul class="divide-y divide-(--border-primary)">
+                    {versions.map((version) => (
+                      <li class="flex items-center justify-between gap-3 py-2">
+                        <span class="min-w-0 text-sm wrap-anywhere">
+                          {when(version.at)}
+                          <span class="block text-(--content-meta)">
+                            {version.title || 'Untitled'}
+                          </span>
+                        </span>
+                        <form
+                          data-post-action
+                          method="POST"
+                          action="/api/admin/post-version-restore"
+                          data-confirm="Put this version back in the editor? It replaces the changes you have not published."
+                          data-confirm-action="Restore version"
+                        >
+                          <input type="hidden" name="id" value={post.id} />
+                          <input type="hidden" name="etag" value={etag} />
+                          <input type="hidden" name="at" value={version.at} />
+                          <Button
+                            type="submit"
+                            variant="secondary"
+                            size="sm"
+                            aria-label={`Restore version from ${when(version.at)}`}
+                          >
+                            Restore
+                          </Button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              {!isPage && (
+                <div class="flex flex-wrap gap-3">
+                  {live && (
+                    <form
+                      data-post-action
+                      method="POST"
+                      action="/api/admin/post-unpublish"
+                      data-confirm="Take this post off the site? It stays here as a draft."
+                      data-confirm-action="Unpublish"
+                    >
+                      <input type="hidden" name="id" value={post.id} />
+                      <input type="hidden" name="etag" value={etag} />
+                      <Button type="submit" variant="secondary">
+                        Unpublish
+                      </Button>
+                    </form>
+                  )}
+                  <form
+                    data-post-action
+                    method="POST"
+                    action="/api/admin/post-trash"
+                    data-confirm="Move this post to the Trash? It can be restored for 30 days."
+                    data-confirm-action="Delete"
+                  >
+                    <input type="hidden" name="id" value={post.id} />
+                    <input type="hidden" name="etag" value={etag} />
+                    <Button type="submit" variant="quiet-danger">
+                      Delete
+                    </Button>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            <PostEventForm />
+          </div>
+        </>
+      )
+    }
+  </div>
+</AdminLayout>
+
+<script>
+  import { init } from '@/scripts/postEditor';
+  init();
+</script>

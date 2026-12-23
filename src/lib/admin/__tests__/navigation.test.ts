@@ -7,6 +7,7 @@ import {
   activeItem,
   sectionHref,
   pageTitle,
+  tabs,
 } from '../navigation';
 
 const allItems = adminSections.flatMap((section) =>
@@ -35,6 +36,17 @@ describe('admin navigation tree', () => {
     const firstQuiet = quiet.indexOf(true);
     expect(firstQuiet).toBeGreaterThan(-1);
     expect(quiet.slice(firstQuiet).every(Boolean)).toBe(true);
+  });
+
+  it('shows no tab for the old reference tools, which keep their pages', () => {
+    const content = adminSections.find((s) => s.id === 'content')!;
+    expect(tabs(content).map((item) => item.label)).toEqual([
+      'Posts',
+      'News setup',
+    ]);
+    expect(activeItem('/admin/content/sku-reference')?.label).toBe(
+      'SKU reference'
+    );
   });
 
   it('links a section to its first page', () => {
@@ -79,6 +91,7 @@ describe('activeSection / activeItem', () => {
     expect(activeSection('/admin/storefront/info')?.id).toBe('storefront');
     expect(activeSection('/admin/content/styleguide')?.id).toBe('dev');
     expect(activeSection('/admin/content/sku-reference')?.id).toBe('content');
+    expect(activeItem('/admin/content/posts/preview/abc')?.label).toBe('Posts');
   });
 
   it('does not list the old URLs: they are redirect stubs, not pages', () => {
@@ -152,12 +165,17 @@ describe('admin pages are all reachable from the tree', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
+  // A page for one record (`[id]`) is reached from its list, which must be in
+  // the tree.
+  const underAList = (route: string) =>
+    route.includes('/[') && Boolean(activeItem(route.split('/[')[0]));
+
   it('lists every real page in the tree', () => {
     const treeHrefs = new Set(allItems.map(({ item }) => item.href));
     const missing = pages
       .filter((f) => routeOf(f) !== '/admin/login' && !isRedirectOnly(f))
       .map(routeOf)
-      .filter((route) => !treeHrefs.has(route));
+      .filter((route) => !treeHrefs.has(route) && !underAList(route));
     expect(missing).toEqual([]);
   });
 

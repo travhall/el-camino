@@ -1,0 +1,281 @@
+/*
+ * The post editor (`/admin/content/posts/<id>`). The text itself is styled by
+ * post-body.css, so it reads as it will on the site.
+ */
+.post-editor-title {
+  display: block;
+  width: 100%;
+  resize: none;
+  field-sizing: content;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--content-heading);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-tertiary);
+  border-radius: 0;
+  padding: 0.5rem 0;
+}
+
+[data-editor] .ProseMirror {
+  min-height: 40vh;
+  padding: 1rem 0;
+}
+
+/* A quiet edge: the site's focus ring would box in the whole page of text. */
+[data-editor] .ProseMirror:focus-visible {
+  box-shadow: none;
+  outline: 1px solid var(--border-tertiary);
+  outline-offset: 4px;
+}
+
+[data-editor] p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--content-meta);
+}
+
+/* A block that is not text: a photo, or a labelled box for the others. */
+.post-editor-block {
+  margin: 1rem 0;
+  padding: 1.25rem 1rem;
+  border: 2px dashed var(--border-tertiary);
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--content-meta);
+  overflow-wrap: anywhere;
+}
+
+.post-editor-block strong,
+.post-editor-block > span {
+  display: block;
+}
+
+/* YouTube's picture has black bars above and below, which 16:9 crops off. */
+.post-editor-block[data-embed] img {
+  width: 100%;
+  max-width: 20rem;
+  margin: 0 auto 0.75rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+/* The whole photo, small enough that its fields stay in sight. */
+.post-editor-block[data-photo] img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 20rem;
+  margin: 0 auto 0.75rem;
+}
+
+.post-editor-block[data-photo] label {
+  display: block;
+  margin-top: 0.5rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.post-editor-block[data-photo] input {
+  display: block;
+  min-height: 2.75rem;
+  font-weight: 400;
+}
+
+.post-editor-block:is([data-photo], [data-video]) progress {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+.post-editor-block:is([data-photo], [data-video]) > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.post-editor-block:is([data-photo], [data-video]) > div button {
+  margin-top: 0;
+}
+
+/* "Sign in" is a button here, not a link in the post. */
+.post-editor-block:is([data-photo], [data-video]) a {
+  color: var(--ui-button-text);
+  text-decoration: none;
+}
+
+.post-editor-block button {
+  margin-top: 0.5rem;
+}
+
+.post-editor-moves {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.post-editor-block .post-editor-moves button {
+  min-width: 2.75rem;
+  margin-top: 0;
+}
+
+.post-editor-block.ProseMirror-selectednode {
+  border-style: solid;
+  border-color: var(--content-emphasis);
+}
+
+/* An event's card: its photo small, its two buttons side by side. */
+.post-editor-block[data-event] img {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  margin: 0 auto 0.75rem;
+}
+
+.post-editor-block[data-event] > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.post-editor-block[data-event] > div button {
+  margin-top: 0;
+}
+
+/* The Products block: a name to a line, its buttons beside it. */
+.post-editor-block[data-products] .post-editor-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.post-editor-block[data-products] ul {
+  margin-top: 0.5rem;
+  text-align: left;
+}
+
+.post-editor-block[data-products] li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.post-editor-block[data-products] li > span {
+  flex: 1 1 10rem;
+  color: var(--content-body);
+}
+
+.post-editor-block[data-products] li[data-missing] > span {
+  font-weight: 600;
+  color: var(--status-warning-text);
+}
+
+.post-editor-block[data-products] button {
+  margin-top: 0;
+}
+
+.post-picker-results label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border-primary);
+  cursor: pointer;
+}
+
+.post-picker-results input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.post-picker-results img {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+.post-picker-results label > span > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.post-picker-results em {
+  font-size: 0.875rem;
+  color: var(--status-danger-text);
+}
+
+.post-editor-tag {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border-tertiary);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Room for the two rows of the fixed formatting bar under the footer. */
+body:has([data-toolbar]) {
+  padding-bottom: 6.5rem;
+}
+
+/*
+ * A computer has no keyboard rising over the page, so the bar sits above the
+ * text, where it is seen, and stays at the top of the window in a long post.
+ * These rules are unlayered, so they win over the bar's own utility classes.
+ */
+@media (min-width: 768px) and (pointer: fine) {
+  [data-toolbar] {
+    position: sticky;
+    top: 3rem; /* just under the admin's top bar (AdminHeader) */
+    bottom: auto !important; /* toolbar.ts sets it for phone keyboards */
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border-primary);
+    border-radius: 0.25rem;
+  }
+
+  /* Under the buttons, so that opening it moves none of them. */
+  [data-toolbar] [data-video-menu] {
+    order: 1;
+  }
+
+  [data-toolbar] [data-insert] {
+    margin: 0.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--content-meta);
+    background: var(--surface-primary);
+  }
+
+  body:has([data-toolbar]) {
+    padding-bottom: 0;
+  }
+}
+
+/* The top bar's logo, and so the bar, grows at this width. */
+@media (min-width: 1280px) and (pointer: fine) {
+  [data-toolbar] {
+    top: 3.25rem;
+  }
+}

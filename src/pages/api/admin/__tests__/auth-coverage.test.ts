@@ -61,11 +61,29 @@ describe('admin API routes check the session (plan 256)', () => {
   }
 });
 
+// Autosave, a new draft, photo upload and product search run many times while
+// one post is written and would push real history out of the log (plan 257).
+// Signing a video upload changes nothing on the site (plan 260).
+const NO_ACTIVITY = [
+  'post-create.ts',
+  'post-save.ts',
+  'media-upload.ts',
+  'product-search.ts',
+  'video-signature.ts',
+];
+
 describe('admin API routes are recorded in the activity log (plan 253)', () => {
-  for (const route of routes) {
+  for (const route of routes.filter((r) => !NO_ACTIVITY.includes(r))) {
     it(`${route} records what it did`, () => {
       const source = readFileSync(join(DIR, route), 'utf8');
       expect(source).toMatch(/recordActivity\s*\(/);
+    });
+  }
+
+  for (const route of routes.filter((r) => NO_ACTIVITY.includes(r))) {
+    it(`${route} stays out of the log`, () => {
+      const source = readFileSync(join(DIR, route), 'utf8');
+      expect(source).not.toMatch(/recordActivity\s*\(/);
     });
   }
 });

@@ -1,0 +1,241 @@
+---
+// The shop's posts and legal pages (plan 259). `/admin/content/posts`.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import EmptyState from '@/components/admin/EmptyState.astro';
+import Flash from '@/components/admin/Flash.astro';
+import NewPostButton from '@/components/admin/NewPostButton.astro';
+import { getNewsSource } from '@/lib/content/source';
+import { readCatalog } from '@/lib/posts/catalog';
+import {
+  groups,
+  listing,
+  viewOf,
+  VIEWS,
+  type PostRow,
+  type View,
+} from '@/lib/posts/listing';
+import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
+import { productIds } from '@/lib/posts/text';
+import { buttonClasses, inputClasses } from '@/lib/admin/ui';
+
+const params = Astro.url.searchParams;
+
+let rows: ReturnType<typeof listing> | null = null;
+let trash: (ReturnType<typeof listing>['trash'][number] & { etag: string })[] =
+  [];
+try {
+  // Tidying up must not stop the list.
+  await purgeOldTrash().catch((error) =>
+    console.error('[posts] Could not empty the old Trash:', error)
+  );
+  const records = await listPosts();
+  // Square is asked only when some post has picked a Product.
+  const picked = records.some((post) => productIds(post.draft.doc).length);
+  rows = listing(
+    records,
+    new Date(),
+    picked ? await readCatalog() : [],
+    (await getNewsSource()) === 'admin'
+  );
+  // Restoring needs the etag, which the list does not carry.
+  trash = (
+    await Promise.all(
+      rows.trash.map(async (row) => {
+        const found = await getPost(row.id);
+        return found ? [{ ...row, etag: found.etag }] : [];
+      })
+    )
+  ).flat();
+} catch (error) {
+  console.error('[posts] Could not list the posts:', error);
+}
+
+const DONE: Record<string, string> = {
+  trashed: 'Moved to the Trash.',
+  restored: 'Restored, as a draft.',
+};
+const done = Object.keys(DONE).find((name) => params.has(name));
+const ERRORS: Record<string, string> = {
+  missing: 'That post is not there any more.',
+  store: 'That could not be saved. Try again.',
+};
+const error = ERRORS[params.get('error') ?? ''];
+const heading =
+  'mb-2 text-sm font-semibold uppercase tracking-widest text-(--content-meta)';
+
+const view = viewOf(params.get('view'));
+const TABS: Record<View, string> = {
+  all: 'All',
+  drafts: 'Drafts',
+  published: 'Published',
+  events: 'Events',
+};
+/** What a view says when it has nothing, and what to do about it. */
+const EMPTY: Record<string, [string, string]> = {
+  Posts: ['No posts yet', 'Press New post to write the first one.'],
+  Drafts: ['No drafts', 'Everything written is on the site.'],
+  Published: ['Nothing published yet', 'Press Publish on a draft.'],
+  Events: ['No events yet', 'Add one to a post with + Event.'],
+  Pages: ['No pages yet', 'They come across with the import on News setup.'],
+};
+
+const sections: { name: string; list: PostRow[] }[] = rows
+  ? [
+      ...groups(rows.posts, view),
+      ...(view === 'all' ? [{ name: 'Pages', list: rows.pages }] : []),
+    ]
+  : [];
+---
+
+<AdminLayout title="Posts" description="News posts and the policy pages.">
+  <div class="mx-auto max-w-3xl px-2 pb-8">
+    {done && <Flash tone="success">{DONE[done]}</Flash>}
+    {
+      params.has('unlisted') && (
+        <Flash tone="warning">
+          The News page may still show it for a few minutes.
+        </Flash>
+      )
+    }
+    {error && <Flash tone="danger">{error}</Flash>}
+
+    <div class="mb-5">
+      <NewPostButton />
+    </div>
+
+    {
+      !rows ? (
+        <Flash tone="danger">
+          The posts could not be read. Try again in a minute.
+        </Flash>
+      ) : (
+        <>
+          <nav aria-label="Show" class="mb-3 grid grid-cols-4 gap-1">
+            {VIEWS.map((name) => (
+              <a
+                href={name === 'all' ? '?' : `?view=${name}`}
+                aria-current={name === view ? 'page' : undefined}
+                class:list={[
+                  buttonClasses({
+                    variant: name === view ? 'primary' : 'secondary',
+                    size: 'sm',
+                  }),
+                  'min-h-11 justify-center px-1!',
+                ]}
+              >
+                {TABS[name]}
+              </a>
+            ))}
+          </nav>
+          {/* Under 16px an iPhone zooms in on it. */}
+          <input
+            type="search"
+            data-post-search
+            aria-label="Search"
+            placeholder="Search by title, section or tag"
+            enterkeyhint="search"
+            class={`${inputClasses()} mb-5 min-h-11 text-base!`}
+          />
+          <p data-no-match role="status" class="mb-8 text-sm" hidden>
+            Nothing here matches. Try another word, or look under All.
+          </p>
+          {sections.map(({ name, list }) => (
+            <section aria-label={name} class="mb-8">
+              <h2 class={heading}>{name}</h2>
+              {list.every((row) => row.blank) && (
+                <div data-no-posts>
+                  <EmptyState title={EMPTY[name][0]} hint={EMPTY[name][1]} />
+                </div>
+              )}
+              {list.length > 0 && (
+                <ul
+                  class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)"
+                  hidden={list.every((row) => row.blank)}
+                >
+                  {list.map((row) => (
+                    <li
+                      data-search={row.search}
+                      data-blank={row.blank && row.id}
+                      hidden={row.blank}
+                    >
+                      <a
+                        href={`/admin/content/posts/${row.id}`}
+                        class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
+                      >
+                        <span class="block font-semibold wrap-anywhere text-(--content-heading)">
+                          {row.missing > 0 && (
+                            <span aria-hidden="true">⚠ </span>
+                          )}
+                          {row.title}
+                        </span>
+                        <span class="block text-sm text-(--content-meta)">
+                          <span>{row.status}</span>
+                          {row.missing > 0 && (
+                            <span class="font-semibold text-(--status-warning-text)">
+                              {` · ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
+                            </span>
+                          )}
+                          <span class="ml-2">{row.date}</span>
+                          {row.event?.day && (
+                            <span class="ml-2 font-semibold text-(--content-heading)">
+                              Event {row.event.day}
+                            </span>
+                          )}
+                          {row.bigCard && (
+                            <span class="ml-2 font-semibold text-(--content-heading)">
+                              Big card on home
+                            </span>
+                          )}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+
+          {view === 'all' && trash.length > 0 && (
+            <section aria-label="Trash">
+              <details>
+                <summary class={`${heading} min-h-11 cursor-pointer py-3`}>
+                  Trash ({trash.length})
+                </summary>
+                <p class="mb-2 text-sm text-(--content-meta)">
+                  Deleted for good after 30 days.
+                </p>
+                <ul class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)">
+                  {trash.map((row) => (
+                    <li class="flex items-center justify-between gap-3 px-3 py-2">
+                      <span class="min-w-0 wrap-anywhere">{row.title}</span>
+                      <form method="POST" action="/api/admin/post-restore">
+                        <input type="hidden" name="id" value={row.id} />
+                        <input type="hidden" name="etag" value={row.etag} />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`Restore ${row.title}`}
+                        >
+                          Restore
+                        </Button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          )}
+        </>
+      )
+    }
+  </div>
+</AdminLayout>
+
+<script>
+  import { init as showUnsent } from '@/scripts/postEditor/unsentDrafts';
+  import { init as search } from '@/scripts/postEditor/postSearch';
+  showUnsent();
+  search();
+</script>

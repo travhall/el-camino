@@ -1,0 +1,140 @@
+---
+// The Products a post picked: the shop's own cards, each with a Quick view
+// button that shows at every width. One the shop no longer has is left out.
+// Nothing is drawn when the catalog cannot be read, and /news/[slug], which is
+// CDN-cached, says `no-store` then so that it is not kept that way.
+import Button from '@/components/Button.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
+import { toNetlifyImageCDN } from '@/lib/image/enhanced-optimizer';
+import { cardPrice } from '@/lib/product/cardPrice';
+import type { ProductStyle } from '@/lib/posts/types';
+import { readCatalog, soldOutIds } from '@/lib/posts/catalog';
+
+interface Props {
+  items: { id: string; name: string }[];
+  style?: ProductStyle;
+}
+
+const { items, style } = Astro.props;
+const catalog = items.length ? await readCatalog() : [];
+const byId = new Map(catalog.map((product) => [product.id, product]));
+const products = items.flatMap(({ id }) => byId.get(id) ?? []);
+const soldOut = await soldOutIds(products);
+
+const thumb = (image: string) =>
+  image.startsWith('http')
+    ? toNetlifyImageCDN(image, 160, { height: 160 })
+    : EL_CAMINO_LOGO_DATA_URI;
+
+const quickView = (product: (typeof products)[number]) => ({
+  'data-product-id': product.id,
+  'data-variation-id': product.variationId,
+  'aria-label': `Quick view ${product.title}`,
+});
+---
+
+{
+  products.length > 0 && style === 'list' && (
+    <ul class="post-products my-8 flex list-none flex-col gap-1 pl-0">
+      {products.map((product) => {
+        const { price, original } = cardPrice(product);
+        const gone = soldOut.has(product.id);
+        return (
+          <li class="mb-0 flex items-center gap-2 bg-(--ui-card-surface) p-1">
+            <a
+              href={product.url}
+              class="flex min-w-0 grow items-center gap-3 text-(--ui-card-text)"
+            >
+              <img
+                src={thumb(product.image)}
+                alt=""
+                width="80"
+                height="80"
+                loading="lazy"
+                class="size-16 shrink-0 object-cover sm:size-20"
+              />
+              <span class="min-w-0">
+                <span class="block leading-tight">{product.title}</span>
+                <span class="font-display block text-xl font-semibold text-(--product-price)">
+                  {original && !gone && (
+                    <s class="mr-2 text-sm text-(--content-meta)">{original}</s>
+                  )}
+                  {price}
+                </span>
+                {gone && (
+                  <span class="block text-sm text-(--content-meta)">
+                    Sold out
+                  </span>
+                )}
+              </span>
+            </a>
+            <Button
+              classes="post-quick-view min-h-11 shrink-0"
+              {...quickView(product)}
+            >
+              Quick view
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  )
+}
+{
+  products.length > 0 && style !== 'list' && (
+    <div
+      class:list={[
+        'post-products my-8',
+        style === 'swipe'
+          ? 'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2'
+          : products.length === 1
+            ? 'mx-auto max-w-96'
+            : 'grid grid-cols-2 gap-2 md:grid-cols-3',
+      ]}
+    >
+      {products.map((product) => (
+        <div
+          class:list={[
+            'flex min-w-0 flex-col gap-1',
+            // Narrower than the screen, so the next one shows at the edge.
+            style === 'swipe' && 'w-2/3 shrink-0 snap-start sm:w-64',
+          ]}
+        >
+          <div class="grow">
+            {/* An index past 1: nothing here is the first thing on screen. */}
+            <ProductCard
+              product={product}
+              index={2}
+              inventoryStatus={{
+                isOutOfStock: soldOut.has(product.id),
+                hasLimitedOptions: false,
+              }}
+            />
+          </div>
+          <Button
+            classes="post-quick-view min-h-11 w-full"
+            {...quickView(product)}
+          >
+            Quick view
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+<script>
+  // Once per document: the router swaps the page under it, and a module does
+  // not run twice, so a tap opens Quick View once however the page was reached.
+  document.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      '.post-quick-view'
+    );
+    if (!button) return;
+    window.openQuickView?.(
+      button.dataset.productId!,
+      button.dataset.variationId || undefined
+    );
+  });
+</script>

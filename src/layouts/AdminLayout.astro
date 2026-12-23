@@ -7,7 +7,7 @@ import AdminHeader from '@/components/admin/AdminHeader.astro';
 import '@/styles/global.css';
 import AdminFooter from '@/components/admin/AdminFooter.astro';
 import SectionNav from '@/components/admin/SectionNav.astro';
-import { activeSection, pageTitle } from '@/lib/admin/navigation';
+import { activeSection, pageTitle, tabs } from '@/lib/admin/navigation';
 
 // Auth guard — redirect to login if session cookie is absent, expired, or tampered.
 // Middleware also enforces this for /admin/*; this layout-level check is a defense
@@ -78,7 +78,7 @@ const nonce = Astro.locals.nonce;
     <!-- Admin Header with Logo and Navigation -->
     <AdminHeader />
 
-    {section && section.items.length > 1 && <SectionNav section={section} />}
+    {section && tabs(section).length > 1 && <SectionNav section={section} />}
 
     <!-- Page Header -->
     <div class="mt-5 mb-3 px-3">

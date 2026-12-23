@@ -149,6 +149,7 @@ describe('QuickViewController', () => {
         .getElementById('quick-view-overlay')
         ?.classList.contains('opacity-0')
     ).toBe(true);
-    expect(document.body.style.overflow).toBe('unset');
+    // Not 'unset', which would override the body's own overflow classes.
+    expect(document.body.style.overflow).toBe('');
   });
 });

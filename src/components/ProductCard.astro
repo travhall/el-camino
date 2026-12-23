@@ -1,6 +1,7 @@
 ---
 // src/components/ProductCard.astro - Enhanced with Quick View
 import type { Product, InventoryStatus } from "@/lib/square/types";
+import { cardPrice } from "@/lib/product/cardPrice";
 import { MoneyUtils } from "@/lib/square/money";
 import { checkItemInventory } from "@/lib/square/inventory";
 import { Icon } from "astro-icon/components";
@@ -71,28 +72,9 @@ const defaultVariation = product.variations?.[0];
 const saleInfo = defaultVariation?.saleInfo;
 const isOnSale = !!saleInfo && !isOutOfStock; // Don't show sale if sold out
 
-// Gift card: compute price range across all variations
-const giftCardPriceRange = (() => {
-  if (!product.isGiftCard || !product.variations?.length) return null;
-  const prices = product.variations.map((v) => v.price).filter((p) => p > 0);
-  if (prices.length < 2) return null;
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  return min === max
-    ? MoneyUtils.format(MoneyUtils.fromFloat(min))
-    : `${MoneyUtils.format(MoneyUtils.fromFloat(min))}–${MoneyUtils.format(MoneyUtils.fromFloat(max))}`;
-})();
-
 // Format prices for display
-const formattedPrice = giftCardPriceRange
-  ? giftCardPriceRange
-  : saleInfo
-  ? MoneyUtils.format(MoneyUtils.fromFloat(saleInfo.salePrice))
-  : MoneyUtils.format(MoneyUtils.fromFloat(product.price));
-
-const formattedOriginalPrice = saleInfo
-  ? MoneyUtils.format(MoneyUtils.fromFloat(saleInfo.originalPrice))
-  : null;
+const { price: formattedPrice, original: formattedOriginalPrice } =
+  cardPrice(product);
 
 // Schema.org availability
 const availabilitySchema = isOutOfStock

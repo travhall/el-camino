@@ -1,0 +1,216 @@
+---
+// The formatting bar (src/scripts/postEditor/toolbar.ts), fixed above the
+// keyboard on a phone and sitting above the text on a computer
+// (post-editor.css): how the text looks, then what can be added to it. Rows wrap rather than
+// scroll, so every button is on screen and big enough for a thumb. Below it,
+// the search behind "+ Product" (src/scripts/postEditor/productPicker.ts).
+import { Icon } from 'astro-icon/components';
+import { buttonClasses, inputClasses } from '@/lib/admin/ui';
+
+interface Props {
+  /** Whether Cloudinary is set up to take clips. */
+  videoUploads: boolean;
+}
+
+const { videoUploads } = Astro.props;
+
+const FORMATTING = [
+  { command: 'bold', label: 'Bold', icon: 'uil:bold' },
+  { command: 'italic', label: 'Italic', icon: 'uil:italic' },
+  { command: 'heading', label: 'Heading', text: 'H2' },
+  { command: 'subheading', label: 'Subheading', text: 'H3' },
+  { command: 'link', label: 'Link', icon: 'uil:link' },
+  { command: 'bulletList', label: 'Bullet list', icon: 'uil:list-ul' },
+  { command: 'orderedList', label: 'Numbered list', icon: 'uil:list-ol-alt' },
+  { command: 'quote', label: 'Quote', text: '“ ”' },
+];
+
+const INSERTS = [
+  { command: 'divider', label: 'Add divider', text: '+ Divider' },
+  { command: 'photo', label: 'Add photo', text: '+ Photo' },
+  { command: 'video', label: 'Add video', text: '+ Video', menu: true },
+  { command: 'product', label: 'Add product', text: '+ Product' },
+  { command: 'event', label: 'Add event', text: '+ Event' },
+];
+
+const button =
+  'flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-semibold whitespace-nowrap aria-pressed:bg-(--ui-button-surface) aria-pressed:text-(--ui-button-text)';
+---
+
+<div
+  data-toolbar
+  role="toolbar"
+  aria-label="Formatting"
+  class="fixed inset-x-0 bottom-0 z-40 border-t border-(--border-primary) bg-(--surface-secondary) px-1 py-0.5"
+>
+  {/* The phone's own picker: camera or library, several at once. */}
+  <input type="file" data-photo-file accept="image/*" multiple hidden />
+  {
+    videoUploads && (
+      <input type="file" data-video-file accept="video/*" hidden />
+    )
+  }
+  {/* Above the rows, so that no button moves when it opens. */}
+  <div
+    id="video-menu"
+    data-video-menu
+    class="flex flex-col items-center"
+    hidden
+  >
+    {
+      videoUploads && (
+        <button
+          type="button"
+          data-command="videoUpload"
+          class:list={[button, 'px-3 underline']}
+        >
+          Upload a clip
+        </button>
+      )
+    }
+    <button
+      type="button"
+      data-command="videoLink"
+      class:list={[button, 'px-3 underline']}
+    >
+      Paste a link
+    </button>
+  </div>
+  <div class="flex flex-wrap justify-center">
+    {
+      FORMATTING.map(({ command, label, icon, text }) => (
+        <button
+          type="button"
+          data-command={command}
+          aria-label={label}
+          title={label}
+          class:list={[button, 'flex-1 sm:max-w-14']}
+        >
+          {icon ? (
+            <Icon name={icon} class="size-5" aria-hidden="true" />
+          ) : (
+            <span aria-hidden="true">{text}</span>
+          )}
+        </button>
+      ))
+    }
+  </div>
+  <div class="flex flex-wrap justify-center gap-1">
+    {
+      INSERTS.map(({ command, label, text, menu }) => (
+        <button
+          type="button"
+          data-command={command}
+          data-insert
+          aria-label={label}
+          aria-expanded={menu ? 'false' : undefined}
+          aria-controls={menu ? 'video-menu' : undefined}
+          class:list={[button, 'px-2 sm:px-3']}
+        >
+          {text}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+{/* At the top of the screen, clear of the phone's keyboard. */}
+<dialog
+  data-link-dialog
+  aria-labelledby="link-dialog-title"
+  class="mx-auto mt-2 mb-auto w-[calc(100%-1rem)] max-w-lg rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+>
+  <form class="flex flex-col gap-2 p-3" novalidate>
+    <h2 id="link-dialog-title" data-link-title class="font-semibold"></h2>
+    {/* 16px, or an iPhone zooms in on it. */}
+    <input
+      type="text"
+      data-link-address
+      inputmode="url"
+      aria-label="Address"
+      aria-describedby="link-dialog-error"
+      placeholder="Paste or type an address"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      class={`${inputClasses()} min-h-11 text-base!`}
+    />
+    <p
+      id="link-dialog-error"
+      data-link-error
+      role="alert"
+      class="text-sm font-semibold text-(--content-body) empty:hidden"
+    >
+    </p>
+    <div class="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        data-link-remove
+        class:list={[buttonClasses({ variant: 'secondary' }), 'mr-auto']}
+      >
+        Remove link
+      </button>
+      <button
+        type="button"
+        data-link-cancel
+        class={buttonClasses({ variant: 'secondary' })}
+      >
+        Cancel
+      </button>
+      <button type="submit" data-link-ok class={buttonClasses()}></button>
+    </div>
+  </form>
+</dialog>
+
+{
+  /* At the top of the screen, "Add" included, so that the phone's keyboard
+  covers only the end of the list. */
+}
+<dialog
+  data-product-picker
+  aria-labelledby="product-picker-title"
+  class="mx-auto mt-2 mb-auto w-[calc(100%-1rem)] max-w-lg rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+>
+  <div class="flex h-[85dvh] flex-col gap-2 p-3">
+    <div class="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        data-picker-close
+        class={buttonClasses({ variant: 'secondary' })}
+      >
+        Cancel
+      </button>
+      <h2 id="product-picker-title" class="font-semibold">Add Products</h2>
+      <button type="button" data-picker-add class={buttonClasses()} disabled>
+        Add
+      </button>
+    </div>
+    {/* 16px, or an iPhone zooms in on it. */}
+    <input
+      type="search"
+      data-picker-search
+      aria-label="Search Products"
+      placeholder="Search by name"
+      autocomplete="off"
+      enterkeyhint="search"
+      class={`${inputClasses()} min-h-11 text-base!`}
+    />
+    <p data-picker-status role="status" class="text-sm text-(--content-meta)">
+    </p>
+    <a
+      data-picker-sign-in
+      href="/admin/login?from=/admin"
+      target="_blank"
+      rel="noopener"
+      class="inline-flex min-h-11 items-center font-semibold underline"
+      hidden
+    >
+      Sign in
+    </a>
+    <ul
+      data-picker-results
+      class="post-picker-results min-h-0 flex-1 overflow-y-auto overscroll-contain"
+    >
+    </ul>
+  </div>
+</dialog>

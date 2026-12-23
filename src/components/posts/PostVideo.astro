@@ -1,0 +1,35 @@
+---
+// An uploaded clip (plan 260). Cloudinary holds and converts it; only the
+// poster is fetched until the visitor presses play. Nothing without Cloudinary.
+import { cloudinaryConfig, posterUrl, videoUrl } from '@/lib/posts/cloudinary';
+
+interface Props {
+  publicId: string;
+  width: number;
+  height: number;
+}
+
+const { publicId, width, height } = Astro.props;
+const cloud = cloudinaryConfig()?.cloudName;
+// The stored shape holds the place, so that nothing moves when the poster
+// arrives. `auto` lets the poster's own shape win: an iPhone's upright clip can
+// be stored as landscape, turned by a flag.
+const style = `aspect-ratio: auto ${width} / ${height}`;
+---
+
+{
+  cloud && (
+    <video
+      aria-label="Video"
+      controls
+      playsinline
+      preload="none"
+      poster={posterUrl(cloud, publicId)}
+      width={width}
+      height={height}
+      style={style}
+    >
+      <source src={videoUrl(cloud, publicId)} type="video/mp4" />
+    </video>
+  )
+}

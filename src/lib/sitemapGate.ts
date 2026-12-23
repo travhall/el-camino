@@ -25,7 +25,7 @@ export function shouldFetchSitemapPages(
  * sitemap there is silent and stays live until the next deploy, while a failed
  * deploy is loud and leaves the previous one serving.
  *
- * SITEMAP_ALLOW_EMPTY=true is the way out when Square or WordPress is down
+ * SITEMAP_ALLOW_EMPTY=true is the way out when Square is down
  * and a deploy has to go out anyway.
  */
 export function sitemapFailureIsFatal(env: Env): boolean {

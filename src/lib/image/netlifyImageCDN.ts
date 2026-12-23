@@ -11,9 +11,13 @@
 // if another file spells the endpoint.
 export const IMAGE_CDN_PREFIX = '/.netlify/images';
 
+/** An image uploaded to our own store, served by `pages/media/[id].ts`. */
+export const isUploadPath = (src: string): boolean => src.startsWith('/media/');
+
 /**
- * Route an absolute http(s) image URL through the Netlify Image CDN.
- * Anything else (relative paths, data URIs, empty input) is returned as is.
+ * Route an absolute http(s) image URL, or an uploaded `/media/` one, through
+ * the Netlify Image CDN. Anything else (other relative paths, data URIs, empty
+ * input) is returned as is.
  *
  * Parameter order is fixed (url, w, q, fit, h, fm) so the same inputs always
  * give the same URL, which is also the CDN cache key.
@@ -32,7 +36,7 @@ export function toNetlifyImageCDN(
     format?: string;
   } = {}
 ): string {
-  if (!src?.startsWith('http')) return src ?? '';
+  if (!src || !(src.startsWith('http') || isUploadPath(src))) return src ?? '';
   const { height, quality = 80, fit = 'cover', format } = opts;
   const params = new URLSearchParams({
     url: src,

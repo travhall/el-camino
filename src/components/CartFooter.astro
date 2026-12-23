@@ -2,8 +2,8 @@
 // src/components/CartFooter.astro
 // Minimal footer for the cart/checkout funnel — no address, social, or logo.
 // Keeps the user focused on completing their purchase.
-import { getLegalPages } from '@/lib/wordpress/api';
-import type { WordPressPage } from '@/lib/wordpress/types';
+import { getLegalPages } from '@/lib/content/source';
+import { plainText, type WordPressPage } from '@/lib/wordpress/types';
 import { siteConfig } from '@/lib/site-config';
 import { safeJsonForScript } from '@/lib/safeJson';
 
@@ -48,7 +48,7 @@ try {
             data-policy-slug={page.slug}
             class="policy-modal-trigger text-sm font-semibold self-start md:self-auto relative text-(--content-heading) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer"
           >
-            {page.title.rendered}
+            {plainText(page.title)}
           </button>
         ))
       }

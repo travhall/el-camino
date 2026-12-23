@@ -1,0 +1,66 @@
+---
+import { embedFrame, youtubeThumbnail } from '@/lib/posts/embeds';
+import type { EmbedProvider } from '@/lib/posts/types';
+
+interface Props {
+  provider: EmbedProvider;
+  id: string;
+  hash?: string;
+}
+
+const { provider, id } = Astro.props;
+const { src, href, title, aspect, label } = embedFrame(Astro.props);
+---
+
+<div class="post-embed">
+  {
+    provider === 'youtube' ? (
+      // The player waits for a tap (src/scripts/youtubeFacade.ts).
+      <div
+        class="post-embed-frame youtube-facade"
+        data-videoid={id}
+        style={`aspect-ratio: ${aspect}`}
+      >
+        <img
+          src={youtubeThumbnail(id)}
+          alt=""
+          width="480"
+          height="360"
+          loading="lazy"
+          decoding="async"
+        />
+        <button
+          type="button"
+          class="youtube-play-btn"
+          data-videoid={id}
+          aria-label="Play YouTube video"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </button>
+      </div>
+    ) : (
+      <div
+        class:list={[
+          'post-embed-frame',
+          { 'post-embed-vertical': aspect !== '16/9' },
+        ]}
+        style={`aspect-ratio: ${aspect}`}
+      >
+        <iframe
+          src={src}
+          title={title}
+          loading="lazy"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+    )
+  }
+  <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+</div>
+
+<script>
+  import '@/scripts/youtubeFacade';
+</script>

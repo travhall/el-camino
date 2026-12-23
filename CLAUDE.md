@@ -9,7 +9,17 @@ same change that fixes the discrepancy.
 Astro 7 (SSR, `output: "server"`) + TypeScript, deployed to Netlify
 (`@astrojs/netlify` adapter, Netlify Blobs for caching/admin config).
 Square SDK for catalog/inventory/checkout, Resend for email, WordPress
-(headless) for blog/news content. Tailwind CSS v4.
+(headless) for blog/news content, Cloudinary for videos uploaded in posts.
+Tailwind CSS v4.
+
+The three `CLOUDINARY_*` variables are optional. Unless all are set, the editor
+hides "Upload a clip", pages leave out clips already in posts (no player or
+link), and no listing thumbnail is made from one. Clips are uploaded as
+`type: private` and played from `/video/private/`, because the original can say
+where it was filmed; keep both. The Cloudinary account should have "Strict
+transformations" on, which leaves only the copies made at upload time (the
+`eager` list in `video-signature.ts`) loadable, so a new delivery
+transformation must be added to that list too.
 
 ## Commands
 
@@ -29,11 +39,17 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   `e2e/fixtures/`, `playwright.stub.config.ts`) and a stubbed Resend (no spec
   can send real mail; a `FAILONCE-`/`FAILALWAYS-` token in a tracking number
   makes that send fail, and a `FAILUPDATE-` token makes Square refuse the order
-  update; see `square-stub.mjs`); no credentials needed (the
+  update; see `square-stub.mjs`) and a stubbed WordPress API (one post and four
+  legal pages, `wordpress-content.mjs`; the posts spec imports them and leaves
+  the legal pages in `.netlify/` between runs); no credentials needed (the
   admin password is a test value set in that config), runs in CI after the
-  e2e gate. The default config ignores these specs. Netlify Blobs works in the
-  stub dev server (a local store under `.netlify/`, which persists between
-  runs), so specs that write to it must clean up after themselves
+  e2e gate. That config also sets made-up Cloudinary values; specs fake every
+  Cloudinary request. The default config ignores these specs. Netlify Blobs
+  works in the stub dev server (a local store under `.netlify/`, which persists
+  between runs), so specs that write to it must clean up after themselves. The
+  posts spec cannot remove all it makes (trashed posts and the imported legal
+  pages stay), so records pile up there and have made local runs slow and flaky;
+  deleting `.netlify/blobs-serve` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lint` — ESLint (flat config in `eslint.config.mjs`, covers
   `.ts`/`.tsx`/`.astro`)
@@ -145,7 +161,8 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   sessions signed before accounts existed are read as "Admin". A session's key is
   made from its own account's password, so changing one person's password signs out
   only that person. Every handler in `src/pages/api/admin/` must call
-  `isAdminAuthenticated` before doing any work and `recordActivity` after it succeeds
+  `isAdminAuthenticated` before doing any work and `recordActivity` after it succeeds,
+  except the routes named in `NO_ACTIVITY` there (autosave and the like)
   (`__tests__/auth-coverage.test.ts` fails otherwise); the middleware does not guard
   `/api/admin/*`. `recordActivity` (`src/lib/admin/activityLog.ts`) never throws,
   writes one sentence per action (what, and an order's short id, never a customer's
@@ -174,9 +191,14 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   caches and then purges those tags with `purgeProductPages`, so stock and
   catalog edits show up without waiting out the TTL. `purgeCache` only has
   credentials inside a deployed function: in dev and tests it fails and is
-  logged, never thrown. Listing pages (`/shop/*`, sale, home, category, news)
-  are not tagged and expire on their TTL (category stock can lag by about 6
-  minutes, by design). The PDP also re-checks stock on load
+  logged, never thrown. Home, news, news tag pages and `/sitemap-news.xml`
+  carry the `posts` tag (`purgePosts`, for a publish from the admin), and so
+  does `/news/[slug]` for a post of ours, with the tags of any Products in it
+  (`no-store` if the catalog could not be read; WordPress posts are not
+  cached). Shop
+  listing pages (`/shop/*`, sale, category) are not tagged; they expire on their
+  TTL (category stock can lag by about 6 minutes, by design). The PDP also
+  re-checks stock on load
   (`refreshInventory`) as a backstop.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
@@ -201,6 +223,13 @@ Square SDK for catalog/inventory/checkout, Resend for email, WordPress
   growing `age` mean it is cached). A cached page is served with its one nonce to
   every visitor for the cache window, so the CSP nonce is not secret there
   (accepted, plan 235).
+- Public pages import news and legal content from `@/lib/content/source`, not
+  `wordpress/api`: it reads WordPress (the default) or our own post store, as set
+  on the setup page under Content (`/admin/content/news-setup`).
+- Our posts and photos (Blobs stores `posts` and `media`) are the only copy of
+  what the shop writes: run `scripts/backup-content.mjs` (README, "Back up
+  content") before a bulk change. A post body is made of the block types in
+  `src/lib/posts/types.ts`.
 - WordPress content routing: every post appears on the News page (`/news`),
   where `shop-news`, `news` and the `event` tag are filters. The Shop page
   (`/the-shop`) shows no posts: its news teaser and category strip were removed
