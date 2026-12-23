@@ -232,7 +232,9 @@ const reindex = (id: string) =>
 export function publishPost(
   id: string,
   etag: string,
-  at?: string
+  at?: string,
+  /** For an import: when it was last changed where it came from. */
+  modified?: string
 ): Promise<
   | { ok: true; etag: string; post: PostRecord; indexed: boolean }
   | { ok: false; reason: 'conflict' | 'missing' }
@@ -254,7 +256,7 @@ export function publishPost(
       published: record.draft,
       publishedAt:
         record.publishedAt ?? (at ? new Date(at).toISOString() : now),
-      modifiedAt: now,
+      modifiedAt: modified ? new Date(modified).toISOString() : now,
       publishedFrom: etag,
       updatedAt: now,
     };

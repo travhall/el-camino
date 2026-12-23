@@ -27,7 +27,7 @@ import { isHref, isTagSlug, parsePostContent } from './validate';
 
 const SITE = 'https://elcaminoskateshop.wordpress.com';
 const API =
-  'https://public-api.wordpress.com/rest/v1.1/sites/elcaminoskateshop.wordpress.com/posts?number=100&fields=ID,title,date,excerpt,content,slug,post_thumbnail,author,categories,tags';
+  'https://public-api.wordpress.com/rest/v1.1/sites/elcaminoskateshop.wordpress.com/posts?number=100&fields=ID,title,date,modified,excerpt,content,slug,post_thumbnail,author,categories,tags';
 const API_TIMEOUT_MS = 8000;
 const IMAGE_TIMEOUT_MS = 10_000;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -834,7 +834,13 @@ export async function importFromWordPress(
     const note: Note = (reason) => void reasons.push(reason);
 
     const publish = async (etag: string) => {
-      const result = await publishPost(id, etag, item.date);
+      const result = await publishPost(
+        id,
+        etag,
+        item.date,
+        // Or every post would say it changed on the day it was imported.
+        item.modified ?? item.date
+      );
       if (!result.ok) {
         throw new Error(`Saved but not published (${result.reason})`);
       }

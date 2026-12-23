@@ -631,7 +631,7 @@ describe('importFromWordPress', () => {
 
     const asked = fetcher.mock.calls.map(([url]) => String(url));
     expect(asked[0]).toBe(
-      'https://public-api.wordpress.com/rest/v1.1/sites/elcaminoskateshop.wordpress.com/posts?number=100&fields=ID,title,date,excerpt,content,slug,post_thumbnail,author,categories,tags'
+      'https://public-api.wordpress.com/rest/v1.1/sites/elcaminoskateshop.wordpress.com/posts?number=100&fields=ID,title,date,modified,excerpt,content,slug,post_thumbnail,author,categories,tags'
     );
     expect(asked[1]).toBe(`${asked[0]}&type=page`);
 
@@ -641,6 +641,7 @@ describe('importFromWordPress', () => {
       slug: 'mouse-by-girl-skateboards',
       author: 'Ty',
       publishedAt: '2026-03-31T01:43:18.000Z',
+      modifiedAt: '2026-04-02T14:00:00.000Z',
     });
     expect(mouse.published).toEqual(mouse.draft);
     expect(mouse.published).toMatchObject({
@@ -672,6 +673,10 @@ describe('importFromWordPress', () => {
       cover: null,
     });
     expect((await record('wp-271')).author).toBe('elcaminoboardshop');
+    // Never edited there, as far as it says: modified when published.
+    expect((await record('wp-271')).modifiedAt).toBe(
+      '2026-03-31T05:46:08.000Z'
+    );
 
     expect(await record('wp-43')).toMatchObject({
       kind: 'page',
