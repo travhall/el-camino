@@ -259,7 +259,6 @@ if (hasValidImage) {
     <div
       class:list={[
         "flex grow flex-col bg-(--ui-card-surface) px-2 pt-2 sm:pb-3 group-hover:bg-(--ui-card-surface-hover) transition-colors",
-        isOutOfStock && "opacity-60",
         layout.info,
       ]}
     >
@@ -276,7 +275,10 @@ if (hasValidImage) {
       <h2
         id={`product-title-${product.id}`}
         class:list={[
-          "text-base text-(--product-heading) font-light leading-tight",
+          "text-base font-light leading-tight",
+          isOutOfStock
+            ? "text-(--content-meta)"
+            : "text-(--product-heading)",
           layout.name,
         ]}
         itemprop="name"
@@ -310,7 +312,7 @@ if (hasValidImage) {
         class:list={[
           "font-display font-semibold text-3xl whitespace-nowrap",
           isOnSale && "text-(--content-emphasis)",
-          isOutOfStock && "opacity-60",
+          isOutOfStock && "text-(--content-meta)",
         ]}
         itemprop="offers"
         itemscope

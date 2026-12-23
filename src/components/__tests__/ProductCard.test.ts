@@ -65,6 +65,19 @@ describe('ProductCard', () => {
     );
   });
 
+  // Fading the text took it to about 3:1 (Lighthouse on PR 101). The photo,
+  // badge and Notify me say it is sold out; the words stay readable.
+  it('greys sold-out words with a solid colour, not opacity', async () => {
+    const card = await render({ stock: { soldOut: true, sizes: [] } });
+
+    expect(card.querySelector('.opacity-60')).toBeNull();
+    for (const id of ['product-title-T', 'product-price-T']) {
+      expect(card.querySelector(`#${id}`)!.className).toContain(
+        'text-(--content-meta)'
+      );
+    }
+  });
+
   it('keeps the price once, and what filtering reads', async () => {
     const card = await render({ stock: inStock });
     expect(card.textContent!.match(/\$32/g)).toHaveLength(1);
