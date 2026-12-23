@@ -184,13 +184,12 @@ describe('ProductCard', () => {
     }
   });
 
-  // Outlined all round now that it is a cell of its own.
-  it('outlines Notify me as its own cell', async () => {
+  // A cell of its own, told apart from the price by the 2px line alone.
+  it('draws Notify me with no border', async () => {
     const card = await render({ stock: { soldOut: true, sizes: [] } });
     const action = card.querySelector('button.quick-view-trigger')!.className;
 
-    expect(action).toContain('border-2');
-    expect(action).not.toContain('border-l-2');
+    expect(action).not.toMatch(/(^|\s)border(-|\s|$)/);
     expect(action).toContain('bg-(--ui-card-surface)');
   });
 });

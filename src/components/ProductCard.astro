@@ -20,9 +20,21 @@ interface Props {
   index?: number;
   /** From this breakpoint up: photo beside the details, name as a headline. */
   wide?: "sm" | "lg";
+  /** h3 where the row has its own h2 above it. */
+  heading?: "h2" | "h3";
+  /** false where this is not what the page is selling: no schema.org data. */
+  microdata?: boolean;
 }
 
-const { product, stock, priority = false, index = 0, wide } = Astro.props;
+const {
+  product,
+  stock,
+  priority = false,
+  index = 0,
+  wide,
+  heading: Heading = "h2",
+  microdata = true,
+} = Astro.props;
 
 const isOutOfStock = stock?.soldOut ?? false;
 const sizes = stock?.sizes ?? [];
@@ -155,8 +167,8 @@ if (hasValidImage) {
   data-title={product.title}
   data-price={product.price.toString()}
   data-id={product.id}
-  itemscope
-  itemtype="http://schema.org/Product"
+  itemscope={microdata || undefined}
+  itemtype={microdata ? "http://schema.org/Product" : undefined}
 >
   <a
     href={product.url}
@@ -266,13 +278,13 @@ if (hasValidImage) {
         product.brand && (
           <p
             class="text-xs uppercase text-(--content-meta) mb-0"
-            itemprop="brand"
+            itemprop={microdata ? "brand" : undefined}
           >
             {product.brand}
           </p>
         )
       }
-      <h2
+      <Heading
         id={`product-title-${product.id}`}
         class:list={[
           "text-base font-light leading-tight",
@@ -281,10 +293,10 @@ if (hasValidImage) {
             : "text-(--product-heading)",
           layout.name,
         ]}
-        itemprop="name"
+        itemprop={microdata ? "name" : undefined}
       >
         {product.title}
-      </h2>
+      </Heading>
       {
         sizes.length > 0 && (
           <p class="card-sizes mt-1 mb-0 text-sm text-(--content-meta)">
@@ -315,16 +327,20 @@ if (hasValidImage) {
             isOnSale && "text-(--content-emphasis)",
             isOutOfStock && "text-(--content-meta)",
           ]}
-          itemprop="offers"
-          itemscope
-          itemtype="http://schema.org/Offer"
+          itemprop={microdata ? "offers" : undefined}
+          itemscope={microdata || undefined}
+          itemtype={microdata ? "http://schema.org/Offer" : undefined}
         >
-          <meta
-            itemprop="price"
-            content={(saleInfo?.salePrice || product.price).toString()}
-          />
-          <meta itemprop="priceCurrency" content="USD" />
-          <meta itemprop="availability" content={availabilitySchema} />
+          {microdata && (
+            <Fragment>
+              <meta
+                itemprop="price"
+                content={(saleInfo?.salePrice || product.price).toString()}
+              />
+              <meta itemprop="priceCurrency" content="USD" />
+              <meta itemprop="availability" content={availabilitySchema} />
+            </Fragment>
+          )}
           {formattedPrice}
           {product.unit && <span class="text-base ml-1">{product.unit}</span>}
         </span>

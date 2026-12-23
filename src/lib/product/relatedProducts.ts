@@ -300,30 +300,3 @@ export function describeRelatedSection(
 
   return { title: 'You Might Also Like', seeAll: shop };
 }
-
-/** Every variation ID a product can be bought as (its default, if it lists none). */
-export function variationIdsOf(
-  product: Pick<Product, 'variationId' | 'variations'>
-): string[] {
-  const ids = (product.variations ?? []).map((v) => v.variationId);
-  return ids.length ? [...new Set(ids)] : [product.variationId];
-}
-
-/**
- * Whether a product is sold out: every one of its variations is.
- *
- * A product with one sold-out variation (often its default, the first size)
- * and others in stock is still buyable, so judging by the default alone
- * mislabels it. Stock that couldn't be looked up counts as not sold out,
- * matching the inventory service's policy of keeping such products visible.
- */
-export function isProductSoldOut(
-  product: Pick<Product, 'variationId' | 'variations'>,
-  inventory: Map<string, { isOutOfStock: boolean }>
-): boolean {
-  const ids = variationIdsOf(product);
-  return (
-    ids.length > 0 &&
-    ids.every((id) => inventory.get(id)?.isOutOfStock === true)
-  );
-}

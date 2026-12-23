@@ -99,8 +99,10 @@ test.describe('Related products selection', () => {
 });
 
 test.describe('Related products sold-out labels', () => {
-  const label = (page: Page, slug: string) =>
-    page.locator(`a[href="/product/${slug}"]`).getAttribute('aria-label');
+  const card = (page: Page, slug: string) =>
+    strip(page).locator('.product-card', {
+      has: page.locator(`a[href="/product/${slug}"]`),
+    });
 
   test('a product is sold out only when every variation is', async ({
     page,
@@ -108,10 +110,28 @@ test.describe('Related products sold-out labels', () => {
     await open(page, SOURCE);
 
     // Both sizes of Acme Deck Two are out
-    expect(await label(page, 'acme-deck-two')).toContain('Sold Out');
+    await expect(card(page, 'acme-deck-two')).toContainText('Sold Out');
     // Zeta Deck's default size is out but 8.25 is in stock: still buyable
-    expect(await label(page, 'zeta-deck')).not.toContain('Sold Out');
-    expect(await label(page, 'acme-trucks')).not.toContain('Sold Out');
+    await expect(card(page, 'zeta-deck')).not.toContainText('Sold Out');
+    await expect(card(page, 'acme-trucks')).not.toContainText('Sold Out');
+  });
+});
+
+test.describe('Related products Quick view', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('opens from the row, for that product', async ({ page }) => {
+    await open(page, SOURCE);
+
+    await strip(page)
+      .locator('button.quick-view-trigger[data-product-id]')
+      .first()
+      .click();
+
+    await expect(page.locator('#quick-view-product')).toBeVisible();
+    await expect(page.locator('#quick-view-panel')).toContainText(
+      'Acme Trucks'
+    );
   });
 });
 

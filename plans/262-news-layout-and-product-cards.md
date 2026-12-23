@@ -98,3 +98,7 @@ on the homepage tiles; rows of cards keep their larger gap. Text cells no longer
 change colour on hover (the hover colour is the page's and erased the lines).
 Notify me is outlined all round; the article list draws the same line round its
 corner action.
+
+"More in" on the product page (2026-12-23): now the shop card in the sideways row
+(mockup option A), arrows and See all as cells split by 2px. Notify me lost its
+border. Recently viewed is mocked up on the same card and not built.

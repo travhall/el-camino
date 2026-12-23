@@ -27,9 +27,7 @@ const {
     'quick-view-trigger hidden h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 px-2.5 text-sm whitespace-nowrap text-(--content-heading) transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset sm:inline-flex',
     // Drawn 34px tall; this carries the tap area up to 44px.
     'after:absolute after:inset-x-0 after:-top-2.5 after:bottom-0',
-    soldOut
-      ? 'border-2 border-(--surface-tertiary) bg-(--ui-card-surface)'
-      : 'bg-(--surface-tertiary)',
+    soldOut ? 'bg-(--ui-card-surface)' : 'bg-(--surface-tertiary)',
     classes,
   ]}
   data-product-id={productId}
