@@ -129,8 +129,29 @@ describe('ProductCard', () => {
       'Quick view'
     );
     expect(button.querySelector('.action-short')!.textContent).toBe('View');
-    expect(button.className).toContain('text-sm font-semibold');
+    expect(button.className).toContain('text-sm');
+    expect(button.className).not.toContain('font-semibold');
     expect(button.className).not.toContain('uppercase');
     expect(button.className).not.toContain('--ui-button-surface');
+  });
+
+  // The size of the "See all products in ..." button above a category grid,
+  // with a tap area that still reaches 44px.
+  it('draws the action small and keeps it easy to tap', async () => {
+    const card = await render({ stock: inStock });
+    const action = card.querySelector('button.quick-view-trigger')!.className;
+
+    expect(action).toContain('h-[34px]');
+    expect(action).toContain('px-2.5');
+    expect(action).toContain('after:-top-2.5');
+    expect(action).not.toContain('min-h-11');
+  });
+
+  it('gives the words and price room from the card edges', async () => {
+    const card = await render({ stock: inStock });
+    const words = card.querySelector('h2')!.parentElement!.className;
+
+    expect(words).toContain('px-3 pt-3');
+    expect(card.querySelector('.card-foot')!.className).toContain('pl-3');
   });
 });

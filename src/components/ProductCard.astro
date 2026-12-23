@@ -90,13 +90,13 @@ const layout = {
   none: { link: "", info: "", name: "line-clamp-2", foot: "" },
   sm: {
     link: "sm:grid sm:grid-cols-2",
-    info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-14",
+    info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-11",
     name: "line-clamp-2 sm:line-clamp-3 sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
     foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pl-4",
   },
   lg: {
     link: "lg:grid lg:grid-cols-2",
-    info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-14",
+    info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-11",
     name: "line-clamp-2 lg:line-clamp-3 lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
     foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pl-3",
   },
@@ -256,7 +256,7 @@ if (hasValidImage) {
     <!-- Product Info -->
     <div
       class:list={[
-        "flex grow flex-col px-2 pt-2",
+        "flex grow flex-col px-3 pt-3",
         layout.info,
       ]}
     >
@@ -295,11 +295,11 @@ if (hasValidImage) {
 
   <div
     class:list={[
-      "card-foot flex min-h-11 items-end justify-between gap-2 pl-2",
+      "card-foot flex items-end justify-between gap-2 pl-3",
       layout.foot,
     ]}
   >
-    <div class="min-w-0 overflow-hidden pb-1.5 whitespace-nowrap text-(--product-price)">
+    <div class="min-w-0 overflow-hidden pb-1 whitespace-nowrap text-(--product-price)">
       <span
         id={`product-price-${product.id}`}
         class:list={[

@@ -1085,6 +1085,18 @@ async function shot(page: Page, name: string) {
 }
 
 /** At least 44px each way, and all of it on the screen. */
+/** A card's action is drawn 34px tall; a tap 8px above it must still land. */
+async function tappableSmall(locator: Locator, name: string) {
+  await expect(locator, name).toBeInViewport({ ratio: 1 });
+  const landed = await locator.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return el.contains(
+      document.elementFromPoint(box.x + box.width / 2, box.y - 8)
+    );
+  });
+  expect(landed, name).toBe(true);
+}
+
 async function thumbSized(locator: Locator, name: string) {
   const box = (await locator.boundingBox())!;
   expect(box.width, name).toBeGreaterThanOrEqual(44);
@@ -1190,7 +1202,7 @@ test('sells a Product from an article, through Quick view', async ({
   const button = page.getByRole('button', { name: 'Quick view Test Tee' });
   await expect(button).toBeVisible();
   await button.scrollIntoViewIfNeeded();
-  await thumbSized(button, 'Quick view');
+  await tappableSmall(button, 'Quick view');
   await shot(page, 'article');
 
   // Closed, it is out of the way of a keyboard or a screen reader.
@@ -1347,7 +1359,7 @@ test('flags a Product that has left the shop, and finds another', async ({
   await page.setViewportSize({ width: 800, height: 900 });
   for (const i of [0, 1]) {
     await buttons.nth(i).scrollIntoViewIfNeeded();
-    await thumbSized(buttons.nth(i), `button ${i}`);
+    await tappableSmall(buttons.nth(i), `button ${i}`);
   }
 });
 
