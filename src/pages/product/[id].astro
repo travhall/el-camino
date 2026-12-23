@@ -1114,6 +1114,7 @@ Astro.response.headers.set(
               variationName: selectedVariation?.name || '',
               saleInfo: selectedVariation?.saleInfo || undefined,
               isGiftCard: isGiftCard || undefined,
+              variationIds: product.variations?.map((v) => v.variationId),
             })}
             id="add-to-cart-button"
             disabled={!selectedVariationInStock}
@@ -1486,7 +1487,10 @@ Astro.response.headers.set(
               isGiftCard: productData.isGiftCard || undefined,
             };
 
-            recentlyViewed.add(product);
+            recentlyViewed.add({
+              ...product,
+              variationIds: productData.variationIds,
+            });
           }
         }
       } catch (error) {

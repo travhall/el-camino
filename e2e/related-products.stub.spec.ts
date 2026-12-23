@@ -148,12 +148,17 @@ test.describe('Related products heading and see-all link', () => {
     await expect(
       page.getByRole('region', { name: 'You Might Also Like' })
     ).toBeVisible();
-    // Header link (large screens) and the card at the end of the row
+    // One See all at a time: beside the arrows, or the card a swipe ends on
     const seeAll = page.getByRole('link', { name: 'See all products' });
-    await expect(seeAll).toHaveCount(2);
-    for (const link of await seeAll.all()) {
-      await expect(link).toHaveAttribute('href', '/shop/all');
-    }
+    await expect(seeAll).toHaveCount(1);
+    await expect(seeAll).toHaveAttribute('href', '/shop/all');
+    await expect(strip(page).locator(seeAll)).toHaveCount(0);
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(seeAll).toHaveCount(1);
+    await expect(
+      strip(page).getByRole('link', { name: 'See all products' })
+    ).toBeVisible();
   });
 
   test('a result that is all in the source category says so and links to it', async ({
@@ -251,7 +256,9 @@ test.describe('Related products scrolling (other widths)', () => {
     await page.setViewportSize({ width: 2600, height: 1000 });
     await open(page, SOURCE);
 
-    const controls = page.locator('[data-filmstrip-controls]');
+    const controls = page.locator(
+      '.related-products [data-filmstrip-controls]'
+    );
     await expect(controls).toHaveAttribute('data-overflow', 'false');
     await expect(next(page)).toBeHidden();
   });

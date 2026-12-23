@@ -28,11 +28,11 @@ const product = (id: string) =>
     image: '',
   }) as Product;
 
-async function render() {
+async function render(ids = ['cap', 'bag', 'tee', 'hat', 'sock']) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(RelatedProducts, {
     props: {
-      products: ['cap', 'bag', 'tee', 'hat', 'sock'].map(product),
+      products: ids.map(product),
       title: 'More from Acme',
       seeAll: { href: '/shop/all', label: 'See all from Acme' },
     },
@@ -98,6 +98,21 @@ describe('RelatedProducts', () => {
       expect(cell).toContain('h-[34px]');
       expect(cell).toContain('bg-(--surface-tertiary)');
       expect(cell).not.toMatch(/(^|\s)(border|rounded)/);
+    }
+  });
+
+  // The arrows and the header's See all start at the same width; the card at
+  // the end of the row is for swiping.
+  it('keeps the See all card for swiping only', async () => {
+    for (const page of [await render(), await render(['cap'])]) {
+      const row = page.querySelector('#related-products-viewport > div')!;
+      const header = page.querySelector(
+        '[data-filmstrip-controls]'
+      )!.nextElementSibling!;
+
+      expect(row.lastElementChild!.getAttribute('href')).toBe('/shop/all');
+      expect(row.lastElementChild!.className).toContain('md:hidden');
+      expect(header.className).toContain('md:flex');
     }
   });
 });

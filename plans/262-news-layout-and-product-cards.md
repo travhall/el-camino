@@ -101,4 +101,6 @@ corner action.
 
 "More in" on the product page (2026-12-23): now the shop card in the sideways row
 (mockup option A), arrows and See all as cells split by 2px. Notify me lost its
-border. Recently viewed is mocked up on the same card and not built.
+border. The See all card at the end of that row now shows only where there are
+no arrows (under 768px). Recently viewed is the same card too: cloned in the
+browser from templates of it, and sold out only when every size is.

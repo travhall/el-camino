@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SOURCE, TEE } from './fixtures/square-catalog.mjs';
+import { DECK, SOURCE, TEE } from './fixtures/square-catalog.mjs';
 
 /**
  * What the PDP records into "Recently viewed", against the real page and the
@@ -94,5 +94,70 @@ test.describe('PDP recently-viewed tracking', () => {
     const [item] = await viewed(page);
     expect(item.image).not.toMatch(/^data:/);
     expect(item.image).toContain('items-images-sandbox.s3.amazonaws.com/');
+  });
+});
+
+test.describe('PDP recently-viewed row', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('shows what was seen as shop cards, with Quick view', async ({
+    page,
+  }) => {
+    await open(page, SOURCE);
+    await open(page, DECK);
+
+    const row = page.locator('#recently-viewed-section');
+    const card = row.locator('.product-card');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText('Acme');
+    await expect(card).toContainText('Source Deck');
+    await expect(card.locator('.card-price')).toContainText('$20.00');
+    await expect(card.locator('a')).toHaveAttribute(
+      'href',
+      `/product/${SOURCE.id}`
+    );
+
+    // The icon is really there: DECK has no "More in" row to have drawn it
+    const icon = card.locator('button.quick-view-trigger svg');
+    await expect
+      .poll(() =>
+        icon.evaluate((el) => (el as SVGGraphicsElement).getBBox().width)
+      )
+      .toBeGreaterThan(0);
+
+    await card.getByRole('button', { name: 'Quick view Source Deck' }).click();
+
+    await expect(page.locator('#quick-view-product')).toBeVisible();
+    await expect(page.locator('#quick-view-panel')).toContainText(
+      'Source Deck'
+    );
+  });
+
+  test('has arrows that scroll a row too long to fit', async ({ page }) => {
+    await page.addInitScript((key) => {
+      const items = Array.from({ length: 8 }, (_, i) => ({
+        id: `OLD-${i}`,
+        variationId: `OLD-${i}-V`,
+        title: `Old Product ${i}`,
+        image: '',
+        price: 10,
+        url: '/shop/all',
+        timestamp: Date.now(),
+      }));
+      localStorage.setItem(key, JSON.stringify(items));
+    }, STORAGE_KEY);
+    await open(page, SOURCE);
+
+    const next = page.getByRole('button', { name: 'Next recently viewed' });
+    await expect(next).toHaveAttribute('aria-disabled', 'false');
+    await next.click();
+
+    await expect
+      .poll(() =>
+        page
+          .locator('#recently-viewed-viewport')
+          .evaluate((el) => el.scrollLeft)
+      )
+      .toBeGreaterThan(100);
   });
 });
