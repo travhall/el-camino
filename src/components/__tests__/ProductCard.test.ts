@@ -151,14 +151,46 @@ describe('ProductCard', () => {
     const card = await render({ stock: inStock });
     const words = card.querySelector('h2')!.parentElement!.className;
 
-    expect(words).toContain('px-3 pt-3');
-    expect(card.querySelector('.card-foot')!.className).toContain('pl-3');
+    expect(words).toContain('px-3 pt-3 pb-3');
+    expect(card.querySelector('.card-price')!.className).toContain('px-3');
   });
 
-  // The action fills the row's height, so without this it sits against the name.
-  it('leaves air between the name and the price row', async () => {
+  // The 2px lines the homepage tiles make: words from price row, price from
+  // action. The page shows through, so each cell carries the card colour.
+  it('splits the price row off, and the price from the action', async () => {
     const card = await render({ stock: inStock });
+    const words = card.querySelector('h2')!.parentElement!.className;
+    const foot = card.querySelector('.card-foot')!.className;
+    const price = card.querySelector('.card-price')!.className;
 
-    expect(card.querySelector('.card-foot')!.className).toContain('pt-2');
+    expect(card.className).toContain('gap-0.5');
+    expect(card.className).not.toContain('bg-(--ui-card-surface)');
+    expect(foot).toContain('gap-0.5');
+    expect(words).toContain('bg-(--ui-card-surface)');
+    expect(price).toContain('bg-(--ui-card-surface)');
+    expect(price).toContain('grow');
+    // The hover colour is the page's own, so it would rub the lines out.
+    expect(card.innerHTML).not.toContain('--ui-card-surface-hover');
+  });
+
+  // A wide card's row lies over the words column, so it paints its own lines.
+  it('draws the same lines on a wide card', async () => {
+    for (const wide of ['sm', 'lg']) {
+      const card = await render({ stock: inStock, wide });
+      const foot = card.querySelector('.card-foot')!.className;
+
+      expect(foot).toContain(`${wide}:pt-0.5`);
+      expect(foot).toContain(`${wide}:bg-(--surface-primary)`);
+    }
+  });
+
+  // Outlined all round now that it is a cell of its own.
+  it('outlines Notify me as its own cell', async () => {
+    const card = await render({ stock: { soldOut: true, sizes: [] } });
+    const action = card.querySelector('button.quick-view-trigger')!.className;
+
+    expect(action).toContain('border-2');
+    expect(action).not.toContain('border-l-2');
+    expect(action).toContain('bg-(--ui-card-surface)');
   });
 });

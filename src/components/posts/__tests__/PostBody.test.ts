@@ -390,6 +390,8 @@ describe('PostBody Products', () => {
     const action = rows[0].querySelector('button.quick-view-trigger')!;
     expect(action.querySelector('[data-icon="peek"]')).not.toBeNull();
     expect(action.className).toContain('bottom-0');
+    // A page-coloured edge reads as the same 2px line the cards have.
+    expect(action.className).toContain('outline-(--surface-primary)');
     expect(rows[1].querySelector('[data-icon="notify"]')).not.toBeNull();
   });
 

@@ -91,3 +91,10 @@ Each starts with a failing test.
 - A post that is only a cover and one line, or only products.
 - A legal page must look exactly as before.
 - Listing pages now read stock for every Variation: check the page is not slower.
+
+2px split (2026-12-23, after review): the card is no longer one block. 2px of
+page shows between the words and the price row, and between price and action, as
+on the homepage tiles; rows of cards keep their larger gap. Text cells no longer
+change colour on hover (the hover colour is the page's and erased the lines).
+Notify me is outlined all round; the article list draws the same line round its
+corner action.
