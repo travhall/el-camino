@@ -1642,3 +1642,68 @@ test('finds posts by view, word and event date', async ({ page, baseURL }) => {
 
   await page.request.post('/api/admin/post-delete', { form: { id } });
 });
+
+test('keeps a pasted address on the screen, and a search easy to clear', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const headers = {
+    Origin: new URL(baseURL!).origin,
+    Accept: 'application/json',
+  };
+  const address = `https://example.com/${'spot'.repeat(40)}`;
+  const text = [{ type: 'text', text: address }];
+  const paragraph = { type: 'paragraph', content: text };
+  const draft = await page.request.post('/api/admin/post-create', {
+    headers,
+    data: {
+      content: {
+        title: `${TITLE} address`,
+        doc: {
+          type: 'doc',
+          content: [
+            paragraph,
+            { type: 'heading', attrs: { level: 2 }, content: text },
+            {
+              type: 'bulletList',
+              content: [{ type: 'listItem', content: [paragraph] }],
+            },
+          ],
+        },
+        section: 'shop-news',
+        event: false,
+        featured: false,
+        tags: [],
+        summary: '',
+        cover: null,
+      },
+    },
+  });
+  const { id, etag } = await draft.json();
+  made.add(id);
+  await page.request.post('/api/admin/post-publish', {
+    headers,
+    form: { id, etag },
+  });
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/news?search=address');
+  const clear = page.getByRole('button', { name: 'Clear search' });
+  const box = (await clear.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
+
+  await page.goto(
+    (await page
+      .locator('a', { hasText: `${TITLE} address` })
+      .first()
+      .getAttribute('href'))!
+  );
+  await expect(page.locator('.post-body h2')).toBeVisible();
+  const cut = await page
+    .locator('.post-body :is(p, h2, li)')
+    .evaluateAll(
+      (all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1).length
+    );
+  expect(cut).toBe(0);
+});

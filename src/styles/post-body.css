@@ -9,6 +9,11 @@
 @layer theme, base, components, utilities;
 
 @layer components {
+  /* A pasted address has no spaces: break it rather than cut it off. */
+  .post-body {
+    overflow-wrap: break-word;
+  }
+
   .post-body h2,
   .post-body h3 {
     font-family: var(--font-display);
