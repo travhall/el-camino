@@ -59,7 +59,9 @@ describe('ProductCard', () => {
     const button = card.querySelector('button.quick-view-trigger')!;
 
     expect(card.textContent).toContain('Sold Out');
-    expect(button.textContent!.trim()).toBe('Notify me');
+    expect(button.querySelector('.action-long')!.textContent).toBe('Notify me');
+    expect(button.querySelector('.action-short')!.textContent).toBe('Notify');
+    expect(button.querySelector('[data-icon="notify"]')).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe(
       'Notify me when Truck Tee is back'
     );
@@ -93,5 +95,42 @@ describe('ProductCard', () => {
       'sm:grid-cols-2'
     );
     expect(wide.querySelector('a')!.className).toContain('sm:grid-cols-2');
+  });
+
+  it('puts the price on one side of a row and the action on the other', async () => {
+    const card = await render({ stock: inStock });
+    const foot = card.querySelector('.card-foot')!;
+
+    expect(foot.className).toContain('justify-between');
+    expect(foot.querySelector('#product-price-T')).not.toBeNull();
+    expect(foot.lastElementChild!.matches('button.quick-view-trigger')).toBe(
+      true
+    );
+  });
+
+  it('opens the product page from anywhere but the action', async () => {
+    const card = await render({ stock: inStock });
+    const link = card.querySelector('a')!.className;
+    const action = card.querySelector('button.quick-view-trigger')!.className;
+
+    expect(link).toContain('after:inset-0');
+    expect(link).not.toContain('max-sm:after');
+    // Above the link's cover, so the action is still pressed itself.
+    expect(link).toContain('after:z-[1]');
+    expect(action).toContain('z-[2]');
+  });
+
+  it('keeps the action quiet: its own mark, site type, sentence case', async () => {
+    const card = await render({ stock: inStock });
+    const button = card.querySelector('button.quick-view-trigger')!;
+
+    expect(button.querySelector('[data-icon="peek"]')).not.toBeNull();
+    expect(button.querySelector('.action-long')!.textContent).toBe(
+      'Quick view'
+    );
+    expect(button.querySelector('.action-short')!.textContent).toBe('View');
+    expect(button.className).toContain('text-sm font-semibold');
+    expect(button.className).not.toContain('uppercase');
+    expect(button.className).not.toContain('--ui-button-surface');
   });
 });

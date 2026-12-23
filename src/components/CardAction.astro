@@ -1,0 +1,47 @@
+---
+// The quiet action beside a price, on cards and article list rows: Quick view,
+// or Notify me once sold out. It is not the main action (opening the product
+// is), so it is not dressed as a site button. Below `sm` there is none.
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  productName: string;
+  productId: string;
+  variationId?: string;
+  soldOut: boolean;
+  class?: string;
+}
+
+const {
+  productName,
+  productId,
+  variationId,
+  soldOut,
+  class: classes,
+} = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={[
+    'quick-view-trigger hidden min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 px-3 text-sm font-semibold whitespace-nowrap text-(--content-heading) transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset sm:inline-flex',
+    soldOut
+      ? 'border-t-2 border-l-2 border-(--surface-tertiary)'
+      : 'bg-(--surface-tertiary)',
+    classes,
+  ]}
+  data-product-id={productId}
+  data-variation-id={variationId}
+  aria-label={soldOut
+    ? `Notify me when ${productName} is back`
+    : `Quick view ${productName}`}
+>
+  <Icon name={soldOut ? 'notify' : 'peek'} class="size-4" />
+  {/* The shorter word is for narrow cards, so the price row never wraps. */}
+  <span class="action-long @max-[13rem]:hidden"
+    >{soldOut ? 'Notify me' : 'Quick view'}</span
+  >
+  <span class="action-short hidden @max-[13rem]:inline"
+    >{soldOut ? 'Notify' : 'View'}</span
+  >
+</button>

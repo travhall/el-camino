@@ -3,7 +3,7 @@
 // (below that, a card or row is a link to the product page). One the shop no longer has is left out.
 // Nothing is drawn when the catalog cannot be read, and /news/[slug], which is
 // CDN-cached, says `no-store` then so that it is not kept that way.
-import Button from '@/components/Button.astro';
+import CardAction from '@/components/CardAction.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
 import { toNetlifyImageCDN } from '@/lib/image/enhanced-optimizer';
@@ -37,58 +37,54 @@ const wide =
       : products.length === 2
         ? 'lg'
         : undefined;
-
-const quickView = (product: (typeof products)[number]) => ({
-  'data-product-id': product.id,
-  'data-variation-id': product.variationId,
-  'aria-label': `Quick view ${product.title}`,
-});
 ---
 
 {
   products.length > 0 && style === 'list' && (
-    <ul class="post-products mb-0 flex list-none flex-col gap-1 pl-0">
+    <ul class="post-products mx-auto mb-0 flex w-full max-w-3xl list-none flex-col gap-2 pl-0">
       {products.map((product) => {
         const { price, original } = cardPrice(product);
-        const gone = stock.get(product.id)?.soldOut;
+        const gone = stock.get(product.id)?.soldOut ?? false;
         return (
-          <li class="mb-0 flex items-center gap-2 bg-(--ui-card-surface) p-1">
-            <a
-              href={product.url}
-              class="flex min-w-0 grow items-center gap-3 text-(--ui-card-text)"
-            >
+          <li class="relative mb-0 bg-(--ui-card-surface)">
+            <a href={product.url} class="flex text-(--ui-card-text)">
               <img
                 src={thumb(product.image)}
                 alt=""
-                width="80"
-                height="80"
+                width="96"
+                height="96"
                 loading="lazy"
-                class="size-16 shrink-0 object-cover sm:size-20"
+                class:list={[
+                  'size-20 shrink-0 object-cover sm:size-24',
+                  gone && 'opacity-50 grayscale',
+                ]}
               />
-              <span class="min-w-0">
-                <span class="block leading-tight">{product.title}</span>
-                <span class="font-display block text-xl font-semibold text-(--product-price)">
-                  {original && !gone && (
-                    <s class="mr-2 text-sm text-(--content-meta)">{original}</s>
-                  )}
+              {/* Name along the top, price along the bottom: the action sits
+                  across from the price. */}
+              <span class="flex min-w-0 grow flex-col justify-between gap-1 px-3 pt-2 pb-1.5">
+                <span class="line-clamp-2 leading-tight">{product.title}</span>
+                <span class="font-display block text-2xl leading-none font-semibold whitespace-nowrap text-(--product-price)">
                   {price}
+                  {original && !gone && (
+                    <s class="ml-1 font-sans text-xs font-normal text-(--content-meta)">
+                      {original}
+                    </s>
+                  )}
+                  {gone && (
+                    <span class="ml-2 font-sans text-sm font-normal text-(--content-meta)">
+                      Sold out
+                    </span>
+                  )}
                 </span>
-                {gone && (
-                  <span class="block text-sm text-(--content-meta)">
-                    Sold out
-                  </span>
-                )}
               </span>
             </a>
-            <Button
-              classes="quick-view-trigger max-sm:hidden min-h-11 shrink-0"
-              {...quickView(product)}
-              {...(gone && {
-                'aria-label': `Notify me when ${product.title} is back`,
-              })}
-            >
-              {gone ? 'Notify me' : 'Quick view'}
-            </Button>
+            <CardAction
+              class="absolute right-0 bottom-0"
+              productName={product.title}
+              productId={product.id}
+              variationId={product.variationId}
+              soldOut={gone}
+            />
           </li>
         );
       })}
@@ -105,12 +101,12 @@ const quickView = (product: (typeof products)[number]) => ({
           : products.length === 1
             ? 'grid grid-cols-1'
             : products.length === 2
-              ? 'grid grid-cols-1 gap-1 sm:grid-cols-2'
+              ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2'
               : products.length === 3
-                ? 'grid grid-cols-1 gap-1 sm:grid-cols-2 md:grid-cols-3'
+                ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2 md:grid-cols-3'
                 : products.length === 4
-                  ? 'grid grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-4'
-                  : 'grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+                  ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2 xl:grid-cols-4'
+                  : 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
       ]}
     >
       {products.map((product) => (

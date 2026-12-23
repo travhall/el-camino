@@ -1,12 +1,12 @@
 ---
-// A product in a grid: photo and details as one link, then price and Quick view
-// as their own cells (plan 262). Below `sm` there is no Quick view: the whole
-// card opens the product page.
+// A product in a grid, one block (plan 262): photo and words, then price on one
+// side and the quiet action on the other. The whole card opens the product page;
+// the action sits above that.
 import type { CardStock } from "@/lib/product/cardStock";
 import type { Product } from "@/lib/square/types";
 import { cardPrice } from "@/lib/product/cardPrice";
 import { MoneyUtils } from "@/lib/square/money";
-import { Icon } from "astro-icon/components";
+import CardAction from "@/components/CardAction.astro";
 import {
   EL_CAMINO_LOGO_DATA_URI,
   EL_CAMINO_LOADER_DATA_URI,
@@ -87,20 +87,18 @@ const imageSizes =
       : "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 25vw, (max-width: 1535px) 20vw, 15vw";
 
 const layout = {
-  none: { link: "", info: "", name: "line-clamp-2", foot: "", price: "" },
+  none: { link: "", info: "", name: "line-clamp-2", foot: "" },
   sm: {
-    link: "sm:grid sm:grid-cols-2 sm:gap-1",
-    info: "sm:px-8 sm:pt-6 sm:pb-20",
-    price: "sm:px-8",
-    name: "line-clamp-2 sm:line-clamp-3 sm:mt-auto sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
-    foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-[calc(50%-0.125rem)] sm:bg-(--surface-primary) sm:pt-1",
+    link: "sm:grid sm:grid-cols-2",
+    info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-14",
+    name: "line-clamp-2 sm:line-clamp-3 sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
+    foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pl-4",
   },
   lg: {
-    link: "lg:grid lg:grid-cols-2 lg:gap-1",
-    info: "lg:px-4 lg:pt-4 lg:pb-20",
-    price: "lg:px-4",
-    name: "line-clamp-2 lg:line-clamp-3 lg:mt-auto lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
-    foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-[calc(50%-0.125rem)] lg:bg-(--surface-primary) lg:pt-1",
+    link: "lg:grid lg:grid-cols-2",
+    info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-14",
+    name: "line-clamp-2 lg:line-clamp-3 lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
+    foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pl-3",
   },
 }[wide ?? "none"];
 
@@ -151,7 +149,7 @@ if (hasValidImage) {
 ---
 
 <div
-  class="group @container relative flex h-full w-full flex-col sm:gap-1 product-card"
+  class="group @container relative flex h-full w-full flex-col bg-(--ui-card-surface) transition-colors hover:bg-(--ui-card-surface-hover) product-card"
   data-title={product.title}
   data-price={product.price.toString()}
   data-id={product.id}
@@ -162,7 +160,7 @@ if (hasValidImage) {
     href={product.url}
     data-astro-prefetch="viewport"
     class:list={[
-      "flex grow flex-col text-(--ui-card-text) max-sm:after:absolute max-sm:after:inset-0",
+      "flex grow flex-col text-(--ui-card-text) after:absolute after:inset-0 after:z-[1]",
       layout.link,
     ]}
   >
@@ -244,11 +242,11 @@ if (hasValidImage) {
       <!-- Stock/Sale status overlay - Sold Out takes priority -->
       {
         isOutOfStock ? (
-          <div class="absolute top-0 left-0 bg-state-error-surface text-state-error-text px-3 py-2 text-sm font-bold rounded-br-sm z-20">
+          <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             Sold Out
           </div>
         ) : isOnSale && saleInfo ? (
-          <div class="absolute top-0 left-0 bg-state-success-surface text-state-success-text px-3 py-2 text-sm font-bold rounded-br-sm z-20">
+          <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             {saleInfo.discountPercent}% Off
           </div>
         ) : null
@@ -258,7 +256,7 @@ if (hasValidImage) {
     <!-- Product Info -->
     <div
       class:list={[
-        "flex grow flex-col bg-(--ui-card-surface) px-2 pt-2 sm:pb-3 group-hover:bg-(--ui-card-surface-hover) transition-colors",
+        "flex grow flex-col px-2 pt-2",
         layout.info,
       ]}
     >
@@ -297,20 +295,15 @@ if (hasValidImage) {
 
   <div
     class:list={[
-      "flex gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto]",
+      "card-foot flex min-h-11 items-end justify-between gap-2 pl-2",
       layout.foot,
     ]}
   >
-    <div
-      class:list={[
-        "flex grow flex-wrap items-baseline gap-x-2 bg-(--ui-card-surface) px-2 py-2 text-(--product-price)",
-        layout.price,
-      ]}
-    >
+    <div class="min-w-0 overflow-hidden pb-1.5 whitespace-nowrap text-(--product-price)">
       <span
         id={`product-price-${product.id}`}
         class:list={[
-          "font-display font-semibold text-3xl whitespace-nowrap",
+          "font-display font-semibold text-3xl leading-none",
           isOnSale && "text-(--content-emphasis)",
           isOutOfStock && "text-(--content-meta)",
         ]}
@@ -325,30 +318,23 @@ if (hasValidImage) {
         <meta itemprop="priceCurrency" content="USD" />
         <meta itemprop="availability" content={availabilitySchema} />
         {formattedPrice}
-        {product.unit && <span class="text-lg ml-1">{product.unit}</span>}
+        {product.unit && <span class="text-base ml-1">{product.unit}</span>}
       </span>
       {
         isOnSale && formattedOriginalPrice && (
-          <s class="text-sm text-(--content-meta)">{formattedOriginalPrice}</s>
+          <s class="ml-1 text-xs text-(--content-meta) @max-[16rem]:hidden">
+            {formattedOriginalPrice}
+          </s>
         )
       }
     </div>
-    <button
-      type="button"
-      class="quick-view-trigger hidden sm:inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 bg-(--ui-card-surface) px-3 text-sm font-semibold text-(--product-heading) transition-colors hover:bg-(--ui-button-surface) hover:text-(--ui-button-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring)"
-      data-product-id={product.id}
-      data-variation-id={product.variationId}
-      aria-label={
-        isOutOfStock
-          ? `Notify me when ${product.title} is back`
-          : `Quick view ${product.title}`
-      }
-    >
-      <Icon name={isOutOfStock ? "uil:bell" : "uil:eye"} class="size-5" />
-      <span class="@max-[15rem]:sr-only">
-        {isOutOfStock ? "Notify me" : "Quick view"}
-      </span>
-    </button>
+    <CardAction
+      class="relative z-[2]"
+      productName={product.title}
+      productId={product.id}
+      variationId={product.variationId}
+      soldOut={isOutOfStock}
+    />
   </div>
 </div>
 

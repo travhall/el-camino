@@ -386,6 +386,22 @@ describe('PostBody Products', () => {
         .querySelector('button.quick-view-trigger')!
         .getAttribute('data-product-id')
     ).toBe('A');
+    // The same action as the cards, along the bottom of the row.
+    const action = rows[0].querySelector('button.quick-view-trigger')!;
+    expect(action.querySelector('[data-icon="peek"]')).not.toBeNull();
+    expect(action.className).toContain('bottom-0');
+    expect(rows[1].querySelector('[data-icon="notify"]')).not.toBeNull();
+  });
+
+  it('opens up the space between rows of cards', async () => {
+    readCatalog.mockResolvedValue(['A', 'B', 'C'].map((id) => product(id, id)));
+    cardStock.mockResolvedValue(sold());
+
+    const grid = parse(await render([picks('A', 'B', 'C')])).querySelector(
+      '.post-products'
+    )!;
+
+    expect(grid.className).toContain('gap-y-6');
   });
 });
 

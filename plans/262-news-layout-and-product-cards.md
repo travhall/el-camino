@@ -2,7 +2,7 @@
 
 > Spec and plan in one. Approved direction: mockup option B (2026-12-23),
 > `docs/concepts/cards-articles/v2.html` (gitignored, on Travis's machine).
-> Base: `origin/master` at `d1f5412`. Status: IN REVIEW (built 2026-12-23; Lighthouse not run).
+> Base: `origin/master` at `d1f5412`. Status: IN REVIEW (built 2026-12-23; Lighthouse on the preview 99 phone, 100 computer). Cards revised the same day, see "Card revision".
 
 **Goal:** news posts read as a tight grid of cells, and every product card shows
 its sizes and a Quick view button that can be found.
@@ -45,6 +45,18 @@ stock is never shown as sold out.
 **Widths.** Below 640px a card is one link to the product page, one card per
 row. From 640px up, Quick view. This changes two things: tablets gain Quick view
 on shop pages (today 1024px and up), and phones lose it inside posts.
+
+## Card revision (2026-12-23, after review)
+
+Replaces the separate price and Quick view cells described above, wherever they
+differ. A card is one block with no gaps inside; rows of cards are 24px apart.
+The last row has the price on one side and the action on the other, flush in the
+corner, and article list rows follow the same rule. The action (`CardAction.astro`)
+is a quiet tinted cell in Cabin with its own mark (`peek`, `notify`), not a site
+button: the whole card opens the product page, which is the main action. On
+narrow cards the old price hides and the words shorten to "View" and "Notify".
+Badges use one fixed pair of colours in both themes. Not done: the product page's
+"More in" cards are still a different design.
 
 ## Tasks
 
