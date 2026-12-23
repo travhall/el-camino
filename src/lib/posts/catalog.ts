@@ -1,5 +1,5 @@
 /** The catalog as posts read it. Server only. */
-import { batchInventoryService } from '@/lib/square/batchInventory';
+import { cardStock } from '@/lib/product/cardStock';
 import { fetchProducts } from '@/lib/square/client';
 import type { Product } from '@/lib/square/types';
 
@@ -16,30 +16,11 @@ export async function readCatalog(): Promise<Product[]> {
   }
 }
 
-const variationIds = (product: Product) =>
-  product.variations?.length
-    ? product.variations.map((variation) => variation.variationId)
-    : [product.variationId];
-
 /**
  * The Products with no Variation left to buy. Gift cards are not counted, and
  * stock that could not be read is not called sold out.
  */
 export async function soldOutIds(products: Product[]): Promise<Set<string>> {
-  const counted = products.filter((product) => !product.isGiftCard);
-  try {
-    const stock = await batchInventoryService.getBatchInventoryStatus(
-      counted.flatMap(variationIds)
-    );
-    return new Set(
-      counted
-        .filter((product) =>
-          variationIds(product).every((id) => stock.get(id)?.isOutOfStock)
-        )
-        .map((product) => product.id)
-    );
-  } catch (error) {
-    console.error('[posts] Could not read the stock:', error);
-    return new Set();
-  }
+  const stock = await cardStock(products);
+  return new Set([...stock].filter(([, c]) => c.soldOut).map(([id]) => id));
 }

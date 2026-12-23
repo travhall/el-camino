@@ -2,8 +2,8 @@
 // src/components/ProductGrid.astro - Enhanced with batch inventory optimization
 import ProductCard from './ProductCard.astro';
 import ProductCardSkeleton from './ProductCardSkeleton.astro';
-import type { Product, ProductWithInventory } from '@/lib/square/types';
-import { batchInventoryService } from '@/lib/square/batchInventory';
+import type { Product } from '@/lib/square/types';
+import { cardStock, type CardStock } from '@/lib/product/cardStock';
 
 interface Props {
   products: Product[];
@@ -30,52 +30,16 @@ const initialProducts = products;
 const filteredIdSet = filteredIds ? new Set(filteredIds) : null;
 const initialCardsToShow = 16;
 
-let productsWithInventory: ProductWithInventory[] = initialProducts;
-
-if (!skipInventoryCheck && initialProducts.length > 0) {
-  try {
-    // Exclude gift cards — they have no inventory tracking and are always in stock
-    const variationIds = initialProducts
-      .filter((p) => !p.isGiftCard)
-      .map((p) => p.variationId)
-      .filter(Boolean);
-    const inventoryMap =
-      await batchInventoryService.getBatchInventoryStatus(variationIds);
-
-    productsWithInventory = initialProducts.map((product) => {
-      // Gift cards are always in stock — skip inventory lookup entirely
-      const inventoryStatus = product.isGiftCard
-        ? { isOutOfStock: false, hasLimitedOptions: false, totalQuantity: 99 }
-        : inventoryMap.get(product.variationId) || {
-            isOutOfStock: false,
-            hasLimitedOptions: false,
-            totalQuantity: 0,
-          };
-      return { ...product, inventoryStatus };
-    });
-  } catch (error) {
-    console.error('Batch inventory check failed:', error);
-    productsWithInventory = initialProducts.map((product) => ({
-      ...product,
-      inventoryStatus: {
-        isOutOfStock: false,
-        hasLimitedOptions: false,
-        totalQuantity: 0,
-      },
-    }));
-  }
-}
+// One batched read covers every Variation of every card. Stock that could not be
+// read says nothing is sold out, so such a Product is kept.
+const stock = skipInventoryCheck
+  ? new Map<string, CardStock>()
+  : await cardStock(initialProducts);
 
 // Remove sold-out products entirely when requested (e.g. Sale page).
-// Fail-open: if the inventory check returned an error (API failure, item not
-// configured in sandbox, etc.) keep the product — we don't know it's out of stock.
 const displayProducts = hideSoldOut
-  ? productsWithInventory.filter((p) => {
-      const status = p.inventoryStatus;
-      if (status?.error) return true; // unknown inventory → keep
-      return !status?.isOutOfStock;
-    })
-  : productsWithInventory;
+  ? initialProducts.filter((p) => !stock.get(p.id)?.soldOut)
+  : initialProducts;
 ---
 
 <style>
@@ -170,7 +134,7 @@ const displayProducts = hideSoldOut
   role="feed"
   aria-label="Product listings"
   aria-busy="false"
-  class="product-grid grid xs:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-1 transition-all duration-300"
+  class="product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-1 transition-all duration-300"
   data-category-path={categoryPath}
   data-product-count={displayProducts.length}
   data-slug-to-id={JSON.stringify(slugToIdMap)}
@@ -193,15 +157,13 @@ const displayProducts = hideSoldOut
           aria-labelledby={`product-title-${product.id}`}
           aria-describedby={`product-price-${product.id}`}
           aria-posinset={index + 1}
-          aria-setsize={productsWithInventory.length}
+          aria-setsize={displayProducts.length}
           tabindex="-1"
           data-product-id={product.id}
           data-brand={product.brand || ''}
           data-initial-index={index}
           data-categories={JSON.stringify(product.categories || [])}
-          data-out-of-stock={
-            product.inventoryStatus?.isOutOfStock ? 'true' : 'false'
-          }
+          data-out-of-stock={stock.get(product.id)?.soldOut ? 'true' : 'false'}
           data-on-sale={
             product.variations?.some((v) => v.saleInfo) ? 'true' : 'false'
           }
@@ -212,8 +174,7 @@ const displayProducts = hideSoldOut
             product={product}
             priority={index < 8}
             index={index}
-            inventoryStatus={product.inventoryStatus}
-            skipInventoryCheck={!!product.inventoryStatus}
+            stock={stock.get(product.id)}
           />
         </article>
       );
@@ -280,7 +241,7 @@ const displayProducts = hideSoldOut
 <!-- Product Grid Loading Skeleton -->
 <div
   id="product-grid-skeleton"
-  class="hidden grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-1"
+  class="hidden grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-1"
 >
   {
     Array.from({ length: 12 }, (_, i) => (
@@ -325,10 +286,11 @@ const displayProducts = hideSoldOut
   // Module-level responsive columns calculation (used by both scroll and filter systems)
   function getCardsPerRowCurrent(): number {
     const w = window.innerWidth;
-    if (w >= 1536) return 6; // 2xl:grid-cols-6
+    if (w >= 1536) return 5; // 2xl:grid-cols-5
     if (w >= 1280) return 4; // xl:grid-cols-4
     if (w >= 1024) return 3; // lg:grid-cols-3
-    return 2;
+    if (w >= 640) return 2; // sm:grid-cols-2
+    return 1;
   }
 
   // PHASE 5: Properly parse animation timing from CSS custom properties

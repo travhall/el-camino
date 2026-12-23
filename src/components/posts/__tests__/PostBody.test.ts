@@ -14,11 +14,15 @@ import PostBody from '@/components/posts/PostBody.astro';
 import type { Block, PostDoc } from '@/lib/posts/types';
 
 const readCatalog = vi.fn();
-const soldOutIds = vi.fn();
-vi.mock('@/lib/posts/catalog', () => ({
-  readCatalog: () => readCatalog(),
-  soldOutIds: (products: unknown) => soldOutIds(products),
+const cardStock = vi.fn();
+vi.mock('@/lib/posts/catalog', () => ({ readCatalog: () => readCatalog() }));
+vi.mock('@/lib/product/cardStock', () => ({
+  cardStock: (products: unknown) => cardStock(products),
 }));
+
+/** Card stock with these Products sold out. */
+const sold = (...ids: string[]) =>
+  new Map(ids.map((id) => [id, { soldOut: true, sizes: [] }]));
 
 const PHOTO = 'a'.repeat(32);
 const SMALL_PHOTO = 'b'.repeat(32);
@@ -116,7 +120,7 @@ const render = async (blocks: Block[]) => {
 
 beforeAll(async () => {
   readCatalog.mockResolvedValue([]);
-  soldOutIds.mockResolvedValue(new Set());
+  cardStock.mockResolvedValue(sold());
   html = await render(doc.content);
   body = parse(html);
 });
@@ -299,10 +303,10 @@ describe('PostBody Products', () => {
       product('A', 'Alpha Deck'),
       product('B', 'Bravo Tee'),
     ]);
-    soldOutIds.mockResolvedValue(new Set(['A']));
+    cardStock.mockResolvedValue(sold('A'));
 
     const shown = parse(await render([picks('B', 'GONE', 'A')]));
-    const buttons = [...shown.querySelectorAll('button.post-quick-view')];
+    const buttons = [...shown.querySelectorAll('button.quick-view-trigger')];
 
     expect(
       buttons.map((button) => [
@@ -315,21 +319,31 @@ describe('PostBody Products', () => {
       ['A', 'A-v', 'button'],
     ]);
     // Outside the card's link, so a tap does not open the product page.
-    expect(shown.querySelectorAll('a button.post-quick-view')).toHaveLength(0);
+    expect(shown.querySelectorAll('a button')).toHaveLength(0);
     expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
     expect(shown.textContent).toContain('Sold Out');
     // The one the shop no longer has is left out, stored name and all.
     expect(shown.textContent).not.toContain('Stored');
   });
 
-  it('keeps one card narrow and lays several out in a grid', async () => {
-    readCatalog.mockResolvedValue([product('A', 'A'), product('B', 'B')]);
-    soldOutIds.mockResolvedValue(new Set());
-    const layout = async (block: Block) =>
-      parse(await render([block])).querySelector('.post-products')!.className;
+  it('makes one or two cards wide and lays more out in a grid', async () => {
+    readCatalog.mockResolvedValue(['A', 'B', 'C'].map((id) => product(id, id)));
+    cardStock.mockResolvedValue(sold());
+    const shown = async (block: Block) => {
+      const body = parse(await render([block]));
+      return {
+        grid: body.querySelector('.post-products')!.className,
+        link: body.querySelector('.product-card a')!.className,
+      };
+    };
 
-    expect(await layout(picks('A'))).toContain('max-w-96');
-    expect(await layout(picks('A', 'B'))).toContain('grid-cols-2');
+    expect((await shown(picks('A'))).link).toContain('sm:grid-cols-2');
+    expect((await shown(picks('A', 'B'))).link).toContain('lg:grid-cols-2');
+    const three = await shown(picks('A', 'B', 'C'));
+    expect(three.link).not.toContain('grid-cols-2');
+    // No more columns than cards, so no cell is left empty.
+    expect(three.grid).toContain('md:grid-cols-3');
+    expect(three.grid).not.toContain('grid-cols-4');
   });
 
   const styled = (style: 'swipe' | 'list', ...ids: string[]): Block => ({
@@ -339,7 +353,7 @@ describe('PostBody Products', () => {
 
   it('puts a swipe row on one line that scrolls sideways', async () => {
     readCatalog.mockResolvedValue([product('A', 'A'), product('B', 'B')]);
-    soldOutIds.mockResolvedValue(new Set());
+    cardStock.mockResolvedValue(sold());
 
     const shown = parse(await render([styled('swipe', 'A', 'B')]));
     const row = shown.querySelector('.post-products')!;
@@ -347,7 +361,7 @@ describe('PostBody Products', () => {
     expect(row.className).toContain('overflow-x-auto');
     expect(row.className).not.toContain('grid');
     expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
-    expect(shown.querySelectorAll('button.post-quick-view')).toHaveLength(2);
+    expect(shown.querySelectorAll('button.quick-view-trigger')).toHaveLength(2);
   });
 
   it('lists each with its photo, name, price, link and Quick view', async () => {
@@ -355,7 +369,7 @@ describe('PostBody Products', () => {
       product('A', 'Alpha Deck'),
       product('B', 'Bravo Tee'),
     ]);
-    soldOutIds.mockResolvedValue(new Set(['B']));
+    cardStock.mockResolvedValue(sold('B'));
 
     const shown = parse(await render([styled('list', 'A', 'B')]));
     const rows = [...shown.querySelectorAll('ul.post-products > li')];
@@ -369,7 +383,7 @@ describe('PostBody Products', () => {
     expect(rows[0].querySelector('img')!.getAttribute('alt')).toBe('');
     expect(
       rows[0]
-        .querySelector('button.post-quick-view')!
+        .querySelector('button.quick-view-trigger')!
         .getAttribute('data-product-id')
     ).toBe('A');
   });
@@ -401,17 +415,23 @@ describe('PostBody events', () => {
     return { rendered, card, data };
   };
   const lines = (card: InstanceType<Window['Element']>) =>
-    [...card.querySelectorAll('h2, p')].map((el) => el.textContent?.trim());
+    [...card.querySelectorAll('h2, p, dt, dd, a')].map((el) =>
+      el.textContent?.trim()
+    );
 
   it('shows everything that was said about it, and a sign-up link', async () => {
     const { card } = await shown();
 
     expect(lines(card)).toEqual([
       'Board art night',
-      'Wednesday, January 9, 2999 · 2:00 PM – 6:00 PM',
-      'El Camino Skate Shop',
       'Paint a deck.\nBring a friend.',
       'Registration required',
+      'Date',
+      'Wednesday, January 9, 2999',
+      'Time',
+      '2:00 PM – 6:00 PM',
+      'Where',
+      'El Camino Skate Shop',
       'Sign up',
     ]);
     expect(card.querySelector('time')!.getAttribute('datetime')).toBe(
@@ -446,6 +466,7 @@ describe('PostBody events', () => {
 
     expect(lines(card)).toEqual([
       'Board art night',
+      'Date',
       'Wednesday, January 9, 2999',
     ]);
     expect(card.querySelectorAll('a, img')).toHaveLength(0);
@@ -519,5 +540,47 @@ describe('PostBody events', () => {
     expect(card.querySelector('h2')!.textContent).toBe(hostile);
     expect(data.name).toBe(hostile);
     expect(rendered).not.toContain('</script><img');
+  });
+});
+
+describe('PostBody bands', () => {
+  const words = (text: string): Block => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text }],
+  });
+  const video: Block = {
+    type: 'embed',
+    attrs: { provider: 'youtube', id: 'x' },
+  };
+
+  const banded = async (blocks: Block[]) => {
+    const container = await AstroContainer.create();
+    return parse(
+      await container.renderToString(PostBody, {
+        props: { doc: { type: 'doc', content: blocks }, bands: true },
+      })
+    );
+  };
+
+  it('puts text in a column and a wide block outside it', async () => {
+    const shown = await banded([words('before'), video, words('after')]);
+
+    expect(shown.querySelectorAll('.post-column')).toHaveLength(2);
+    expect(shown.querySelectorAll('.post-band-wide .post-embed')).toHaveLength(
+      1
+    );
+    expect(shown.querySelector('.post-column .post-embed')).toBeNull();
+    expect(shown.querySelector('.post-bands')!.className).toContain(
+      'post-short'
+    );
+  });
+
+  it('leaves a page that did not ask as it was', async () => {
+    const shown = parse(await render([words('legal'), video]));
+
+    expect(shown.querySelector('.post-bands, .post-column')).toBeNull();
+    expect(
+      shown.querySelectorAll('.post-body > p, .post-body > .post-embed')
+    ).toHaveLength(2);
   });
 });
