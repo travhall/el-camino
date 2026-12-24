@@ -173,6 +173,16 @@ test.describe('PDP back link on small screens', () => {
 });
 
 test.describe('PDP trust-signal buttons', () => {
+  test('do not promise returns: the policy says all sales are final', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+
+    await expect(page.locator('#easy-returns-trigger')).toHaveText(
+      'All sales final'
+    );
+  });
+
   test('say that they open a dialog', async ({ page }) => {
     await open(page, pdp(TEE));
 
