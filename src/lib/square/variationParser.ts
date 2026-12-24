@@ -38,7 +38,7 @@ function detectAttributeType(value: string): string | null {
   // Size patterns: numbers, X/XL patterns, numeric + measurements
   const sizePatterns = [
     /^\d+$/, // Pure numbers: 28, 30, 32
-    /^[xms]+l$/, // XS, S, M, L, XL, XXL, XXXL
+    /^(x*[sl]|m|\d+xl)$/, // XS, S, M, L, XL, XXL, 2XL, 3XL
     /^\d+\.?\d*\s*(in|inch|inches|cm)?$/, // 8.25, 8.25 inches
     /^(small|medium|large|extra)/, // small, medium, large, extra large
   ];

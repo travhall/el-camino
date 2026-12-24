@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseVariationName,
   resolveVariationForSelection,
+  createInitialSelectionState,
   VARIATION_CONFIG,
   isAttributeValueAvailable,
 } from '../variationParser';
@@ -62,6 +63,30 @@ describe('VariationParser Critical Edge Cases', () => {
     it('handles variations with extra commas', () => {
       const result = parseVariationName('Large,, Red,, Cotton');
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('Letter sizes', () => {
+    const sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '2XL', '3XL'];
+
+    it.each([...sizes, 's', 'm', 'l'])('parses a lone "%s" as size', (name) => {
+      expect(parseVariationName(name)).toEqual({ size: name });
+    });
+
+    it('finds the size beside a color it does not know', () => {
+      expect(parseVariationName('Heather, M')).toEqual({
+        color: 'Heather',
+        size: 'M',
+      });
+    });
+
+    it('offers every letter size in one Size group', () => {
+      const variations = ['S', 'M', 'L', 'XL'].map(
+        (name) => ({ id: name, variationId: name, name }) as ProductVariation
+      );
+      expect(
+        createInitialSelectionState(variations).availableAttributes
+      ).toEqual({ size: ['S', 'M', 'L', 'XL'] });
     });
   });
 
