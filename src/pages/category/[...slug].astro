@@ -1,16 +1,19 @@
 ---
 // src/pages/category/[...slug].astro
-import ProductFilters from '@/components/ProductFilters.astro';
-import AppliedFilters from '@/components/AppliedFilters.astro';
+import ListingLayout from '@/components/ListingLayout.astro';
 import ProductGrid from '@/components/ProductGrid.astro';
 import { fetchProductsByCategory } from '@/lib/square/categories';
 import { resolveCategoryPathWithRetry } from '@/lib/square/categoryLookup';
 import {
-  parseFiltersFromURL,
   filterProductsWithCache,
   extractFilterOptions,
 } from '@/lib/square/filterUtils';
-import { batchCheckCategoriesHaveProducts } from '@/lib/square/categoryNav';
+import {
+  hasSelection,
+  orderForListing,
+  readListingState,
+  type CategoryBase,
+} from '@/lib/filters/listingState';
 import Layout from '@/layouts/Layout.astro';
 
 const { slug } = Astro.params;
@@ -20,30 +23,14 @@ if (!slug) return Astro.redirect('/404');
 // Uses direct category lookup with retry + cache invalidation
 // Handles Netlify Blobs eventual consistency (60s propagation)
 // Expected improvement: -150ms per page load + eliminates 404s
-const { category, parentCategory, subcategories } =
-  await resolveCategoryPathWithRetry(slug);
+const { category, parentCategory } = await resolveCategoryPathWithRetry(slug);
 
 if (!category) return Astro.redirect('/404');
 
-// Filter subcategories to only show those with products (matching navigation behavior)
-let filteredSubcategories = subcategories;
-if (subcategories.length > 0) {
-  const subcategoryIds = subcategories.map((sub) => sub.id);
-  const categoryProductMap =
-    await batchCheckCategoriesHaveProducts(subcategoryIds);
-  filteredSubcategories = subcategories.filter(
-    (sub) => categoryProductMap[sub.id] === true
-  );
-}
-
-// === PARSE URL PARAMETERS FOR FILTERING ===
-const filters = parseFiltersFromURL(Astro.url.searchParams);
-
-// Check for active filters
-const hasFilters =
-  filters.brands.length > 0 ||
-  filters.categories.length > 0 ||
-  filters.availability === true;
+// A subcategory page is its parent's page with one box ticked, so both load
+// the parent's products.
+const top = parentCategory ?? category;
+const child = parentCategory ? category : null;
 
 // === PHASE 1: ISR CACHING - Enable Edge Caching ===
 // Serve from edge, revalidate in background for 88% improvement (870ms → 100ms)
@@ -75,39 +62,58 @@ let slugToIdMap: Record<string, string> = {};
 
 try {
   // Fetch ALL products for infinite scroll and client-side filtering
-  const productData = await fetchProductsByCategory(category.id, {
-    limit: 200,
-  });
+  const productData = await fetchProductsByCategory(top.id, { limit: 200 });
   allProducts = productData.products;
 
-  // Extract filter options from all products using the same logic as shop/all
-  filterOptions = await extractFilterOptions(allProducts);
+  // Brands from these products; the category rows are this page's subcategories
+  const options = await extractFilterOptions(allProducts);
+  const rows = (
+    options.categories.find((c) => c.id === top.id)?.subcategories ?? []
+  ).map((sub) => ({ ...sub, subcategories: [] }));
+  if (child && !rows.some((row) => row.slug === child.slug)) {
+    rows.push({
+      id: child.id,
+      name: child.name,
+      slug: child.slug,
+      count: 0,
+      subcategories: [],
+    });
+  }
+  filterOptions = { brands: options.brands, categories: rows };
 
   // Build slug→ID map for client-side filtering (passed to ProductGrid)
-  filterOptions.categories.forEach((c) => {
-    if (c.slug) slugToIdMap[c.slug] = c.id;
-    c.subcategories.forEach((s) => {
-      if (s.slug) slugToIdMap[s.slug] = s.id;
-    });
+  rows.forEach((row) => {
+    slugToIdMap[row.slug] = row.id;
   });
-  const resolvedFilters = {
-    ...filters,
-    categories: filters.categories.map((v) => slugToIdMap[v] ?? v),
-  };
-
-  if (hasFilters) {
-    // Apply server-side filtering using the same logic as shop/all
-    filteredProducts = await filterProductsWithCache(
-      allProducts,
-      resolvedFilters
-    );
-  } else {
-    // No filters applied - show all products
-    filteredProducts = [...allProducts];
-  }
 } catch {
   allProducts = [];
-  filteredProducts = [];
+}
+
+const categoryBase: CategoryBase = {
+  path: `/category/${top.slug}`,
+  children: filterOptions.categories.map((c) => c.slug),
+};
+const state = readListingState(
+  Astro.url.pathname.replace(/\/$/, ''),
+  Astro.url.search,
+  categoryBase
+);
+const { sort, ...filters } = state;
+const hasFilters = hasSelection(state);
+
+try {
+  filteredProducts = hasFilters
+    ? await filterProductsWithCache(
+        allProducts,
+        {
+          ...filters,
+          categories: filters.categories.map((v) => slugToIdMap[v] ?? v),
+        },
+        top.id
+      )
+    : [...allProducts];
+} catch {
+  filteredProducts = [...allProducts];
 }
 
 // Generate page metadata
@@ -122,7 +128,10 @@ const fullPageTitle = `Shop ${pageTitle} | El Camino`;
 // Now: 1 image with modern format support (AVIF/WebP/JPEG)
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 
-const firstProduct = allProducts[0];
+const shown = new Set(filteredProducts.map((p) => p.id));
+const firstProduct = orderForListing(allProducts, sort).find(({ product }) =>
+  shown.has(product.id)
+)?.product;
 const lcpImage =
   firstProduct?.image && !firstProduct.image.includes('placeholder')
     ? EnhancedImageOptimizer.generateOptimizedSources(firstProduct.image, {
@@ -133,14 +142,8 @@ const lcpImage =
       })
     : null;
 
-// Current category path for filter URLs
-const categoryPath = parentCategory
-  ? `/category/${parentCategory.slug}/${category.slug}`
-  : `/category/${category.slug}`;
-
-// Check for active filters (for display purposes)
-const hasActiveFilters =
-  filters.brands.length > 0 || filters.availability === true;
+// Where the grid's own links return to
+const categoryPath = categoryBase.path;
 ---
 
 <Layout title={fullPageTitle}>
@@ -182,126 +185,42 @@ const hasActiveFilters =
     )
   }
 
-  <!-- Responsive Grid Layout -->
-  <div class="min-h-screen bg-(--surface-primary)">
-    <!-- Category Header -->
-    <div class="p-4 pb-0">
-      <div
-        class="flex flex-col md:flex-row justify-between gap-4 items-baseline"
-      >
-        <div
-          class="flex flex-row w-full lg:w-auto justify-between gap-4 items-baseline"
-        >
-          <h1
-            class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) mb-2"
-          >
-            {category.name}
-          </h1>
-        </div>
-        <div class="hidden md:block min-w-fit">
-          <!-- Subcategory Navigation -->
-          {
-            filteredSubcategories.length > 0 && (
-              <div class="flex flex-wrap gap-2 mb-1.5">
-                {filteredSubcategories.map((subcategory) => (
-                  <a
-                    href={`/category/${category.slug}/${subcategory.slug}`}
-                    class="px-2.5 py-1.5 text-sm border rounded-sm bg-(--surface-primary)/50 hover:bg-(--surface-tertiary) transition-colors text-(--ui-input-text) border-(--ui-input-border)/50"
-                  >
-                    {subcategory.name}
-                  </a>
-                ))}
-              </div>
-            )
+  <ListingLayout
+    title={category.name}
+    defaultTitle={top.name}
+    filterOptions={filterOptions}
+    state={state}
+    totalProducts={allProducts.length}
+    filteredCount={filteredProducts.length}
+    categoryBase={categoryBase}
+  >
+    {
+      allProducts.length > 0 ? (
+        <ProductGrid
+          products={allProducts}
+          filteredIds={
+            hasFilters ? filteredProducts.map((p) => p.id) : undefined
           }
-
-          {
-            parentCategory && (
-              <div class="flex flex-wrap gap-2 mb-1.5">
-                <a
-                  href={`/category/${parentCategory.slug}`}
-                  class="px-2.5 py-1.5 text-sm border rounded-sm bg-(--surface-primary) hover:bg-(--surface-tertiary) transition-colors text-(--ui-input-text) border-(--ui-input-border)/50"
-                >
-                  See all products in {parentCategory.name}
-                </a>
-              </div>
-            )
-          }
-        </div>
-      </div>
-    </div>
-
-    <!-- Page Body -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 xl:grid-cols-5 gap-1 p-1 pb-0">
-      <!-- Filter Sidebar -->
-      <aside
-        class="lg:col-span-1 lg:sticky lg:self-start"
-        style="top: var(--header-height);"
-      >
-        <ProductFilters
-          filterOptions={filterOptions}
-          totalProducts={allProducts.length}
-          filteredCount={filteredProducts.length}
+          slugToIdMap={slugToIdMap}
           categoryPath={categoryPath}
+          sort={sort}
         />
-      </aside>
-
-      <!-- Main Content -->
-      <div class="lg:col-span-3 xl:col-span-4">
-        <!-- Applied Filters Above Product Grid -->
-        <AppliedFilters />
-
-        <!-- Products -->
-        {
-          filteredProducts.length > 0 ? (
-            <>
-              <ProductGrid
-                products={allProducts}
-                filteredIds={
-                  hasFilters ? filteredProducts.map((p) => p.id) : undefined
-                }
-                slugToIdMap={slugToIdMap}
-                categoryPath={categoryPath}
-              />
-            </>
-          ) : (
-            <div class="text-center py-16">
-              <div class="text-6xl mb-4 opacity-20">
-                {hasActiveFilters ? '🔍' : '🛹'}
-              </div>
-              <h2 class="text-2xl font-display font-bold text-(--content-heading) mb-2">
-                {hasActiveFilters
-                  ? 'No products match your filters'
-                  : 'No products found'}
-              </h2>
-              <p class="text-(--content-meta) mb-6 max-w-md mx-auto">
-                {hasActiveFilters
-                  ? 'Try adjusting your filters or browse all products.'
-                  : filteredSubcategories.length > 0
-                    ? 'Try browsing our subcategories above, or check out other product categories.'
-                    : 'This category is currently empty. Check back soon for new products!'}
-              </p>
-              {hasActiveFilters ? (
-                <a
-                  href={categoryPath}
-                  class="font-sans font-semibold text-sm text-center lg:text-base py-2 px-3 lg:py-2 lg:px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 outline-0 focus-visible:ring focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) transition-all ease-in-out duration-300"
-                >
-                  Clear Filters
-                </a>
-              ) : (
-                <a
-                  href="/shop/all"
-                  class="font-sans font-semibold text-sm text-center lg:text-base py-2 px-3 lg:py-2 lg:px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 outline-0 focus-visible:ring focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) transition-all ease-in-out duration-300"
-                >
-                  Browse All Products
-                </a>
-              )}
-            </div>
-          )
-        }
-      </div>
-    </div>
-  </div>
+      ) : (
+        <div class="px-3 py-4 bg-(--ui-card-surface)">
+          <h2 class="text-2xl font-display font-bold text-(--content-heading)">
+            No products found
+          </h2>
+          <p class="text-(--content-meta)">
+            This category is empty for now.{' '}
+            <a class="underline" href="/shop/all">
+              Shop all products
+            </a>
+            .
+          </p>
+        </div>
+      )
+    }
+  </ListingLayout>
 </Layout>
 
 <script>

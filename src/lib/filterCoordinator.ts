@@ -342,7 +342,9 @@ export class FilterCoordinator {
       currentBrands.length > 0 ||
       currentCategories.length > 0 ||
       currentAvailability ||
-      currentOnSale;
+      currentOnSale ||
+      // A subcategory page has its chip with nothing in the query
+      !!container.querySelector('[data-chip]');
 
     // Check what the filter state was BEFORE this navigation
     const previousFilterState = sessionStorage.getItem(

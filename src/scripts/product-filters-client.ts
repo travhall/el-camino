@@ -1,110 +1,141 @@
 import { FilterCoordinator } from '@/lib/filterCoordinator';
+import {
+  collapseCategories,
+  type ListingState,
+} from '@/lib/filters/listingState';
+import { categoryBase, commitListing, currentState } from './listingNav';
 
-// Section state keys in sessionStorage
-const SECTION_KEYS: Record<string, string> = {
-  brand: 'filter-section-brand',
-  category: 'filter-section-category',
+type Sheet = 'category' | 'filter' | 'sort';
+
+const SHEET_TITLES: Record<Sheet, string> = {
+  category: 'Category',
+  filter: 'Filter',
+  sort: 'Sort',
 };
 
-// ── Module-level: update UI from filter state ────────────────────────────────
+const form = () =>
+  document.getElementById('filter-form') as HTMLFormElement | null;
 
-function updateCheckboxStates(
-  brands: string[],
-  categories: string[],
-  availability: boolean,
-  onSale: boolean
-) {
-  const form = document.getElementById('filter-form') as HTMLFormElement | null;
-  if (!form) return;
-  form
-    .querySelectorAll<HTMLInputElement>('input[name="brands"]')
-    .forEach((cb) => {
-      cb.checked = brands.includes(cb.value);
-    });
-  form
-    .querySelectorAll<HTMLInputElement>('input[name="categories"]')
-    .forEach((cb) => {
-      cb.checked = categories.includes(cb.value);
-    });
-  const availCb = form.querySelector<HTMLInputElement>(
-    'input[name="availability"]'
+function boxes(name: string): HTMLInputElement[] {
+  return Array.from(
+    form()?.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`) ?? []
   );
-  if (availCb) availCb.checked = availability;
-  const onSaleCb = form.querySelector<HTMLInputElement>('input[name="onSale"]');
-  if (onSaleCb) onSaleCb.checked = onSale;
 }
 
-function updateSectionBadges(
-  brands: string[],
-  categories: string[],
-  availability: boolean,
-  onSale: boolean
-) {
-  // Brand badge
-  const brandBadge = document.querySelector<HTMLElement>('[data-brand-badge]');
-  if (brandBadge) {
-    brandBadge.textContent = brands.length > 0 ? String(brands.length) : '';
-    brandBadge.style.display = brands.length > 0 ? '' : 'none';
-  }
-  // Brand clear button
-  const clearBrandsBtn = document.querySelector<HTMLElement>(
-    '[data-clear-brands]'
+const childBoxes = (parent: string) =>
+  Array.from(
+    form()?.querySelectorAll<HTMLInputElement>(
+      `[data-children-of="${parent}"] input`
+    ) ?? []
   );
-  if (clearBrandsBtn)
-    clearBrandsBtn.style.display = brands.length > 0 ? '' : 'none';
 
-  // Category badge
-  const categoryBadge = document.querySelector<HTMLElement>(
-    '[data-category-badge]'
+/** Each ticked parent's subcategory slugs, as drawn. */
+function categoryTree(): Record<string, string[]> {
+  return Object.fromEntries(
+    boxes('categories')
+      .filter((b) => b.hasAttribute('data-parent'))
+      .map((b) => [b.value, childBoxes(b.value).map((c) => c.value)])
   );
-  if (categoryBadge) {
-    categoryBadge.textContent =
-      categories.length > 0 ? String(categories.length) : '';
-    categoryBadge.style.display = categories.length > 0 ? '' : 'none';
-  }
-  // Category clear button
-  const clearCategoriesBtn = document.querySelector<HTMLElement>(
-    '[data-clear-categories]'
-  );
-  if (clearCategoriesBtn)
-    clearCategoriesBtn.style.display = categories.length > 0 ? '' : 'none';
-
-  // Availability badge
-  const availBadge = document.querySelector<HTMLElement>(
-    '[data-availability-badge]'
-  );
-  if (availBadge) availBadge.style.display = availability ? '' : 'none';
-
-  // Mobile button badge
-  const total =
-    brands.length +
-    categories.length +
-    (availability ? 1 : 0) +
-    (onSale ? 1 : 0);
-  const mobileBadge = document.querySelector<HTMLElement>(
-    '[data-mobile-filter-badge]'
-  );
-  if (mobileBadge) {
-    mobileBadge.textContent = total > 0 ? String(total) : '';
-    mobileBadge.style.display = total > 0 ? '' : 'none';
-  }
-
-  // Mobile "Clear Filters" button
-  const clearMobileBtn = document.querySelector<HTMLElement>(
-    '[data-clear-filters-mobile]'
-  );
-  if (clearMobileBtn) clearMobileBtn.style.display = total > 0 ? '' : 'none';
 }
 
-function updateCountDisplay(count: number, total: number) {
+function checkedValues(name: string): string[] {
+  return boxes(name)
+    .filter((b) => b.checked)
+    .map((b) => b.value);
+}
+
+function stateFromForm(): ListingState {
+  const on = (name: string) => checkedValues(name).length > 0;
+  return {
+    brands: checkedValues('brands'),
+    categories: collapseCategories(checkedValues('categories'), categoryTree()),
+    availability: on('availability'),
+    onSale: on('onSale'),
+    sort: (checkedValues('sort')[0] ?? 'brand') as ListingState['sort'],
+  };
+}
+
+// ── Drawing the current choice ───────────────────────────────────────────────
+
+function setBadge(selector: string, count: number): void {
+  const badge = document.querySelector<HTMLElement>(selector);
+  if (!badge) return;
+  badge.textContent = count > 0 ? String(count) : '';
+  badge.hidden = count === 0;
+}
+
+function setDockLabel(sheet: Sheet, count: number): void {
+  const label = document.querySelector(`[data-dock-label="${sheet}"]`);
+  if (label) {
+    label.textContent = SHEET_TITLES[sheet] + (count ? ` (${count})` : '');
+  }
+}
+
+function showSubcategories(): void {
+  form()
+    ?.querySelectorAll<HTMLElement>('[data-children-of]')
+    .forEach((group) => {
+      const parent = boxes('categories').find(
+        (b) => b.value === group.dataset.childrenOf
+      );
+      const any = Array.from(group.querySelectorAll('input')).some(
+        (b) => b.checked
+      );
+      group.hidden = !parent?.checked && !any;
+    });
+}
+
+function updateTitle(categories: string[]): void {
+  const title = document.querySelector<HTMLElement>('[data-listing-title]');
+  const base = categoryBase();
+  if (!title || !base) return;
+  const only =
+    categories.length === 1 && base.children.includes(categories[0])
+      ? categories[0]
+      : null;
+  const names = JSON.parse(
+    document.getElementById('applied-filters-container')?.dataset
+      .categoryNames || '{}'
+  ) as Record<string, string>;
+  title.textContent =
+    (only && names[only]) || title.dataset.default || title.textContent;
+}
+
+function showSummary(state: ListingState): void {
+  setBadge('[data-category-badge]', state.categories.length);
+  setBadge('[data-brand-badge]', state.brands.length);
+  setDockLabel('category', state.categories.length);
+  setDockLabel(
+    'filter',
+    state.brands.length + Number(state.availability) + Number(state.onSale)
+  );
+  updateTitle(state.categories);
+}
+
+/** Ticks the boxes to match a choice made elsewhere (a chip, the back button). */
+function drawState(state: ListingState): void {
+  const tree = categoryTree();
+  const categories = new Set([
+    ...state.categories,
+    ...state.categories.flatMap((slug) => tree[slug] ?? []),
+  ]);
+  boxes('brands').forEach((b) => (b.checked = state.brands.includes(b.value)));
+  boxes('categories').forEach((b) => (b.checked = categories.has(b.value)));
+  boxes('availability').forEach((b) => (b.checked = state.availability));
+  boxes('onSale').forEach((b) => (b.checked = state.onSale));
+  boxes('sort').forEach((b) => (b.checked = b.value === state.sort));
+  showSubcategories();
+  showSummary(state);
+}
+
+function updateCount(count: number, total: number): void {
+  const text =
+    count === total ? `${total} products` : `${count} of ${total} products`;
   document.querySelectorAll('[data-result-count]').forEach((el) => {
-    el.textContent =
-      count === total ? `${total} products` : `${count} of ${total} products`;
+    el.textContent = text;
   });
-  // Show/hide "Clear all" button
-  const clearBtn = document.querySelector<HTMLElement>('[data-clear-filters]');
-  if (clearBtn) clearBtn.style.display = count < total ? '' : 'none';
-  // Live region for screen readers
+  const done = document.querySelector('[data-sheet-done]');
+  if (done) done.textContent = `Show ${count} products`;
   const liveRegion = document.getElementById('filter-results-live-region');
   if (liveRegion) {
     setTimeout(() => {
@@ -116,314 +147,215 @@ function updateCountDisplay(count: number, total: number) {
   }
 }
 
-// ── ProductFilters class ─────────────────────────────────────────────────────
+/**
+ * The desktop column ends at the bottom of the window, both before the page is
+ * scrolled and once it is stuck under the chips row.
+ */
+function fitRail(): void {
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  if (!rail) return;
+  if (!window.matchMedia('(min-width: 1024px)').matches) {
+    rail.style.top = '';
+    rail.style.maxHeight = '';
+    return;
+  }
+  const header =
+    document.getElementById('site-header')?.getBoundingClientRect().height ?? 0;
+  const toolbar =
+    document.querySelector<HTMLElement>('[data-toolbar]')?.offsetHeight ?? 0;
+  const top = header + toolbar;
+  rail.style.top = `${top}px`;
+  rail.style.maxHeight = `${window.innerHeight - Math.max(top, rail.getBoundingClientRect().top) - 4}px`;
+}
+
+// ── One page's controls ──────────────────────────────────────────────────────
 
 class ProductFilters {
-  private form: HTMLFormElement | null = null;
-  private container: HTMLElement | null = null;
-  private overlay: HTMLElement | null = null;
   private abortController = new AbortController();
-  // Timers that act on this instance's form, cancelled by destroy() so they
-  // cannot fire after the router has started leaving the page.
-  private pendingTimers = new Set<number>();
+  private opener: HTMLElement | null = null;
+  private frame = 0;
 
   constructor() {
-    this.form = document.getElementById('filter-form') as HTMLFormElement;
-    this.container = document.getElementById('filter-container');
-    this.overlay = document.getElementById('mobile-filter-overlay');
-
-    if (!this.form) return;
-
-    this.setupMobileDrawer();
-    this.setupHybridFiltering();
-    this.setupAccordions();
-    this.setupClearButtons();
-  }
-
-  // Mobile (< 768px): bottom drawer / Tablet (768–1023px): right panel
-  private isNarrowMobile(): boolean {
-    return window.innerWidth < 768;
-  }
-
-  private initClosedState(): void {
-    if (!this.container) return;
-    if (window.innerWidth >= 1024) {
-      // Desktop: lg: CSS handles visibility; clear any translate classes
-      this.container.classList.remove('translate-x-full', 'translate-y-full');
-      return;
-    }
-    if (this.isNarrowMobile()) {
-      this.container.classList.remove('translate-x-full');
-      this.container.classList.add('translate-y-full');
-    } else {
-      this.container.classList.remove('translate-y-full');
-      this.container.classList.add('translate-x-full');
-    }
-  }
-
-  private setupMobileDrawer(): void {
-    const toggle = document.getElementById('mobile-filter-toggle');
-    const close = document.getElementById('mobile-filter-close');
+    const element = form();
+    if (!element) return;
     const { signal } = this.abortController;
 
-    this.initClosedState();
-
-    toggle?.addEventListener('click', () => this.openMobileDrawer(), {
-      signal,
-    });
-    close?.addEventListener('click', () => this.closeMobileDrawer(), {
-      signal,
-    });
-    this.overlay?.addEventListener('click', () => this.closeMobileDrawer(), {
-      signal,
-    });
-
-    // When crossing the mobile/tablet boundary while drawer is closed, update
-    // the hidden transform so it re-enters from the correct edge.
-    window.addEventListener(
-      'resize',
-      () => {
-        if (this.container?.classList.contains('opacity-0')) {
-          this.initClosedState();
-        }
+    element.addEventListener('change', (e) => this.changed(e), { signal });
+    element.addEventListener(
+      'submit',
+      (e) => {
+        e.preventDefault();
+        this.closeSheet();
       },
       { signal }
     );
+    element.addEventListener('input', (e) => this.searchBrands(e), { signal });
+
+    document
+      .querySelectorAll<HTMLElement>('[data-open-sheet]')
+      .forEach((button) =>
+        button.addEventListener(
+          'click',
+          () => this.openSheet(button.dataset.openSheet as Sheet, button),
+          { signal }
+        )
+      );
+    document
+      .getElementById('mobile-filter-close')
+      ?.addEventListener('click', () => this.closeSheet(), { signal });
+    document
+      .getElementById('mobile-filter-overlay')
+      ?.addEventListener('click', () => this.closeSheet(), { signal });
+    document
+      .querySelector('[data-sheet-clear]')
+      ?.addEventListener('click', () => this.clearSheet(), { signal });
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.openName()) this.closeSheet();
+      },
+      { signal }
+    );
+
+    const fit = () => {
+      cancelAnimationFrame(this.frame);
+      this.frame = requestAnimationFrame(fitRail);
+    };
+    window.addEventListener('scroll', fit, { signal, passive: true });
+    window.addEventListener('resize', fit, { signal });
+    window.addEventListener('filterchange', fit, { signal });
+
+    this.setupAccordions();
+    showSubcategories();
+    showSummary(currentState());
+    fit();
   }
 
-  private openMobileDrawer(): void {
-    // Lower the header below <main>'s stacking context (z-10) so the filter
-    // panel and overlay — which live inside <main> — can paint above it,
-    // matching MiniCart's behavior. Body overflow:hidden prevents any scroll
-    // that would expose the header being temporarily behind main content.
+  private changed(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!box.name) return;
+
+    if (box.name === 'categories') {
+      if (box.hasAttribute('data-parent')) {
+        childBoxes(box.value).forEach((c) => (c.checked = box.checked));
+      } else {
+        const group = box.closest<HTMLElement>('[data-children-of]');
+        const parent = boxes('categories').find(
+          (b) => b.value === group?.dataset.childrenOf
+        );
+        if (group && parent) {
+          parent.checked = childBoxes(parent.value).every((c) => c.checked);
+        }
+      }
+    }
+
+    commitListing(stateFromForm());
+    if (box.name === 'sort' && this.openName() === 'sort') this.closeSheet();
+  }
+
+  private searchBrands(event: Event): void {
+    const search = event.target as HTMLInputElement;
+    if (!search.hasAttribute('data-brand-search')) return;
+    const query = search.value.trim().toLowerCase();
+    boxes('brands').forEach((b) => {
+      const row = b.closest<HTMLElement>('label');
+      if (row) row.hidden = !b.value.toLowerCase().includes(query);
+    });
+  }
+
+  private sheetElement(): HTMLElement | null {
+    return document.getElementById('filter-container');
+  }
+
+  private openName(): string {
+    return this.sheetElement()?.dataset.sheet ?? '';
+  }
+
+  private openSheet(sheet: Sheet, opener: HTMLElement): void {
+    const element = this.sheetElement();
+    if (!element) return;
+    this.opener = opener;
+    element.dataset.sheet = sheet;
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-modal', 'true');
+    element.setAttribute('aria-label', SHEET_TITLES[sheet]);
+    const title = element.querySelector('[data-sheet-title]');
+    if (title) title.textContent = SHEET_TITLES[sheet];
+    document.getElementById('mobile-filter-overlay')?.classList.add('is-open');
+    // Lower the header below <main> (z-10) so the sheet paints above it
     const header = document.getElementById('site-header');
     if (header) header.style.zIndex = '9';
-
-    this.overlay?.classList.remove('pointer-events-none', 'opacity-0');
-    if (this.isNarrowMobile()) {
-      this.container?.classList.remove(
-        'translate-y-full',
-        'opacity-0',
-        'pointer-events-none'
-      );
-    } else {
-      this.container?.classList.remove(
-        'translate-x-full',
-        'opacity-0',
-        'pointer-events-none'
-      );
-    }
     document.body.style.overflow = 'hidden';
+    document.getElementById('mobile-filter-close')?.focus();
   }
 
-  private closeMobileDrawer(): void {
-    this.overlay?.classList.add('opacity-0');
-    if (this.isNarrowMobile()) {
-      this.container?.classList.add('translate-y-full', 'opacity-0');
-    } else {
-      this.container?.classList.add('translate-x-full', 'opacity-0');
-    }
+  private closeSheet(): void {
+    const element = this.sheetElement();
+    if (!element || !this.openName()) return;
+    element.dataset.sheet = '';
+    element.removeAttribute('role');
+    element.removeAttribute('aria-modal');
+    element.removeAttribute('aria-label');
+    this.release();
+    this.opener?.focus();
+    this.opener = null;
+  }
 
-    let hasCompleted = false;
-    const handleTransitionEnd = () => {
-      if (hasCompleted) return;
-      hasCompleted = true;
-      this.overlay?.classList.add('pointer-events-none');
-      this.container?.classList.add('pointer-events-none');
-      const header = document.getElementById('site-header');
-      if (header) header.style.zIndex = '';
-    };
-
-    this.container?.addEventListener('transitionend', handleTransitionEnd, {
-      once: true,
-    });
-    setTimeout(handleTransitionEnd, 350);
+  private release(): void {
+    document
+      .getElementById('mobile-filter-overlay')
+      ?.classList.remove('is-open');
+    const header = document.getElementById('site-header');
+    if (header) header.style.zIndex = '';
     document.body.style.overflow = '';
   }
 
-  private setupHybridFiltering(): void {
-    if (!this.form) return;
-
-    const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
-    const { signal } = this.abortController;
-
-    this.form.addEventListener(
-      'submit',
-      (event) => {
-        event.preventDefault();
-        if (!isDesktop()) {
-          this.closeMobileDrawer();
-          this.later(() => this.submitForm(), 300);
-        } else {
-          this.submitForm();
-        }
-      },
-      { signal }
+  private clearSheet(): void {
+    const names: Record<string, string[]> = {
+      category: ['categories'],
+      filter: ['brands', 'availability', 'onSale'],
+    };
+    (names[this.openName()] ?? []).forEach((name) =>
+      boxes(name).forEach((b) => (b.checked = false))
     );
-
-    this.form.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
-      checkbox.addEventListener(
-        'change',
-        () => {
-          if (isDesktop()) this.submitForm();
-        },
-        { signal }
-      );
-    });
-  }
-
-  private submitForm(): void {
-    const formData = new FormData(this.form!);
-    const params = new URLSearchParams();
-
-    const brands = formData.getAll('brands') as string[];
-    const categories = formData.getAll('categories') as string[];
-    const availability = formData.get('availability') === 'true';
-    const onSale = formData.get('onSale') === 'true';
-
-    brands.forEach((b) => params.append('brands', b));
-    categories.forEach((c) => params.append('categories', c));
-    if (availability) params.set('availability', 'true');
-    if (onSale) params.set('onSale', 'true');
-
-    const queryString = params.toString();
-    const newUrl = `${window.location.pathname}${queryString ? '?' + queryString : ''}`;
-
-    history.pushState({}, '', newUrl);
-    window.dispatchEvent(
-      new CustomEvent('filterchange', {
-        detail: { brands, categories, availability, onSale },
-      })
-    );
+    commitListing(stateFromForm());
   }
 
   private setupAccordions(): void {
     document
       .querySelectorAll<HTMLButtonElement>('[data-section-toggle]')
-      .forEach((btn) => {
-        const section = btn.dataset.sectionToggle!;
-        const contentId = btn.getAttribute('aria-controls')!;
-        const contentEl = document.getElementById(contentId);
-        if (!contentEl) return;
+      .forEach((button) => {
+        const key = `filter-section-${button.dataset.sectionToggle}`;
+        const content = document.getElementById(
+          button.getAttribute('aria-controls')!
+        );
+        if (!content) return;
+        const setOpen = (open: boolean) => {
+          content.classList.toggle('is-closed', !open);
+          button.setAttribute('aria-expanded', String(open));
+        };
+        const saved = sessionStorage.getItem(key);
+        if (saved) setOpen(saved === 'open');
 
-        // The chevron is a sibling SVG in the same header row (not inside the button)
-        const chevron = btn
-          .closest('.filter-section')
-          ?.querySelector<SVGElement>('.filter-chevron');
-
-        // Restore saved state
-        const storageKey = SECTION_KEYS[section];
-        const savedState = storageKey
-          ? sessionStorage.getItem(storageKey)
-          : null;
-
-        if (savedState === 'closed') {
-          // Suppress transition so state restoration doesn't animate on page load
-          contentEl.style.transition = 'none';
-          contentEl.classList.add('is-closed');
-          btn.setAttribute('aria-expanded', 'false');
-          chevron?.classList.add('is-collapsed');
-          // Re-enable after two frames (browser has committed the layout)
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              contentEl.style.transition = '';
-            })
-          );
-        }
-
-        btn.addEventListener(
+        button.addEventListener(
           'click',
           () => {
-            const isClosed = contentEl.classList.contains('is-closed');
-            if (isClosed) {
-              contentEl.classList.remove('is-closed');
-              btn.setAttribute('aria-expanded', 'true');
-              chevron?.classList.remove('is-collapsed');
-              if (storageKey) sessionStorage.setItem(storageKey, 'open');
-            } else {
-              contentEl.classList.add('is-closed');
-              btn.setAttribute('aria-expanded', 'false');
-              chevron?.classList.add('is-collapsed');
-              if (storageKey) sessionStorage.setItem(storageKey, 'closed');
-            }
+            const open = content.classList.contains('is-closed');
+            setOpen(open);
+            sessionStorage.setItem(key, open ? 'open' : 'closed');
+            fitRail();
           },
           { signal: this.abortController.signal }
         );
       });
   }
 
-  private setupClearButtons(): void {
-    const { signal } = this.abortController;
-
-    document.querySelectorAll('[data-clear-filters]').forEach((btn) => {
-      btn.addEventListener('click', () => this.clearAllFilters(), { signal });
-    });
-
-    document.querySelector('[data-clear-filters-mobile]')?.addEventListener(
-      'click',
-      () => {
-        this.closeMobileDrawer();
-        this.later(() => this.clearAllFilters(), 100);
-      },
-      { signal }
-    );
-
-    document.querySelector('[data-clear-brands]')?.addEventListener(
-      'click',
-      () => {
-        this.form
-          ?.querySelectorAll<HTMLInputElement>('input[name="brands"]')
-          .forEach((cb) => {
-            cb.checked = false;
-          });
-        if (window.matchMedia('(min-width: 1024px)').matches) this.submitForm();
-      },
-      { signal }
-    );
-
-    document.querySelector('[data-clear-categories]')?.addEventListener(
-      'click',
-      () => {
-        this.form
-          ?.querySelectorAll<HTMLInputElement>('input[name="categories"]')
-          .forEach((cb) => {
-            cb.checked = false;
-          });
-        if (window.matchMedia('(min-width: 1024px)').matches) this.submitForm();
-      },
-      { signal }
-    );
-  }
-
-  public clearAllFilters(): void {
-    history.pushState({}, '', window.location.pathname);
-    window.dispatchEvent(
-      new CustomEvent('filterchange', {
-        detail: {
-          brands: [],
-          categories: [],
-          availability: false,
-          onSale: false,
-        },
-      })
-    );
-  }
-
-  private later(callback: () => void, delayMs: number): void {
-    const id = window.setTimeout(() => {
-      this.pendingTimers.delete(id);
-      callback();
-    }, delayMs);
-    this.pendingTimers.add(id);
-  }
-
   public destroy(): void {
     this.abortController.abort();
-    this.pendingTimers.forEach((id) => clearTimeout(id));
-    this.pendingTimers.clear();
-    document.body.style.overflow = '';
-    const header = document.getElementById('site-header');
-    if (header) header.style.zIndex = '';
+    cancelAnimationFrame(this.frame);
+    const element = this.sheetElement();
+    if (element) element.dataset.sheet = '';
+    this.release();
   }
 }
 
@@ -433,47 +365,21 @@ let initialized = false;
 
 // Called once from ProductFilters.astro's script tag. This module does NOT
 // re-execute on a view-transition swap, so the window/document listeners are
-// registered once here (in the original order), and a fresh ProductFilters
-// instance is built on every astro:page-load and torn down on
-// astro:before-preparation.
+// registered once here, and a fresh ProductFilters instance is built on every
+// astro:page-load and torn down on astro:before-preparation.
 export function init(): void {
   if (initialized) return;
   initialized = true;
 
   window.addEventListener('filterresult', (e: Event) => {
-    const evt = e as CustomEvent<{ count: number; total: number }>;
-    updateCountDisplay(evt.detail.count, evt.detail.total);
+    const { count, total } = (
+      e as CustomEvent<{ count: number; total: number }>
+    ).detail;
+    updateCount(count, total);
   });
 
   window.addEventListener('filterchange', (e: Event) => {
-    const evt = e as CustomEvent<{
-      brands: string[];
-      categories: string[];
-      availability: boolean;
-      onSale?: boolean;
-    }>;
-    const { brands, categories, availability, onSale = false } = evt.detail;
-    updateCheckboxStates(brands, categories, availability, onSale);
-    updateSectionBadges(brands, categories, availability, onSale);
-    const hasFilters =
-      brands.length > 0 || categories.length > 0 || availability || onSale;
-    const clearBtn = document.querySelector<HTMLElement>(
-      '[data-clear-filters]'
-    );
-    if (clearBtn) clearBtn.style.display = hasFilters ? '' : 'none';
-  });
-
-  document.addEventListener('astro:before-preparation', () => {
-    const container = document.getElementById('filter-container');
-    if (container && window.innerWidth < 1024) {
-      const cls =
-        window.innerWidth < 768 ? 'translate-y-full' : 'translate-x-full';
-      container.classList.add(cls, 'opacity-0', 'pointer-events-none');
-    }
-    document
-      .getElementById('mobile-filter-overlay')
-      ?.classList.add('pointer-events-none', 'opacity-0');
-    document.body.style.overflow = '';
+    drawState((e as CustomEvent<ListingState>).detail);
   });
 
   document.addEventListener('astro:after-swap', () => {

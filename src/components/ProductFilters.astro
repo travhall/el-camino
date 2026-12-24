@@ -1,462 +1,266 @@
 ---
 // src/components/ProductFilters.astro
-import type { FilterOptions, ProductFilters } from "@/lib/square/types";
+// One form for both sizes: a column of open rows on desktop; on a phone, three
+// bottom buttons that each show their part of it as a sheet. Styles are in
+// ListingLayout.astro.
+import type { FilterOptions } from '@/lib/square/types';
+import { SORT_OPTIONS, type ListingState } from '@/lib/filters/listingState';
 
 interface Props {
   filterOptions: FilterOptions;
-  totalProducts: number;
+  state: ListingState;
   filteredCount: number;
-  categoryPath: string;
-  appliedFilters?: ProductFilters;
+  hideStockFilter?: boolean;
   hideSaleFilter?: boolean;
 }
 
 const {
   filterOptions,
-  totalProducts,
+  state,
   filteredCount,
-  appliedFilters,
+  hideStockFilter = false,
   hideSaleFilter = false,
 } = Astro.props;
 
-const currentParams = new URLSearchParams(Astro.url.search);
-const currentBrands = appliedFilters?.brands || currentParams.getAll("brands") || [];
-const currentCategories = appliedFilters?.categories || currentParams.getAll("categories") || [];
-const currentAvailability = appliedFilters?.availability ?? (currentParams.get("availability") === "true");
-const currentOnSale = appliedFilters?.onSale ?? (currentParams.get("onSale") === "true");
+const { brands, categories } = filterOptions;
+const chosen = new Set(state.categories);
 
-const totalActiveFilters = currentBrands.length + currentCategories.length + (currentAvailability ? 1 : 0) + (currentOnSale ? 1 : 0);
-
-const nonce = Astro.locals.nonce;
+const filterCount =
+  state.brands.length + Number(state.availability) + Number(state.onSale);
+const hasFilterSheet =
+  brands.length > 0 || !hideStockFilter || !hideSaleFilter;
 ---
 
-<style is:inline nonce={nonce}>
-  /* Accordion animation using CSS grid-template-rows */
-  .filter-section-content {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows 0.25s ease;
+<div class="lf-dock">
+  {
+    categories.length > 0 && (
+      <button type="button" data-open-sheet="category" aria-haspopup="dialog">
+        <span data-dock-label="category">
+          Category{chosen.size ? ` (${chosen.size})` : ''}
+        </span>
+      </button>
+    )
   }
-
-  .filter-section-content.is-closed {
-    grid-template-rows: 0fr;
+  {
+    hasFilterSheet && (
+      <button type="button" data-open-sheet="filter" aria-haspopup="dialog">
+        <span data-dock-label="filter">
+          Filter{filterCount ? ` (${filterCount})` : ''}
+        </span>
+      </button>
+    )
   }
-
-  /* Inner wrapper must have overflow:hidden and min-height:0 for grid trick to work */
-  .filter-section-inner {
-    overflow: hidden;
-    min-height: 0;
-  }
-
-  /* Chevron: animated via .is-collapsed class set by JS */
-  .filter-chevron {
-    transition: transform 0.25s ease;
-    flex-shrink: 0;
-  }
-
-  .filter-chevron.is-collapsed {
-    transform: rotate(-90deg);
-  }
-
-  /* Phantom click prevention */
-  :disabled {
-    cursor: not-allowed;
-    pointer-events: none;
-  }
-
-  body:not(.filtering-in-progress) :disabled {
-    opacity: 0.6;
-  }
-
-  input[type="checkbox"],
-  button {
-    transition: opacity 0.15s ease;
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-    pointer-events: none;
-  }
-
-  body:not(.filtering-in-progress) button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html::view-transition-old(root),
-    html::view-transition-new(root) {
-      animation: none !important;
-    }
-
-    .filter-section-content {
-      transition: none;
-    }
-
-    .filter-chevron {
-      transition: none;
-    }
-  }
-
-
-  /* Thin scrollbar for brand list on desktop */
-  .brand-scroll-list::-webkit-scrollbar {
-    width: 3px;
-  }
-
-  .brand-scroll-list::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .brand-scroll-list::-webkit-scrollbar-thumb {
-    background-color: var(--border-tertiary);
-    border-radius: 3px;
-  }
-</style>
-
-<div class="relative lg:block bg-(--surface-primary)">
-  <!-- Mobile Filter Button -->
-  <button
-    id="mobile-filter-toggle"
-    class="lg:hidden fixed bottom-4 right-4 bg-(--surface-tertiary) text-(--content-body) border border-(--border-tertiary) rounded-md flex flex-row gap-2 p-4 shadow-lg z-250"
-    aria-label="Open Filters"
-  >
-    Filters
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"
-      ></path>
-    </svg>
-    <span
-      data-mobile-filter-badge
-      class="absolute -top-1 -right-1 bg-(--ui-button-surface) text-(--ui-button-text) font-bold text-sm rounded-full min-w-5 h-5 flex items-center justify-center px-1"
-      style={totalActiveFilters === 0 ? "display: none;" : ""}
-    >
-      {totalActiveFilters || ""}
-    </span>
+  <button type="button" data-open-sheet="sort" aria-haspopup="dialog">
+    Sort
   </button>
+</div>
 
-  <!-- Mobile Overlay -->
-  <div
-    id="mobile-filter-overlay"
-    class="lg:hidden fixed inset-0 bg-(--ui-modal-overlay)/90 z-40 opacity-0 pointer-events-none transition-opacity duration-300"
-  />
+<div id="mobile-filter-overlay"></div>
 
-  <!-- Single Form — Desktop static sidebar, Tablet right panel, Mobile bottom drawer -->
-  <div
-    id="filter-container"
-    class="lg:static lg:transform-none lg:h-auto lg:max-h-none lg:w-auto lg:opacity-100 lg:pointer-events-auto lg:bg-(--surface-secondary)/0 lg:transition-none md:top-0 md:right-0 md:left-auto md:bottom-auto md:h-screen md:max-h-none md:w-md fixed bottom-0 left-0 right-0 max-h-[80vh] bg-(--surface-secondary) z-500 overflow-y-auto opacity-0 pointer-events-none transition-all duration-300"
-  >
-    <form class="px-4 lg:p-2" id="filter-form">
-      <!-- Mobile Header -->
-      <div
-        class="flex items-center justify-between mb-4 p-6 -mx-4 bg-(--surface-secondary) border-b-4 border-(--border-tertiary) sticky top-0 z-50 lg:hidden"
-      >
-        <h2 class="text-lg font-semibold text-(--content-heading)">Filter Products</h2>
-        <button
-          type="button"
-          id="mobile-filter-close"
-          class="p-1 text-(--content-meta) hover:text-(--content-emphasis)"
-          aria-label="Close Filters"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
+<div id="filter-container" data-sheet="">
+  <form id="filter-form">
+    <div class="lf-sheet-top">
+      <h2 data-sheet-title>Filter</h2>
+      <button type="button" id="mobile-filter-close">Close</button>
+    </div>
 
-      <!-- Results Count -->
-      <div class="min-w-fit mt-2 mb-3">
-        <div class="lg:hidden p-3 bg-(--surface-tertiary) rounded-sm">
-          <p class="text-sm text-(--content-meta)" data-result-count>
-            {
-              filteredCount === totalProducts
-                ? `${totalProducts} products`
-                : `${filteredCount} of ${totalProducts} products`
-            }
-          </p>
-        </div>
-        <div class="hidden lg:flex justify-between items-baseline h-8">
-          <p class="text-sm lg:text-base text-(--content-meta)" data-result-count>
-            {
-              filteredCount === totalProducts
-                ? `${totalProducts} products`
-                : `${filteredCount} of ${totalProducts} products`
-            }
-          </p>
+    {
+      categories.length > 0 && (
+        <section class="lf-section" data-filter-part="category">
           <button
             type="button"
-            data-clear-filters
-            class="text-sm text-(--content-meta) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer lg:mr-2"
-            style={(currentBrands.length > 0 || currentCategories.length > 0 || currentAvailability || currentOnSale) ? "" : "display: none;"}
+            class="lf-head"
+            data-section-toggle="category"
+            aria-expanded="true"
+            aria-controls="filter-section-category"
           >
-            Clear all
+            Category
+            <span class="lf-badge" data-category-badge hidden={!chosen.size}>
+              {chosen.size || ''}
+            </span>
           </button>
-        </div>
-        <div
-          id="filter-results-live-region"
-          aria-live="polite"
-          aria-atomic="true"
-          class="sr-only"
-        >
-          {
-            filteredCount === totalProducts
-              ? `Showing all ${totalProducts} products`
-              : `Filtered to ${filteredCount} of ${totalProducts} products`
-          }
-        </div>
-      </div>
-
-      <!-- Brand Filter Section -->
-      {
-        filterOptions.brands.length > 0 && (
-          <div class="filter-section border-t-2 border-(--border-primary)">
-            <!-- Full-row accordion trigger: entire header block is the toggle -->
-            <div class="relative">
-              <button
-                type="button"
-                class="w-full flex items-center gap-2 text-left py-2.5 pr-16 group"
-                data-section-toggle="brand"
-                aria-expanded="true"
-                aria-controls="filter-section-brand"
-              >
-                <span class="text-xl font-medium font-display text-(--content-heading) group-hover:text-(--content-emphasis) transition-colors">
-                  Brand
-                </span>
-                <span
-                  data-brand-badge
-                  class="text-xs bg-(--ui-button-surface) text-(--ui-button-text) rounded-full px-1.5 py-0.5 font-medium leading-none tabular-nums"
-                  style={currentBrands.length === 0 ? "display: none;" : ""}
-                >
-                  {currentBrands.length || ""}
-                </span>
-              </button>
-              <!-- Chevron: absolutely positioned at far right, pointer-events-none so clicks fall through to the button -->
-              <svg
-                class="filter-chevron absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 text-(--content-meta) pointer-events-none"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-              <!-- Clear: absolutely positioned to the left of the chevron, z-10 so it intercepts its own clicks -->
-              <button
-                type="button"
-                data-clear-brands
-                aria-label="Clear brand filters"
-                class="absolute right-6 top-1/2 -translate-y-1/2 text-sm text-(--content-meta) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all z-10"
-                style={currentBrands.length === 0 ? "display: none;" : ""}
-              >
-                Clear
-              </button>
-            </div>
-
-            <div
-              id="filter-section-brand"
-              class="filter-section-content"
-              role="region"
-              aria-label="Brand filters"
-            >
-              <div class="filter-section-inner">
-                <div class="brand-scroll-list lg:max-h-48 lg:overflow-y-auto space-y-3 lg:space-y-0 pb-4 lg:pr-0.5">
-                  {filterOptions.brands.map((brand) => (
-                    <label class="flex items-center justify-between group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors">
-                      <div class="flex items-center">
+          <div id="filter-section-category" class="lf-body">
+            <div class="lf-inner">
+              <div class="lf-list">
+                {categories.map((category) => {
+                  const parent = category.subcategories.length > 0;
+                  const all =
+                    chosen.has(category.slug) ||
+                    (parent &&
+                      category.subcategories.every((s) => chosen.has(s.slug)));
+                  const any = category.subcategories.some((s) =>
+                    chosen.has(s.slug)
+                  );
+                  return (
+                    <>
+                      <label class="lf-opt">
                         <input
                           type="checkbox"
-                          name="brands"
-                          value={brand.name}
-                          checked={currentBrands.includes(brand.name)}
-                          class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
+                          class="elco-checkbox"
+                          name="categories"
+                          value={category.slug}
+                          checked={all}
+                          data-parent={parent ? '' : undefined}
                         />
-                        <span class="text-(--content-body) group-hover:text-(--content-emphasis)">
-                          {brand.name}
-                        </span>
-                      </div>
-                      <span class="text-sm text-(--content-meta) lg:mr-2">({brand.count})</span>
-                    </label>
-                  ))}
-                </div>
+                        <span>{category.name}</span>
+                        <span class="lf-n">{category.count}</span>
+                      </label>
+                      {parent && (
+                        <div
+                          data-children-of={category.slug}
+                          hidden={!all && !any}
+                        >
+                          {category.subcategories.map((sub) => (
+                            <label class="lf-opt lf-child">
+                              <input
+                                type="checkbox"
+                                class="elco-checkbox"
+                                name="categories"
+                                value={sub.slug}
+                                checked={all || chosen.has(sub.slug)}
+                              />
+                              <span>{sub.name}</span>
+                              <span class="lf-n">{sub.count}</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })}
               </div>
             </div>
           </div>
-        )
-      }
+        </section>
+      )
+    }
 
-      <!-- Category Filter Section -->
-      {
-        filterOptions.categories.length > 0 && (
-          <div class="filter-section border-t-2 border-(--border-primary)">
-            <!-- Full-row accordion trigger: entire header block is the toggle -->
-            <div class="relative">
-              <button
-                type="button"
-                class="w-full flex items-center gap-2 text-left py-2.5 pr-16 group"
-                data-section-toggle="category"
-                aria-expanded="true"
-                aria-controls="filter-section-category"
-              >
-                <span class="text-xl font-medium font-display text-(--content-heading) group-hover:text-(--content-emphasis) transition-colors">
-                  Category
-                </span>
-                <span
-                  data-category-badge
-                  class="text-xs bg-(--ui-button-surface) text-(--ui-button-text) rounded-full px-1.5 py-0.5 font-medium leading-none tabular-nums"
-                  style={currentCategories.length === 0 ? "display: none;" : ""}
-                >
-                  {currentCategories.length || ""}
-                </span>
-              </button>
-              <!-- Chevron: absolutely positioned at far right, pointer-events-none so clicks fall through to the button -->
-              <svg
-                class="filter-chevron absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 text-(--content-meta) pointer-events-none"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-              <!-- Clear: absolutely positioned to the left of the chevron, z-10 so it intercepts its own clicks -->
-              <button
-                type="button"
-                data-clear-categories
-                aria-label="Clear category filters"
-                class="absolute right-6 top-1/2 -translate-y-1/2 text-sm text-(--content-meta) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all z-10"
-                style={currentCategories.length === 0 ? "display: none;" : ""}
-              >
-                Clear
-              </button>
-            </div>
-
-            <div
-              id="filter-section-category"
-              class="filter-section-content"
-              role="region"
-              aria-label="Category filters"
-            >
-              <div class="filter-section-inner">
-                <div class="lg:max-h-48 lg:overflow-y-auto space-y-0 pb-4 lg:pr-0.5">
-                  {filterOptions.categories.map((category) => {
-                    const isTopSelected = currentCategories.includes(category.slug);
-                    return (
-                      <div class="category-filter-group">
-                        <label class="flex items-center justify-between group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors">
-                          <div class="flex items-center">
-                            <input
-                              type="checkbox"
-                              name="categories"
-                              value={category.slug}
-                              checked={isTopSelected}
-                              class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
-                            />
-                            <span class="text-(--content-body) group-hover:text-(--content-emphasis) font-medium">
-                              {category.name}
-                            </span>
-                          </div>
-                          <span class="text-sm text-(--content-meta) lg:mr-2">({category.count})</span>
-                        </label>
-                        {category.subcategories.length > 0 && (
-                          <div class="pl-4 lg:pl-3 space-y-0">
-                            {category.subcategories.map((sub) => (
-                              <label class="flex items-center justify-between group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors">
-                                <div class="flex items-center">
-                                  <input
-                                    type="checkbox"
-                                    name="categories"
-                                    value={sub.slug}
-                                    checked={currentCategories.includes(sub.slug)}
-                                    class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
-                                  />
-                                  <span class="text-(--content-body) group-hover:text-(--content-emphasis) text-sm">
-                                    {sub.name}
-                                  </span>
-                                </div>
-                                <span class="text-sm text-(--content-meta) lg:mr-2">({sub.count})</span>
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      }
-
-      <!-- Availability Filter — always visible, no accordion needed (single binary choice) -->
-      <div class="filter-section border-t-2 border-(--border-primary)">
-        <div class="py-2.5">
-          <p class="text-xl font-medium font-display text-(--content-heading)">Availability</p>
-        </div>
-        <div class="pb-4">
-          <label
-            class="flex items-center group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors"
+    {
+      brands.length > 0 && (
+        <section class="lf-section lf-brand" data-filter-part="filter">
+          <button
+            type="button"
+            class="lf-head"
+            data-section-toggle="brand"
+            aria-expanded="true"
+            aria-controls="filter-section-brand"
           >
-            <input
-              type="checkbox"
-              name="availability"
-              value="true"
-              checked={currentAvailability}
-              class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
-            />
-            <span class="text-(--content-body) group-hover:text-(--content-emphasis)">In stock only</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- On Sale Filter — hidden on /shop/sale where all items are already on sale -->
-      {!hideSaleFilter && (
-        <div class="filter-section border-t-2 border-(--border-primary)">
-          <div class="py-2.5">
-            <p class="text-xl font-medium font-display text-(--content-heading)">Price</p>
-          </div>
-          <div class="pb-4">
-            <label
-              class="flex items-center group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors"
+            Brand
+            <span
+              class="lf-badge"
+              data-brand-badge
+              hidden={!state.brands.length}
             >
+              {state.brands.length || ''}
+            </span>
+          </button>
+          <div id="filter-section-brand" class="lf-body">
+            <div class="lf-inner">
               <input
-                type="checkbox"
-                name="onSale"
-                value="true"
-                checked={currentOnSale}
-                class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
+                type="search"
+                class="lf-search"
+                data-brand-search
+                placeholder="Find a brand"
+                aria-label="Find a brand"
               />
-              <span class="text-(--content-body) group-hover:text-(--content-emphasis)">On sale only</span>
-            </label>
+              <div class="lf-list">
+                {brands.map((brand) => (
+                  <label class="lf-opt">
+                    <input
+                      type="checkbox"
+                      class="elco-checkbox"
+                      name="brands"
+                      value={brand.name}
+                      checked={state.brands.includes(brand.name)}
+                    />
+                    <span>{brand.name}</span>
+                    <span class="lf-n">{brand.count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <section class="lf-section" data-filter-part="sort">
+      <button
+        type="button"
+        class="lf-head"
+        data-section-toggle="sort"
+        aria-expanded="false"
+        aria-controls="filter-section-sort"
+      >
+        Sort
+      </button>
+      <div id="filter-section-sort" class="lf-body is-closed">
+        <div class="lf-inner">
+          <div class="lf-list" role="radiogroup" aria-label="Sort order">
+            {
+              SORT_OPTIONS.map((option) => (
+                <label class="lf-opt">
+                  <input
+                    type="radio"
+                    class="elco-radio size-4"
+                    name="sort"
+                    value={option.key}
+                    checked={state.sort === option.key}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))
+            }
           </div>
         </div>
-      )}
-
-      <!-- Mobile Actions -->
-      <div
-        class="flex gap-3 p-6 -mx-4 bg-(--surface-secondary) border-t-4 border-(--border-tertiary) sticky bottom-0 lg:hidden"
-      >
-        <button
-          type="button"
-          data-clear-filters-mobile
-          class="flex-1 py-3 px-4 border border-(--ui-button-border) text-ui-button-border rounded-sm hover:bg-ui-button-hover transition-colors text-center"
-          style={totalActiveFilters === 0 ? "display: none;" : ""}
-        >
-          Clear Filters
-        </button>
-        <button
-          type="submit"
-          class="flex-1 py-3 px-4 bg-(--ui-button-surface) text-(--ui-button-text) rounded-sm hover:bg-ui-button-primary-hover transition-colors font-medium"
-        >
-          Apply Filters
-        </button>
       </div>
-    </form>
-  </div>
+    </section>
+
+    {
+      (!hideStockFilter || !hideSaleFilter) && (
+        <div data-filter-part="filter">
+          {!hideStockFilter && (
+            <label class="lf-switch-row">
+              <span>In stock only</span>
+              <span class="lf-switch-control">
+                <span class="lf-state" aria-hidden="true" />
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="lf-switch"
+                  name="availability"
+                  value="true"
+                  checked={state.availability}
+                />
+              </span>
+            </label>
+          )}
+          {!hideSaleFilter && (
+            <label class="lf-switch-row">
+              <span>On sale only</span>
+              <span class="lf-switch-control">
+                <span class="lf-state" aria-hidden="true" />
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="lf-switch"
+                  name="onSale"
+                  value="true"
+                  checked={state.onSale}
+                />
+              </span>
+            </label>
+          )}
+        </div>
+      )
+    }
+
+    <div class="lf-sheet-foot">
+      <button type="button" data-sheet-clear>Clear</button>
+      <button type="submit" data-sheet-done>Show {filteredCount} products</button
+      >
+    </div>
+  </form>
 </div>
 
 <script>
