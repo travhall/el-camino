@@ -188,16 +188,17 @@ without it a keyboard or screen reader would still walk through it. -->
               class="text-sm text-(--content-meta) line-through hidden"
             >
             </div>
-            <!-- Sale/Regular price -->
-            <span
-              id="quick-view-price"
-              class="font-display font-semibold text-2xl md:text-3xl lg:text-4xl text-(--product-price)"
-            ></span>
-            <span
-              id="quick-view-unit"
-              class="text-sm text-(--content-meta) ml-1 hidden"></span>
+            <div class="flex items-baseline">
+              <!-- Sale/Regular price -->
+              <span
+                id="quick-view-price"
+                class="font-display font-semibold text-2xl md:text-3xl lg:text-4xl text-(--product-price)"
+              ></span>
+              <span
+                id="quick-view-unit"
+                class="text-sm text-(--content-meta) ml-1 hidden"></span>
+            </div>
           </div>
-
           <p
             id="quick-view-live-status"
             class="sr-only"
@@ -262,27 +263,44 @@ without it a keyboard or screen reader would still walk through it. -->
           </div>
 
           <!-- Back-in-stock capture — shown when selected variant is out of stock -->
-          <section
-            id="qv-bis-section"
-            aria-labelledby="qv-bis-heading"
-            class="mt-4 p-4 border-2 border-(--border-secondary) rounded-sm bg-(--surface-secondary) hidden"
+
+          <div
+            id="quick-view-description"
+            class="mt-6 pt-6 border-t border-(--border-secondary) text-sm text-(--content-body) leading-relaxed hidden"
           >
-            <p
-              id="qv-bis-heading"
-              class="text-base font-bold text-(--content-heading) mb-1"
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div
+      id="quick-view-footer"
+      class="border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 sticky bottom-0 hidden"
+    >
+      <div class="flex flex-col gap-2">
+        <section
+          id="qv-bis-section"
+          aria-labelledby="qv-bis-heading"
+          class="hidden"
+        >
+          {/* Takes Add to Cart's place, at its size, so nothing moves. */}
+          <div id="qv-bis-open-wrapper">
+            <Button
+              id="qv-bis-open"
+              variant="primary"
+              classes="w-full min-h-11"
             >
-              Get notified when it's back
-            </p>
-            <p id="qv-bis-label" class="text-sm text-(--content-body) mb-4">
-              Enter your email and we'll reach out when this item is back in
-              stock.
-            </p>
+              Notify me when it’s back
+            </Button>
+          </div>
+          <div id="qv-bis-panel" class="hidden">
             <form
               id="qv-bis-form"
               name="back-in-stock"
               method="POST"
               action="/api/back-in-stock"
-              class="flex flex-col gap-2"
+              class="flex flex-col gap-1.5"
               novalidate
             >
               <input
@@ -309,34 +327,44 @@ without it a keyboard or screen reader would still walk through it. -->
                 name="product_url"
                 value=""
               />
+              <p id="qv-bis-label" class="sr-only">
+                Enter your email and we'll reach out when this item is back in
+                stock.
+              </p>
               <label
+                id="qv-bis-heading"
                 for="qv-bis-email"
-                class="text-sm font-medium text-(--content-heading)"
+                class="text-sm font-semibold text-(--content-heading)"
               >
-                Email address
+                Email me when it's back
               </label>
-              <input
-                type="email"
-                name="email"
-                id="qv-bis-email"
-                placeholder="name@example.com"
-                required
-                autocomplete="email"
-                aria-describedby="qv-bis-email-error"
-                class="w-full h-10 px-3 text-sm border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
-              />
+              <div class="flex gap-0.5">
+                {/* 16px: a smaller field makes iOS zoom the page on focus. */}
+                <input
+                  type="email"
+                  name="email"
+                  id="qv-bis-email"
+                  placeholder="name@example.com"
+                  required
+                  autocomplete="email"
+                  aria-describedby="qv-bis-email-error"
+                  class="h-11 min-w-0 grow px-3 text-base border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
+                />
+                <button
+                  type="submit"
+                  id="qv-bis-submit"
+                  data-bis-label="Notify me"
+                  aria-describedby="qv-bis-label"
+                  class="h-11 shrink-0 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Notify me
+                </button>
+              </div>
               <p
                 id="qv-bis-email-error"
                 class="flex items-start gap-2 text-sm text-(--content-heading) empty:hidden"
               >
               </p>
-              <button
-                type="submit"
-                id="qv-bis-submit"
-                class="h-10 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Notify Me
-              </button>
             </form>
             <!-- Persistent live region for send results (see backInStockForm.ts) -->
             <div
@@ -354,23 +382,8 @@ without it a keyboard or screen reader would still walk through it. -->
             >
               You're on the list! We'll email you when it's available.
             </p>
-          </section>
-
-          <div
-            id="quick-view-description"
-            class="mt-6 pt-6 border-t border-(--border-secondary) text-sm text-(--content-body) leading-relaxed hidden"
-          >
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Footer -->
-    <div
-      id="quick-view-footer"
-      class="border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 sticky bottom-0 hidden"
-    >
-      <div class="space-y-2">
+        </section>
         <div id="qv-atc-wrapper">
           <Button
             id="quick-view-add-to-cart"

@@ -1,10 +1,12 @@
 ---
-// src/components/ProductCard.astro - Enhanced with Quick View
-import type { Product, InventoryStatus } from "@/lib/square/types";
+// A product in a grid (plan 262): photo and words, then a row with the price on
+// one side and the quiet action on the other, the cells split by 2px of page. The
+// whole card opens the product page; the action sits above that.
+import type { CardStock } from "@/lib/product/cardStock";
+import type { Product } from "@/lib/square/types";
 import { cardPrice } from "@/lib/product/cardPrice";
 import { MoneyUtils } from "@/lib/square/money";
-import { checkItemInventory } from "@/lib/square/inventory";
-import { Icon } from "astro-icon/components";
+import CardAction from "@/components/CardAction.astro";
 import {
   EL_CAMINO_LOGO_DATA_URI,
   EL_CAMINO_LOADER_DATA_URI,
@@ -13,42 +15,29 @@ import { EnhancedImageOptimizer } from "@/lib/image/enhanced-optimizer";
 
 interface Props {
   product: Product;
+  stock?: CardStock;
   priority?: boolean;
   index?: number;
-  skipInventoryCheck?: boolean;
-  inventoryStatus?: InventoryStatus;
+  /** From this breakpoint up: photo beside the details, name as a headline. */
+  wide?: "sm" | "lg";
+  /** h3 where the row has its own h2 above it. */
+  heading?: "h2" | "h3";
+  /** false where this is not what the page is selling: no schema.org data. */
+  microdata?: boolean;
 }
 
 const {
   product,
+  stock,
   priority = false,
   index = 0,
-  skipInventoryCheck = false,
-  inventoryStatus,
+  wide,
+  heading: Heading = "h2",
+  microdata = true,
 } = Astro.props;
 
-// Use inventory status if provided, otherwise perform individual check
-let isOutOfStock = false;
-
-// Gift cards have no inventory tracking — always in stock
-if (product.isGiftCard) {
-  isOutOfStock = false;
-} else if (inventoryStatus) {
-  // If we have batch inventory status, use it
-  isOutOfStock = inventoryStatus.isOutOfStock;
-} else if (!skipInventoryCheck && product.variationId) {
-  // Fallback to individual inventory check
-  try {
-    const quantity = await checkItemInventory(product.variationId);
-    isOutOfStock = quantity <= 0;
-  } catch (error) {
-    console.error(
-      `ProductCard inventory check failed for ${product.title}:`,
-      error
-    );
-    // Default to in stock on error
-  }
-}
+const isOutOfStock = stock?.soldOut ?? false;
+const sizes = stock?.sizes ?? [];
 
 // Enhanced alt text generation for better accessibility
 function generateProductAltText(
@@ -101,10 +90,31 @@ let optimizedImageSrc = EL_CAMINO_LOGO_DATA_URI; // Default fallback
 let avifSrcSet: string | undefined;
 let webpSrcSet: string | undefined;
 let jpegSrcSet: string | undefined;
-// Matches actual rendered card widths accounting for the category page sidebar
-// (lg:col-span-1 of lg:grid-cols-4, xl:col-span-1 of xl:grid-cols-5) and product
-// grid columns (xs:2 → sm:3 → xl:4 → 2xl:6). Cards are never wider than ~360px.
-let imageSizes = "(max-width: 640px) 50vw, (max-width: 1024px) 34vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 14vw";
+// One card per row on phones, then 2, 3, 4 and 5 (ProductGrid's columns).
+const imageSizes =
+  wide === "sm"
+    ? "(max-width: 639px) 100vw, 50vw"
+    : wide === "lg"
+      ? "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
+      : "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 25vw, (max-width: 1535px) 20vw, 15vw";
+
+const layout = {
+  none: { link: "", info: "", name: "line-clamp-2", foot: "", price: "" },
+  sm: {
+    link: "sm:grid sm:grid-cols-2",
+    info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-11",
+    name: "line-clamp-2 sm:line-clamp-3 sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
+    foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pt-0.5 sm:bg-(--surface-primary)",
+    price: "sm:pl-4",
+  },
+  lg: {
+    link: "lg:grid lg:grid-cols-2",
+    info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-11",
+    name: "line-clamp-2 lg:line-clamp-3 lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
+    foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pt-0.5 lg:bg-(--surface-primary)",
+    price: "",
+  },
+}[wide ?? "none"];
 
 if (hasValidImage) {
   // q=70 for product grid thumbnails. Lighthouse reported ~84% wasted bytes at
@@ -153,20 +163,24 @@ if (hasValidImage) {
 ---
 
 <div
-  class="group relative w-full h-full product-card"
+  class="group @container relative flex h-full w-full flex-col gap-0.5 product-card"
   data-title={product.title}
   data-price={product.price.toString()}
   data-id={product.id}
+  itemscope={microdata || undefined}
+  itemtype={microdata ? "http://schema.org/Product" : undefined}
 >
   <a
     href={product.url}
     data-astro-prefetch="viewport"
-    class={`grid grid-rows-[auto_1fr] gap-2 w-full h-full p-1 bg-(--ui-card-surface) text-(--ui-card-text) hover:bg-(--ui-card-surface-hover) transition-all duration-200 ${isOutOfStock ? "opacity-75" : ""}`}
-    itemscope
-    itemtype="http://schema.org/Product"
+    class:list={[
+      "flex grow flex-col text-(--ui-card-text) after:absolute after:inset-0 after:z-[1]",
+      layout.link,
+    ]}
   >
-    <!-- Product Image Container -->
-    <div class="relative aspect-4/3 sm:aspect-square overflow-hidden">
+    <div
+      class="relative aspect-square overflow-hidden bg-(--ui-card-surface)"
+    >
       <!-- Unified Loading Placeholder with Logo - Only show for valid images -->
       {
         hasValidImage && (
@@ -242,83 +256,111 @@ if (hasValidImage) {
       <!-- Stock/Sale status overlay - Sold Out takes priority -->
       {
         isOutOfStock ? (
-          <div class="absolute top-0 left-0 bg-state-error-surface text-state-error-text px-3 py-2 text-sm font-bold rounded-br-sm z-20">
+          <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             Sold Out
           </div>
         ) : isOnSale && saleInfo ? (
-          <div class="absolute top-0 left-0 bg-state-success-surface text-state-success-text px-3 py-2 text-sm font-bold rounded-br-sm z-20">
+          <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             {saleInfo.discountPercent}% Off
           </div>
         ) : null
       }
-
-      <!-- Quick View Trigger (appears on hover) -->
-      <div
-        class="hover-layer absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-end z-10 pointer-events-none"
-      >
-        <button
-          type="button"
-          class="quick-view-trigger hidden lg:block w-full text-(--ui-button-surface) bg-(--ui-button-text) border-(--ui-button-border) focus-visible:ring-(--ui-button-secondary-ring) px-4 py-2 font-semibold text-sm transition-colors duration-200 transform translate-y-4 group-hover:translate-y-0 hover:scale-105 pointer-events-auto"
-          data-product-id={product.id}
-          data-variation-id={product.variationId}
-          aria-label={`Quick view ${product.title}`}
-        >
-          <Icon name="uil:eye" class="w-4 h-4 inline mr-2" />
-          Quick View
-        </button>
-      </div>
     </div>
 
     <!-- Product Info -->
-    <div class="grid px-1">
-      <div class={`self-start ${isOutOfStock ? "opacity-50" : ""}`}>
-        {
-          product.brand && (
-            <p
-              class="text-xs uppercase text-(--content-meta) mb-0"
-              itemprop="brand"
-            >
-              {product.brand}
-            </p>
-          )
-        }
-        <h2
-          id={`product-title-${product.id}`}
-          class="text-base text-(--product-heading) font-light leading-tight line-clamp-2 lg:mb-1"
-          itemprop="name"
-        >
-          {product.title}
-        </h2>
-      </div>
-
-      <div
-        class={`text-(--product-price) self-end mb-2 lg:mb-0 ${isOutOfStock ? "opacity-50" : ""}`}
+    <div
+      class:list={[
+        "flex grow flex-col bg-(--ui-card-surface) px-3 pt-3 pb-3",
+        layout.info,
+      ]}
+    >
+      {
+        product.brand && (
+          <p
+            class="text-xs uppercase text-(--content-meta) mb-0"
+            itemprop={microdata ? "brand" : undefined}
+          >
+            {product.brand}
+          </p>
+        )
+      }
+      <Heading
+        id={`product-title-${product.id}`}
+        class:list={[
+          "text-base font-light leading-tight",
+          isOutOfStock
+            ? "text-(--content-meta)"
+            : "text-(--product-heading)",
+          layout.name,
+        ]}
+        itemprop={microdata ? "name" : undefined}
       >
-        <meta itemprop="availability" content={availabilitySchema} />
-
-        {/* Show original price with strikethrough when on sale */}
-        {isOnSale && formattedOriginalPrice && (
-          <div class="text-sm text-(--content-meta) line-through">
-            {formattedOriginalPrice}
-          </div>
-        )}
-
-        <span
-          id={`product-price-${product.id}`}
-          class={`font-display font-semibold text-3xl whitespace-nowrap ${isOnSale ? "text-(--content-emphasis)" : ""}`}
-          itemprop="offers"
-          itemscope
-          itemtype="http://schema.org/Offer"
-        >
-          <meta itemprop="price" content={(saleInfo?.salePrice || product.price).toString()} />
-          <meta itemprop="priceCurrency" content="USD" />
-          <meta itemprop="availability" content={availabilitySchema} />
-          {formattedPrice}
-          {product.unit && <span class="text-lg ml-1">{product.unit}</span>}
-        </span>
-      </div>
+        {product.title}
+      </Heading>
+      {
+        sizes.length > 0 && (
+          <p class="card-sizes mt-1 mb-0 text-sm text-(--content-meta)">
+            {sizes.join(" · ")}
+          </p>
+        )
+      }
     </div>
   </a>
+
+  <div
+    class:list={[
+      "card-foot flex items-stretch justify-between gap-0.5",
+      layout.foot,
+    ]}
+  >
+    <div
+      class:list={[
+        "card-price flex min-h-[34px] min-w-0 grow items-center bg-(--ui-card-surface) px-3",
+        layout.price,
+      ]}
+    >
+      <div class="min-w-0 overflow-hidden pb-0.5 whitespace-nowrap text-(--product-price)">
+        <span
+          id={`product-price-${product.id}`}
+          class:list={[
+            "font-display font-semibold text-3xl leading-none",
+            isOnSale && "text-(--content-emphasis)",
+            isOutOfStock && "text-(--content-meta)",
+          ]}
+          itemprop={microdata ? "offers" : undefined}
+          itemscope={microdata || undefined}
+          itemtype={microdata ? "http://schema.org/Offer" : undefined}
+        >
+          {microdata && (
+            <Fragment>
+              <meta
+                itemprop="price"
+                content={(saleInfo?.salePrice || product.price).toString()}
+              />
+              <meta itemprop="priceCurrency" content="USD" />
+              <meta itemprop="availability" content={availabilitySchema} />
+            </Fragment>
+          )}
+          {formattedPrice}
+          {product.unit && <span class="text-base ml-1">{product.unit}</span>}
+        </span>
+        {
+          isOnSale && formattedOriginalPrice && (
+            <s class="ml-1 text-xs text-(--content-meta)">
+              {formattedOriginalPrice}
+            </s>
+          )
+        }
+      </div>
+    </div>
+    <CardAction
+      class="relative z-[2]"
+      productName={product.title}
+      productId={product.id}
+      variationId={product.variationId}
+      soldOut={isOutOfStock}
+    />
+  </div>
 </div>
 
 <style>
@@ -332,73 +374,11 @@ if (hasValidImage) {
     }
   }
 
-  /*
-   * Touch devices: disable hover-dependent visual effects.
-   * CSS :hover states can get "stuck" after a tap on iOS/Android, leaving the
-   * overlay visible and the image scaled/desaturated until the user taps elsewhere.
-   * @media (hover: none) targets devices that lack a true hover pointer (touchscreens).
-   * Bonus: showing full-color images (no grayscale) is better UX on mobile. cSpell:ignore desaturated
-   */
+  /* A tap leaves :hover stuck on touch screens, so show full colour there. */
   @media (hover: none) {
     .hover-img {
       filter: grayscale(0) !important;
       transform: none !important;
     }
-    .hover-layer {
-      opacity: 0 !important;
-    }
   }
 </style>
-
-<script>
-  declare global {
-    interface Window {
-      openQuickView?: (productId: string, variationId?: string) => void;
-    }
-  }
-
-  document.addEventListener("astro:page-load", () => {
-    // Attach click handlers to product card anchor elements.
-    //
-    // IMPORTANT: We do NOT clone/replace elements here. The previous clone-and-replace
-    // pattern silently detached each <a> from Astro's prefetch IntersectionObserver,
-    // which meant data-astro-prefetch="viewport" never fired and every PDP click
-    // triggered a cold SSR fetch.
-    //
-    // Instead, a data-mobile-handler attribute guards against duplicate listeners
-    // if this function is somehow called more than once for the same elements.
-    function setupQuickView(): void {
-      const productCards = document.querySelectorAll(
-        '[itemtype="http://schema.org/Product"]:not([data-mobile-handler])'
-      );
-
-      productCards.forEach((card) => {
-        const link = card as HTMLAnchorElement;
-        const trigger = card.querySelector(".quick-view-trigger");
-        const productId = trigger?.getAttribute("data-product-id");
-        const variationId = trigger?.getAttribute("data-variation-id") || undefined;
-
-        if (!productId) return;
-
-        // Mark element so subsequent calls skip it (prevents listener accumulation)
-        link.dataset.mobileHandler = "true";
-
-        // Quick View button (desktop hover) — always opens Quick View
-        const quickViewButton = link.querySelector(".quick-view-trigger");
-        if (quickViewButton) {
-          quickViewButton.addEventListener("click", (e) => {
-            // Always prevent link navigation when Quick View button is clicked
-            e.preventDefault();
-            e.stopPropagation();
-
-            if (typeof window.openQuickView === "function") {
-              window.openQuickView(productId, variationId);
-            }
-          });
-        }
-      });
-    }
-
-    setupQuickView();
-  });
-</script>

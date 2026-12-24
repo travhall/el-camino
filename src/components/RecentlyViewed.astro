@@ -1,52 +1,82 @@
 ---
-// /src/components/RecentlyViewed.astro
-// "Trading card" — structured panels with branded header strips. Horizontal scroll.
+// What this browser has looked at, as photo tiles in a sideways row. The tile's
+// markup comes from templates below; scripts/recentlyViewedCards.ts fills a copy
+// for each Product.
+import FilmstripArrows from '@/components/FilmstripArrows.astro';
+import RecentlyViewedTile from '@/components/RecentlyViewedTile.astro';
+import { Icon } from 'astro-icon/components';
+
 interface Props {
   title?: string;
   currentProductId?: string;
 }
 
-const { title = 'Recently Viewed', currentProductId } = Astro.props;
+const { title = 'Recently viewed', currentProductId } = Astro.props;
+
+const kinds = ['plain', 'sale', 'sold'] as const;
+
+const viewportId = 'recently-viewed-viewport';
 ---
+
+<!-- A page draws an icon where it is first used, and a template is never shown,
+     so the tile's two are drawn here first. -->
+<div class="hidden" aria-hidden="true">
+  <Icon name="peek" />
+  <Icon name="notify" />
+</div>
 
 <section
   class="recently-viewed"
   id="recently-viewed-section"
   style="display: none;"
   data-current-product-id={currentProductId}
+  data-filmstrip
 >
-  <!-- Heading with extending rule line -->
-  <div class="flex items-center gap-4 mb-6">
-    <h2
-      class="text-sm font-bold uppercase tracking-widest text-(--content-heading) shrink-0"
-    >
-      {title}
-    </h2>
-    <div class="h-px flex-1 bg-(--border-primary)"></div>
+  <div class="mb-6 flex items-center justify-between lg:mb-8">
+    <div>
+      <p class="mb-1.5 text-xs tracking-widest text-(--content-meta) uppercase">
+        Your history
+      </p>
+      <h2
+        class="font-display text-2xl leading-none font-bold text-(--content-heading) lg:text-3xl"
+      >
+        {title}
+      </h2>
+    </div>
+    <FilmstripArrows viewportId={viewportId} items="recently viewed" />
   </div>
 
   <!-- Horizontal scroll — bleeds to parent edges -->
   <div
-    id="recently-viewed-container"
-    class="-mx-4 sm:-mx-6 lg:-mx-8 flex gap-1 overflow-x-auto pb-4 scrollbar-hide px-4 sm:px-6 lg:px-8"
+    id={viewportId}
+    data-filmstrip-viewport
+    class="scrollbar-hide -mx-4 snap-x snap-proximity scroll-pl-4 overflow-x-auto pb-4 sm:-mx-6 sm:scroll-pl-6 lg:-mx-8 lg:scroll-pl-8"
     role="region"
     aria-label="Recently viewed products"
   >
-    <!-- Trading cards inserted by JavaScript -->
+    <div id="recently-viewed-container" class="flex gap-1 px-4 sm:px-6 lg:px-8">
+    </div>
   </div>
+
+  {
+    kinds.map((kind) => (
+      <template data-rv-card={kind}>
+        <RecentlyViewedTile kind={kind} />
+      </template>
+    ))
+  }
 </section>
 
 <script>
   import { recentlyViewed } from '@/lib/product/recentlyViewed';
   import type { RecentlyViewedItem } from '@/lib/product/recentlyViewed';
-  import { MoneyUtils } from '@/lib/square/money';
-  import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+  import { initFilmstrips } from '@/lib/ui/filmstrip';
   import type { SaleInfo } from '@/lib/square/types';
-
-  // Non-remote sources (local paths, data URIs) pass through unchanged.
-  function optimizeProductImage(src: string): string {
-    return toNetlifyImageCDN(src, 400, { height: 400 });
-  }
+  import {
+    buildCard,
+    isSoldOut,
+    stockIds,
+  } from '@/scripts/recentlyViewedCards';
 
   async function renderRecentlyViewed() {
     const section = document.getElementById('recently-viewed-section');
@@ -67,141 +97,44 @@ const { title = 'Recently Viewed', currentProductId } = Astro.props;
     // Populate content while still display:none, then reveal in one paint.
     // This prevents CLS — the section goes from 0px to full height in a single
     // frame after content is ready, rather than expanding from empty to populated.
-    const [inventoryMap, saleInfoMap] = await Promise.all([
-      fetchInventoryForItems(items),
+    const [inStock, saleInfoMap] = await Promise.all([
+      fetchStock(stockIds(items)),
       fetchSaleInfoForItems(items),
     ]);
 
-    container.innerHTML = items
-      .map((item) => {
-        const saleInfo = saleInfoMap[item.variationId];
-        const isOnSale = !!saleInfo;
-        const displayPrice = saleInfo?.salePrice ?? item.price;
-        const formattedPrice = MoneyUtils.format(
-          MoneyUtils.fromFloat(displayPrice)
-        );
-        const formattedOriginal = saleInfo
-          ? MoneyUtils.format(MoneyUtils.fromFloat(saleInfo.originalPrice))
-          : null;
-        const isOutOfStock = !inventoryMap[item.variationId];
-        const optimizedImage = optimizeProductImage(item.image);
-        const brand = item.brand ?? 'El Camino';
-        const priceClass =
-          isOnSale && !isOutOfStock
-            ? 'text-(--color-elco-sweet-tea-500) font-black text-base'
-            : 'text-(--product-price) font-black text-base';
-
-        return `
-          <a
-            href="${item.url}"
-            class="group flex-none w-56 relative rounded-xs overflow-hidden border border-(--border-primary) hover:border-(--color-elco-sweet-tea-300) transition-colors duration-200 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--content-link)"
-            aria-label="${item.title} — ${formattedPrice}${isOutOfStock ? ' — Sold Out' : ''}${isOnSale ? ' — On Sale' : ''}"
-          >
-            <!-- Colored brand header strip -->
-            <div class="bg-(--color-elco-sweet-tea-300) px-3 py-2 flex items-center justify-between gap-2 min-h-[2rem]" aria-hidden="true">
-              <span class="text-xs font-black uppercase tracking-widest text-(--color-elco-sweet-tea-900) truncate leading-none">
-                ${brand}
-              </span>
-              ${
-                isOnSale
-                  ? `
-              <span class="text-xs font-black uppercase tracking-wide bg-state-success-surface text-state-success-text px-1.5 py-0.5 rounded-xs leading-none shrink-0">
-                Sale
-              </span>`
-                  : ''
-              }
-            </div>
-
-            <!-- Product image — square -->
-            <div class="relative aspect-square overflow-hidden bg-(--surface-secondary)${isOutOfStock ? ' opacity-70' : ''}" aria-hidden="true">
-              <img
-                src="${optimizedImage}"
-                alt=""
-                class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105${isOutOfStock ? ' grayscale-[30%]' : ''}"
-                loading="lazy"
-                width="200"
-                height="200"
-              />
-              ${
-                isOutOfStock
-                  ? `
-              <div class="absolute inset-0 flex items-end justify-start p-2">
-                <span class="text-xs font-black uppercase tracking-widest bg-state-error-surface text-state-error-text px-2 py-1 rounded-xs leading-none">
-                  Sold Out
-                </span>
-              </div>`
-                  : ''
-              }
-            </div>
-
-            <!-- Info panel — structured, not overlay -->
-            <div class="h-full bg-(--surface-secondary) p-3">
-              <p class="text-sm font-semibold text-(--content-heading) line-clamp-2 leading-snug min-h-[2.5rem]">
-                ${item.title}
-              </p>
-              <div class="flex items-baseline gap-2 mt-2" aria-hidden="true">
-                ${
-                  formattedOriginal
-                    ? `
-                <del class="text-xs text-(--content-meta)">
-                  ${formattedOriginal}
-                </del>`
-                    : ''
-                }
-                <span class="${priceClass}">
-                  ${formattedPrice}
-                </span>
-              </div>
-            </div>
-          </a>
-        `;
-      })
-      .join('');
+    container.replaceChildren(
+      ...items.map((item) =>
+        buildCard(document, item, {
+          soldOut: isSoldOut(item, inStock),
+          sale: saleInfoMap[item.variationId],
+        })
+      )
+    );
 
     // Reveal after content is fully populated — single paint, no shift
     section.classList.add('pt-10', 'lg:pt-12');
     section.style.display = 'block';
   }
 
-  async function fetchInventoryForItems(
-    items: RecentlyViewedItem[]
+  // Which variations have stock. One that could not be read is left out.
+  async function fetchStock(
+    variationIds: string[]
   ): Promise<Record<string, boolean>> {
-    // Gift cards have no inventory tracking in Square — always in stock
-    const giftCardIds = items
-      .filter((item) => item.isGiftCard)
-      .map((item) => item.variationId);
-    const trackableItems = items.filter((item) => !item.isGiftCard);
-
-    const inventoryMap: Record<string, boolean> = {};
-    for (const id of giftCardIds) {
-      inventoryMap[id] = true;
-    }
-
-    if (trackableItems.length === 0) return inventoryMap;
-
+    if (variationIds.length === 0) return {};
     try {
-      const variationIds = trackableItems.map((item) => item.variationId);
       const response = await fetch('/api/cart-inventory', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ variationIds }),
       });
-      if (!response.ok) {
-        for (const id of variationIds) inventoryMap[id] = true;
-        return inventoryMap;
-      }
+      if (!response.ok) return {};
       const data = await response.json();
-      if (!data.success || !data.inventory) {
-        for (const id of variationIds) inventoryMap[id] = true;
-        return inventoryMap;
-      }
-      for (const id of variationIds) {
-        inventoryMap[id] = (data.inventory[id] || 0) > 0;
-      }
-      return inventoryMap;
+      if (!data.success || !data.inventory) return {};
+      return Object.fromEntries(
+        variationIds.map((id) => [id, (data.inventory[id] || 0) > 0])
+      );
     } catch {
-      for (const item of trackableItems) inventoryMap[item.variationId] = true;
-      return inventoryMap;
+      return {};
     }
   }
 
@@ -239,6 +172,7 @@ const { title = 'Recently Viewed', currentProductId } = Astro.props;
         }
       }
       renderRecentlyViewed();
+      initFilmstrips();
     }
   }
 

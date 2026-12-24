@@ -191,23 +191,19 @@ const {
     </div>
   </header>
 
-  <!-- The post text -->
-  <section class="bg-(--surface-secondary)">
-    <div
-      class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20"
-    >
-      <div>
-        {
-          post.doc ? (
-            <PostBody doc={post.doc} />
-          ) : (
-            <WordPressBlockParser
-              content={post.content.rendered}
-              enhanceBlocks={true}
-            />
-          )
-        }
-      </div>
-    </div>
-  </section>
+  <!-- The post text: our own posts lay themselves out in bands. -->
+  {
+    post.doc ? (
+      <PostBody doc={post.doc} bands />
+    ) : (
+      <section class="bg-(--surface-secondary)">
+        <div class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20">
+          <WordPressBlockParser
+            content={post.content.rendered}
+            enhanceBlocks={true}
+          />
+        </div>
+      </section>
+    )
+  }
 </article>

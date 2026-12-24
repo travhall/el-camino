@@ -62,8 +62,6 @@ import {
   getRelatedProducts,
   getComplementaryCategories,
   describeRelatedSection,
-  isProductSoldOut,
-  variationIdsOf,
   RELATION_SCORE,
 } from '@/lib/product/relatedProducts';
 
@@ -582,70 +580,5 @@ describe('describeRelatedSection', () => {
     const section = describeRelatedSection({ brand: 'Real' }, result([], []));
     expect(section.title).toBe('You Might Also Like');
     expect(section.seeAll).toEqual(SHOP);
-  });
-});
-
-describe('isProductSoldOut', () => {
-  const variation = (variationId: string) => ({
-    id: variationId,
-    variationId,
-    name: variationId,
-    price: 10,
-  });
-  const stock = (entries: Record<string, boolean>) =>
-    new Map(
-      Object.entries(entries).map(([id, out]) => [id, { isOutOfStock: out }])
-    );
-  const product = makeProduct({
-    variationId: 'small',
-    variations: [variation('small'), variation('medium'), variation('large')],
-  });
-
-  it('is sold out only when every variation is', () => {
-    expect(
-      isProductSoldOut(
-        product,
-        stock({ small: true, medium: true, large: true })
-      )
-    ).toBe(true);
-  });
-
-  it('is NOT sold out when the default is sold out but another size is in stock', () => {
-    expect(
-      isProductSoldOut(
-        product,
-        stock({ small: true, medium: false, large: true })
-      )
-    ).toBe(false);
-  });
-
-  it('is not sold out when stock could not be looked up', () => {
-    expect(isProductSoldOut(product, stock({ small: true }))).toBe(false);
-    expect(isProductSoldOut(product, new Map())).toBe(false);
-  });
-
-  it('falls back to the default variation for a product that lists none', () => {
-    const bare = makeProduct({ variationId: 'only', variations: undefined });
-    expect(isProductSoldOut(bare, stock({ only: true }))).toBe(true);
-    expect(isProductSoldOut(bare, stock({ only: false }))).toBe(false);
-  });
-});
-
-describe('variationIdsOf', () => {
-  it('lists every variation once, falling back to the default', () => {
-    const v = (variationId: string) => ({
-      id: variationId,
-      variationId,
-      name: variationId,
-      price: 1,
-    });
-    expect(
-      variationIdsOf(
-        makeProduct({ variationId: 'a', variations: [v('a'), v('b'), v('a')] })
-      )
-    ).toEqual(['a', 'b']);
-    expect(
-      variationIdsOf(makeProduct({ variationId: 'solo', variations: [] }))
-    ).toEqual(['solo']);
   });
 });

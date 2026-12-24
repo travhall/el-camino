@@ -106,21 +106,33 @@
     border: 1px solid var(--border-secondary);
   }
 
-  /* An event's card. Keep this after the text and picture rules. */
+  /* An event: what it is, then date, time, place and sign-up as cells. Keep
+     this after the text and picture rules. */
   .post-body .post-event {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
     margin: 2rem 0;
-    padding: 1.25rem;
-    border: 2px solid var(--border-tertiary);
-    border-radius: 0.25rem;
     overflow-wrap: anywhere;
   }
 
+  .post-body .post-event-about {
+    padding: 1.5rem;
+    background: var(--surface-secondary);
+  }
+
   .post-body .post-event figure {
-    margin: 0 0 1rem;
+    margin: -1.5rem -1.5rem 1.5rem;
+  }
+
+  .post-body .post-event figure img {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
   }
 
   .post-body .post-event h2 {
-    @apply text-2xl md:text-3xl;
+    @apply text-3xl md:text-5xl;
     margin: 0 0 0.75rem;
   }
 
@@ -132,27 +144,62 @@
     margin-bottom: 0;
   }
 
-  .post-body .post-event-when {
-    font-weight: 700;
-  }
-
   /* The line breaks typed in the form. */
   .post-body .post-event-words {
     white-space: pre-line;
   }
 
+  .post-body .post-event-row,
+  .post-body .post-event dl {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+  }
+
+  .post-body .post-event dl > div {
+    padding: 1rem 1.5rem;
+    background: var(--surface-secondary);
+  }
+
+  .post-body .post-event dt {
+    font-size: 0.875rem;
+    color: var(--content-meta);
+  }
+
+  .post-body .post-event dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--content-heading);
+    @apply text-2xl lg:text-3xl;
+  }
+
   .post-body .post-event a.post-event-signup {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    min-height: 2.75rem;
-    margin-top: 0.5rem;
-    padding: 0 1.5rem;
-    border: 2px solid var(--ui-button-border);
-    border-radius: 0.25rem;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: 0 2.5rem;
     background: var(--ui-button-surface);
     color: var(--ui-button-text);
     font-weight: 600;
     text-decoration: none;
+  }
+
+  @media (min-width: 768px) {
+    .post-body .post-event-row {
+      flex-direction: row;
+    }
+
+    .post-body .post-event dl {
+      flex: 1;
+      flex-direction: row;
+    }
+
+    .post-body .post-event dl > div {
+      flex: 1;
+    }
   }
 
   .post-body figcaption {
@@ -228,6 +275,40 @@
     width: 100%;
     height: 100%;
     border: 0;
+  }
+
+  /* A news post in bands (PostBody `bands`): the 4px gap does the spacing. */
+  .post-bands .post-column > :first-child,
+  .post-bands .post-column > :first-child:is(figure, .post-embed) {
+    margin-top: 0;
+  }
+
+  .post-bands .post-column > :last-child {
+    margin-bottom: 0;
+  }
+
+  .post-bands .post-band-wide .post-embed,
+  .post-bands .post-band-wide .post-event,
+  .post-bands .post-band-wide video {
+    margin: 0;
+  }
+
+  .post-bands .post-band-wide video,
+  .post-bands .post-band-wide .post-embed-frame {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .post-bands .post-band-wide .post-embed > a {
+    display: block;
+    padding: 0.5rem;
+    background: var(--surface-secondary);
+  }
+
+  .post-bands.post-short .post-column > p {
+    font-size: 1.375rem;
+    text-align: center;
+    margin-inline: auto;
   }
 
   @media (max-width: 640px) {

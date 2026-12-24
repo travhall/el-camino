@@ -631,7 +631,21 @@ export class QuickViewController {
 
       // Wire up form submit once
       initBackInStockForm(QUICK_VIEW_BIS_IDS);
+
+      // With something else to buy, sold out is one button. With nothing to
+      // buy, the field is the only thing to do here, so it starts open.
+      this.setNotifyFormOpen(
+        !this.productData?.variations.some((v) => v.inStock)
+      );
     }
+  }
+
+  private setNotifyFormOpen(open: boolean): void {
+    document.getElementById('qv-bis-panel')?.classList.toggle('hidden', !open);
+    // The wrapper, not the button: its own display style beats `hidden`
+    document
+      .getElementById('qv-bis-open-wrapper')
+      ?.classList.toggle('hidden', open);
   }
 
   private updateAttributeButtonStates(): void {
@@ -975,6 +989,16 @@ export class QuickViewController {
     // Add to cart
     const addToCartBtn = document.getElementById('quick-view-add-to-cart');
     addToCartBtn?.addEventListener('click', () => this.addToCart(), { signal });
+
+    document.getElementById('qv-bis-open')?.addEventListener(
+      'click',
+      () => {
+        this.setNotifyFormOpen(true);
+        // In the same tap, or a phone will not raise its keyboard
+        document.getElementById('qv-bis-email')?.focus();
+      },
+      { signal }
+    );
 
     // Retry button
     const retryBtn = document.getElementById('quick-view-retry');

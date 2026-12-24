@@ -1,0 +1,65 @@
+---
+// Previous and next for a sideways row (lib/ui/filmstrip.ts). The row hides its
+// scrollbar, so a mouse user has no sign it scrolls. Hidden on touch widths
+// (swipe) and whenever everything already fits.
+interface Props {
+  viewportId: string;
+  /** What the buttons move through, for their names. */
+  items?: string;
+}
+
+const { viewportId, items = 'products' } = Astro.props;
+---
+
+<div
+  data-filmstrip-controls
+  data-overflow="false"
+  class="flex items-center gap-0.5 max-md:hidden data-[overflow=false]:hidden"
+>
+  <button
+    type="button"
+    data-filmstrip-prev
+    aria-disabled="true"
+    aria-controls={viewportId}
+    aria-label={`Previous ${items}`}
+    class="grid h-[34px] w-[34px] cursor-pointer place-items-center bg-(--surface-tertiary) text-(--content-heading) outline-0 transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-(--surface-tertiary) aria-disabled:hover:text-(--content-heading)"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m15 18-6-6 6-6"></path>
+    </svg>
+  </button>
+  <button
+    type="button"
+    data-filmstrip-next
+    aria-disabled="true"
+    aria-controls={viewportId}
+    aria-label={`Next ${items}`}
+    class="grid h-[34px] w-[34px] cursor-pointer place-items-center bg-(--surface-tertiary) text-(--content-heading) outline-0 transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-(--surface-tertiary) aria-disabled:hover:text-(--content-heading)"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 18 6-6-6-6"></path>
+    </svg>
+  </button>
+</div>

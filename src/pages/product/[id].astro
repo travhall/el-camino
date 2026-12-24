@@ -641,14 +641,14 @@ Astro.response.headers.set(
             !selectedVariationInStock ? (
               <div
                 data-overlay="stock"
-                class="absolute top-0 left-0 bg-state-error-surface text-state-error-text px-3 py-2 text-base font-bold rounded-br-sm"
+                class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-3 py-2 text-base font-bold rounded-br-sm"
               >
                 Sold Out
               </div>
             ) : isOnSale && saleInfo ? (
               <div
                 data-overlay="sale"
-                class="absolute top-0 left-0 bg-state-success-surface text-state-success-text px-3 py-2 text-base font-bold rounded-br-sm"
+                class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-3 py-2 text-base font-bold rounded-br-sm"
               >
                 {saleInfo.discountPercent}% Off
               </div>
@@ -1114,6 +1114,7 @@ Astro.response.headers.set(
               variationName: selectedVariation?.name || '',
               saleInfo: selectedVariation?.saleInfo || undefined,
               isGiftCard: isGiftCard || undefined,
+              variationIds: product.variations?.map((v) => v.variationId),
             })}
             id="add-to-cart-button"
             disabled={!selectedVariationInStock}
@@ -1486,7 +1487,10 @@ Astro.response.headers.set(
               isGiftCard: productData.isGiftCard || undefined,
             };
 
-            recentlyViewed.add(product);
+            recentlyViewed.add({
+              ...product,
+              variationIds: productData.variationIds,
+            });
           }
         }
       } catch (error) {

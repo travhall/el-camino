@@ -1,0 +1,52 @@
+---
+// The quiet action beside a price, on cards and article list rows: Quick view,
+// or Notify me once sold out. It is not the main action (opening the product
+// is), so it is not dressed as a site button. Below `sm` there is none.
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  productName: string;
+  productId: string;
+  variationId?: string;
+  soldOut: boolean;
+  /** The icon alone, however wide the card is. */
+  iconOnly?: boolean;
+  class?: string;
+}
+
+const {
+  productName,
+  productId,
+  variationId,
+  soldOut,
+  iconOnly = false,
+  class: classes,
+} = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={[
+    'quick-view-trigger hidden h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 text-sm whitespace-nowrap text-(--content-heading) transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset sm:inline-flex',
+    // Drawn 34px tall; this carries the tap area up to 44px.
+    'after:absolute after:inset-x-0 after:-top-2.5 after:bottom-0',
+    iconOnly ? 'w-[34px]' : 'px-2.5 @max-[16rem]:w-[34px] @max-[16rem]:px-0',
+    soldOut ? 'bg-(--ui-card-surface)' : 'bg-(--surface-tertiary)',
+    classes,
+  ]}
+  data-product-id={productId}
+  data-variation-id={variationId}
+  aria-label={soldOut
+    ? `Notify me when ${productName} is back`
+    : `Quick view ${productName}`}
+>
+  <Icon name={soldOut ? 'notify' : 'peek'} class="size-4" />
+  {
+    /* A small card keeps only the icon, so the old price still fits beside it.
+      The button's aria-label names it either way. */
+  }
+  <span
+    class:list={['action-label', iconOnly ? 'hidden' : '@max-[16rem]:hidden']}
+    >{soldOut ? 'Notify me' : 'Quick view'}</span
+  >
+</button>

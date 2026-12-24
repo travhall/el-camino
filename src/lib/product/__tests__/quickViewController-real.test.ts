@@ -132,6 +132,8 @@ function setupDom(): void {
     </div>
 
     <div id="qv-bis-section" class="hidden">
+      <div id="qv-bis-open-wrapper"><button id="qv-bis-open" type="button"></button></div>
+      <div id="qv-bis-panel" class="hidden">
       <p id="qv-bis-label"></p>
       <form id="qv-bis-form">
         <input id="qv-bis-product-id" name="product_id" />
@@ -143,6 +145,7 @@ function setupDom(): void {
         <p id="qv-bis-email-error"></p>
         <button id="qv-bis-submit" type="submit">Notify Me</button>
       </form>
+      </div>
       <div id="qv-bis-status" role="status" aria-live="polite" data-contact-email="shop@example.com"></div>
       <p id="qv-bis-success" class="hidden" tabindex="-1">You're on the list!</p>
     </div>
@@ -1007,6 +1010,60 @@ describe('QuickViewController — real implementation', () => {
 
       oldButton.click();
       expect(addToCart).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Sold out swaps Add to Cart for a button of the same size, so picking a
+  // size moves nothing; the field opens when asked for.
+  describe('notify button', () => {
+    const hidden = (id: string) =>
+      document.getElementById(id)!.classList.contains('hidden');
+
+    it('stands in for Add to Cart on a sold-out size', async () => {
+      await openWith(controller, makeProduct());
+      attrButton('color', 'Blue').click(); // Small / Blue is sold out
+
+      expect(hidden('qv-bis-open-wrapper')).toBe(false);
+      expect(hidden('qv-bis-panel')).toBe(true);
+      expect(hidden('qv-atc-wrapper')).toBe(true);
+    });
+
+    it('opens the form and puts the cursor in it', async () => {
+      await openWith(controller, makeProduct());
+      controller.setupEventHandlers();
+      attrButton('color', 'Blue').click();
+      document.getElementById('qv-bis-open')!.click();
+
+      expect(hidden('qv-bis-panel')).toBe(false);
+      expect(hidden('qv-bis-open-wrapper')).toBe(true);
+      expect(document.activeElement?.id).toBe('qv-bis-email');
+    });
+
+    it('goes back to the button when another size is picked', async () => {
+      await openWith(controller, makeProduct());
+      controller.setupEventHandlers();
+      attrButton('color', 'Blue').click();
+      document.getElementById('qv-bis-open')!.click();
+      attrButton('color', 'Red').click();
+      attrButton('color', 'Blue').click();
+
+      expect(hidden('qv-bis-open-wrapper')).toBe(false);
+      expect(hidden('qv-bis-panel')).toBe(true);
+    });
+
+    it('starts with the form open when there is nothing to buy', async () => {
+      const product = makeProduct();
+      await openWith(controller, {
+        ...product,
+        variations: product.variations!.map((v) => ({
+          ...v,
+          inStock: false,
+          quantity: 0,
+        })),
+      });
+
+      expect(hidden('qv-bis-panel')).toBe(false);
+      expect(hidden('qv-bis-open-wrapper')).toBe(true);
     });
   });
 

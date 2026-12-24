@@ -15,6 +15,8 @@ export interface RecentlyViewedItem {
   url: string;
   timestamp: number;
   isGiftCard?: boolean;
+  /** Every size it comes in, so sold out means all of them. */
+  variationIds?: string[];
 }
 
 /**
@@ -99,7 +101,7 @@ export class RecentlyViewedManager {
    * Add a product to recently viewed
    * Removes duplicates and adds to front of list
    */
-  add(product: Product): void {
+  add(product: Product & { variationIds?: string[] }): void {
     const item: RecentlyViewedItem = {
       id: product.id,
       variationId: product.selectedVariationId || product.variationId,
@@ -110,6 +112,9 @@ export class RecentlyViewedManager {
       url: product.url,
       timestamp: Date.now(),
       isGiftCard: product.isGiftCard || undefined,
+      variationIds:
+        product.variationIds ??
+        product.variations?.map((variation) => variation.variationId),
     };
 
     // Remove if exists (deduplication)

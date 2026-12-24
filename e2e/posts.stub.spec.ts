@@ -1085,6 +1085,18 @@ async function shot(page: Page, name: string) {
 }
 
 /** At least 44px each way, and all of it on the screen. */
+/** A card's action is drawn 34px tall; a tap 8px above it must still land. */
+async function tappableSmall(locator: Locator, name: string) {
+  await expect(locator, name).toBeInViewport({ ratio: 1 });
+  const landed = await locator.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return el.contains(
+      document.elementFromPoint(box.x + box.width / 2, box.y - 8)
+    );
+  });
+  expect(landed, name).toBe(true);
+}
+
 async function thumbSized(locator: Locator, name: string) {
   const box = (await locator.boundingBox())!;
   expect(box.width, name).toBeGreaterThanOrEqual(44);
@@ -1142,6 +1154,8 @@ test('sells a Product from an article, through Quick view', async ({
     page.getByRole('link', { name: 'Preview' })
   );
   await expect(preview).toHaveURL(/\/preview\//);
+  // Phones have no Quick view: there the card opens the product page.
+  await preview.setViewportSize({ width: 768, height: 1024 });
   await preview.getByRole('button', { name: 'Quick view Test Tee' }).click();
   // Throws if anything lies over the lowest button.
   await preview.locator('#quick-view-full-details').click({ trial: true });
@@ -1167,6 +1181,8 @@ test('sells a Product from an article, through Quick view', async ({
     if (request.url().includes('/api/quick-view-product')) asked++;
   });
   // Reached as readers reach it: from the News page, without a new document.
+  // The narrowest screens that have Quick view.
+  await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/news');
   await page.waitForLoadState('load');
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
@@ -1186,7 +1202,7 @@ test('sells a Product from an article, through Quick view', async ({
   const button = page.getByRole('button', { name: 'Quick view Test Tee' });
   await expect(button).toBeVisible();
   await button.scrollIntoViewIfNeeded();
-  await thumbSized(button, 'Quick view');
+  await tappableSmall(button, 'Quick view');
   await shot(page, 'article');
 
   // Closed, it is out of the way of a keyboard or a screen reader.
@@ -1212,30 +1228,30 @@ test('sells a Product from an article, through Quick view', async ({
   await tapQuickView();
   const close = page.getByRole('button', { name: 'Close quick view' });
   const add = page.locator('#quick-view-add-to-cart');
-  await shot(page, 'quick-view-390x844');
-  await thumbSized(close, 'close at 390x844');
-  await thumbSized(add, 'Add to Cart at 390x844');
+  await shot(page, 'quick-view-768x1024');
+  await thumbSized(close, 'close at 768x1024');
+  await thumbSized(add, 'Add to Cart at 768x1024');
   const scrolled = await page.evaluate(() => window.scrollY);
   await close.click();
   await closed();
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 
-  // Away and back, on the smallest screen.
+  // Away and back, on the smallest such screen.
   await page.goBack();
   await expect(page).toHaveURL(/\/news$/);
-  await page.setViewportSize({ width: 360, height: 640 });
+  await page.setViewportSize({ width: 640, height: 640 });
   await open();
   await button.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   await tapQuickView();
-  await thumbSized(close, 'close at 360x640');
-  await thumbSized(add, 'Add to Cart at 360x640');
-  await shot(page, 'quick-view-360x640');
+  await thumbSized(close, 'close at 640x640');
+  await thumbSized(add, 'Add to Cart at 640x640');
+  await shot(page, 'quick-view-640x640');
 
   await attribute('color', 'White').click();
   await attribute('size', 'L').click();
   await expect(attribute('size', 'L')).toHaveAttribute('aria-pressed', 'true');
-  await shot(page, 'quick-view-360x640-chosen');
+  await shot(page, 'quick-view-640x640-chosen');
   // The buttons stay put while the choices scroll.
   await thumbSized(add, 'Add to Cart after choosing');
   await thumbSized(close, 'close after choosing');
@@ -1245,7 +1261,7 @@ test('sells a Product from an article, through Quick view', async ({
   await expect(page.locator('#mobile-cart-count')).toHaveText('1');
   await expect(page.locator('#mobile-cart-count')).toBeVisible();
   await closed();
-  await shot(page, 'added-360x640');
+  await shot(page, 'added-640x640');
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await page.mouse.wheel(0, -200);
   await expect
@@ -1327,17 +1343,24 @@ test('flags a Product that has left the shop, and finds another', async ({
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText(DECK.name);
 
-  // Side by side on the narrowest phones, each with its own button.
+  // One to a row on a phone, where the card is the link.
   await page.setViewportSize({ width: 360, height: 640 });
-  const buttons = page.locator('.post-quick-view');
-  await buttons.first().scrollIntoViewIfNeeded();
-  const [left, right] = await Promise.all(
-    [0, 1].map((i) => buttons.nth(i).boundingBox())
+  const buttons = page.locator('.post-products .quick-view-trigger');
+  await expect(buttons.first()).toBeHidden();
+  await cards.first().scrollIntoViewIfNeeded();
+  const [first, second] = await Promise.all(
+    [0, 1].map((i) => cards.nth(i).boundingBox())
   );
-  expect(left!.y).toBe(right!.y);
-  expect(right!.x + right!.width).toBeLessThanOrEqual(360);
-  for (const i of [0, 1]) await thumbSized(buttons.nth(i), `button ${i}`);
+  expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+  expect(first!.x + first!.width).toBeLessThanOrEqual(360);
   await shot(page, 'article-grid-360x640');
+
+  // Wider, each card has its own button.
+  await page.setViewportSize({ width: 800, height: 900 });
+  for (const i of [0, 1]) {
+    await buttons.nth(i).scrollIntoViewIfNeeded();
+    await tappableSmall(buttons.nth(i), `button ${i}`);
+  }
 });
 
 test('keeps the Product search to the admin', async ({ page, context }) => {
@@ -1451,7 +1474,7 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
   ]) {
     await openEditor(page, `${LIST}/${id}`);
     await saved(page, () => layout.getByRole('button', { name }).click());
-    for (const width of [390, 1440]) {
+    for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${LIST}/preview/${id}`);
       await page.waitForLoadState('load');
@@ -1471,10 +1494,15 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
       await page.screenshot({
         path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/${name.split(' ')[0]}-${width}.png`,
       });
-      // The one under the card or on the row: a card has its own on hover.
-      await page
-        .locator('.post-quick-view[aria-label="Quick view Test Deck"]')
-        .click();
+      // On the card or the row, from 640px; a phone has none.
+      const button = page.locator(
+        '.post-products .quick-view-trigger[aria-label*="Test Deck"]'
+      );
+      if (width < 640) {
+        await expect(button).toBeHidden();
+        continue;
+      }
+      await button.click();
       await expect(quickView(page)).toBeVisible();
       await page.getByRole('button', { name: 'Close quick view' }).click();
     }

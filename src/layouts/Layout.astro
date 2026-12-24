@@ -73,8 +73,8 @@ const orgSchema = siteCtx.structured;
     <!-- This HTML is CDN-cached (public, s-maxage) and must not vary by
     request, so both are always rendered and CSS decides what shows, not a
     User-Agent branch. See plans/archive/156-vary-ua-branched-html.md.
-    Quick View is for every width: post articles open it on phones (shop cards
-    offer it on desktop only). The MiniCart is desktop-only. -->
+    Product cards and post articles offer Quick View from 640px; below that the
+    card opens the product page. The MiniCart is desktop-only. -->
     <QuickView />
     <div class="hidden lg:block">
       <MiniCart />

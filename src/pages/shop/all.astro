@@ -108,14 +108,6 @@ try {
 // === PAGE METADATA ===
 const pageTitle = 'Shop All | El Camino';
 
-// Preload only the LCP image — preloading more creates resource contention
-// that can delay the LCP element; the browser's own preload scanner handles
-// the rest of the initial viewport.
-const preloadImages = allProducts
-  .slice(0, 1)
-  .map((p) => p.image)
-  .filter((img) => !img.includes('placeholder'));
-
 // Current path for filter URLs
 const categoryPath = '/shop/all';
 
@@ -127,8 +119,6 @@ const hasActiveFilters =
 ---
 
 <Layout title={pageTitle}>
-  {preloadImages.map((img) => <link rel="preload" href={img} as="image" />)}
-
   <!-- Responsive Grid Layout -->
   <div class="min-h-screen bg-(--surface-primary)">
     <!-- Shop All Header -->

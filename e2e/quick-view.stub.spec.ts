@@ -80,6 +80,48 @@ test.describe('QuickView variant selection', () => {
     );
   });
 
+  // Under the photo the form was out of sight. A phone with its browser bars
+  // showing is about 640 tall.
+  for (const [width, height] of [
+    [390, 640],
+    [1280, 740],
+  ]) {
+    test(`a sold-out size can be signed up for without scrolling at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openQuickView(page);
+      const add = page.locator('#quick-view-add-to-cart');
+      const open = page.locator('#qv-bis-open');
+      const details = page.locator('#quick-view-full-details');
+      // Height and size only: the panel is still sliding in from the side
+      const spot = async (button: typeof add) => {
+        const box = (await button.boundingBox())!;
+        return [box.y, box.width, box.height].map(Math.round);
+      };
+      const addSpot = await spot(add);
+      const detailsSpot = await spot(details);
+
+      await chip(page, 'size', 'M').click(); // Black/M is sold out
+
+      // One button for another: nothing moves under the shopper's finger
+      await expect(add).toBeHidden();
+      expect(await spot(open)).toEqual(addSpot);
+      expect(await spot(details)).toEqual(detailsSpot);
+
+      await open.click();
+
+      await expect(open).toBeHidden();
+      await expect(page.locator('#qv-bis-email')).toBeFocused();
+      for (const id of ['email', 'submit']) {
+        await expect(page.locator(`#qv-bis-${id}`)).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      await expect(details).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test('an existing sold-out combination keeps back-in-stock on its exact variation', async ({
     page,
   }) => {

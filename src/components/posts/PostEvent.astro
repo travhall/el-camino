@@ -29,9 +29,7 @@ const {
 } = Astro.props;
 
 const passed = hasPassed(date);
-const when = [formatEventDate(date), formatEventTime(start, end)]
-  .filter(Boolean)
-  .join(' · ');
+const time = formatEventTime(start, end);
 const away = /^https?:/i.test(url);
 
 // The shop's address is known; another place is only its name.
@@ -65,22 +63,44 @@ const data = {
 ---
 
 <div class="post-event">
-  {photo && <PostPhoto {...photo} alt={name} caption="" />}
-  <h2>{name}</h2>
-  <p class="post-event-when"><time datetime={date}>{when}</time></p>
-  {location && <p>{location}</p>}
-  {description && <p class="post-event-words">{description}</p>}
-  {
-    passed && (
-      <p>
-        <strong>This event has passed</strong>
-      </p>
-    )
-  }
-  {!passed && registrationRequired && <p>Registration required</p>}
-  {
-    !passed && url && (
-      <p>
+  <div class="post-event-about">
+    {photo && <PostPhoto {...photo} alt={name} caption="" />}
+    <h2>{name}</h2>
+    {description && <p class="post-event-words">{description}</p>}
+    {
+      passed && (
+        <p>
+          <strong>This event has passed</strong>
+        </p>
+      )
+    }
+    {!passed && registrationRequired && <p>Registration required</p>}
+  </div>
+  <div class="post-event-row">
+    <dl>
+      <div>
+        <dt>Date</dt>
+        <dd><time datetime={date}>{formatEventDate(date)}</time></dd>
+      </div>
+      {
+        time && (
+          <div>
+            <dt>Time</dt>
+            <dd>{time}</dd>
+          </div>
+        )
+      }
+      {
+        location && (
+          <div>
+            <dt>Where</dt>
+            <dd>{location}</dd>
+          </div>
+        )
+      }
+    </dl>
+    {
+      !passed && url && (
         <a
           class="post-event-signup"
           href={url}
@@ -89,9 +109,9 @@ const data = {
         >
           Sign up
         </a>
-      </p>
-    )
-  }
+      )
+    }
+  </div>
   {/* A data block, not a script that runs. */}
   <script
     is:inline

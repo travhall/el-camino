@@ -167,14 +167,6 @@ const pageTitle = 'Sale | El Camino';
 const pageDescription =
   'Shop sale items at El Camino Skate Shop. Save on skateboards, decks, apparel, and accessories from top brands.';
 
-// Preload only the LCP image — preloading more creates resource contention
-// that can delay the LCP element; the browser's own preload scanner handles
-// the rest of the initial viewport.
-const preloadImages = allProducts
-  .slice(0, 1)
-  .map((p) => p.image)
-  .filter((img) => !img.includes('placeholder'));
-
 // Current path for filter URLs
 const categoryPath = '/shop/sale';
 
@@ -230,8 +222,6 @@ const structuredData = {
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={pageDescription} />
   </Fragment>
-
-  {preloadImages.map((img) => <link rel="preload" href={img} as="image" />)}
 
   <!-- Responsive Grid Layout -->
   <div class="min-h-screen bg-(--surface-primary)">
