@@ -53,6 +53,8 @@ async function openQuickView(page: Page) {
       '#quick-view-attributes button[data-attribute-type="size"][data-attribute-value="M"]'
     )
     .click();
+  // Other sizes can be bought, so the form waits behind a button
+  await page.locator('#qv-bis-open').click();
   await expect(page.locator('#qv-bis-section')).toBeVisible();
 }
 

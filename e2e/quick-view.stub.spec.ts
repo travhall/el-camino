@@ -86,33 +86,39 @@ test.describe('QuickView variant selection', () => {
     [390, 640],
     [1280, 740],
   ]) {
-    test(`the notify form is on screen without scrolling at ${width}x${height}`, async ({
+    test(`a sold-out size can be signed up for without scrolling at ${width}x${height}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
       await openQuickView(page);
-      const fullDetails = page.locator('#quick-view-full-details');
-      const link = page.locator('#quick-view-details-link');
-      await expect(fullDetails).toBeVisible();
-      await expect(link).toBeHidden();
-
-      const sizeTop = () =>
-        chip(page, 'size', 'M').evaluate((el) => (el as HTMLElement).offsetTop);
-      const before = await sizeTop();
+      const add = page.locator('#quick-view-add-to-cart');
+      const open = page.locator('#qv-bis-open');
+      const details = page.locator('#quick-view-full-details');
+      // Height and size only: the panel is still sliding in from the side
+      const spot = async (button: typeof add) => {
+        const box = (await button.boundingBox())!;
+        return [box.y, box.width, box.height].map(Math.round);
+      };
+      const addSpot = await spot(add);
+      const detailsSpot = await spot(details);
 
       await chip(page, 'size', 'M').click(); // Black/M is sold out
 
-      // Nothing above the size buttons grew under the shopper's finger
-      expect(await sizeTop()).toBe(before);
-      await expect(page.locator('#qv-bis-submit')).toHaveText('Notify me');
+      // One button for another: nothing moves under the shopper's finger
+      await expect(add).toBeHidden();
+      expect(await spot(open)).toEqual(addSpot);
+      expect(await spot(details)).toEqual(detailsSpot);
+
+      await open.click();
+
+      await expect(open).toBeHidden();
+      await expect(page.locator('#qv-bis-email')).toBeFocused();
       for (const id of ['email', 'submit']) {
         await expect(page.locator(`#qv-bis-${id}`)).toBeInViewport({
           ratio: 1,
         });
       }
-      await expect(fullDetails).toBeHidden();
-      await expect(link).toBeVisible();
-      await expect(page.locator('#quick-view-add-to-cart')).toBeHidden();
+      await expect(details).toBeInViewport({ ratio: 1 });
     });
   }
 

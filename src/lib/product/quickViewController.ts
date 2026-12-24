@@ -586,11 +586,6 @@ export class QuickViewController {
     // Hide the disabled "Sold Out" CTA when BIS form is showing — it's
     // non-actionable and competes visually with the primary BIS action
     atcWrapper?.classList.toggle('hidden', showBis);
-    // The form takes the footer's room, and has its own link to the product
-    // page beside its label.
-    document
-      .getElementById('qv-details-wrapper')
-      ?.classList.toggle('hidden', showBis);
 
     if (showBis && this.currentProduct && this.currentVariation) {
       // Update hidden form fields for the current sold-out variant
@@ -636,7 +631,21 @@ export class QuickViewController {
 
       // Wire up form submit once
       initBackInStockForm(QUICK_VIEW_BIS_IDS);
+
+      // With something else to buy, sold out is one button. With nothing to
+      // buy, the field is the only thing to do here, so it starts open.
+      this.setNotifyFormOpen(
+        !this.productData?.variations.some((v) => v.inStock)
+      );
     }
+  }
+
+  private setNotifyFormOpen(open: boolean): void {
+    document.getElementById('qv-bis-panel')?.classList.toggle('hidden', !open);
+    // The wrapper, not the button: its own display style beats `hidden`
+    document
+      .getElementById('qv-bis-open-wrapper')
+      ?.classList.toggle('hidden', open);
   }
 
   private updateAttributeButtonStates(): void {
@@ -673,27 +682,27 @@ export class QuickViewController {
   }
 
   private updateViewDetailsButton(product: Product): void {
-    if (!product) return;
-    const open = () => {
-      // Capture variant BEFORE closeModal() — resetState() nulls
-      // this.currentVariation synchronously, so reading it afterward
-      // always returns undefined and the slug is lost.
-      const baseUrl = product.url.split('?')[0];
-      const variationName = this.currentVariation?.name;
-      const variantSlug = variationName
-        ? createVariantSlug(variationName)
-        : null;
-      const url = variantSlug ? `${baseUrl}?variant=${variantSlug}` : baseUrl;
+    const button = document.getElementById(
+      'quick-view-full-details'
+    ) as HTMLButtonElement;
+    if (button && product) {
+      button.onclick = () => {
+        // Capture variant BEFORE closeModal() — resetState() nulls
+        // this.currentVariation synchronously, so reading it afterward
+        // always returns undefined and the slug is lost.
+        const baseUrl = product.url.split('?')[0];
+        const variationName = this.currentVariation?.name;
+        const variantSlug = variationName
+          ? createVariantSlug(variationName)
+          : null;
+        const url = variantSlug ? `${baseUrl}?variant=${variantSlug}` : baseUrl;
 
-      this.closeModal();
-      // Use Astro's navigate() so the view-transition router handles the
-      // navigation — this uses any prefetched content and plays the page
-      // transition animation instead of a jarring hard reload.
-      navigate(url);
-    };
-    for (const id of ['quick-view-full-details', 'quick-view-details-link']) {
-      const button = document.getElementById(id);
-      if (button) button.onclick = open;
+        this.closeModal();
+        // Use Astro's navigate() so the view-transition router handles the
+        // navigation — this uses any prefetched content and plays the page
+        // transition animation instead of a jarring hard reload.
+        navigate(url);
+      };
     }
   }
 
@@ -980,6 +989,16 @@ export class QuickViewController {
     // Add to cart
     const addToCartBtn = document.getElementById('quick-view-add-to-cart');
     addToCartBtn?.addEventListener('click', () => this.addToCart(), { signal });
+
+    document.getElementById('qv-bis-open')?.addEventListener(
+      'click',
+      () => {
+        this.setNotifyFormOpen(true);
+        // In the same tap, or a phone will not raise its keyboard
+        document.getElementById('qv-bis-email')?.focus();
+      },
+      { signal }
+    );
 
     // Retry button
     const retryBtn = document.getElementById('quick-view-retry');

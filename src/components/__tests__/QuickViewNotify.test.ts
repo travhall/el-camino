@@ -56,16 +56,31 @@ describe('QuickView notify form', () => {
     );
   });
 
-  // Under the price it pushed the size buttons down just as one was tapped.
-  it('has the details link beside the label, not up in the content', async () => {
+  it('offers a button first, with the form folded behind it', async () => {
     const document = await page();
-    const link = document.querySelector('#quick-view-details-link')!;
+    const section = document.querySelector('#qv-bis-section')!;
+    const open = section.querySelector('#qv-bis-open')!;
+    const panel = section.querySelector('#qv-bis-panel')!;
 
-    expect(link.textContent!.trim()).toBe('View full details');
-    expect(link.closest('#qv-bis-section')).not.toBeNull();
-    // Outside the form, so it stays once the sign-up has gone through.
-    expect(link.closest('form')).toBeNull();
-    expect(link.parentElement!.querySelector('#qv-bis-heading')).not.toBeNull();
+    expect(open.textContent!.trim()).toBe('Notify me when it’s back');
+    // Hidden by its wrapper: the button's own display style beats `hidden`.
+    expect(open.parentElement!.id).toBe('qv-bis-open-wrapper');
+    // The same size as Add to Cart, whose place it takes.
+    expect(open.className).toContain('w-full min-h-11');
+    expect(panel.className).toContain('hidden');
+    expect(panel.querySelector('#qv-bis-form')).not.toBeNull();
+    expect(panel.querySelector('#qv-bis-success')).not.toBeNull();
+  });
+
+  it('leaves one way to the product page, in the footer', async () => {
+    const document = await page();
+
+    expect(document.querySelector('#quick-view-details-link')).toBeNull();
+    expect(
+      document
+        .querySelector('#quick-view-footer')!
+        .querySelector('#quick-view-full-details')
+    ).not.toBeNull();
   });
 
   it('writes the button in sentence case', async () => {

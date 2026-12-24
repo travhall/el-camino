@@ -111,5 +111,9 @@ shop grid cards run 241 to 251px wide.
 Later the same day: Recently viewed tiles are 280px wide, matching "More in",
 and the arrows are the rightmost control in both rows. Every "Sold Out" badge on
 a photo is the brown and every "% Off" badge the fig-leaf green, as on the cards.
-Quick view's notify form is pinned in the footer, where Add to Cart sits, so it
-shows without scrolling; "View full details" is then a link beside its label.
+Quick view's notify form lives in the footer, where Add to Cart sits. On a sold
+out size (with others to buy) the footer shows "Notify me when it's back" at Add
+to Cart's size, and the field opens on tap, so picking sizes moves nothing. With
+nothing to buy the field starts open. "View full details" stays under it.
+(An always-open form was tried first: built around a single item, it reshaped the
+footer on every size tap.)
