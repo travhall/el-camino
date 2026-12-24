@@ -197,7 +197,6 @@ without it a keyboard or screen reader would still walk through it. -->
               id="quick-view-unit"
               class="text-sm text-(--content-meta) ml-1 hidden"></span>
           </div>
-
           <p
             id="quick-view-live-status"
             class="sr-only"
@@ -262,99 +261,6 @@ without it a keyboard or screen reader would still walk through it. -->
           </div>
 
           <!-- Back-in-stock capture — shown when selected variant is out of stock -->
-          <section
-            id="qv-bis-section"
-            aria-labelledby="qv-bis-heading"
-            class="mt-4 p-4 border-2 border-(--border-secondary) rounded-sm bg-(--surface-secondary) hidden"
-          >
-            <p
-              id="qv-bis-heading"
-              class="text-base font-bold text-(--content-heading) mb-1"
-            >
-              Get notified when it's back
-            </p>
-            <p id="qv-bis-label" class="text-sm text-(--content-body) mb-4">
-              Enter your email and we'll reach out when this item is back in
-              stock.
-            </p>
-            <form
-              id="qv-bis-form"
-              name="back-in-stock"
-              method="POST"
-              action="/api/back-in-stock"
-              class="flex flex-col gap-2"
-              novalidate
-            >
-              <input
-                type="hidden"
-                id="qv-bis-product-id"
-                name="product_id"
-                value=""
-              />
-              <input
-                type="hidden"
-                id="qv-bis-variation-id"
-                name="variation_id"
-                value=""
-              />
-              <input
-                type="hidden"
-                id="qv-bis-product-title"
-                name="product_title"
-                value=""
-              />
-              <input
-                type="hidden"
-                id="qv-bis-product-url"
-                name="product_url"
-                value=""
-              />
-              <label
-                for="qv-bis-email"
-                class="text-sm font-medium text-(--content-heading)"
-              >
-                Email address
-              </label>
-              <input
-                type="email"
-                name="email"
-                id="qv-bis-email"
-                placeholder="name@example.com"
-                required
-                autocomplete="email"
-                aria-describedby="qv-bis-email-error"
-                class="w-full h-10 px-3 text-sm border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
-              />
-              <p
-                id="qv-bis-email-error"
-                class="flex items-start gap-2 text-sm text-(--content-heading) empty:hidden"
-              >
-              </p>
-              <button
-                type="submit"
-                id="qv-bis-submit"
-                class="h-10 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Notify Me
-              </button>
-            </form>
-            <!-- Persistent live region for send results (see backInStockForm.ts) -->
-            <div
-              id="qv-bis-status"
-              role="status"
-              aria-live="polite"
-              data-contact-email={contact.email}
-              class="mt-3 flex items-start gap-2 text-sm text-(--content-heading) empty:hidden"
-            >
-            </div>
-            <p
-              id="qv-bis-success"
-              tabindex="-1"
-              class="hidden mt-3 flex items-start gap-2 text-sm font-semibold text-(--content-heading) focus:outline-none"
-            >
-              You're on the list! We'll email you when it's available.
-            </p>
-          </section>
 
           <div
             id="quick-view-description"
@@ -370,7 +276,110 @@ without it a keyboard or screen reader would still walk through it. -->
       id="quick-view-footer"
       class="border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 sticky bottom-0 hidden"
     >
-      <div class="space-y-2">
+      <div class="flex flex-col gap-2">
+        <section
+          id="qv-bis-section"
+          aria-labelledby="qv-bis-heading"
+          class="group/bis hidden"
+        >
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <label
+              id="qv-bis-heading"
+              for="qv-bis-email"
+              class="text-sm font-semibold text-(--content-heading) group-has-[form.hidden]/bis:invisible"
+            >
+              Email me when it's back
+            </label>
+            {/* Stands in for the footer button while this form is there. */}
+            <button
+              type="button"
+              id="quick-view-details-link"
+              class="relative shrink-0 cursor-pointer text-sm text-(--content-link) underline after:absolute after:inset-x-0 after:-top-3 after:-bottom-1.5"
+            >
+              View full details
+            </button>
+          </div>
+          <form
+            id="qv-bis-form"
+            name="back-in-stock"
+            method="POST"
+            action="/api/back-in-stock"
+            class="flex flex-col gap-1.5"
+            novalidate
+          >
+            <input
+              type="hidden"
+              id="qv-bis-product-id"
+              name="product_id"
+              value=""
+            />
+            <input
+              type="hidden"
+              id="qv-bis-variation-id"
+              name="variation_id"
+              value=""
+            />
+            <input
+              type="hidden"
+              id="qv-bis-product-title"
+              name="product_title"
+              value=""
+            />
+            <input
+              type="hidden"
+              id="qv-bis-product-url"
+              name="product_url"
+              value=""
+            />
+            <p id="qv-bis-label" class="sr-only">
+              Enter your email and we'll reach out when this item is back in
+              stock.
+            </p>
+            <div class="flex gap-0.5">
+              {/* 16px: a smaller field makes iOS zoom the page on focus. */}
+              <input
+                type="email"
+                name="email"
+                id="qv-bis-email"
+                placeholder="name@example.com"
+                required
+                autocomplete="email"
+                aria-describedby="qv-bis-email-error"
+                class="h-11 min-w-0 grow px-3 text-base border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
+              />
+              <button
+                type="submit"
+                id="qv-bis-submit"
+                data-bis-label="Notify me"
+                aria-describedby="qv-bis-label"
+                class="h-11 shrink-0 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Notify me
+              </button>
+            </div>
+            <p
+              id="qv-bis-email-error"
+              class="flex items-start gap-2 text-sm text-(--content-heading) empty:hidden"
+            >
+            </p>
+          </form>
+          <!-- Persistent live region for send results (see backInStockForm.ts) -->
+          <div
+            id="qv-bis-status"
+            role="status"
+            aria-live="polite"
+            data-contact-email={contact.email}
+            class="mt-3 flex items-start gap-2 text-sm text-(--content-heading) empty:hidden"
+          >
+          </div>
+          <p
+            id="qv-bis-success"
+            tabindex="-1"
+            class="hidden mt-3 flex items-start gap-2 text-sm font-semibold text-(--content-heading) focus:outline-none"
+          >
+            You're on the list! We'll email you when it's available.
+          </p>
+        </section>
         <div id="qv-atc-wrapper">
           <Button
             id="quick-view-add-to-cart"
@@ -388,13 +397,15 @@ without it a keyboard or screen reader would still walk through it. -->
             </div>
           </Button>
         </div>
-        <Button
-          id="quick-view-full-details"
-          variant="outline"
-          classes="w-full min-h-11"
-        >
-          View Full Details
-        </Button>
+        <div id="qv-details-wrapper">
+          <Button
+            id="quick-view-full-details"
+            variant="outline"
+            classes="w-full min-h-11"
+          >
+            View Full Details
+          </Button>
+        </div>
       </div>
     </div>
   </div>

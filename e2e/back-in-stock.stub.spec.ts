@@ -67,6 +67,9 @@ const FORMS = [
   {
     name: 'PDP',
     open: openPdp,
+    label: 'Email address',
+    region: "Get notified when it's back",
+    button: 'Notify Me',
     section: '#back-in-stock-section',
     email: '#bis-email',
     emailError: '#bis-email-error',
@@ -78,6 +81,10 @@ const FORMS = [
   {
     name: 'QuickView',
     open: openQuickView,
+    // Pinned in the footer, so one short line stands for heading and label.
+    label: "Email me when it's back",
+    region: "Email me when it's back",
+    button: 'Notify me',
     section: '#qv-bis-section',
     email: '#qv-bis-email',
     emailError: '#qv-bis-email-error',
@@ -96,12 +103,10 @@ for (const f of FORMS) {
       await f.open(page);
 
       // QuickView's form exists (hidden) on every page, so scope to this one
-      const input = page.locator(f.section).getByLabel('Email address');
+      const input = page.locator(f.section).getByLabel(f.label);
       await expect(input).toBeVisible();
       await expect(input).toHaveAttribute('id', f.email.slice(1));
-      await expect(
-        page.getByRole('region', { name: "Get notified when it's back" })
-      ).toBeVisible();
+      await expect(page.getByRole('region', { name: f.region })).toBeVisible();
     });
 
     test('an empty submit sends nothing, explains why, and puts focus on the field', async ({
@@ -221,7 +226,7 @@ for (const f of FORMS) {
         region.getByRole('link', { name: 'email us directly' })
       ).toHaveAttribute('href', /^mailto:.+@.+/);
       await expect(page.locator(f.submit)).toBeEnabled();
-      await expect(page.locator(f.submit)).toHaveText('Notify Me');
+      await expect(page.locator(f.submit)).toHaveText(f.button);
     });
 
     test('losing the network is handled the same way', async ({ page }) => {

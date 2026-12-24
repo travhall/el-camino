@@ -90,7 +90,7 @@ describe('RelatedProducts', () => {
     const page = await render();
     const controls = page.querySelector('[data-filmstrip-controls]')!;
     const next = controls.querySelector('[data-filmstrip-next]')!.className;
-    const seeAll = controls.nextElementSibling!.className;
+    const seeAll = controls.previousElementSibling!.className;
 
     expect(controls.className).toContain('gap-0.5');
     expect(controls.parentElement!.className).toContain('gap-0.5');
@@ -106,9 +106,11 @@ describe('RelatedProducts', () => {
   it('keeps the See all card for swiping only', async () => {
     for (const page of [await render(), await render(['cap'])]) {
       const row = page.querySelector('#related-products-viewport > div')!;
-      const header = page.querySelector(
-        '[data-filmstrip-controls]'
-      )!.nextElementSibling!;
+      // The arrows come last, at the right edge, where "Recently viewed" has
+      // them too.
+      const controls = page.querySelector('[data-filmstrip-controls]')!;
+      expect(controls.nextElementSibling).toBeNull();
+      const header = controls.previousElementSibling!;
 
       expect(row.lastElementChild!.getAttribute('href')).toBe('/shop/all');
       expect(row.lastElementChild!.className).toContain('md:hidden');

@@ -146,11 +146,11 @@ const imageSizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw';
         </picture>
         {/* Stock/Sale status overlay - Sold Out takes priority */}
         {isOutOfStock ? (
-          <div class="absolute top-0 left-0 bg-state-error-surface text-state-error-text px-2 py-1 text-xs font-bold rounded-br-sm z-10">
+          <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2 py-1 text-xs font-bold rounded-br-sm z-10">
             Sold Out
           </div>
         ) : isOnSale && saleInfo ? (
-          <div class="absolute top-0 left-0 bg-state-success-surface text-state-success-text px-2 py-1 text-xs font-bold rounded-br-sm z-10">
+          <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2 py-1 text-xs font-bold rounded-br-sm z-10">
             {saleInfo.discountPercent}% Off
           </div>
         ) : null}
@@ -258,11 +258,11 @@ const imageSizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw';
 
         {/* Stock/Sale status overlay - Sold Out takes priority */}
         {isOutOfStock ? (
-          <div class="absolute top-0 left-0 bg-state-error-surface text-state-error-text px-3 py-2 text-sm font-bold rounded-sm rounded-tl-none z-10">
+          <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-3 py-2 text-sm font-bold rounded-sm rounded-tl-none z-10">
             Sold Out
           </div>
         ) : isOnSale && saleInfo ? (
-          <div class="absolute top-0 left-0 bg-state-success-surface text-state-success-text px-3 py-2 text-sm font-bold rounded-sm rounded-tl-none z-10">
+          <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-3 py-2 text-sm font-bold rounded-sm rounded-tl-none z-10">
             {saleInfo.discountPercent}% Off
           </div>
         ) : null}

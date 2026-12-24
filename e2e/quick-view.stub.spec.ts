@@ -80,6 +80,42 @@ test.describe('QuickView variant selection', () => {
     );
   });
 
+  // Under the photo the form was out of sight. A phone with its browser bars
+  // showing is about 640 tall.
+  for (const [width, height] of [
+    [390, 640],
+    [1280, 740],
+  ]) {
+    test(`the notify form is on screen without scrolling at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openQuickView(page);
+      const fullDetails = page.locator('#quick-view-full-details');
+      const link = page.locator('#quick-view-details-link');
+      await expect(fullDetails).toBeVisible();
+      await expect(link).toBeHidden();
+
+      const sizeTop = () =>
+        chip(page, 'size', 'M').evaluate((el) => (el as HTMLElement).offsetTop);
+      const before = await sizeTop();
+
+      await chip(page, 'size', 'M').click(); // Black/M is sold out
+
+      // Nothing above the size buttons grew under the shopper's finger
+      expect(await sizeTop()).toBe(before);
+      await expect(page.locator('#qv-bis-submit')).toHaveText('Notify me');
+      for (const id of ['email', 'submit']) {
+        await expect(page.locator(`#qv-bis-${id}`)).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      await expect(fullDetails).toBeHidden();
+      await expect(link).toBeVisible();
+      await expect(page.locator('#quick-view-add-to-cart')).toBeHidden();
+    });
+  }
+
   test('an existing sold-out combination keeps back-in-stock on its exact variation', async ({
     page,
   }) => {

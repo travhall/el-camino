@@ -586,6 +586,11 @@ export class QuickViewController {
     // Hide the disabled "Sold Out" CTA when BIS form is showing — it's
     // non-actionable and competes visually with the primary BIS action
     atcWrapper?.classList.toggle('hidden', showBis);
+    // The form takes the footer's room, and has its own link to the product
+    // page beside its label.
+    document
+      .getElementById('qv-details-wrapper')
+      ?.classList.toggle('hidden', showBis);
 
     if (showBis && this.currentProduct && this.currentVariation) {
       // Update hidden form fields for the current sold-out variant
@@ -668,27 +673,27 @@ export class QuickViewController {
   }
 
   private updateViewDetailsButton(product: Product): void {
-    const button = document.getElementById(
-      'quick-view-full-details'
-    ) as HTMLButtonElement;
-    if (button && product) {
-      button.onclick = () => {
-        // Capture variant BEFORE closeModal() — resetState() nulls
-        // this.currentVariation synchronously, so reading it afterward
-        // always returns undefined and the slug is lost.
-        const baseUrl = product.url.split('?')[0];
-        const variationName = this.currentVariation?.name;
-        const variantSlug = variationName
-          ? createVariantSlug(variationName)
-          : null;
-        const url = variantSlug ? `${baseUrl}?variant=${variantSlug}` : baseUrl;
+    if (!product) return;
+    const open = () => {
+      // Capture variant BEFORE closeModal() — resetState() nulls
+      // this.currentVariation synchronously, so reading it afterward
+      // always returns undefined and the slug is lost.
+      const baseUrl = product.url.split('?')[0];
+      const variationName = this.currentVariation?.name;
+      const variantSlug = variationName
+        ? createVariantSlug(variationName)
+        : null;
+      const url = variantSlug ? `${baseUrl}?variant=${variantSlug}` : baseUrl;
 
-        this.closeModal();
-        // Use Astro's navigate() so the view-transition router handles the
-        // navigation — this uses any prefetched content and plays the page
-        // transition animation instead of a jarring hard reload.
-        navigate(url);
-      };
+      this.closeModal();
+      // Use Astro's navigate() so the view-transition router handles the
+      // navigation — this uses any prefetched content and plays the page
+      // transition animation instead of a jarring hard reload.
+      navigate(url);
+    };
+    for (const id of ['quick-view-full-details', 'quick-view-details-link']) {
+      const button = document.getElementById(id);
+      if (button) button.onclick = open;
     }
   }
 

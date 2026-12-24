@@ -102,7 +102,10 @@ function setupDom(): void {
     <div id="quick-view-footer" class="hidden"></div>
     <button id="close-quick-view"></button>
     <button id="quick-view-retry"></button>
-    <button id="quick-view-full-details"></button>
+    <div id="qv-details-wrapper">
+      <button id="quick-view-full-details"></button>
+    </div>
+    <button id="quick-view-details-link"></button>
 
     <img id="quick-view-image" />
     <div id="quick-view-image-container"></div>
@@ -1011,6 +1014,31 @@ describe('QuickViewController — real implementation', () => {
   });
 
   describe('"View Full Details" link', () => {
+    const hidden = (id: string) =>
+      document.getElementById(id)!.classList.contains('hidden');
+
+    // The notify form takes the pinned footer and brings its own link.
+    it('gives up its button while the notify form shows', async () => {
+      await openWith(controller, makeProduct());
+      attrButton('color', 'Blue').click(); // Small / Blue is sold out
+
+      expect(hidden('qv-details-wrapper')).toBe(true);
+
+      attrButton('color', 'Red').click();
+
+      expect(hidden('qv-details-wrapper')).toBe(false);
+    });
+
+    it('goes to the same place from the link', async () => {
+      await openWith(controller, makeProduct());
+      attrButton('color', 'Blue').click();
+      document.getElementById('quick-view-details-link')!.click();
+
+      expect(navigate).toHaveBeenCalledWith(
+        '/product/test-deck?variant=small-blue'
+      );
+    });
+
     it('carries the selected variation as a slug (same slug the PDP writes)', async () => {
       await openWith(controller, makeProduct());
       // Default variation is "Small / Red"
