@@ -1,0 +1,85 @@
+---
+// One Product seen before: the photo fills the tile and its label lies on it,
+// 4px in, as do the badge and the button. Rendered empty, inside a template;
+// scripts/recentlyViewedCards.ts fills a copy.
+import CardAction from '@/components/CardAction.astro';
+
+interface Props {
+  kind: 'plain' | 'sale' | 'sold';
+}
+
+const { kind } = Astro.props;
+const soldOut = kind === 'sold';
+---
+
+<div class="w-[min(232px,62vw)] flex-none snap-start">
+  <div
+    class="product-tile group @container relative aspect-[4/5] overflow-hidden bg-(--ui-card-surface)"
+  >
+    <a
+      class="absolute inset-0 block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)"
+    >
+      <img
+        alt=""
+        width="400"
+        height="500"
+        loading="lazy"
+        decoding="async"
+        class:list={[
+          'hover-img h-full w-full object-cover grayscale-50 transition-all duration-300 group-hover:grayscale-0 motion-reduce:transition-none lg:group-hover:scale-105',
+          soldOut && 'opacity-50',
+        ]}
+      />
+      {
+        kind !== 'plain' && (
+          <span
+            class:list={[
+              'card-badge text-elco-beeswax-100 absolute top-1 left-1 px-2.5 py-1.5 text-sm font-bold',
+              soldOut ? 'bg-elco-sweet-tea-700' : 'bg-elco-fig-leaf-600',
+            ]}
+          >
+            {soldOut && 'Sold Out'}
+          </span>
+        )
+      }
+      <div
+        class="tile-label absolute inset-x-1 bottom-1 flex flex-col gap-0.5 bg-(--surface-primary)"
+      >
+        <div class="bg-(--ui-card-surface) px-2.5 py-2">
+          <p
+            class="card-brand mb-0 min-h-[1lh] truncate text-xs text-(--content-meta) uppercase"
+          >
+          </p>
+          {
+            /* Two lines whether used or not, so every label is the same height. */
+          }
+          <h3
+            class:list={[
+              'line-clamp-2 min-h-[2lh] text-sm leading-tight font-light',
+              soldOut ? 'text-(--content-meta)' : 'text-(--product-heading)',
+            ]}
+          >
+          </h3>
+        </div>
+        <div
+          class="card-price truncate bg-(--ui-card-surface) px-2.5 pt-1 pb-1.5"
+        >
+          <span
+            class:list={[
+              'font-display text-2xl leading-none font-semibold',
+              kind === 'sale' && 'text-(--content-emphasis)',
+              soldOut && 'text-(--content-meta)',
+            ]}></span>
+          {kind === 'sale' && <s class="ml-1 text-xs text-(--content-meta)" />}
+        </div>
+      </div>
+    </a>
+    <CardAction
+      class="absolute top-1 right-1 z-[2]"
+      productName=""
+      productId=""
+      variationId=""
+      soldOut={soldOut}
+    />
+  </div>
+</div>

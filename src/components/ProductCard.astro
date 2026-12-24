@@ -256,11 +256,11 @@ if (hasValidImage) {
       <!-- Stock/Sale status overlay - Sold Out takes priority -->
       {
         isOutOfStock ? (
-          <div class="card-badge absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
+          <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             Sold Out
           </div>
         ) : isOnSale && saleInfo ? (
-          <div class="card-badge absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
+          <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
             {saleInfo.discountPercent}% Off
           </div>
         ) : null
@@ -277,7 +277,7 @@ if (hasValidImage) {
       {
         product.brand && (
           <p
-            class="card-brand text-xs uppercase text-(--content-meta) mb-0"
+            class="text-xs uppercase text-(--content-meta) mb-0"
             itemprop={microdata ? "brand" : undefined}
           >
             {product.brand}
@@ -346,7 +346,7 @@ if (hasValidImage) {
         </span>
         {
           isOnSale && formattedOriginalPrice && (
-            <s class="ml-1 text-xs text-(--content-meta) @max-[16rem]:hidden">
+            <s class="ml-1 text-xs text-(--content-meta)">
               {formattedOriginalPrice}
             </s>
           )

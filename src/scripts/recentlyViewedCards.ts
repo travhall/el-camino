@@ -1,5 +1,5 @@
-// Fills copies of the shop card (RecentlyViewed.astro renders them as
-// templates) with what this browser has seen.
+// Fills copies of the tile (RecentlyViewed.astro renders them as templates)
+// with what this browser has seen.
 import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
 import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 import type { RecentlyViewedItem } from '@/lib/product/recentlyViewed';
@@ -45,14 +45,9 @@ export function buildCard(
   const find = <T extends Element = HTMLElement>(selector: string) =>
     cell.querySelector<T>(selector)!;
 
-  const card = find('.product-card');
-  card.setAttribute('data-id', item.id);
-  card.setAttribute('data-title', item.title);
-  card.setAttribute('data-price', String(item.price));
   find('a').setAttribute('href', item.url);
   find('h3').textContent = item.title;
-  if (item.brand) find('.card-brand').textContent = item.brand;
-  else find('.card-brand').remove();
+  find('.card-brand').textContent = item.brand ?? '';
 
   find('.card-price span').textContent = money(sale?.salePrice ?? item.price);
   if (onSale) {
@@ -70,29 +65,16 @@ export function buildCard(
       : `Quick view ${item.title}`
   );
 
-  // The page's placeholder script never sees a copy, so the photo goes bare.
-  cell
-    .querySelectorAll('source, .loading-skeleton')
-    .forEach((element) => element.remove());
-  cell.querySelectorAll('[id]').forEach((element) => {
-    element.removeAttribute('id');
-  });
   const img = find<HTMLImageElement>('img');
-  img.classList.remove('opacity-0');
-  for (const name of [
-    'srcset',
-    'sizes',
-    'data-placeholder-id',
-    'data-shimmer-placeholder',
-    'data-shimmer-load-add',
-    'data-shimmer-error-add',
-  ]) {
-    img.removeAttribute(name);
+  // The logo stands in whole, above the label; a photo fills the tile.
+  if (!item.image) {
+    img.classList.replace('object-cover', 'object-contain');
+    img.classList.add('px-6', 'pt-6', 'pb-28');
   }
   img.setAttribute(
     'src',
     item.image
-      ? toNetlifyImageCDN(item.image, 400, { height: 400 })
+      ? toNetlifyImageCDN(item.image, 400, { height: 500 })
       : EL_CAMINO_LOGO_DATA_URI
   );
   img.setAttribute(

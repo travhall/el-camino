@@ -1,6 +1,6 @@
 /**
- * "Recently viewed": the shop card, cloned in the browser from templates and
- * filled from what this browser has seen.
+ * "Recently viewed": a photo tile with its label laid over it, cloned in the
+ * browser from templates and filled from what this browser has seen.
  *
  * @vitest-environment node
  */
@@ -36,7 +36,7 @@ const build = async (
 ) => buildCard(await page(), { ...item, ...overrides }, state);
 
 describe('RecentlyViewed cards', () => {
-  it('fills the shop card with what was seen', async () => {
+  it('fills the tile with what was seen', async () => {
     const card = await build({ soldOut: false });
     const button = card.querySelector('button.quick-view-trigger')!;
     const img = card.querySelector('img')!;
@@ -67,15 +67,39 @@ describe('RecentlyViewed cards', () => {
     }
   });
 
-  // Nothing wires a cloned card to the page's loading placeholder.
-  it('shows the photo without waiting on a placeholder', async () => {
+  it('lays the label over the photo, 4px in from the edges', async () => {
     const card = await build({ soldOut: false });
-    const img = card.querySelector('img')!;
+    const label = card.querySelector('.tile-label')!;
+    const button = card.querySelector('button.quick-view-trigger')!;
 
-    expect(img.className).not.toContain('opacity-0');
-    expect(img.hasAttribute('srcset')).toBe(false);
-    expect(card.querySelector('source, .loading-skeleton, [id]')).toBeNull();
-    expect(card.innerHTML).not.toContain('card.invalid');
+    expect(card.querySelector('.product-tile')!.className).toContain(
+      'aspect-[4/5]'
+    );
+    for (const name of ['absolute', 'inset-x-1', 'bottom-1']) {
+      expect(label.className).toContain(name);
+    }
+    expect(button.className).toContain('top-1 right-1');
+    // The tile is a container, so the button is the icon alone.
+    expect(card.querySelector('.product-tile')!.className).toContain(
+      '@container'
+    );
+  });
+
+  it('gives the name two lines at 14px, used or not', async () => {
+    const card = await build({ soldOut: false });
+    const name = card.querySelector('h3')!.className;
+
+    for (const expected of ['text-sm', 'line-clamp-2', 'min-h-[2lh]']) {
+      expect(name).toContain(expected);
+    }
+  });
+
+  it('has no badge or old price at full price', async () => {
+    const card = await build({ soldOut: false });
+
+    expect(card.querySelector('.card-badge')).toBeNull();
+    expect(card.querySelector('.card-price s')).toBeNull();
+    expect(card.querySelector('[id]')).toBeNull();
   });
 
   it('offers to notify when sold out', async () => {
@@ -108,10 +132,21 @@ describe('RecentlyViewed cards', () => {
     );
   });
 
-  it('leaves the brand line out when there is none', async () => {
-    const card = await build({ soldOut: false }, { brand: undefined });
+  // The label covers the bottom of the tile, so the logo sits above it.
+  it('stands the logo clear of the label when there is no photo', async () => {
+    const card = await build({ soldOut: false }, { image: '' });
+    const img = card.querySelector('img')!.className;
 
-    expect(card.querySelector('.card-brand')).toBeNull();
+    expect(img).toContain('object-contain');
+    expect(img).toContain('pb-28');
+  });
+
+  it('keeps the brand line when there is none, so labels match', async () => {
+    const card = await build({ soldOut: false }, { brand: undefined });
+    const brand = card.querySelector('.card-brand')!;
+
+    expect(brand.textContent!.trim()).toBe('');
+    expect(brand.className).toContain('min-h-[1lh]');
   });
 });
 

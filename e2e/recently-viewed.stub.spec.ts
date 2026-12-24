@@ -100,14 +100,14 @@ test.describe('PDP recently-viewed tracking', () => {
 test.describe('PDP recently-viewed row', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('shows what was seen as shop cards, with Quick view', async ({
+  test('shows what was seen as photo tiles, with Quick view', async ({
     page,
   }) => {
     await open(page, SOURCE);
     await open(page, DECK);
 
     const row = page.locator('#recently-viewed-section');
-    const card = row.locator('.product-card');
+    const card = row.locator('.product-tile');
     await expect(card).toHaveCount(1);
     await expect(card).toContainText('Acme');
     await expect(card).toContainText('Source Deck');

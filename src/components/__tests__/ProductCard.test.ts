@@ -59,8 +59,9 @@ describe('ProductCard', () => {
     const button = card.querySelector('button.quick-view-trigger')!;
 
     expect(card.textContent).toContain('Sold Out');
-    expect(button.querySelector('.action-long')!.textContent).toBe('Notify me');
-    expect(button.querySelector('.action-short')!.textContent).toBe('Notify');
+    expect(button.querySelector('.action-label')!.textContent).toBe(
+      'Notify me'
+    );
     expect(button.querySelector('[data-icon="notify"]')).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe(
       'Notify me when Truck Tee is back'
@@ -125,10 +126,9 @@ describe('ProductCard', () => {
     const button = card.querySelector('button.quick-view-trigger')!;
 
     expect(button.querySelector('[data-icon="peek"]')).not.toBeNull();
-    expect(button.querySelector('.action-long')!.textContent).toBe(
+    expect(button.querySelector('.action-label')!.textContent).toBe(
       'Quick view'
     );
-    expect(button.querySelector('.action-short')!.textContent).toBe('View');
     expect(button.className).toContain('text-sm');
     expect(button.className).not.toContain('font-semibold');
     expect(button.className).not.toContain('uppercase');
@@ -145,6 +145,36 @@ describe('ProductCard', () => {
     expect(action).toContain('px-2.5');
     expect(action).toContain('after:-top-2.5');
     expect(action).not.toContain('min-h-11');
+  });
+
+  // Shop grid cards run 241 to 251px wide. A worded button there left no room
+  // for the old price, so sale items showed none.
+  it('keeps only the icon on a small card, and the old price with it', async () => {
+    const card = await render({
+      stock: inStock,
+      product: {
+        ...tee,
+        variations: [
+          {
+            variationId: tee.variationId,
+            saleInfo: {
+              originalPrice: 40,
+              salePrice: 32,
+              discountPercent: 20,
+            },
+          },
+        ],
+      },
+    });
+    const button = card.querySelector('button.quick-view-trigger')!;
+
+    expect(button.className).toContain('@max-[16rem]:w-[34px]');
+    expect(button.querySelector('.action-label')!.className).toContain(
+      '@max-[16rem]:hidden'
+    );
+    expect(card.querySelector('.card-price s')!.className).not.toContain(
+      'hidden'
+    );
   });
 
   it('gives the words and price room from the card edges', async () => {

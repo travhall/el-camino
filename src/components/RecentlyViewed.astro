@@ -1,11 +1,10 @@
 ---
-// What this browser has looked at, as the shop card in a sideways row. The
-// card's markup comes from templates below; scripts/recentlyViewedCards.ts
-// fills a copy for each Product.
+// What this browser has looked at, as photo tiles in a sideways row. The tile's
+// markup comes from templates below; scripts/recentlyViewedCards.ts fills a copy
+// for each Product.
 import FilmstripArrows from '@/components/FilmstripArrows.astro';
+import RecentlyViewedTile from '@/components/RecentlyViewedTile.astro';
 import { Icon } from 'astro-icon/components';
-import ProductCard from '@/components/ProductCard.astro';
-import type { Product } from '@/lib/square/types';
 
 interface Props {
   title?: string;
@@ -14,36 +13,13 @@ interface Props {
 
 const { title = 'Recently viewed', currentProductId } = Astro.props;
 
-// Stand-ins the browser writes over. The photo address is never loaded.
-const blank = {
-  id: '',
-  variationId: '',
-  title: '',
-  brand: '-',
-  price: 0,
-  url: '#',
-  image: 'https://card.invalid/photo.jpg',
-} as Product;
-const onSale = {
-  ...blank,
-  variations: [
-    {
-      variationId: '',
-      saleInfo: { originalPrice: 1, salePrice: 0, discountPercent: 0 },
-    },
-  ],
-} as unknown as Product;
-const templates = [
-  { kind: 'plain', product: blank, soldOut: false },
-  { kind: 'sale', product: onSale, soldOut: false },
-  { kind: 'sold', product: blank, soldOut: true },
-];
+const kinds = ['plain', 'sale', 'sold'] as const;
 
 const viewportId = 'recently-viewed-viewport';
 ---
 
 <!-- A page draws an icon where it is first used, and a template is never shown,
-     so the card's two are drawn here first. -->
+     so the tile's two are drawn here first. -->
 <div class="hidden" aria-hidden="true">
   <Icon name="peek" />
   <Icon name="notify" />
@@ -83,17 +59,9 @@ const viewportId = 'recently-viewed-viewport';
   </div>
 
   {
-    templates.map(({ kind, product, soldOut }) => (
+    kinds.map((kind) => (
       <template data-rv-card={kind}>
-        <div class="w-[min(224px,66vw)] flex-none snap-start">
-          <ProductCard
-            product={product}
-            stock={{ soldOut, sizes: [] }}
-            index={2}
-            heading="h3"
-            microdata={false}
-          />
-        </div>
+        <RecentlyViewedTile kind={kind} />
       </template>
     ))
   }

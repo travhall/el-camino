@@ -102,5 +102,8 @@ corner action.
 "More in" on the product page (2026-12-23): now the shop card in the sideways row
 (mockup option A), arrows and See all as cells split by 2px. Notify me lost its
 border. The See all card at the end of that row now shows only where there are
-no arrows (under 768px). Recently viewed is the same card too: cloned in the
-browser from templates of it, and sold out only when every size is.
+no arrows (under 768px). Recently viewed is a photo tile instead (picked from
+six mockups): the label lies on the photo 4px in, with room for two lines of
+name at 14px. It is sold out only when every size is.
+At 16rem and under the card button is the icon alone, so the old price stays:
+shop grid cards run 241 to 251px wide.
