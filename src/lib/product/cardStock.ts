@@ -9,18 +9,9 @@ export interface CardStock {
   sizes: string[];
 }
 
-/** S, M, L, XS, XXL, 3XL: `parseVariationName` misses most of these alone. */
-const LETTER_SIZE = /^(x*[sl]|m|\d+xl)$/i;
-
 function sizeOf({ name, attributes }: { name: string; attributes?: object }) {
-  const parsed = (attributes ?? parseVariationName(name)) as Record<
-    string,
-    string | undefined
-  >;
-  if (parsed.size) return parsed.size;
-  return parsed.variant && LETTER_SIZE.test(parsed.variant)
-    ? parsed.variant
-    : undefined;
+  const parsed = (attributes ?? parseVariationName(name)) as { size?: string };
+  return parsed.size;
 }
 
 const variationsOf = (product: Product) =>
