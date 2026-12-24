@@ -12,17 +12,17 @@ const { kind } = Astro.props;
 const soldOut = kind === 'sold';
 ---
 
-<div class="w-[min(232px,62vw)] flex-none snap-start">
+<div class="w-[min(280px,78vw)] flex-none snap-start">
   <div
-    class="product-tile group @container relative aspect-[4/5] overflow-hidden bg-(--ui-card-surface)"
+    class="product-tile group relative aspect-[4/5] overflow-hidden bg-(--ui-card-surface)"
   >
     <a
       class="absolute inset-0 block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)"
     >
       <img
         alt=""
-        width="400"
-        height="500"
+        width="560"
+        height="700"
         loading="lazy"
         decoding="async"
         class:list={[
@@ -80,6 +80,7 @@ const soldOut = kind === 'sold';
       productId=""
       variationId=""
       soldOut={soldOut}
+      iconOnly
     />
   </div>
 </div>

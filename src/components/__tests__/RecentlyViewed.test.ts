@@ -79,10 +79,20 @@ describe('RecentlyViewed cards', () => {
       expect(label.className).toContain(name);
     }
     expect(button.className).toContain('top-1 right-1');
-    // The tile is a container, so the button is the icon alone.
-    expect(card.querySelector('.product-tile')!.className).toContain(
-      '@container'
+  });
+
+  // As wide as the cards in "More in" above, so the two rows line up. That is
+  // past the width where a card drops to the icon, so the tile asks for it.
+  it('is as wide as the row above, and keeps the icon button', async () => {
+    const card = await build({ soldOut: false });
+    const button = card.querySelector('button.quick-view-trigger')!;
+
+    expect(card.className).toContain('w-[min(280px,78vw)]');
+    expect(button.querySelector('.action-label')!.className).toBe(
+      'action-label hidden'
     );
+    expect(button.className).toContain('w-[34px]');
+    expect(button.className).not.toContain('px-2.5');
   });
 
   it('gives the name two lines at 14px, used or not', async () => {

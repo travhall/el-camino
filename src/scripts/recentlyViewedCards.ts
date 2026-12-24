@@ -74,7 +74,7 @@ export function buildCard(
   img.setAttribute(
     'src',
     item.image
-      ? toNetlifyImageCDN(item.image, 400, { height: 500 })
+      ? toNetlifyImageCDN(item.image, 560, { height: 700 })
       : EL_CAMINO_LOGO_DATA_URI
   );
   img.setAttribute(
