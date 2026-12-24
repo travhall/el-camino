@@ -1147,7 +1147,7 @@ Astro.response.headers.set(
           <p
             class="text-xs uppercase tracking-widest text-(--content-meta) my-2.5"
           >
-            Why shop with El Camino?
+            Before you buy
           </p>
           <div
             class="flex flex-wrap gap-x-5 gap-y-3 text-sm text-(--content-meta)"
@@ -1169,12 +1169,10 @@ Astro.response.headers.set(
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 aria-hidden="true"
-                ><polyline points="23 4 23 10 17 10"></polyline><polyline
-                  points="1 20 1 14 7 14"></polyline><path
-                  d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
-                ></path></svg
+                ><circle cx="12" cy="12" r="10"></circle><path
+                  d="M12 16v-4M12 8h.01"></path></svg
               >
-              Easy returns
+              All sales final
             </button>
             <button
               id="local-pickup-trigger"
@@ -1397,7 +1395,7 @@ Astro.response.headers.set(
   }
 
   function setupPolicyTriggers(): void {
-    // Easy returns → return policy modal
+    // All sales final → return policy modal
     const returnsTrigger = document.getElementById('easy-returns-trigger');
     if (
       returnsTrigger &&
