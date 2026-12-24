@@ -2,7 +2,7 @@
 
 > Spec and plan in one. Approved direction: mockup option B (2026-12-23),
 > `docs/concepts/cards-articles/v2.html` (gitignored, on Travis's machine).
-> Base: `origin/master` at `d1f5412`. Status: IN REVIEW (built 2026-12-23; Lighthouse on the preview 99 phone, 100 computer). Cards revised the same day, see "Card revision".
+> Base: `origin/master` at `d1f5412`. Status: DONE (merged 2026-12-23, #101; Lighthouse on the preview 99 phone, 100 computer). Cards revised the same day, see "Card revision".
 
 **Goal:** news posts read as a tight grid of cells, and every product card shows
 its sizes and a Quick view button that can be found.
