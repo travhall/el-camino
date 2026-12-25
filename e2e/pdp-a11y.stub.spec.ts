@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEE, DECK } from './fixtures/square-catalog.mjs';
+import { TEE, DECK, PROMO } from './fixtures/square-catalog.mjs';
 
 /**
  * PDP accessibility and robustness, against the real page and the Square
@@ -233,6 +233,45 @@ test.describe('PDP "Before you buy"', () => {
     await expect(
       page.getByText('Need help?', { exact: false })
     ).toBeInViewport();
+  });
+});
+
+test.describe('PDP size guide', () => {
+  const guide = (page: Page) =>
+    page.getByRole('button', { name: 'Size Guide' });
+  const table = (page: Page) => page.locator('#size-guide-panel');
+
+  test('opens and closes on the page, with no popup', async ({ page }) => {
+    await open(page, pdp(PROMO));
+    await expect(table(page)).toBeHidden();
+
+    await guide(page).click();
+    await expect(table(page)).toBeVisible();
+    await expect(guide(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#modal-backdrop')).toBeHidden();
+
+    await guide(page).click();
+    await expect(table(page)).toBeHidden();
+  });
+
+  // The script runs once per document: the button has to work on a product
+  // reached without a full page load
+  test('works after moving to the product inside the site', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+    await page.evaluate((url) => {
+      const link = document.createElement('a');
+      link.href = url;
+      link.id = 'go';
+      link.textContent = 'go';
+      document.querySelector('main')!.prepend(link);
+    }, pdp(PROMO));
+    await page.locator('#go').click();
+    await expect(guide(page)).toBeVisible();
+
+    await guide(page).click();
+    await expect(table(page)).toBeVisible();
   });
 });
 

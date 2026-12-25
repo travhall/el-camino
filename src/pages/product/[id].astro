@@ -6,6 +6,8 @@ import Button from '@/components/Button.astro';
 import RecentlyViewed from '@/components/RecentlyViewed.astro';
 import RelatedProducts from '@/components/RelatedProducts.astro';
 import SizeGuide from '@/components/SizeGuide.astro';
+import SizeGuideTable from '@/components/SizeGuideTable.astro';
+import type { SizeGuideCategory } from '@/lib/product/sizeGuide';
 import BackInStock from '@/components/BackInStock.astro';
 import BeforeYouBuy from '@/components/BeforeYouBuy.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
@@ -385,8 +387,7 @@ if (breadcrumbPath && breadcrumbPath.items.length > 1) {
 }
 
 // Determine if a size guide should be shown (apparel only)
-type SizeGuideCategory = 'tops' | 'bottoms' | null;
-let sizeGuideCategory: SizeGuideCategory = null;
+let sizeGuideCategory: SizeGuideCategory | null = null;
 if (breadcrumbPath) {
   const slugs = breadcrumbPath.items.map((i) => i.url);
   if (slugs.some((s) => s.includes('bottoms') || s.includes('pants'))) {
@@ -793,7 +794,7 @@ Astro.response.headers.set(
                         {displayName}
                       </span>
                       {sizeGuideCategory && attributeType === 'size' && (
-                        <SizeGuide category={sizeGuideCategory} />
+                        <SizeGuide />
                       )}
                     </div>
                     <div
@@ -842,6 +843,9 @@ Astro.response.headers.set(
                             );
                           })}
                     </div>
+                    {sizeGuideCategory && attributeType === 'size' && (
+                      <SizeGuideTable category={sizeGuideCategory} />
+                    )}
                   </div>
                 );
               })
@@ -860,7 +864,7 @@ Astro.response.headers.set(
                     <div class="flex items-center mb-2">
                       <span class="text-sm font-semibold">{displayName}</span>
                       {sizeGuideCategory && attributeType === 'size' && (
-                        <SizeGuide category={sizeGuideCategory} />
+                        <SizeGuide />
                       )}
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -873,6 +877,9 @@ Astro.response.headers.set(
                         </span>
                       ))}
                     </div>
+                    {sizeGuideCategory && attributeType === 'size' && (
+                      <SizeGuideTable category={sizeGuideCategory} />
+                    )}
                   </div>
                 );
               })

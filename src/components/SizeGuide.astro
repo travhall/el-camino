@@ -1,29 +1,20 @@
 ---
-import { safeJsonForScript } from '@/lib/safeJson';
 // src/components/SizeGuide.astro
-// Renders a "Size Guide" trigger button + self-contained modal for apparel PDPs.
-// Usage: <SizeGuide category="tops" /> or <SizeGuide category="bottoms" />
-
-interface Props {
-  category?: 'tops' | 'bottoms';
-}
-const { category = 'tops' } = Astro.props;
+// The "Size Guide" button in the size row. It opens SizeGuideTable, which the
+// page puts under the sizes.
 ---
 
 <button
   type="button"
   id="size-guide-trigger"
-  class="text-sm font-semibold text-(--content-emphasis) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer ml-auto inline-flex items-center py-3 -my-3"
-  aria-label="Open size guide"
+  data-size-guide
+  aria-expanded="false"
+  aria-controls="size-guide-panel"
+  class="text-sm font-semibold text-(--content-emphasis) underline underline-offset-4 decoration-(--content-emphasis)/40 hover:decoration-(--content-emphasis) cursor-pointer ml-auto inline-flex items-center py-3 -my-3"
 >
   Size Guide
 </button>
 
-<script
-  type="application/json"
-  id="size-guide-config"
-  set:html={safeJsonForScript({ category })}
-/>
 <script>
   import { init } from '@/scripts/size-guide-client';
 
