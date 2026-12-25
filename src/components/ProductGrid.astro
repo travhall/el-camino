@@ -4,6 +4,7 @@ import ProductCard from './ProductCard.astro';
 import ProductCardSkeleton from './ProductCardSkeleton.astro';
 import type { Product } from '@/lib/square/types';
 import { cardStock, type CardStock } from '@/lib/product/cardStock';
+import { orderForListing, type SortKey } from '@/lib/filters/listingState';
 
 interface Props {
   products: Product[];
@@ -13,6 +14,7 @@ interface Props {
   filteredIds?: string[]; // IDs of server-filtered products (when URL has active filters)
   slugToIdMap?: Record<string, string>; // Slug→ID map for client-side category filtering
   hideSoldOut?: boolean; // When true, sold-out products are omitted entirely (e.g. Sale page)
+  sort?: SortKey; // `products` arrive in brand order; this reorders them
 }
 
 const {
@@ -22,6 +24,7 @@ const {
   filteredIds,
   slugToIdMap = {},
   hideSoldOut = false,
+  sort = 'brand',
 } = Astro.props;
 
 const initialProducts = products;
@@ -40,6 +43,16 @@ const stock = skipInventoryCheck
 const displayProducts = hideSoldOut
   ? initialProducts.filter((p) => !stock.get(p.id)?.soldOut)
   : initialProducts;
+
+const cards = orderForListing(displayProducts, sort);
+
+// The first cards actually shown load eagerly, wherever they sit in the list
+let shownSoFar = 0;
+const shownIndex = new Map(
+  cards
+    .filter(({ product }) => !filteredIdSet || filteredIdSet.has(product.id))
+    .map(({ product }) => [product.id, shownSoFar++])
+);
 ---
 
 <style>
@@ -140,7 +153,7 @@ const displayProducts = hideSoldOut
   data-slug-to-id={JSON.stringify(slugToIdMap)}
 >
   {
-    displayProducts.map((product, index) => {
+    cards.map(({ product, rank, price }, index) => {
       // Cards are either filter-hidden (doesn't match URL filters) or scroll-hidden (beyond initial batch).
       // When filteredIdSet is null (no active filters), use scroll-hiding.
       // When filteredIdSet is set (active filters), filter-hide non-matching cards; show all matching.
@@ -162,6 +175,8 @@ const displayProducts = hideSoldOut
           data-product-id={product.id}
           data-brand={product.brand || ''}
           data-initial-index={index}
+          data-rank={rank}
+          data-price={price}
           data-categories={JSON.stringify(product.categories || [])}
           data-out-of-stock={stock.get(product.id)?.soldOut ? 'true' : 'false'}
           data-on-sale={
@@ -172,7 +187,7 @@ const displayProducts = hideSoldOut
         >
           <ProductCard
             product={product}
-            priority={index < 8}
+            priority={(shownIndex.get(product.id) ?? Infinity) < 8}
             index={index}
             stock={stock.get(product.id)}
           />
@@ -250,29 +265,25 @@ const displayProducts = hideSoldOut
   }
 </div>
 
-<!-- No Results State (for client-side mode only) -->
+<!-- Nothing matches the chosen filters -->
 <div
   id="no-results"
-  class="hidden flex-col justify-center items-center col-span-full py-16 text-center"
+  class="flex-col items-start gap-0.5"
+  style={shownIndex.size === 0 ? 'display: flex;' : 'display: none;'}
 >
-  <div class="text-center">
-    <div class="text-6xl mb-4 opacity-20">🔍</div>
-    <h2 class="text-2xl font-display font-bold text-(--content-heading) mb-2">
-      No products found
-    </h2>
-    <p class="text-(--content-meta) mb-6 max-w-md mx-auto">
-      Try adjusting your filters or browse all products.
-    </p>
-    <a
-      href={categoryPath}
-      class="font-sans font-semibold text-sm text-center lg:text-base py-2 px-3 lg:py-2 lg:px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 outline-0 focus-visible:ring focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) transition-all ease-in-out duration-300"
-    >
-      Clear Filters
-    </a>
-  </div>
+  <p class="w-full px-3 py-4 bg-(--ui-card-surface) text-(--content-body)">
+    Nothing matches those filters.
+  </p>
+  <button type="button" class="lf-chip" data-clear-all-filters>Clear all</button
+  >
 </div>
 
 <script>
+  import {
+    compareForSort,
+    type ListingState,
+  } from '@/lib/filters/listingState';
+  import { currentState } from '@/scripts/listingNav';
   import {
     armInitialCardsForEntrance,
     restoreCards,
@@ -759,14 +770,34 @@ const displayProducts = hideSoldOut
 
   // ── Client-side filtering ───────────────────────────────────────────────────
 
-  async function applyClientFilters(
-    brands: string[],
-    categorySlugs: string[],
-    availability: boolean,
-    onSale: boolean = false
-  ) {
+  /** Moves the cards into the asked order; the reveal code reads DOM order. */
+  function sortCards(grid: HTMLElement, sort: ListingState['sort']) {
+    const cards = Array.from(
+      grid.querySelectorAll<HTMLElement>('.product-card-wrapper')
+    );
+    const keys = (card: HTMLElement) => ({
+      rank: Number(card.dataset.rank),
+      price: Number(card.dataset.price),
+    });
+    const compare = compareForSort(sort);
+    const sorted = [...cards].sort((a, b) => compare(keys(a), keys(b)));
+    if (sorted.every((card, i) => card === cards[i])) return;
+    sorted.forEach((card, i) => {
+      card.dataset.initialIndex = String(i);
+      grid.appendChild(card);
+    });
+  }
+
+  async function applyClientFilters({
+    brands,
+    categories: categorySlugs,
+    availability,
+    onSale,
+    sort,
+  }: ListingState) {
     const grid = document.getElementById('filterable-product-grid');
     if (!grid) return;
+    sortCards(grid, sort);
 
     const allCards = Array.from(
       grid.querySelectorAll<HTMLElement>('.product-card-wrapper')
@@ -937,30 +968,13 @@ const displayProducts = hideSoldOut
   // ── Filter + history event listeners (registered once per script load) ────── cSpell:ignore filterchange filterresult
 
   window.addEventListener('filterchange', (e: Event) => {
-    const evt = e as CustomEvent<{
-      brands: string[];
-      categories: string[];
-      availability: boolean;
-      onSale?: boolean;
-    }>;
-    applyClientFilters(
-      evt.detail.brands,
-      evt.detail.categories,
-      evt.detail.availability,
-      evt.detail.onSale ?? false
-    );
+    applyClientFilters((e as CustomEvent<ListingState>).detail);
   });
 
   window.addEventListener('popstate', () => {
-    const params = new URLSearchParams(window.location.search);
-    const brands = params.getAll('brands');
-    const categories = params.getAll('categories');
-    const availability = params.get('availability') === 'true';
-    const onSale = params.get('onSale') === 'true';
+    if (!document.getElementById('filterable-product-grid')) return;
     window.dispatchEvent(
-      new CustomEvent('filterchange', {
-        detail: { brands, categories, availability, onSale },
-      })
+      new CustomEvent('filterchange', { detail: currentState() })
     );
   });
 

@@ -1,16 +1,19 @@
 ---
 // src/pages/shop/all.astro - Rebuilt using existing component architecture with working availability filter
-import ProductFilters from '@/components/ProductFilters.astro';
-import AppliedFilters from '@/components/AppliedFilters.astro';
+import ListingLayout from '@/components/ListingLayout.astro';
 import ProductGrid from '@/components/ProductGrid.astro';
 import EmptyState from '@/components/EmptyState.astro';
 import Layout from '@/layouts/Layout.astro';
 import { fetchProducts } from '@/lib/square/client';
 import {
-  parseFiltersFromURL,
   extractFilterOptions,
   filterProductsWithCache,
 } from '@/lib/square/filterUtils';
+import {
+  hasSelection,
+  readListingState,
+  withAncestorCategories,
+} from '@/lib/filters/listingState';
 import type {
   Product,
   ProductFilters as ProductFiltersType,
@@ -18,13 +21,11 @@ import type {
 } from '@/lib/square/types';
 
 // === PARSE URL PARAMETERS FOR FILTERING ===
-const filters = parseFiltersFromURL(Astro.url.searchParams);
+const state = readListingState(Astro.url.pathname, Astro.url.search);
+const { sort, ...filters } = state;
 
 // Smart cache headers based on filters
-const hasFilters =
-  filters.brands.length > 0 ||
-  filters.categories.length > 0 ||
-  filters.availability === true;
+const hasFilters = hasSelection(state);
 
 // No max-age: inventory-sensitive pages must not be browser-cached.
 // Browsers will always revalidate; CDN benefits from s-maxage.
@@ -76,6 +77,10 @@ try {
 
   // Extract filter options from ALL products (for filter UI)
   filterOptions = await extractFilterOptions(allProductsFull);
+  allProducts = withAncestorCategories(
+    allProductsFull,
+    filterOptions.categories
+  );
 
   // Build slug→ID map for client-side filtering (passed to ProductGrid)
   filterOptions.categories.forEach((c) => {
@@ -110,93 +115,38 @@ const pageTitle = 'Shop All | El Camino';
 
 // Current path for filter URLs
 const categoryPath = '/shop/all';
-
-// Check for active filters (for display purposes)
-const hasActiveFilters =
-  filters.brands.length > 0 ||
-  filters.categories.length > 0 ||
-  filters.availability === true;
 ---
 
 <Layout title={pageTitle}>
-  <!-- Responsive Grid Layout -->
-  <div class="min-h-screen bg-(--surface-primary)">
-    <!-- Shop All Header -->
-    <div class="p-4 pb-2">
-      <div
-        class="flex flex-col lg:flex-row justify-between gap-4 items-baseline"
-      >
-        <div
-          class="flex flex-row w-full lg:w-auto justify-between gap-4 items-baseline"
-        >
-          <h1
-            class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading)"
-          >
-            Shop All
-          </h1>
-        </div>
-      </div>
-    </div>
-
-    <!-- Page Body -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 xl:grid-cols-5 gap-1 p-1 pb-0">
-      <!-- Filter Sidebar -->
-      <aside
-        class="lg:col-span-1 lg:sticky lg:self-start"
-        style="top: var(--header-height);"
-      >
-        <ProductFilters
-          filterOptions={filterOptions}
-          totalProducts={allProducts.length}
-          filteredCount={filteredProducts.length}
+  <ListingLayout
+    title="Shop All"
+    filterOptions={filterOptions}
+    state={state}
+    totalProducts={allProducts.length}
+    filteredCount={filteredProducts.length}
+  >
+    {
+      allProducts.length > 0 ? (
+        <ProductGrid
+          products={allProducts}
+          filteredIds={
+            hasFilters ? filteredProducts.map((p) => p.id) : undefined
+          }
+          slugToIdMap={slugToIdMap}
           categoryPath={categoryPath}
-          appliedFilters={filters}
+          sort={sort}
         />
-      </aside>
-
-      <!-- Main Content -->
-      <div class="lg:col-span-3 xl:col-span-4">
-        <!-- Applied Filters Above Product Grid -->
-        <AppliedFilters
-          filterOptions={filterOptions}
-          appliedFilters={filters}
-          categoryPath={categoryPath}
+      ) : (
+        <EmptyState
+          emoji="🛹"
+          heading="No products found"
+          body="Check back soon for new products!"
+          ctaLabel="Go Home"
+          ctaHref="/"
         />
-
-        <!-- Products -->
-        {
-          filteredProducts.length > 0 ? (
-            <>
-              <ProductGrid
-                products={allProducts}
-                filteredIds={
-                  hasFilters ? filteredProducts.map((p) => p.id) : undefined
-                }
-                slugToIdMap={slugToIdMap}
-                categoryPath={categoryPath}
-              />
-            </>
-          ) : (
-            <EmptyState
-              emoji={hasActiveFilters ? '🔍' : '🛹'}
-              heading={
-                hasActiveFilters
-                  ? 'No products match your filters'
-                  : 'No products found'
-              }
-              body={
-                hasActiveFilters
-                  ? 'Try adjusting your filters or browse all products.'
-                  : 'Check back soon for new products!'
-              }
-              ctaLabel={hasActiveFilters ? 'Clear Filters' : 'Go Home'}
-              ctaHref={hasActiveFilters ? categoryPath : '/'}
-            />
-          )
-        }
-      </div>
-    </div>
-  </div>
+      )
+    }
+  </ListingLayout>
 </Layout>
 
 <script>

@@ -1,287 +1,78 @@
 ---
 // src/components/AppliedFilters.astro
-import { fetchCategoryHierarchy } from '@/lib/square/categories';
-import type {
-  FilterOptions,
-  ProductFilters,
-  CategoryFilterOption,
-} from '@/lib/square/types';
+// The chips above the grid. applied-filters-client redraws them with the same
+// markup; styles are in ListingLayout.astro.
+import type { ListingState } from '@/lib/filters/listingState';
 
-export interface Props {
-  classes?: string;
-  filterOptions?: FilterOptions;
-  appliedFilters?: ProductFilters;
-  categoryPath?: string;
+interface Props {
+  state: ListingState;
+  categoryNames: Record<string, string>;
 }
 
-const {
-  classes,
-  filterOptions,
-  appliedFilters,
-  categoryPath = '',
-} = Astro.props;
+const { state, categoryNames } = Astro.props;
 
-// Parse current filters from URL
-const currentParams = new URLSearchParams(Astro.url.search);
-const currentBrands =
-  appliedFilters?.brands || currentParams.getAll('brands') || [];
-const currentCategories =
-  appliedFilters?.categories || currentParams.getAll('categories') || [];
-const currentAvailability =
-  appliedFilters?.availability ?? currentParams.get('availability') === 'true';
-const currentOnSale =
-  appliedFilters?.onSale ?? currentParams.get('onSale') === 'true';
-
-const hasActiveFilters =
-  currentBrands.length > 0 ||
-  currentCategories.length > 0 ||
-  currentAvailability ||
-  currentOnSale;
-
-// Build comprehensive slug→name and id→name maps for category pill display.
-// We always populate from filterOptions (fast, already in memory) so that
-// data-category-names is never empty — even when no filters are active on
-// initial load. Without this, client-side filter changes would fall back to
-// raw slugs ("bearings-bolts-more") instead of proper names.
-let categorySlugNameMap: Map<string, string> = new Map();
-let categoryIdNameMap: Map<string, string> = new Map();
-
-// Always seed from filterOptions first (no extra fetch needed)
-if (filterOptions?.categories) {
-  for (const cat of filterOptions.categories) {
-    if (cat.slug) categorySlugNameMap.set(cat.slug, cat.name);
-    if (cat.id) categoryIdNameMap.set(cat.id, cat.name);
-    for (const sub of cat.subcategories || []) {
-      if (sub.slug) categorySlugNameMap.set(sub.slug, sub.name);
-      if (sub.id) categoryIdNameMap.set(sub.id, sub.name);
-    }
-  }
-}
-
-// Also fetch the full hierarchy when categories are active, to cover any
-// slugs that aren't present in filterOptions (e.g. on /shop/sale subset pages).
-if (currentCategories.length > 0) {
-  try {
-    const hierarchy = await fetchCategoryHierarchy();
-    for (const { category, subcategories } of hierarchy) {
-      categorySlugNameMap.set(category.slug, category.name);
-      categoryIdNameMap.set(category.id, category.name);
-      for (const sub of subcategories) {
-        categorySlugNameMap.set(sub.slug, sub.name);
-        categoryIdNameMap.set(sub.id, sub.name);
-      }
-    }
-  } catch {
-    // getCategoryName will fall back to filterOptions
-  }
-}
-
-function getCategoryName(
-  slugOrId: string,
-  categories: CategoryFilterOption[] = []
-): string {
-  // Check filterOptions first (fastest, already in memory)
-  for (const cat of categories) {
-    if (cat.slug === slugOrId || cat.id === slugOrId) return cat.name;
-    const sub = cat.subcategories.find(
-      (s) => s.slug === slugOrId || s.id === slugOrId
-    );
-    if (sub) return sub.name;
-  }
-  // Fallback to hierarchy maps (handles slugs not present in filtered filterOptions)
-  return (
-    categorySlugNameMap.get(slugOrId) ??
-    categoryIdNameMap.get(slugOrId) ??
-    slugOrId
-  );
-}
+const chips = [
+  ...state.brands.map((brand) => ({
+    label: brand,
+    remove: brand,
+    data: { 'data-remove-brand': brand },
+  })),
+  ...state.categories.map((slug) => ({
+    label: categoryNames[slug] || slug,
+    remove: categoryNames[slug] || slug,
+    data: {
+      'data-filter-type': 'categories',
+      'data-filter-value': slug,
+    },
+  })),
+  ...(state.availability
+    ? [
+        {
+          label: 'In stock',
+          remove: 'in stock only',
+          data: { 'data-remove-availability': '' },
+        },
+      ]
+    : []),
+  ...(state.onSale
+    ? [
+        {
+          label: 'On sale',
+          remove: 'on sale only',
+          data: { 'data-remove-on-sale': '' },
+        },
+      ]
+    : []),
+];
 ---
-
-<style>
-  .applied-filters-container {
-    margin-bottom: 0.5rem;
-    /* Transition is controlled by JavaScript - not CSS */
-    /* This prevents unwanted animations on every filter change */
-  }
-
-  .applied-filters-container.no-filters {
-    opacity: 0;
-    pointer-events: none;
-    visibility: hidden;
-  }
-
-  /* Prevent View Transition from animating AppliedFilters during filter changes */
-  /* This allows JavaScript to have full control over animation timing */
-  @media (prefers-reduced-motion: no-preference) {
-    html::view-transition-group(applied-filters) {
-      animation-duration: 0s; /* Instant bounding-box snap — prevents height animation from clipping pills mid-transition */
-    }
-    html::view-transition-old(applied-filters) {
-      animation: none;
-      opacity: 0; /* Suppress captured old state — prevents double-image overlap during filter changes */
-    }
-    html::view-transition-new(applied-filters) {
-      animation: none; /* New state shown immediately; JS manages entrance animation */
-    }
-  }
-
-  /* Thin scrollbar for the horizontal chip row below the lg: breakpoint */
-  .applied-filters-scroll::-webkit-scrollbar {
-    height: 3px;
-  }
-
-  .applied-filters-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .applied-filters-scroll::-webkit-scrollbar-thumb {
-    background-color: var(--border-tertiary);
-    border-radius: 3px;
-  }
-</style>
 
 <div
   id="applied-filters-container"
   tabindex="-1"
-  class:list={[
-    'applied-filters-container px-2',
-    classes,
-    !hasActiveFilters ? 'no-filters' : '',
-  ]}
+  class:list={{ 'no-filters': chips.length === 0 }}
   style="view-transition-name: applied-filters;"
-  data-category-names={JSON.stringify(Object.fromEntries(categorySlugNameMap))}
-  data-category-path={categoryPath}
+  data-category-names={JSON.stringify(categoryNames)}
 >
-  <div
-    id="applied-filters-row"
-    class="applied-filters-scroll flex flex-nowrap lg:flex-wrap items-center gap-2 lg:gap-3 my-2 overflow-x-auto lg:overflow-visible"
-  >
+  <div id="applied-filters-row">
     {
-      hasActiveFilters && (
-        <>
-          {currentBrands.map((brand) => (
-            <span class="shrink-0 inline-flex items-center gap-0.5 pl-3 pr-1 py-1.5 text-sm border rounded-full bg-(--surface-primary) text-(--ui-input-text) border-(--ui-input-border)/50">
-              <span class="relative z-10">{brand}</span>
-              <button
-                type="button"
-                data-remove-brand={brand}
-                aria-label={`Remove ${brand} filter`}
-                title={`Remove ${brand} filter`}
-                class="inline-flex items-center justify-center rounded-full p-2.5 -m-0.5 text-(--content-meta) hover:text-(--content-body) hover:bg-(--surface-tertiary) transition-colors"
-              >
-                <svg
-                  class="w-3 h-3"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </span>
-          ))}
-          {currentCategories.map((categoryId) => {
-            const name = getCategoryName(
-              categoryId,
-              filterOptions?.categories || []
-            );
-            return (
-              <span class="shrink-0 inline-flex items-center gap-0.5 pl-3 pr-1 py-1.5 text-sm border rounded-full bg-(--surface-primary) text-(--ui-input-text) border-(--ui-input-border)/50">
-                <span class="relative z-10">{name}</span>
-                <button
-                  type="button"
-                  data-filter-type="categories"
-                  data-filter-value={categoryId}
-                  aria-label={`Remove ${name} filter`}
-                  title={`Remove ${name} filter`}
-                  class="inline-flex items-center justify-center rounded-full p-2.5 -m-0.5 text-(--content-meta) hover:text-(--content-body) hover:bg-(--surface-tertiary) transition-colors"
-                >
-                  <svg
-                    class="w-3 h-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </span>
-            );
-          })}
-          {currentAvailability && (
-            <span class="shrink-0 inline-flex items-center gap-0.5 pl-3 pr-1 py-1.5 text-sm border rounded-full bg-(--surface-primary) text-(--ui-input-text) border-(--ui-input-border)/50">
-              <span class="relative z-10">In stock only</span>
-              <button
-                type="button"
-                data-remove-availability
-                aria-label="Remove in stock only filter"
-                title="Remove in stock only filter"
-                class="inline-flex items-center justify-center rounded-full p-2.5 -m-0.5 text-(--state-success-text)/70 hover:text-(--state-success-text) hover:bg-(--surface-tertiary) transition-colors"
-              >
-                <svg
-                  class="w-3 h-3"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </span>
-          )}
-          {currentOnSale && (
-            <span class="shrink-0 inline-flex items-center gap-0.5 pl-3 pr-1 py-1.5 text-sm border rounded-full bg-(--surface-primary) text-(--ui-input-text) border-(--ui-input-border)/50">
-              <span class="relative z-10">On sale only</span>
-              <button
-                type="button"
-                data-remove-on-sale
-                aria-label="Remove on sale only filter"
-                title="Remove on sale only filter"
-                class="inline-flex items-center justify-center rounded-full p-2.5 -m-0.5 text-(--content-meta) hover:text-(--content-body) hover:bg-(--surface-tertiary) transition-colors"
-              >
-                <svg
-                  class="w-3 h-3"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </span>
-          )}
-          <button
-            type="button"
-            data-clear-all-filters
-            class="shrink-0 text-sm text-(--content-meta) hover:text-(--content-emphasis) transition-colors text-nowrap"
-          >
-            Clear All
-          </button>
-        </>
+      chips.map((chip) => (
+        <button
+          type="button"
+          class="lf-chip"
+          data-chip
+          aria-label={`Remove ${chip.remove} filter`}
+          {...chip.data}
+        >
+          <span>{chip.label}</span>
+          <span aria-hidden="true">×</span>
+        </button>
+      ))
+    }
+    {
+      chips.length > 0 && (
+        <button type="button" class="lf-chip" data-chip data-clear-all-filters>
+          Clear all
+        </button>
       )
     }
   </div>
@@ -293,6 +84,22 @@ function getCategoryName(
   >
   </div>
 </div>
+
+<style is:global>
+  /* The chips are redrawn in place; a view transition must not animate them */
+  @media (prefers-reduced-motion: no-preference) {
+    html::view-transition-group(applied-filters) {
+      animation-duration: 0s;
+    }
+    html::view-transition-old(applied-filters) {
+      animation: none;
+      opacity: 0;
+    }
+    html::view-transition-new(applied-filters) {
+      animation: none;
+    }
+  }
+</style>
 
 <script>
   import { init } from '@/scripts/applied-filters-client';

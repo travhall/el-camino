@@ -1,16 +1,19 @@
 ---
 // src/pages/shop/sale.astro - Sale items page following all.astro pattern
-import ProductFilters from '@/components/ProductFilters.astro';
-import AppliedFilters from '@/components/AppliedFilters.astro';
+import ListingLayout from '@/components/ListingLayout.astro';
 import ProductGrid from '@/components/ProductGrid.astro';
 import Layout from '@/layouts/Layout.astro';
 import { fetchProducts } from '@/lib/square/client';
 import {
-  parseFiltersFromURL,
   extractFilterOptions,
   filterProductsWithCache,
   filterSaleProducts,
 } from '@/lib/square/filterUtils';
+import {
+  hasSelection,
+  readListingState,
+  withAncestorCategories,
+} from '@/lib/filters/listingState';
 import { batchInventoryService } from '@/lib/square/batchInventory';
 import { createVariantSlug } from '@/lib/square/slugUtils';
 import type {
@@ -52,13 +55,11 @@ function withSaleVariationFirst(product: Product): Product {
 }
 
 // === PARSE URL PARAMETERS FOR FILTERING ===
-const filters = parseFiltersFromURL(Astro.url.searchParams);
+const state = readListingState(Astro.url.pathname, Astro.url.search);
+const { sort, ...filters } = state;
 
 // Smart cache headers based on filters
-const hasFilters =
-  filters.brands.length > 0 ||
-  filters.categories.length > 0 ||
-  filters.availability === true;
+const hasFilters = hasSelection(state);
 
 // Directive is "s-maxage" — one hyphen only. An extra hyphen before "max"
 // is silently ignored by caches: no error, no warning, no test failure.
@@ -133,6 +134,8 @@ try {
 
   // Extract filter options from SALE products only (for filter UI)
   filterOptions = await extractFilterOptions(saleProducts);
+  saleProducts = withAncestorCategories(saleProducts, filterOptions.categories);
+  allProducts = saleProducts;
 
   // Build slug→ID map for client-side filtering (passed to ProductGrid)
   filterOptions.categories.forEach((c) => {
@@ -169,12 +172,6 @@ const pageDescription =
 
 // Current path for filter URLs
 const categoryPath = '/shop/sale';
-
-// Check for active filters (for display purposes)
-const hasActiveFilters =
-  filters.brands.length > 0 ||
-  filters.categories.length > 0 ||
-  filters.availability === true;
 
 // Structured data for sale items (ItemList schema)
 const structuredData = {
@@ -223,101 +220,43 @@ const structuredData = {
     <meta name="twitter:description" content={pageDescription} />
   </Fragment>
 
-  <!-- Responsive Grid Layout -->
-  <div class="min-h-screen bg-(--surface-primary)">
-    <!-- Sale Header -->
-    <div class="p-4 pb-2">
-      <div
-        class="flex flex-col lg:flex-row justify-between gap-4 items-baseline"
-      >
-        <div
-          class="flex flex-row w-full lg:w-auto justify-between gap-4 items-baseline"
-        >
-          <h1
-            class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading)"
-          >
-            Sale
-          </h1>
+  <ListingLayout
+    title="Sale"
+    filterOptions={filterOptions}
+    state={state}
+    totalProducts={allProducts.length}
+    filteredCount={filteredProducts.length}
+    hideStockFilter
+    hideSaleFilter
+  >
+    {
+      allProducts.length > 0 ? (
+        <ProductGrid
+          products={allProducts}
+          filteredIds={
+            hasFilters ? filteredProducts.map((p) => p.id) : undefined
+          }
+          slugToIdMap={slugToIdMap}
+          categoryPath={categoryPath}
+          hideSoldOut={true}
+          sort={sort}
+        />
+      ) : (
+        <div class="px-3 py-4 bg-(--ui-card-surface)">
+          <h2 class="text-2xl font-display font-bold text-(--content-heading)">
+            No sale items right now
+          </h2>
+          <p class="text-(--content-meta)">
+            Check back soon, or{' '}
+            <a class="underline" href="/shop/all">
+              shop all products
+            </a>
+            .
+          </p>
         </div>
-      </div>
-    </div>
-
-    <!-- Page Body -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 xl:grid-cols-5 gap-1 p-1 pb-0">
-      <!-- Filter Sidebar -->
-      <aside
-        class="lg:col-span-1 lg:sticky lg:self-start"
-        style="top: var(--header-height);"
-      >
-        <ProductFilters
-          filterOptions={filterOptions}
-          totalProducts={allProducts.length}
-          filteredCount={filteredProducts.length}
-          categoryPath={categoryPath}
-          appliedFilters={filters}
-          hideSaleFilter={true}
-        />
-      </aside>
-
-      <!-- Main Content -->
-      <div class="lg:col-span-3 xl:col-span-4">
-        <!-- Applied Filters Above Product Grid -->
-        <AppliedFilters
-          filterOptions={filterOptions}
-          appliedFilters={filters}
-          categoryPath={categoryPath}
-        />
-
-        <!-- Products -->
-        {
-          filteredProducts.length > 0 ? (
-            <>
-              <ProductGrid
-                products={allProducts}
-                filteredIds={
-                  hasFilters ? filteredProducts.map((p) => p.id) : undefined
-                }
-                slugToIdMap={slugToIdMap}
-                categoryPath={categoryPath}
-                hideSoldOut={true}
-              />
-            </>
-          ) : (
-            <div class="text-center py-16">
-              <div class="text-6xl mb-4 opacity-20">
-                {hasActiveFilters ? '🔍' : '🛹'}
-              </div>
-              <h2 class="text-2xl font-display font-bold text-(--content-heading) mb-2">
-                {hasActiveFilters
-                  ? 'No sale items match your filters'
-                  : 'No sale items right now'}
-              </h2>
-              <p class="text-(--content-meta) mb-6 max-w-md mx-auto">
-                {hasActiveFilters
-                  ? 'Try adjusting your filters or browse all sale items.'
-                  : 'Check back soon for new deals!'}
-              </p>
-              {hasActiveFilters ? (
-                <a
-                  href={categoryPath}
-                  class="font-sans font-semibold text-sm text-center lg:text-base py-2 px-3 lg:py-2 lg:px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 outline-0 focus-visible:ring focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) transition-all ease-in-out duration-300"
-                >
-                  Clear Filters
-                </a>
-              ) : (
-                <a
-                  href="/shop/all"
-                  class="font-sans font-semibold text-sm text-center lg:text-base py-2 px-3 lg:py-2 lg:px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 outline-0 focus-visible:ring focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) transition-all ease-in-out duration-300"
-                >
-                  Shop All Products
-                </a>
-              )}
-            </div>
-          )
-        }
-      </div>
-    </div>
-  </div>
+      )
+    }
+  </ListingLayout>
 </Layout>
 
 <script>

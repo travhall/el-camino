@@ -449,6 +449,8 @@ export interface ProductFilters {
 export interface FilterOptions {
   brands: BrandOption[];
   categories: CategoryFilterOption[];
+  /** Whether "On sale only" would leave anything in this listing. */
+  hasSale?: boolean;
 }
 
 export interface BrandOption {

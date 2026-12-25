@@ -1,0 +1,618 @@
+---
+// The frame of a listing page (Shop All, Sale, a category): title, the chips
+// row, the filter column (bottom buttons and sheets on a phone) and the grid,
+// which is the slot.
+import ProductFilters from './ProductFilters.astro';
+import AppliedFilters from './AppliedFilters.astro';
+import type { FilterOptions } from '@/lib/square/types';
+import type { CategoryBase, ListingState } from '@/lib/filters/listingState';
+
+interface Props {
+  title: string;
+  filterOptions: FilterOptions;
+  state: ListingState;
+  totalProducts: number;
+  filteredCount: number;
+  categoryBase?: CategoryBase;
+  hideStockFilter?: boolean;
+  hideSaleFilter?: boolean;
+}
+
+const {
+  title,
+  filterOptions,
+  state,
+  totalProducts,
+  filteredCount,
+  categoryBase,
+  hideStockFilter = false,
+  hideSaleFilter = false,
+} = Astro.props;
+
+const countText =
+  filteredCount === totalProducts
+    ? `${totalProducts} products`
+    : `${filteredCount} of ${totalProducts} products`;
+
+const titleId = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+const categoryNames = Object.fromEntries(
+  filterOptions.categories
+    .flatMap((c) => [c, ...c.subcategories])
+    .map((c) => [c.slug, c.name])
+);
+---
+
+<div
+  class="min-h-screen bg-(--surface-primary)"
+  data-listing
+  data-category-base={categoryBase ? JSON.stringify(categoryBase) : undefined}
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 p-4 pb-2">
+    {/* Holds still while its own categories are browsed: no page cross-fade */}
+    <h1
+      transition:name={`listing-title-${titleId}`}
+      transition:animate="none"
+      class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading)"
+    >
+      {title}
+    </h1>
+    <p class="lg:hidden text-sm text-(--content-meta)" data-result-count>
+      {countText}
+    </p>
+  </div>
+
+  <div class="lf-page">
+    <div class="lf-toolbar" data-toolbar>
+      <div class="lf-count">
+        <p data-result-count>{countText}</p>
+      </div>
+      <AppliedFilters state={state} categoryNames={categoryNames} />
+    </div>
+
+    <aside class="lf-rail" data-rail>
+      <ProductFilters
+        filterOptions={filterOptions}
+        state={state}
+        filteredCount={filteredCount}
+        hideStockFilter={hideStockFilter}
+        hideSaleFilter={hideSaleFilter}
+      />
+    </aside>
+
+    <div class="lf-main">
+      <slot />
+    </div>
+  </div>
+
+  <div
+    id="filter-results-live-region"
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+  >
+  </div>
+</div>
+
+<style is:global>
+  .lf-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0.25rem;
+    padding: 0.25rem 0.25rem 0;
+  }
+  .lf-main {
+    min-width: 0;
+  }
+  .lf-count {
+    display: none;
+  }
+
+  /* ── Chips ─────────────────────────────────────────────────────────── */
+  #applied-filters-row {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .lf-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    background: var(--ui-card-surface);
+    color: var(--content-body);
+    font-size: 0.875rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .lf-chip:hover {
+    background: var(--surface-tertiary);
+  }
+  /* Clear all is an action, not a choice: a text link, with no block */
+  .lf-chip[data-clear-all-filters] {
+    background: none;
+    color: var(--content-meta);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .lf-chip[data-clear-all-filters]:hover {
+    color: var(--content-emphasis);
+  }
+
+  /* ── Rows, headers, boxes ───────────────────────────────────────── */
+  .lf-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    flex: none;
+    min-height: 2.375rem;
+    padding: 0 0.875rem;
+    background: var(--ui-card-surface);
+    color: var(--content-heading);
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+  }
+  .lf-head::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-2px, -2px);
+  }
+  .lf-head[aria-expanded='true']::after {
+    transform: rotate(-135deg) translate(-2px, -2px);
+  }
+  /* In the header row, just inside the arrow. Same place and look as the
+     Clear link the old accordion headers had; keep it there. */
+  .lf-section {
+    position: relative;
+  }
+  .lf-clear {
+    position: absolute;
+    top: 0;
+    right: 1.625rem;
+    height: 2.375rem;
+    padding: 0 0.5rem;
+    color: var(--content-meta);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .lf-clear:hover {
+    color: var(--content-emphasis);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .lf-badge {
+    min-width: 1.25rem;
+    padding: 0.125rem 0.375rem;
+    background: var(--ui-button-surface);
+    color: var(--ui-button-text);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .lf-opt {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0.875rem;
+    background: var(--ui-card-surface);
+    color: var(--content-body);
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  @media (hover: hover) {
+    .lf-opt:hover {
+      background: var(--surface-primary);
+    }
+  }
+  .lf-list,
+  .lf-toggles,
+  [data-children-of]:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lf-list [data-children-of] {
+    flex: none;
+  }
+  .lf-opt[hidden] {
+    display: none;
+  }
+  .lf-opt:has(:checked) {
+    font-weight: 600;
+  }
+  .lf-child {
+    padding-left: 2.75rem;
+  }
+  .lf-n {
+    margin-left: auto;
+    color: var(--content-meta);
+    font-size: 0.75rem;
+  }
+  .lf-toggles {
+    flex: none;
+    margin-top: 0.5rem;
+  }
+  /* They belong to no group, so they sit bare; the hover fill stands in for
+     the one the grouped rows rest on */
+  .lf-toggles .lf-opt,
+  .lf-toggles .lf-opt:has(:checked) {
+    background: transparent;
+  }
+  @media (hover: hover) {
+    .lf-toggles .lf-opt:hover {
+      background: var(--ui-card-surface);
+    }
+  }
+  /* No solid fill: a ticked box carries its color in the line and the mark.
+     Both lines stay at 3:1 or better. */
+  .lf-opt input:is(.elco-checkbox, .elco-radio) {
+    --lf-line: color-mix(
+      in oklch,
+      var(--content-body) 45%,
+      var(--ui-card-surface)
+    );
+    --lf-on: color-mix(
+      in oklch,
+      var(--ui-button-surface) 80%,
+      var(--ui-card-surface)
+    );
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid var(--lf-line);
+    background-color: transparent;
+    /* Not "all": a closing section must hide its boxes with its labels */
+    transition-property: background-color, border-color;
+  }
+  .lf-opt input:is(.elco-checkbox, .elco-radio):checked {
+    border: 1.5px solid var(--lf-on);
+  }
+  .lf-opt input.elco-checkbox:checked::before {
+    width: 0.3125rem;
+    height: 0.625rem;
+    border-color: var(--lf-on);
+  }
+  .lf-opt input.elco-radio:checked::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    background-color: var(--lf-on);
+  }
+  .lf-opt input:focus-visible {
+    outline: 2px solid var(--content-heading);
+    outline-offset: 2px;
+  }
+
+  /* ── Phone and tablet: three buttons at the bottom, and sheets ─────── */
+  @media (max-width: 1023.98px) {
+    #applied-filters-container.no-filters {
+      display: none;
+    }
+    body:has(.lf-dock) footer {
+      padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+    .lf-dock {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 2px;
+      padding: 2px 2px calc(2px + env(safe-area-inset-bottom));
+      background: var(--surface-primary);
+    }
+    .lf-dock button {
+      min-height: 3.25rem;
+      background: var(--ui-card-surface);
+      color: var(--content-body);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #mobile-filter-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: var(--ui-modal-overlay);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    #mobile-filter-overlay.is-open {
+      opacity: 0.9;
+      pointer-events: auto;
+    }
+    #filter-container {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      max-height: 100%;
+      border-top: 4px solid var(--border-secondary);
+      background: var(--surface-primary);
+      transform: translateY(100%);
+      visibility: hidden;
+      transition:
+        transform 0.25s ease,
+        visibility 0.25s;
+    }
+    #filter-container:is(
+      [data-sheet='category'],
+      [data-sheet='filter'],
+      [data-sheet='sort']
+    ) {
+      transform: none;
+      visibility: visible;
+    }
+    #filter-container[data-sheet='filter'] {
+      top: 0;
+      border-top: 0;
+    }
+    #filter-container[data-sheet='category']
+      [data-filter-part]:not([data-filter-part='category']),
+    #filter-container[data-sheet='filter']
+      [data-filter-part]:not([data-filter-part='filter']),
+    #filter-container[data-sheet='sort']
+      [data-filter-part]:not([data-filter-part='sort']),
+    #filter-container[data-sheet='sort'] .lf-sheet-foot {
+      display: none;
+    }
+    #filter-form {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 0;
+    }
+    .lf-sheet-top {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 0.875rem;
+      background: var(--ui-card-surface);
+      color: var(--content-heading);
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    .lf-sheet-top button {
+      min-height: 2.75rem;
+      padding: 0 0.875rem;
+      color: var(--content-body);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 400;
+      cursor: pointer;
+    }
+    /* The sheet's own title names Category and Sort; only Brand keeps its */
+    .lf-section:not(.lf-brand) > .lf-head {
+      display: none;
+    }
+    .lf-brand > .lf-head {
+      background: none;
+      pointer-events: none;
+    }
+    .lf-brand > .lf-head::after {
+      display: none;
+    }
+    /* A phone's sheet has one Clear, at the bottom */
+    .lf-clear {
+      display: none;
+    }
+    [data-filter-part='category'],
+    [data-filter-part='sort'],
+    .lf-brand {
+      display: flex;
+      flex: 0 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .lf-brand {
+      flex: 1;
+    }
+    .lf-body,
+    .lf-inner {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .lf-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .lf-opt {
+      min-height: 3.25rem;
+    }
+    .lf-opt:has(:checked) {
+      background: var(--surface-tertiary);
+    }
+    .lf-opt input:is(.elco-checkbox, .elco-radio) {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+    .lf-search {
+      flex: none;
+      width: 100%;
+      height: 2.75rem;
+      margin-bottom: 2px;
+      padding: 0 0.75rem;
+      border: 1px solid var(--border-tertiary);
+      background: var(--ui-input-surface);
+      color: var(--ui-input-text);
+      font-size: 1rem;
+    }
+    .lf-sheet-foot {
+      display: grid;
+      flex: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .lf-sheet-foot button {
+      min-height: 3rem;
+      background: var(--ui-card-surface);
+      color: var(--content-body);
+      cursor: pointer;
+    }
+    .lf-sheet-foot [data-sheet-done] {
+      background: var(--ui-button-surface);
+      color: var(--ui-button-text);
+      font-weight: 600;
+    }
+  }
+
+  /* ── Desktop: chips row on top, column on the left ─────────────────── */
+  @media (min-width: 1024px) {
+    .lf-page {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: start;
+    }
+    .lf-toolbar {
+      position: sticky;
+      top: var(--header-height, 0px);
+      z-index: 20;
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: start;
+      padding-bottom: 0.25rem;
+      background: var(--surface-primary);
+    }
+    .lf-count {
+      display: flex;
+      align-items: center;
+      min-height: 2.375rem;
+      padding-left: 0.75rem;
+      color: var(--content-meta);
+      font-size: 0.875rem;
+    }
+    #applied-filters-container {
+      grid-column: 2 / -1;
+      min-width: 0;
+    }
+    #applied-filters-container.no-filters {
+      visibility: hidden;
+    }
+    #applied-filters-row {
+      flex-wrap: wrap;
+      overflow: visible;
+      padding-bottom: 0;
+    }
+    .lf-chip {
+      min-height: 2.375rem;
+    }
+    .lf-rail {
+      position: sticky;
+      top: var(--header-height, 0px);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      /* The column's height before the script has measured it. Without this it
+         paints at full length and then snaps to the window. --lf-above is the
+         title and the chips row; fitRail() takes over with the real figure. */
+      --lf-above: 7.725rem;
+      max-height: calc(
+        100vh - var(--header-height, 4.5rem) - var(--lf-above) - 0.25rem
+      );
+    }
+    @media (min-width: 1280px) {
+      .lf-rail {
+        --lf-above: 8.925rem;
+      }
+    }
+    @media (min-width: 1536px) {
+      .lf-rail {
+        --lf-above: 10.525rem;
+      }
+    }
+    .lf-main {
+      grid-column: 2 / -1;
+    }
+    .lf-dock,
+    .lf-sheet-top,
+    .lf-sheet-foot,
+    .lf-search {
+      display: none;
+    }
+    #filter-container,
+    #filter-form {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 0;
+    }
+    .lf-section {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+    }
+    /* The long list gives way, and scrolls, so the column fits the window */
+    .lf-brand {
+      flex: 0 1 auto;
+    }
+    .lf-brand:has(> [aria-expanded='true']) {
+      min-height: 10rem;
+    }
+    .lf-body {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      min-height: 0;
+      transition: grid-template-rows 0.25s ease;
+    }
+    .lf-body.is-closed {
+      grid-template-rows: minmax(0, 0fr);
+    }
+    .lf-inner {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .lf-list {
+      min-height: 0;
+      /* Groups are the same 2px apart as rows: the form's gap does it */
+      padding: 0.125rem 0 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .lf-body.is-closed .lf-list {
+      padding: 0;
+      visibility: hidden;
+    }
+    .lf-opt {
+      min-height: 2.5rem;
+      font-size: 0.9375rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #filter-container,
+    #mobile-filter-overlay,
+    .lf-body {
+      transition: none !important;
+    }
+  }
+</style>

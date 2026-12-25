@@ -1,13 +1,7 @@
 /**
- * Characterization tests for product-filters-client (plan 226, extracted from
- * the inline script in ProductFilters.astro). Each test does a fresh
- * `vi.resetModules()` + dynamic import because the module holds module-level
- * state (the `initialized` guard and the current ProductFilters instance).
- *
- * The module registers listeners on `window` and `document` that outlive a
- * test, so every `addEventListener` call on them is recorded in `beforeEach`
- * and undone in `afterEach`; otherwise an earlier test's copy of the module
- * would also react to the events a later test dispatches.
+ * The listing filters' browser side. Each test does a fresh `vi.resetModules()`
+ * + dynamic import because the module holds module-level state. Listeners it
+ * puts on `window` and `document` are recorded and removed after each test.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -30,794 +24,303 @@ type Recorded = {
 };
 let recorded: Recorded[] = [];
 
-function setViewport(width: number): void {
-  Object.defineProperty(window, 'innerWidth', {
-    value: width,
-    configurable: true,
-    writable: true,
-  });
-  window.matchMedia = ((query: string) => ({
-    matches: query.includes('min-width: 1024px') ? width >= 1024 : false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    onchange: null,
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
+const BASE = { path: '/category/apparel', children: ['tees', 'hats'] };
+
+function box(name: string, value: string, extra = ''): string {
+  return `<label><input type="checkbox" name="${name}" value="${value}" ${extra}><span>${value}</span></label>`;
 }
 
-function setupDom(): void {
-  document.body.removeAttribute('class');
-  document.body.style.overflow = '';
+function setupDom(base?: typeof BASE): void {
   document.body.innerHTML = `
     <header id="site-header"></header>
-    <button id="mobile-filter-toggle" type="button">Filters</button>
-    <span data-mobile-filter-badge></span>
-    <div id="mobile-filter-overlay" class="pointer-events-none opacity-0"></div>
-    <div id="filter-container" class="opacity-0 pointer-events-none translate-y-full">
-      <button id="mobile-filter-close" type="button">Close</button>
-      <form id="filter-form">
-        <div class="filter-section">
-          <button type="button" data-section-toggle="brand" aria-controls="brand-content" aria-expanded="true"></button>
-          <svg class="filter-chevron"></svg>
-          <span data-brand-badge></span>
-          <button type="button" data-clear-brands>Clear brands</button>
-          <div id="brand-content">
-            <input type="checkbox" name="brands" value="Baker">
-            <input type="checkbox" name="brands" value="Spitfire">
-          </div>
-        </div>
-        <div class="filter-section">
-          <button type="button" data-section-toggle="category" aria-controls="category-content" aria-expanded="true"></button>
-          <svg class="filter-chevron"></svg>
-          <span data-category-badge></span>
-          <button type="button" data-clear-categories>Clear categories</button>
-          <div id="category-content">
-            <input type="checkbox" name="categories" value="trucks">
-          </div>
-        </div>
-        <input type="checkbox" name="availability" value="true">
-        <span data-availability-badge></span>
-        <input type="checkbox" name="onSale" value="true">
-      </form>
-      <button type="button" data-clear-filters-mobile>Clear Filters</button>
+    <div data-listing ${base ? `data-category-base='${JSON.stringify(base)}'` : ''}>
+      <h1>Apparel</h1>
+      <p data-result-count></p>
+      <div id="applied-filters-container" data-category-names='{"tees":"Tees & Tops","hats":"Hats"}'></div>
+      <button type="button" data-open-sheet="category"><span data-dock-label="category">Category</span></button>
+      <button type="button" data-open-sheet="filter"><span data-dock-label="filter">Filter</span></button>
+      <button type="button" data-open-sheet="sort">Sort</button>
+      <div id="mobile-filter-overlay"></div>
+      <div id="filter-container" data-sheet="">
+        <form id="filter-form">
+          <h2 data-sheet-title></h2>
+          <button type="button" id="mobile-filter-close">Close</button>
+          <section>
+            <button type="button" data-section-toggle="category" aria-controls="c" aria-expanded="true"></button>
+            <span data-category-badge></span>
+            <button type="button" data-clear-group="categories" hidden>Clear</button>
+            <div id="c">
+              ${box('categories', 'skate', 'data-parent')}
+              <div data-children-of="skate" hidden>
+                ${box('categories', 'decks')}
+                ${box('categories', 'trucks')}
+              </div>
+              ${box('categories', 'tees')}
+              ${box('categories', 'hats')}
+            </div>
+          </section>
+          <section>
+            <button type="button" data-section-toggle="brand" aria-controls="b"></button>
+            <span data-brand-badge></span>
+            <button type="button" data-clear-group="brands" hidden>Clear</button>
+            <div id="b"></div>
+            <input type="search" data-brand-search>
+            ${box('brands', 'Baker')}
+            ${box('brands', 'Spitfire')}
+          </section>
+          <section>
+            <input type="radio" name="sort" value="brand" checked>
+            <input type="radio" name="sort" value="price-asc">
+          </section>
+          <input type="checkbox" name="availability" value="true">
+          <button type="button" data-sheet-clear>Clear</button>
+          <button type="submit" data-sheet-done>Show products</button>
+        </form>
+      </div>
+      <div id="filter-results-live-region"></div>
     </div>
-    <button type="button" data-clear-filters>Clear all</button>
-    <span data-result-count></span>
-    <span data-result-count></span>
-    <div id="filter-results-live-region"></div>
-    <div id="filterable-product-grid" style="visibility:hidden;opacity:0"></div>
-    <div class="product-card-wrapper" id="card-a"></div>
-    <div class="product-card-wrapper opacity-100" id="card-b"></div>
   `;
 }
 
-async function freshInit() {
+async function start(base?: typeof BASE, url = '/category/apparel') {
+  window.history.pushState({}, '', url);
+  setupDom(base);
   vi.resetModules();
   const mod = await import('../product-filters-client');
   mod.init();
-  return mod;
-}
-
-/** What the page does once Astro finishes loading: builds the instance. */
-function pageLoad(): void {
   document.dispatchEvent(new Event('astro:page-load'));
 }
 
-function emitFilterChange(detail: Record<string, unknown>): void {
-  window.dispatchEvent(new CustomEvent('filterchange', { detail }));
-}
+const input = (name: string, value: string) =>
+  document.querySelector<HTMLInputElement>(
+    `input[name="${name}"][value="${value}"]`
+  )!;
+const tick = (name: string, value: string) => input(name, value).click();
+const click = (selector: string) =>
+  document.querySelector<HTMLElement>(selector)!.click();
+const text = (selector: string) =>
+  document.querySelector(selector)!.textContent!.trim();
+const sheet = () =>
+  document.getElementById('filter-container')!.getAttribute('data-sheet');
+const here = () => window.location.pathname + window.location.search;
 
-const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
-  document.querySelector(selector) as T;
-const $$ = <T extends HTMLElement = HTMLElement>(selector: string) =>
-  [...document.querySelectorAll(selector)] as T[];
-const checkbox = (name: string, value?: string) =>
-  $<HTMLInputElement>(
-    `input[name="${name}"]${value ? `[value="${value}"]` : ''}`
+beforeEach(() => {
+  recorded = [];
+  for (const target of [window, document] as const) {
+    const real = target.addEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation(((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions
+    ) => {
+      recorded.push({ target, type, listener });
+      real(type, listener, options);
+    }) as typeof target.addEventListener);
+  }
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  recorded.forEach(({ target, type, listener }) =>
+    target.removeEventListener(type, listener)
   );
+  vi.restoreAllMocks();
+});
 
-function filterChanges(): Array<Record<string, unknown>> {
-  const seen: Array<Record<string, unknown>> = [];
-  const listener = (e: Event) =>
-    seen.push((e as CustomEvent).detail as Record<string, unknown>);
-  window.addEventListener('filterchange', listener);
-  return seen;
-}
+describe('choosing filters', () => {
+  it('writes the choice to the address as soon as a box is ticked', async () => {
+    await start();
+    const heard = vi.fn();
+    window.addEventListener('filterchange', heard);
 
-function tick(box: HTMLInputElement, checked: boolean): void {
-  box.checked = checked;
-  box.dispatchEvent(new Event('change', { bubbles: true }));
-}
+    tick('brands', 'Baker');
+    tick('availability', 'true');
 
-describe('product-filters-client', () => {
-  beforeEach(() => {
-    recorded = [];
-    for (const target of [window, document] as const) {
-      const original = target.addEventListener.bind(target) as (
-        type: string,
-        listener: EventListenerOrEventListenerObject,
-        options?: boolean | AddEventListenerOptions
-      ) => void;
-      vi.spyOn(target, 'addEventListener').mockImplementation(
-        (type: string, listener: unknown, options?: unknown) => {
-          recorded.push({
-            target,
-            type,
-            listener: listener as EventListenerOrEventListenerObject,
-          });
-          original(
-            type,
-            listener as EventListenerOrEventListenerObject,
-            options as boolean | AddEventListenerOptions
-          );
-        }
-      );
-    }
-    initializeCoordinator.mockClear();
-    resetCoordinator.mockClear();
-    sessionStorage.clear();
-    window.history.pushState({}, '', '/category/decks');
-    setViewport(1280);
-    setupDom();
-  });
-
-  afterEach(() => {
-    for (const { target, type, listener } of recorded) {
-      target.removeEventListener(type, listener);
-    }
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-    document.body.innerHTML = '';
-    document.body.removeAttribute('class');
-    document.body.style.overflow = '';
-  });
-
-  describe('init', () => {
-    it('initializes the FilterCoordinator once', async () => {
-      await freshInit();
-      expect(initializeCoordinator).toHaveBeenCalledTimes(1);
-    });
-
-    it('is guarded: a second init() registers no further listeners', async () => {
-      const mod = await freshInit();
-      const before = recorded.length;
-      mod.init();
-
-      expect(recorded).toHaveLength(before);
-      expect(initializeCoordinator).toHaveBeenCalledTimes(1);
+    expect(here()).toBe('/category/apparel?brands=Baker&availability=true');
+    expect((heard.mock.lastCall![0] as CustomEvent).detail).toEqual({
+      brands: ['Baker'],
+      categories: [],
+      availability: true,
+      onSale: false,
+      sort: 'brand',
     });
   });
 
-  describe('filterchange: syncing the form and badges', () => {
-    it('checks exactly the boxes in the new state and unchecks the rest', async () => {
-      await freshInit();
-      checkbox('brands', 'Spitfire').checked = true;
-
-      emitFilterChange({
-        brands: ['Baker'],
-        categories: ['trucks'],
-        availability: true,
-        onSale: true,
-      });
-
-      expect(checkbox('brands', 'Baker').checked).toBe(true);
-      expect(checkbox('brands', 'Spitfire').checked).toBe(false);
-      expect(checkbox('categories', 'trucks').checked).toBe(true);
-      expect(checkbox('availability').checked).toBe(true);
-      expect(checkbox('onSale').checked).toBe(true);
-    });
-
-    it('shows counts on the section badges and reveals the clear buttons', async () => {
-      await freshInit();
-
-      emitFilterChange({
-        brands: ['Baker', 'Spitfire'],
-        categories: ['trucks'],
-        availability: true,
-        onSale: false,
-      });
-
-      expect($('[data-brand-badge]').textContent).toBe('2');
-      expect($('[data-brand-badge]').style.display).toBe('');
-      expect($('[data-clear-brands]').style.display).toBe('');
-      expect($('[data-category-badge]').textContent).toBe('1');
-      expect($('[data-clear-categories]').style.display).toBe('');
-      expect($('[data-availability-badge]').style.display).toBe('');
-      expect($('[data-clear-filters]').style.display).toBe('');
-    });
-
-    it('counts availability and on-sale in the mobile badge total', async () => {
-      await freshInit();
-
-      emitFilterChange({
-        brands: ['Baker'],
-        categories: ['trucks'],
-        availability: true,
-        onSale: true,
-      });
-
-      expect($('[data-mobile-filter-badge]').textContent).toBe('4');
-      expect($('[data-mobile-filter-badge]').style.display).toBe('');
-      expect($('[data-clear-filters-mobile]').style.display).toBe('');
-    });
-
-    it('hides every badge and clear button when nothing is selected', async () => {
-      await freshInit();
-      emitFilterChange({
-        brands: ['Baker'],
-        categories: ['trucks'],
-        availability: true,
-        onSale: true,
-      });
-
-      emitFilterChange({
-        brands: [],
-        categories: [],
-        availability: false,
-        onSale: false,
-      });
-
-      for (const selector of [
-        '[data-brand-badge]',
-        '[data-clear-brands]',
-        '[data-category-badge]',
-        '[data-clear-categories]',
-        '[data-availability-badge]',
-        '[data-mobile-filter-badge]',
-        '[data-clear-filters-mobile]',
-        '[data-clear-filters]',
-      ]) {
-        expect($(selector).style.display, selector).toBe('none');
-      }
-      expect($('[data-brand-badge]').textContent).toBe('');
-      expect($('[data-mobile-filter-badge]').textContent).toBe('');
-    });
-
-    it('treats a missing onSale as false', async () => {
-      await freshInit();
-      checkbox('onSale').checked = true;
-
-      emitFilterChange({ brands: [], categories: [], availability: false });
-
-      expect(checkbox('onSale').checked).toBe(false);
-      expect($('[data-clear-filters]').style.display).toBe('none');
-    });
+  it('puts the sort order in the address', async () => {
+    await start();
+    tick('sort', 'price-asc');
+    expect(here()).toBe('/category/apparel?sort=price-asc');
   });
 
-  describe('filterresult: the product count', () => {
-    it('shows "N products" when nothing is filtered out, and hides Clear all', async () => {
-      await freshInit();
-
-      window.dispatchEvent(
-        new CustomEvent('filterresult', { detail: { count: 12, total: 12 } })
-      );
-
-      expect($$('[data-result-count]').map((e) => e.textContent)).toEqual([
-        '12 products',
-        '12 products',
-      ]);
-      expect($('[data-clear-filters]').style.display).toBe('none');
-    });
-
-    it('shows "X of N products" when filtered, and reveals Clear all', async () => {
-      await freshInit();
-
-      window.dispatchEvent(
-        new CustomEvent('filterresult', { detail: { count: 3, total: 12 } })
-      );
-
-      expect($$('[data-result-count]').map((e) => e.textContent)).toEqual([
-        '3 of 12 products',
-        '3 of 12 products',
-      ]);
-      expect($('[data-clear-filters]').style.display).toBe('');
-    });
-
-    it('announces the result through the live region after a short delay', async () => {
-      vi.useFakeTimers();
-      await freshInit();
-
-      window.dispatchEvent(
-        new CustomEvent('filterresult', { detail: { count: 3, total: 12 } })
-      );
-      expect($('#filter-results-live-region').textContent).toBe('');
-      vi.advanceTimersByTime(100);
-      expect($('#filter-results-live-region').textContent).toBe(
-        'Filtered to 3 of 12 products'
-      );
-
-      window.dispatchEvent(
-        new CustomEvent('filterresult', { detail: { count: 12, total: 12 } })
-      );
-      vi.advanceTimersByTime(100);
-      expect($('#filter-results-live-region').textContent).toBe(
-        'Showing all 12 products'
-      );
-    });
+  it('moves between the parent and subcategory addresses', async () => {
+    await start(BASE);
+    tick('categories', 'tees');
+    expect(here()).toBe('/category/apparel/tees');
+    tick('categories', 'hats');
+    expect(here()).toBe('/category/apparel?categories=tees&categories=hats');
   });
 
-  describe('page-load: the instance', () => {
-    it('makes the product grid visible and clears the filtering flag', async () => {
-      document.body.classList.add('filtering-in-progress');
-      await freshInit();
-
-      pageLoad();
-
-      const grid = $('#filterable-product-grid');
-      expect(grid.style.visibility).toBe('visible');
-      expect(grid.style.opacity).toBe('1');
-      expect(document.body.classList.contains('filtering-in-progress')).toBe(
-        false
-      );
-    });
-
-    it('does nothing for a page with no filter form (and still reveals the grid)', async () => {
-      $('#filter-form').remove();
-      await freshInit();
-
-      expect(() => pageLoad()).not.toThrow();
-      expect($('#filterable-product-grid').style.visibility).toBe('visible');
-    });
-
-    it('parks the drawer off-screen for the viewport: bottom on a phone, right on a tablet, neither on desktop', async () => {
-      const container = () => $('#filter-container');
-      await freshInit();
-
-      setViewport(500);
-      pageLoad();
-      expect(container().classList.contains('translate-y-full')).toBe(true);
-      expect(container().classList.contains('translate-x-full')).toBe(false);
-
-      setViewport(900);
-      pageLoad();
-      expect(container().classList.contains('translate-x-full')).toBe(true);
-      expect(container().classList.contains('translate-y-full')).toBe(false);
-
-      setViewport(1280);
-      pageLoad();
-      expect(container().classList.contains('translate-x-full')).toBe(false);
-      expect(container().classList.contains('translate-y-full')).toBe(false);
-    });
-
-    it('a second page-load destroys the previous instance instead of stacking listeners', async () => {
-      await freshInit();
-      pageLoad();
-      pageLoad();
-      const changes = filterChanges();
-
-      tick(checkbox('brands', 'Baker'), true);
-
-      expect(changes).toHaveLength(1);
-    });
+  it('leaves the page title alone when a subcategory is ticked', async () => {
+    await start(BASE);
+    tick('categories', 'tees');
+    expect(text('h1')).toBe('Apparel');
   });
 
-  describe('the mobile drawer', () => {
-    async function setupPhone() {
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-    }
+  it('counts what is ticked on the headers and the phone buttons', async () => {
+    await start();
+    tick('brands', 'Baker');
+    tick('brands', 'Spitfire');
+    tick('categories', 'hats');
+    expect(text('[data-brand-badge]')).toBe('2');
+    expect(text('[data-category-badge]')).toBe('1');
+    expect(text('[data-dock-label="category"]')).toBe('Category (1)');
+    expect(text('[data-dock-label="filter"]')).toBe('Filter (2)');
+  });
 
-    it('opens from the toggle: lowers the header, reveals panel and overlay, locks scroll', async () => {
-      await setupPhone();
+  it('offers to clear a group only while it has something ticked', async () => {
+    await start();
+    const clear = (group: string) =>
+      document.querySelector<HTMLElement>(`[data-clear-group="${group}"]`)!;
+    expect(clear('brands').hidden).toBe(true);
 
-      $('#mobile-filter-toggle').click();
+    tick('brands', 'Baker');
 
-      expect($('#site-header').style.zIndex).toBe('9');
-      const overlay = $('#mobile-filter-overlay');
-      expect(overlay.classList.contains('opacity-0')).toBe(false);
-      expect(overlay.classList.contains('pointer-events-none')).toBe(false);
-      const panel = $('#filter-container');
-      expect(panel.classList.contains('translate-y-full')).toBe(false);
-      expect(panel.classList.contains('opacity-0')).toBe(false);
-      expect(panel.classList.contains('pointer-events-none')).toBe(false);
-      expect(document.body.style.overflow).toBe('hidden');
-    });
+    expect(clear('brands').hidden).toBe(false);
+    expect(clear('categories').hidden).toBe(true);
+  });
 
-    it('opens a tablet panel from the right instead of the bottom', async () => {
-      setViewport(900);
-      await freshInit();
-      pageLoad();
+  it('clears one group and leaves the others', async () => {
+    await start();
+    tick('brands', 'Baker');
+    tick('categories', 'hats');
+    tick('availability', 'true');
 
-      $('#mobile-filter-toggle').click();
+    click('[data-clear-group="brands"]');
 
-      expect(
-        $('#filter-container').classList.contains('translate-x-full')
-      ).toBe(false);
-    });
-
-    it.each([
-      ['the close button', '#mobile-filter-close'],
-      ['the overlay', '#mobile-filter-overlay'],
-    ])(
-      'closes from %s and restores the header after the transition',
-      async (_name, selector) => {
-        vi.useFakeTimers();
-        await setupPhone();
-        $('#mobile-filter-toggle').click();
-
-        $(selector).click();
-
-        expect(
-          $('#filter-container').classList.contains('translate-y-full')
-        ).toBe(true);
-        expect($('#filter-container').classList.contains('opacity-0')).toBe(
-          true
-        );
-        expect(
-          $('#mobile-filter-overlay').classList.contains('opacity-0')
-        ).toBe(true);
-        expect(document.body.style.overflow).toBe('');
-        // Until the transition ends (or the 350 ms fallback fires) the header
-        // stays lowered and the panel can still be touched.
-        expect($('#site-header').style.zIndex).toBe('9');
-
-        vi.advanceTimersByTime(350);
-
-        expect($('#site-header').style.zIndex).toBe('');
-        expect(
-          $('#filter-container').classList.contains('pointer-events-none')
-        ).toBe(true);
-        expect(
-          $('#mobile-filter-overlay').classList.contains('pointer-events-none')
-        ).toBe(true);
-      }
+    expect(here()).toBe('/category/apparel?categories=hats&availability=true');
+    expect(input('brands', 'Baker').checked).toBe(false);
+    expect(input('categories', 'hats').checked).toBe(true);
+    // The link is gone, so focus goes to its section's header, not to nowhere
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-section-toggle="brand"]')
     );
-
-    it('closes on transitionend as well, and only completes once', async () => {
-      vi.useFakeTimers();
-      await setupPhone();
-      $('#mobile-filter-toggle').click();
-      $('#mobile-filter-close').click();
-
-      $('#filter-container').dispatchEvent(new Event('transitionend'));
-      expect($('#site-header').style.zIndex).toBe('');
-
-      // The 350 ms fallback must not run the completion a second time: reopen
-      // and confirm the late timer does not touch the header.
-      $('#mobile-filter-toggle').click();
-      vi.advanceTimersByTime(350);
-      expect($('#site-header').style.zIndex).toBe('9');
-    });
-
-    it('re-parks a closed drawer when the viewport crosses the phone/tablet boundary', async () => {
-      await setupPhone();
-      expect(
-        $('#filter-container').classList.contains('translate-y-full')
-      ).toBe(true);
-
-      setViewport(900);
-      window.dispatchEvent(new Event('resize'));
-
-      expect(
-        $('#filter-container').classList.contains('translate-x-full')
-      ).toBe(true);
-      expect(
-        $('#filter-container').classList.contains('translate-y-full')
-      ).toBe(false);
-    });
-
-    it('leaves an open drawer alone on resize', async () => {
-      await setupPhone();
-      $('#mobile-filter-toggle').click();
-
-      setViewport(900);
-      window.dispatchEvent(new Event('resize'));
-
-      expect(
-        $('#filter-container').classList.contains('translate-x-full')
-      ).toBe(false);
-    });
   });
 
-  describe('submitting filters', () => {
-    it('on desktop, each checkbox change updates the URL and emits filterchange', async () => {
-      await freshInit();
-      pageLoad();
-      const changes = filterChanges();
+  it('folds a section, and opens it again on the next load', async () => {
+    const section = () => document.getElementById('c')!;
+    await start();
 
-      tick(checkbox('brands', 'Baker'), true);
-      tick(checkbox('categories', 'trucks'), true);
-      tick(checkbox('availability'), true);
-      tick(checkbox('onSale'), true);
+    click('[data-section-toggle="category"]');
+    expect(section().classList.contains('is-closed')).toBe(true);
 
-      expect(window.location.pathname).toBe('/category/decks');
-      expect(window.location.search).toBe(
-        '?brands=Baker&categories=trucks&availability=true&onSale=true'
-      );
-      expect(changes.at(-1)).toEqual({
-        brands: ['Baker'],
-        categories: ['trucks'],
-        availability: true,
-        onSale: true,
-      });
-      expect(changes).toHaveLength(4);
-    });
+    await start();
 
-    it('drops the query string once every box is unticked', async () => {
-      window.history.pushState({}, '', '/category/decks?brands=Baker');
-      await freshInit();
-      pageLoad();
-      checkbox('brands', 'Baker').checked = true;
+    // Nothing is remembered: a load must not open a section then snap it shut
+    expect(section().classList.contains('is-closed')).toBe(false);
+  });
+});
 
-      tick(checkbox('brands', 'Baker'), false);
-
-      expect(window.location.search).toBe('');
-    });
-
-    it('on a phone, a checkbox change does nothing until the form is submitted', async () => {
-      vi.useFakeTimers();
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      const changes = filterChanges();
-
-      tick(checkbox('brands', 'Baker'), true);
-      expect(changes).toHaveLength(0);
-      expect(window.location.search).toBe('');
-
-      $('#mobile-filter-toggle').click();
-      const submit = new Event('submit', { cancelable: true });
-      $('#filter-form').dispatchEvent(submit);
-
-      expect(submit.defaultPrevented).toBe(true);
-      // The drawer closes first and the filter applies 300 ms later.
-      expect(document.body.style.overflow).toBe('');
-      expect(changes).toHaveLength(0);
-      vi.advanceTimersByTime(300);
-      expect(changes).toHaveLength(1);
-      expect(window.location.search).toBe('?brands=Baker');
-    });
-
-    it('on desktop, submitting the form applies it immediately', async () => {
-      await freshInit();
-      pageLoad();
-      checkbox('brands', 'Spitfire').checked = true;
-      const changes = filterChanges();
-
-      const submit = new Event('submit', { cancelable: true });
-      $('#filter-form').dispatchEvent(submit);
-
-      expect(submit.defaultPrevented).toBe(true);
-      expect(changes).toHaveLength(1);
-      expect(window.location.search).toBe('?brands=Spitfire');
-    });
+describe('a category with subcategories', () => {
+  it('ticks them all with their parent and keeps only the parent', async () => {
+    await start(undefined, '/shop/all');
+    tick('categories', 'skate');
+    expect(input('categories', 'decks').checked).toBe(true);
+    expect(
+      document.querySelector<HTMLElement>('[data-children-of="skate"]')!.hidden
+    ).toBe(false);
+    expect(here()).toBe('/shop/all?categories=skate');
+    expect(text('[data-category-badge]')).toBe('1');
   });
 
-  describe('clearing', () => {
-    it('Clear all resets the URL to the bare path and emits an empty filterchange', async () => {
-      window.history.pushState(
-        {},
-        '',
-        '/category/decks?brands=Baker&onSale=true'
-      );
-      await freshInit();
-      pageLoad();
-      const changes = filterChanges();
+  it('keeps the rest when one is unticked', async () => {
+    await start(undefined, '/shop/all');
+    tick('categories', 'skate');
+    tick('categories', 'trucks');
+    expect(input('categories', 'skate').checked).toBe(false);
+    expect(here()).toBe('/shop/all?categories=decks');
+  });
+});
 
-      $('[data-clear-filters]').click();
-
-      expect(window.location.search).toBe('');
-      expect(changes).toEqual([
-        { brands: [], categories: [], availability: false, onSale: false },
-      ]);
-    });
-
-    it('the brand and category clear buttons uncheck their group and apply on desktop', async () => {
-      await freshInit();
-      pageLoad();
-      checkbox('brands', 'Baker').checked = true;
-      checkbox('brands', 'Spitfire').checked = true;
-      checkbox('categories', 'trucks').checked = true;
-
-      $('[data-clear-brands]').click();
-
-      expect(checkbox('brands', 'Baker').checked).toBe(false);
-      expect(checkbox('brands', 'Spitfire').checked).toBe(false);
-      // Categories are untouched, and the URL reflects what is still ticked.
-      expect(checkbox('categories', 'trucks').checked).toBe(true);
-      expect(window.location.search).toBe('?categories=trucks');
-
-      $('[data-clear-categories]').click();
-      expect(checkbox('categories', 'trucks').checked).toBe(false);
-      expect(window.location.search).toBe('');
-    });
-
-    it('on a phone, the brand clear button only unticks; it waits for Apply', async () => {
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      checkbox('brands', 'Baker').checked = true;
-      const changes = filterChanges();
-
-      $('[data-clear-brands]').click();
-
-      expect(checkbox('brands', 'Baker').checked).toBe(false);
-      expect(changes).toHaveLength(0);
-    });
-
-    it('the mobile Clear Filters button closes the drawer, then clears 100 ms later', async () => {
-      vi.useFakeTimers();
-      window.history.pushState({}, '', '/category/decks?brands=Baker');
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      $('#mobile-filter-toggle').click();
-      const changes = filterChanges();
-
-      $('[data-clear-filters-mobile]').click();
-
-      expect(document.body.style.overflow).toBe('');
-      expect(changes).toHaveLength(0);
-      vi.advanceTimersByTime(100);
-      expect(changes).toHaveLength(1);
-      expect(window.location.search).toBe('');
-    });
+describe('the phone sheets', () => {
+  it('opens the one asked for and closes it again', async () => {
+    await start();
+    click('[data-open-sheet="filter"]');
+    expect(sheet()).toBe('filter');
+    expect(text('[data-sheet-title]')).toBe('Filter');
+    expect(document.body.style.overflow).toBe('hidden');
+    click('#mobile-filter-close');
+    expect(sheet()).toBe('');
+    expect(document.body.style.overflow).toBe('');
   });
 
-  describe('accordions', () => {
-    const content = (id: string) => document.getElementById(id) as HTMLElement;
-
-    it('toggles a section, updates aria-expanded and the chevron, and remembers the state', async () => {
-      await freshInit();
-      pageLoad();
-      const toggle = $('[data-section-toggle="brand"]');
-
-      toggle.click();
-      expect(content('brand-content').classList.contains('is-closed')).toBe(
-        true
-      );
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(
-        toggle
-          .closest('.filter-section')!
-          .querySelector('.filter-chevron')!
-          .classList.contains('is-collapsed')
-      ).toBe(true);
-      expect(sessionStorage.getItem('filter-section-brand')).toBe('closed');
-      // The other section is independent.
-      expect(sessionStorage.getItem('filter-section-category')).toBeNull();
-
-      toggle.click();
-      expect(content('brand-content').classList.contains('is-closed')).toBe(
-        false
-      );
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(sessionStorage.getItem('filter-section-brand')).toBe('open');
-    });
-
-    it('restores a saved closed state without animating, then re-enables the transition', async () => {
-      vi.useFakeTimers();
-      sessionStorage.setItem('filter-section-category', 'closed');
-      await freshInit();
-      pageLoad();
-
-      const el = content('category-content');
-      expect(el.classList.contains('is-closed')).toBe(true);
-      expect(
-        $('[data-section-toggle="category"]').getAttribute('aria-expanded')
-      ).toBe('false');
-      // Suppressed while the state is restored, so it does not animate on load.
-      expect(el.style.transition).toBe('none');
-
-      vi.advanceTimersByTime(100);
-      expect(el.style.transition).toBe('');
-      // The brand section had no saved state and stays open.
-      expect(content('brand-content').classList.contains('is-closed')).toBe(
-        false
-      );
-    });
+  it('closes on Escape, on the Show button and before leaving', async () => {
+    await start();
+    click('[data-open-sheet="category"]');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(sheet()).toBe('');
+    click('[data-open-sheet="category"]');
+    click('[data-sheet-done]');
+    expect(sheet()).toBe('');
+    click('[data-open-sheet="category"]');
+    document.dispatchEvent(new Event('astro:before-preparation'));
+    expect(sheet()).toBe('');
+    expect(resetCoordinator).toHaveBeenCalled();
   });
 
-  describe('lifecycle', () => {
-    it('astro:before-preparation hides an open drawer for the viewport and unlocks scroll', async () => {
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      $('#mobile-filter-toggle').click();
-      expect(document.body.style.overflow).toBe('hidden');
+  it('closes the Sort sheet once an order is picked', async () => {
+    await start();
+    click('[data-open-sheet="sort"]');
+    tick('sort', 'price-asc');
+    expect(sheet()).toBe('');
+  });
 
-      document.dispatchEvent(new Event('astro:before-preparation'));
+  it('clears only what its own sheet holds', async () => {
+    await start();
+    tick('brands', 'Baker');
+    tick('categories', 'hats');
+    click('[data-open-sheet="filter"]');
+    click('[data-sheet-clear]');
+    expect(here()).toBe('/category/apparel?categories=hats');
+  });
 
-      const panel = $('#filter-container');
-      expect(panel.classList.contains('translate-y-full')).toBe(true);
-      expect(panel.classList.contains('opacity-0')).toBe(true);
-      expect(panel.classList.contains('pointer-events-none')).toBe(true);
-      expect($('#mobile-filter-overlay').classList.contains('opacity-0')).toBe(
-        true
-      );
-      expect(document.body.style.overflow).toBe('');
-    });
+  it('narrows the brand list as you type', async () => {
+    await start();
+    const search = document.querySelector<HTMLInputElement>(
+      '[data-brand-search]'
+    )!;
+    search.value = 'spit';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(input('brands', 'Baker').closest('label')!.hidden).toBe(true);
+    expect(input('brands', 'Spitfire').closest('label')!.hidden).toBe(false);
+  });
+});
 
-    it('uses the side panel classes on a tablet and no drawer transform on desktop', async () => {
-      setViewport(900);
-      await freshInit();
-      pageLoad();
-      $('#filter-container').className = '';
-      document.dispatchEvent(new Event('astro:before-preparation'));
-      expect(
-        $('#filter-container').classList.contains('translate-x-full')
-      ).toBe(true);
+describe('choices made elsewhere and results', () => {
+  it('ticks the boxes to match', async () => {
+    await start(undefined, '/shop/all');
+    window.dispatchEvent(
+      new CustomEvent('filterchange', {
+        detail: {
+          brands: ['Baker'],
+          categories: ['skate'],
+          availability: true,
+          onSale: false,
+          sort: 'price-asc',
+        },
+      })
+    );
+    expect(input('brands', 'Baker').checked).toBe(true);
+    expect(input('categories', 'trucks').checked).toBe(true);
+    expect(input('availability', 'true').checked).toBe(true);
+    expect(input('sort', 'price-asc').checked).toBe(true);
+  });
 
-      setViewport(1280);
-      $('#filter-container').className = '';
-      document.dispatchEvent(new Event('astro:before-preparation'));
-      expect($('#filter-container').className).toBe('');
-    });
-
-    it('navigating away cancels a phone submit that is still waiting for the drawer to close', async () => {
-      vi.useFakeTimers();
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      const changes = filterChanges();
-      tick(checkbox('brands', 'Baker'), true);
-      $('#mobile-filter-toggle').click();
-      $('#filter-form').dispatchEvent(
-        new Event('submit', { cancelable: true })
-      );
-
-      // The router starts leaving the page inside the 300 ms window.
-      document.dispatchEvent(new Event('astro:before-preparation'));
-      vi.advanceTimersByTime(300);
-
-      expect(changes).toHaveLength(0);
-      expect(window.location.search).toBe('');
-    });
-
-    it('navigating away cancels a mobile Clear Filters that is still waiting for the drawer to close', async () => {
-      vi.useFakeTimers();
-      window.history.pushState({}, '', '/category/decks?brands=Baker');
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      $('#mobile-filter-toggle').click();
-      const changes = filterChanges();
-      $('[data-clear-filters-mobile]').click();
-
-      document.dispatchEvent(new Event('astro:before-preparation'));
-      vi.advanceTimersByTime(100);
-
-      expect(changes).toHaveLength(0);
-      expect(window.location.search).toBe('?brands=Baker');
-    });
-
-    it('astro:before-preparation destroys the instance and resets the coordinator', async () => {
-      await freshInit();
-      pageLoad();
-      const changes = filterChanges();
-
-      document.dispatchEvent(new Event('astro:before-preparation'));
-
-      expect(resetCoordinator).toHaveBeenCalledTimes(1);
-      // The instance's listeners were aborted, so a change no longer submits.
-      tick(checkbox('brands', 'Baker'), true);
-      expect(changes).toHaveLength(0);
-    });
-
-    it('destroying an instance restores scroll and the header z-index', async () => {
-      setViewport(500);
-      await freshInit();
-      pageLoad();
-      $('#mobile-filter-toggle').click();
-      expect($('#site-header').style.zIndex).toBe('9');
-
-      pageLoad();
-
-      expect(document.body.style.overflow).toBe('');
-      expect($('#site-header').style.zIndex).toBe('');
-    });
-
-    it('astro:after-swap hides incoming product cards that are not already shown', async () => {
-      await freshInit();
-
-      document.dispatchEvent(new Event('astro:after-swap'));
-
-      expect($('#card-a').classList.contains('opacity-0')).toBe(true);
-      expect($('#card-b').classList.contains('opacity-0')).toBe(false);
-    });
+  it('writes the count everywhere it shows', async () => {
+    await start();
+    window.dispatchEvent(
+      new CustomEvent('filterresult', { detail: { count: 4, total: 51 } })
+    );
+    expect(text('[data-result-count]')).toBe('4 of 51 products');
+    expect(text('[data-sheet-done]')).toBe('Show 4 products');
   });
 });

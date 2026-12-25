@@ -91,7 +91,9 @@ export async function extractFilterOptions(
     // Graceful degradation — return brands only
   }
 
-  return { brands, categories };
+  const hasSale = products.some((p) => p.variations?.some((v) => v.saleInfo));
+
+  return { brands, categories, hasSale };
 }
 
 /**
