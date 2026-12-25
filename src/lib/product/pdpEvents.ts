@@ -2,7 +2,7 @@
 import { cart } from '@/lib/cart';
 import { PDPUIManager } from './pdpUI';
 import { processClientError, logError } from '@/lib/square/errorUtils';
-import { showNotification, showLocationModal } from '@/lib/events';
+import { showNotification } from '@/lib/events';
 import type { ProductVariation } from '@/lib/square/types';
 
 export interface ProductPageData {
@@ -43,7 +43,6 @@ export class PDPEventManager {
     this.setupFallbackVariationButtons();
     this.setupAddToCartHandler();
     this.setupCartEventListeners();
-    this.setupLocationModal();
   }
 
   private setupAttributeButtons(): void {
@@ -352,33 +351,6 @@ export class PDPEventManager {
       },
       { signal: this.abortController.signal }
     );
-  }
-
-  private setupLocationModal(): void {
-    // Wire up any element with data-modal-initialized not yet set that triggers location modal
-    const triggers = [
-      document.getElementById('location-hours-link'),
-      document.getElementById('local-pickup-trigger'),
-    ].filter(Boolean) as HTMLElement[];
-
-    triggers.forEach((trigger) => {
-      if (trigger.getAttribute('data-modal-initialized') === 'true') return;
-
-      // Clone to remove any stale listeners
-      const newTrigger = trigger.cloneNode(true) as HTMLElement;
-      trigger.parentNode?.replaceChild(newTrigger, trigger);
-      newTrigger.setAttribute('data-modal-initialized', 'true');
-
-      newTrigger.addEventListener(
-        'click',
-        (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          showLocationModal();
-        },
-        { signal: this.abortController.signal }
-      );
-    });
   }
 
   cleanup(): void {

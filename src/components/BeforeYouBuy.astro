@@ -1,0 +1,191 @@
+---
+// src/components/BeforeYouBuy.astro
+// Returns policy, pickup details and checkout security, each opening in place
+// under the product info.
+import { getLegalPages } from '@/lib/content/source';
+import { getSiteContext } from '@/lib/siteContext';
+import { htmlToText, stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+
+const { contact, social, hours } = await getSiteContext(Astro.locals);
+
+let returnPolicy = '';
+try {
+  const pages = await getLegalPages();
+  const page = pages.find((p) => p.slug === 'return-policy');
+  const html = stripUnsafeHtml(page?.content.rendered ?? '');
+  // Markup with no words in it would open as an empty row
+  if (htmlToText(html).trim()) returnPolicy = html;
+} catch {
+  // The row links to the policy page instead
+}
+
+const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(
+  `${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`
+)}`;
+
+const platformName = (platform: string) =>
+  platform.charAt(0).toUpperCase() + platform.slice(1);
+
+const rowClass = 'group border-t border-(--content-meta)/20';
+const summaryClass =
+  'flex items-center justify-between gap-3 min-h-12 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-(--content-heading)';
+const bodyClass = 'pb-5 text-sm leading-relaxed text-(--content-body)';
+const linkClass =
+  'text-(--content-emphasis) underline underline-offset-4 decoration-(--content-emphasis)/40 hover:decoration-(--content-emphasis)';
+---
+
+<div class="mt-8">
+  <h2 class="text-sm font-semibold text-(--content-heading) mb-1">
+    Before you buy
+  </h2>
+
+  <details class={rowClass}>
+    <summary class={summaryClass}>
+      All sales final
+      <svg
+        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
+      >
+    </summary>
+    <div class={bodyClass}>
+      {
+        returnPolicy ? (
+          <div class="wp-content-block text-sm" set:html={returnPolicy} />
+        ) : (
+          <a href="/legal/return-policy" class={linkClass}>
+            Read the return policy
+          </a>
+        )
+      }
+    </div>
+  </details>
+
+  <details class={rowClass}>
+    <summary class={summaryClass}>
+      Local pickup available
+      <svg
+        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
+      >
+    </summary>
+    <div class={`${bodyClass} space-y-4`}>
+      <address class="not-italic">
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`block ${linkClass}`}
+        >
+          {contact.street}<br />
+          {`${contact.city}, ${contact.state} ${contact.zip}`}
+        </a>
+        <a href={`tel:${contact.phoneRaw}`} class={`block mt-2 ${linkClass}`}>
+          {contact.phone}
+        </a>
+        <a href={`mailto:${contact.email}`} class={`block ${linkClass}`}>
+          {contact.email}
+        </a>
+      </address>
+      <ul class="max-w-72">
+        {
+          hours.map((entry) => (
+            <li
+              data-day={entry.day}
+              class="group/day flex justify-between gap-4 aria-[current=date]:font-semibold aria-[current=date]:text-(--content-emphasis)"
+            >
+              <span>
+                {entry.day}
+                <span class="hidden group-aria-[current=date]/day:inline">
+                  {' '}
+                  (today)
+                </span>
+              </span>
+              <span>{entry.hours}</span>
+            </li>
+          ))
+        }
+      </ul>
+      {
+        social.length > 0 && (
+          <div class="flex flex-wrap gap-x-5">
+            {social.map((link) => (
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={linkClass}
+              >
+                {platformName(link.platform)}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </div>
+  </details>
+
+  <details class={`${rowClass} border-b`}>
+    <summary class={summaryClass}>
+      Secure checkout
+      <svg
+        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
+      >
+    </summary>
+    <div class={`${bodyClass} space-y-3`}>
+      <p>Your information is always protected</p>
+      <p>
+        <strong class="block text-(--content-heading)">SSL Encrypted</strong>
+        Every page on this site uses 256-bit SSL encryption. Your personal and payment
+        data is protected in transit.
+      </p>
+      <p>
+        <strong class="block text-(--content-heading)">Powered by Square</strong
+        >
+        Payments are processed by Square — a PCI-DSS compliant payment provider. We
+        never store your card details.
+      </p>
+      <p>
+        <strong class="block text-(--content-heading)">100% Skater Owned</strong
+        >
+        We're a small local skate shop. If anything goes wrong with your order, we'll
+        make it right — no runaround.
+      </p>
+      <p>
+        {'Need help? '}
+        <a href={`tel:${contact.phoneRaw}`} class={linkClass}>{contact.phone}</a
+        >
+        {' or '}
+        <a href={`mailto:${contact.email}`} class={linkClass}>{contact.email}</a
+        >
+      </p>
+    </div>
+  </details>
+</div>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEE, DECK } from './fixtures/square-catalog.mjs';
+import { TEE, DECK, PROMO } from './fixtures/square-catalog.mjs';
 
 /**
  * PDP accessibility and robustness, against the real page and the Square
@@ -172,27 +172,148 @@ test.describe('PDP back link on small screens', () => {
   });
 });
 
-test.describe('PDP trust-signal buttons', () => {
-  test('do not promise returns: the policy says all sales are final', async ({
+test.describe('PDP "Before you buy"', () => {
+  test('each row opens in place, with no popup, and today is marked', async ({
     page,
   }) => {
     await open(page, pdp(TEE));
+    const rows = page.locator('.product-info details');
+    await expect(rows.locator('summary')).toHaveText([
+      // Not "Easy returns": the policy says all sales are final
+      'All sales final',
+      'Local pickup available',
+      'Secure checkout',
+    ]);
 
-    await expect(page.locator('#easy-returns-trigger')).toHaveText(
-      'All sales final'
+    for (const row of await rows.all()) {
+      await row.locator('summary').click();
+      await expect(row).toHaveAttribute('open', '');
+    }
+    await expect(page.locator('#modal-backdrop')).toBeHidden();
+    await expect(rows.nth(0)).toContainText('Return Policy');
+
+    const today = await page.evaluate(() =>
+      new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date())
+    );
+    await expect(page.locator('[aria-current="date"]')).toHaveAttribute(
+      'data-day',
+      today
     );
   });
 
-  test('say that they open a dialog', async ({ page }) => {
-    await open(page, pdp(TEE));
+  // The panel is taller than this window, and held by its bottom edge
+  test('opening a row while the photos are scrolled keeps it where it was', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await open(page, pdp(DECK));
+    await page.evaluate(() =>
+      window.scrollTo({ top: 900, behavior: 'instant' })
+    );
+    const summary = page
+      .locator('.product-info summary')
+      .filter({ hasText: 'Secure checkout' });
+    await expect(summary).toBeInViewport();
+    const before = (await summary.boundingBox())!.y;
 
-    // Each of these opens a modal (returns policy, pickup hours, secure checkout)
-    for (const id of [
-      '#easy-returns-trigger',
-      '#local-pickup-trigger',
-      '#secure-checkout-trigger',
-    ]) {
-      await expect(page.locator(id)).toHaveAttribute('aria-haspopup', 'dialog');
-    }
+    await summary.click();
+    // ResizeObserver reports after layout; give it two frames
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        )
+    );
+    expect(Math.abs((await summary.boundingBox())!.y - before)).toBeLessThan(2);
+
+    // and scrolling on brings the rest of the row into view
+    await page.evaluate(() =>
+      window.scrollBy({ top: 500, behavior: 'instant' })
+    );
+    await expect(
+      page.getByText('Need help?', { exact: false })
+    ).toBeInViewport();
+  });
+});
+
+test.describe('PDP size guide', () => {
+  const guide = (page: Page) =>
+    page.getByRole('button', { name: 'Size Guide' });
+  const table = (page: Page) => page.locator('#size-guide-panel');
+
+  test('opens and closes on the page, with no popup', async ({ page }) => {
+    await open(page, pdp(PROMO));
+    await expect(table(page)).toBeHidden();
+
+    await guide(page).click();
+    await expect(table(page)).toBeVisible();
+    await expect(guide(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#modal-backdrop')).toBeHidden();
+
+    await guide(page).click();
+    await expect(table(page)).toBeHidden();
+  });
+
+  // The script runs once per document: the button has to work on a product
+  // reached without a full page load
+  test('works after moving to the product inside the site', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+    await page.evaluate((url) => {
+      const link = document.createElement('a');
+      link.href = url;
+      link.id = 'go';
+      link.textContent = 'go';
+      document.querySelector('main')!.prepend(link);
+    }, pdp(PROMO));
+    await page.locator('#go').click();
+    await expect(guide(page)).toBeVisible();
+
+    await guide(page).click();
+    await expect(table(page)).toBeVisible();
+  });
+});
+
+// A fixed bottom bar was tried and rejected for covering the variants (see
+// plans/archive/204), so the phone layout has to earn its place without one.
+test.describe('PDP on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('has the size choices on the first screen and Add to Cart no lower than before', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE)); // two options and a quantity stepper
+
+    const firstChip = await page
+      .locator('.attribute-button')
+      .first()
+      .boundingBox();
+    const add = await page.locator('#add-to-cart-button').boundingBox();
+    expect(firstChip!.y + firstChip!.height).toBeLessThanOrEqual(812);
+    // 846 is where it started before the one-panel layout, on this product
+    expect(Math.floor(add!.y)).toBeLessThanOrEqual(846);
+  });
+});
+
+test.describe('PDP info beside the photos', () => {
+  test.use({ viewport: { width: 1440, height: 600 } });
+
+  test('stays in view while the photos scroll, with no scrollbar of its own', async ({
+    page,
+  }) => {
+    await open(page, pdp(DECK)); // three photos, so the page is long
+
+    // Instant: the site scrolls smoothly, and the check must not run mid-way
+    await page.evaluate(() =>
+      window.scrollTo({ top: 1200, behavior: 'instant' })
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(1200);
+
+    await expect(page.locator('#add-to-cart-button')).toBeInViewport();
+    await expect(page.locator('.product-info')).toHaveCSS(
+      'overflow-y',
+      'visible'
+    );
   });
 });

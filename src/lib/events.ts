@@ -4,7 +4,6 @@ export const EVENTS = {
   SHOW_NOTIFICATION: 'elco:show-notification',
   SHOW_POLICY_MODAL: 'elco:show-policy-modal',
   SHOW_LOCATION_MODAL: 'elco:show-location-modal',
-  SHOW_SECURE_CHECKOUT_MODAL: 'elco:show-secure-checkout-modal',
 } as const;
 
 // Payload types
@@ -20,7 +19,7 @@ export interface ShowNotificationDetail {
 export interface ShowPolicyModalDetail {
   slug: string;
 }
-// showLocationModal and showSecureCheckoutModal have no payload
+// showLocationModal has no payload
 
 // Convenience dispatchers — every call site should use these instead of
 // constructing `new CustomEvent(...)` by hand, so the detail shape can only
@@ -48,8 +47,4 @@ export function showPolicyModal(slug: string): void {
 
 export function showLocationModal(): void {
   document.dispatchEvent(new CustomEvent(EVENTS.SHOW_LOCATION_MODAL));
-}
-
-export function showSecureCheckoutModal(): void {
-  document.dispatchEvent(new CustomEvent(EVENTS.SHOW_SECURE_CHECKOUT_MODAL));
 }

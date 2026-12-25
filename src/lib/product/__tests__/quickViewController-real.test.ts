@@ -1124,7 +1124,7 @@ describe('QuickViewController — gallery', () => {
     internals(controller).listenersAbort?.abort();
   });
 
-  it('runs the shared gallery against QuickView elements, without zoom', () => {
+  it('runs the gallery against QuickView elements', () => {
     controller.setupEventHandlers();
 
     expect(initGallery).toHaveBeenCalledTimes(1);
@@ -1137,7 +1137,6 @@ describe('QuickViewController — gallery', () => {
         prevId: 'quick-view-gallery-prev',
         nextId: 'quick-view-gallery-next',
         statusId: 'quick-view-gallery-status',
-        zoom: false,
       })
     );
   });

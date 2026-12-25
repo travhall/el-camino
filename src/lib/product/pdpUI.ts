@@ -12,6 +12,7 @@ import {
 } from '@/lib/square/types';
 import { MoneyUtils } from '@/lib/square/money';
 import { heroAlt } from '@/lib/square/variationImages';
+import { renderPhotos } from './photoStack';
 import {
   toNetlifyImageCDN,
   IMAGE_CDN_PREFIX,
@@ -49,7 +50,7 @@ export interface ElementIds {
 
 const ANNOUNCE_DEBOUNCE_MS = 250;
 
-const HERO_SRCSET_WIDTHS = [320, 640, 768, 1024];
+const HERO_SRCSET_WIDTHS = [320, 640, 768, 1024, 1280];
 
 // Variant chips: one definition for the product page's server render, the
 // manager's updates, and QuickView, so a fix to one reaches all three (plans
@@ -73,31 +74,65 @@ export function attributeChipClass(
   ]
     .filter(Boolean)
     .join(' ');
-  const state = !isAvailable
-    ? 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through'
-    : isSelected
-      ? 'border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
-      : 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)';
-  const ring =
-    !isAvailable && isSelected
-      ? 'ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
-      : '';
-  return [base, state, ring].filter(Boolean).join(' ');
+  const state = withMarker
+    ? quietChipState(isAvailable, isSelected)
+    : filledChipState(isAvailable, isSelected);
+  return [base, state, soldOutRing(isAvailable, isSelected)]
+    .filter(Boolean)
+    .join(' ');
 }
-
-// An attribute with a single value is shown as a non-interactive span.
-export const ATTRIBUTE_VALUE_SPAN_CLASS =
-  'min-w-11 min-h-11 px-3 py-2 border rounded-sm bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) border-(--ui-variant-selected-border) cursor-default inline-flex items-center justify-center';
 
 /**
- * A gallery thumbnail is shown at 64px; load a 128px version (2x, for dense
- * screens) from the image CDN rather than the full-size original. The
- * thumbnail's `data-gallery-src` keeps the original, which the hero and the
- * zoom use. Non-remote URLs pass through unchanged.
+ * The product page's buttons for variations with no structured attributes:
+ * the chip look, without the marker the chips' event wiring selects on.
  */
-export function thumbnailSrc(imageUrl: string): string {
-  return toNetlifyImageCDN(imageUrl, 128, { height: 128 });
+export function variationChipClass(
+  isAvailable: boolean,
+  isSelected: boolean
+): string {
+  return [
+    'min-w-11 min-h-11 px-4 py-2 rounded-sm border cursor-pointer inline-flex items-center justify-center',
+    quietChipState(isAvailable, isSelected),
+    soldOutRing(isAvailable, isSelected),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
+
+// The product page: outlines that fill only when chosen, so rows of sizes and
+// colors read quietly on the info panel.
+function quietChipState(isAvailable: boolean, isSelected: boolean): string {
+  if (!isAvailable) {
+    return 'border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through';
+  }
+  return isSelected
+    ? 'border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
+    : 'border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)';
+}
+
+// QuickView: filled chips
+function filledChipState(isAvailable: boolean, isSelected: boolean): string {
+  if (!isAvailable) {
+    return 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through';
+  }
+  return isSelected
+    ? 'border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
+    : 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)';
+}
+
+function soldOutRing(isAvailable: boolean, isSelected: boolean): string {
+  return !isAvailable && isSelected
+    ? 'ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
+    : '';
+}
+
+// An attribute with a single value is shown as a non-interactive span: this one
+// on the product page, ATTRIBUTE_VALUE_SPAN_CLASS in QuickView.
+export const PDP_VALUE_SPAN_CLASS =
+  'min-w-11 min-h-11 px-3 py-2 border rounded-sm border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold cursor-default inline-flex items-center justify-center';
+
+export const ATTRIBUTE_VALUE_SPAN_CLASS =
+  'min-w-11 min-h-11 px-3 py-2 border rounded-sm bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) border-(--ui-variant-selected-border) cursor-default inline-flex items-center justify-center';
 
 function buildHeroSrcSet(imageUrl: string): string {
   // Same widths and quality as the server render (generateResponsiveSrcSet in
@@ -135,15 +170,15 @@ export function sourceImageUrl(src: string | null): string | null {
  * Netlify Image CDN, which negotiates AVIF/WebP from the Accept header, so
  * the format optimization is preserved.
  *
- * Used by every path that swaps the hero: variant change, thumbnail rebuild,
- * and thumbnail click.
+ * Used by every path that swaps the hero: variant change, photo rebuild,
+ * and gallery arrows.
  */
 export function setHeroImage(img: HTMLImageElement, imageUrl: string): void {
   if (!img || !imageUrl) return;
 
   // Remember the original URL on the element. `src` can't be trusted to hold
   // it: it is usually an image-CDN proxy URL, and a load error swaps it for
-  // the logo placeholder. The gallery's zoom reads this instead.
+  // the logo placeholder. The photo zoom reads this instead.
   img.dataset.heroSrc = imageUrl;
 
   // The controller re-applies the already-selected variant's image on init.
@@ -577,84 +612,31 @@ export class PDPUIManager {
   ): void {
     variationButtons.forEach((button) => {
       const btn = button as HTMLButtonElement;
-      const variationId = btn.dataset.variationId;
-
-      if (variationId === selectedVariationId) {
-        btn.classList.add(
-          'bg-(--ui-variant-selected-surface)',
-          'text-(--ui-variant-selected-text)',
-          'border-(--ui-variant-selected-border)'
-        );
-        btn.classList.remove(
-          'bg-(--ui-input-surface)',
-          'text-(--ui-input-text)',
-          'border-(--ui-input-border)'
-        );
-      } else {
-        btn.classList.remove(
-          'bg-(--ui-variant-selected-surface)',
-          'text-(--ui-variant-selected-text)',
-          'border-(--ui-variant-selected-border)'
-        );
-        btn.classList.add(
-          'bg-(--ui-input-surface)',
-          'text-(--ui-input-text)',
-          'border-(--ui-input-border)'
-        );
-      }
+      btn.className = variationChipClass(
+        btn.dataset.inStock !== 'false',
+        btn.dataset.variationId === selectedVariationId
+      );
     });
   }
 
   /**
-   * Rebuild the gallery thumbnail strip for the currently selected variation.
-   * Uses event delegation so no per-thumb click listeners need to be attached here.
-   * @param images - Array of image URLs for the variation (undefined = hide gallery)
+   * Show the selected variation's photos: the first in the hero, the rest
+   * stacked after it. One image or none leaves only the hero.
    */
-  updateGalleryThumbnails(images?: string[]): void {
-    const container = document.getElementById('gallery-thumbnails');
+  updatePhotoStack(images?: string[]): void {
+    const { productImage } = this.elements;
+    if (productImage && images?.[0]) setHeroImage(productImage, images[0]);
 
-    if (!images || images.length <= 1) {
-      if (container) container.classList.add('hidden');
-      return;
-    }
+    const stack = document.getElementById('photo-stack');
+    if (!stack) return;
 
-    if (!container) return;
-
-    container.classList.remove('hidden');
-
-    container.innerHTML = images
-      .map(
-        (imgUrl, i) => `
-      <button
-        type="button"
-        class="gallery-thumb shrink-0 w-16 h-16 border-2 overflow-hidden bg-(--surface-secondary) transition-all ${
-          i === 0
-            ? 'border-(--ui-button-border) opacity-100'
-            : 'border-(--border-secondary) opacity-60 hover:opacity-100 hover:border-(--border-primary)'
-        }"
-        data-gallery-src="${imgUrl.replace(/"/g, '&quot;')}"
-        aria-label="View image ${i + 1}"
-        aria-pressed="${i === 0 ? 'true' : 'false'}"
-      >
-        <img
-          src="${thumbnailSrc(imgUrl).replace(/"/g, '&quot;')}"
-          alt="Product image ${i + 1}"
-          class="w-full h-full object-cover"
-          loading="${i < 3 ? 'eager' : 'lazy'}"
-          width="64"
-          height="64"
-        />
-      </button>`
-      )
-      .join('');
-
-    // Update the main image to the first variation image
-    const mainImage = document.getElementById(
-      'product-image'
-    ) as HTMLImageElement | null;
-    if (mainImage && images[0]) {
-      setHeroImage(mainImage, images[0]);
-    }
+    // Fewer photos make the row shorter, which would push the sticky panel,
+    // and the chip just clicked, off the screen. Scroll by what it moved.
+    const info = document.querySelector('.product-info');
+    const before = info?.getBoundingClientRect().top ?? 0;
+    renderPhotos(stack, images, productImage?.alt ?? '');
+    const moved = (info?.getBoundingClientRect().top ?? 0) - before;
+    if (moved) window.scrollBy({ top: moved, behavior: 'instant' });
   }
 
   resetQuantityToOne(): void {

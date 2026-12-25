@@ -1085,7 +1085,6 @@ export class QuickViewController {
       prevId: 'quick-view-gallery-prev',
       nextId: 'quick-view-gallery-next',
       statusId: 'quick-view-gallery-status',
-      zoom: false,
       showImage: (hero, url) => this.showGalleryImage(hero, url),
     });
     signal.addEventListener('abort', cleanupGallery, { once: true });

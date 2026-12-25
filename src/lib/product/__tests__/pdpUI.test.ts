@@ -7,8 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   PDPUIManager,
   setHeroImage,
-  thumbnailSrc,
   attributeChipClass,
+  variationChipClass,
   ATTRIBUTE_VALUE_SPAN_CLASS,
 } from '../pdpUI';
 import {
@@ -26,11 +26,10 @@ function setupDom(): void {
     <button id="decrease-quantity"></button>
     <button id="increase-quantity"></button>
     <img id="product-image" />
-    <div id="product-image-container"></div>
+    <div id="photo-stack"><div id="product-image-container"></div></div>
     <div id="remaining-count"></div>
     <div id="cart-quantity"></div>
     <div id="quantity-stepper"></div>
-    <div id="gallery-thumbnails"></div>
     <p id="pdp-live-status" role="status" aria-live="polite"></p>
   `;
 }
@@ -529,7 +528,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.hasAttribute('aria-label')).toBe(false);
@@ -544,7 +543,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.classList.contains('line-through')).toBe(false);
@@ -560,7 +559,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.getAttribute('aria-label')).toBe('blue — out of stock');
@@ -575,7 +574,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -591,18 +590,14 @@ describe('PDPUIManager', () => {
         () => true
       );
       expect(red.classList.contains('line-through')).toBe(false);
-      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
-        true
-      );
+      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(true);
 
       manager.updateAttributeButtonStates(
         { color: ['red', 'blue'] },
         { color: 'red' },
         () => false
       );
-      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
-        false
-      );
+      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(false);
       expect(red.classList.contains('line-through')).toBe(true);
       expect(red.classList.contains('ring-2')).toBe(true);
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -730,15 +725,51 @@ describe('PDPUIManager', () => {
       );
     });
 
-    it('updateGalleryThumbnails (variant with its own image set) swaps through a <picture>', () => {
+    it('updatePhotoStack (variant with its own image set) swaps through a <picture>', () => {
       const img = setupPicture();
-      manager.updateGalleryThumbnails([NEW, OLD]);
+      manager.updatePhotoStack([NEW, OLD]);
 
       expect(document.querySelectorAll('picture source').length).toBe(0);
       expect(img.src).toBe(NEW);
       expect(decodeURIComponent(img.getAttribute('srcset') ?? '')).toContain(
         NEW
       );
+    });
+
+    // Fewer photos make the row shorter, which pushes the sticky panel up
+    it('updatePhotoStack scrolls back by however far the info panel moved', () => {
+      const info = document.createElement('div');
+      info.className = 'product-info';
+      document.body.append(info);
+      const tops = [64, -200];
+      info.getBoundingClientRect = () => ({ top: tops.shift() }) as DOMRect;
+      const scrollBy = vi
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+
+      manager.updatePhotoStack([NEW]);
+
+      expect(scrollBy).toHaveBeenCalledWith({
+        top: -264,
+        behavior: 'instant',
+      });
+      scrollBy.mockRestore();
+      info.remove();
+    });
+
+    it('updatePhotoStack leaves the scroll alone when the panel stays put', () => {
+      const info = document.createElement('div');
+      info.className = 'product-info';
+      document.body.append(info);
+      const scrollBy = vi
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+
+      manager.updatePhotoStack([NEW]);
+
+      expect(scrollBy).not.toHaveBeenCalled();
+      scrollBy.mockRestore();
+      info.remove();
     });
 
     it('is a no-op when the hero already shows that image (keeps sources and the preloaded URL)', () => {
@@ -797,71 +828,29 @@ describe('PDPUIManager', () => {
     });
   });
 
-  describe('updateGalleryThumbnails', () => {
-    it('hides the container for 0 images', () => {
-      manager.updateGalleryThumbnails([]);
-      expect(
-        document
-          .getElementById('gallery-thumbnails')
-          ?.classList.contains('hidden')
-      ).toBe(true);
-    });
+  describe('updatePhotoStack', () => {
+    const extras = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-photo]')).map(
+        (el) => el.dataset.src
+      );
 
-    it('hides the container for 1 image', () => {
-      manager.updateGalleryThumbnails(['a.jpg']);
-      expect(
-        document
-          .getElementById('gallery-thumbnails')
-          ?.classList.contains('hidden')
-      ).toBe(true);
-    });
+    it('puts the first image in the hero and stacks the rest after it', () => {
+      manager.updatePhotoStack(['a.jpg', 'b.jpg', 'c.jpg']);
 
-    it('renders one thumbnail per image for 2+, marks the first aria-pressed, and updates the main image', () => {
-      manager.updateGalleryThumbnails(['a.jpg', 'b.jpg', 'c.jpg']);
-      const container = document.getElementById('gallery-thumbnails');
-      const thumbs = container?.querySelectorAll('.gallery-thumb');
-      expect(container?.classList.contains('hidden')).toBe(false);
-      expect(thumbs?.length).toBe(3);
-      expect(thumbs?.[0].getAttribute('aria-pressed')).toBe('true');
-      expect(thumbs?.[1].getAttribute('aria-pressed')).toBe('false');
       expect(
         (document.getElementById('product-image') as HTMLImageElement).src
       ).toContain('a.jpg');
-    });
-  });
-
-  describe('gallery thumbnails load a small image, not the original', () => {
-    const ORIGINAL = 'https://items-images-sandbox.s3.amazonaws.com/ONE.jpg';
-
-    it('thumbnailSrc is a 128px (2x of the 64px slot) image-CDN URL', () => {
-      const src = new URL(thumbnailSrc(ORIGINAL), 'http://localhost');
-
-      expect(src.pathname).toBe('/.netlify/images');
-      expect(src.searchParams.get('url')).toBe(ORIGINAL);
-      expect(src.searchParams.get('w')).toBe('128');
-      expect(src.searchParams.get('h')).toBe('128');
+      expect(extras()).toEqual(['b.jpg', 'c.jpg']);
     });
 
-    it('passes a non-remote URL through unchanged', () => {
-      expect(thumbnailSrc('a.jpg')).toBe('a.jpg');
-      expect(thumbnailSrc('data:image/png;base64,AAAA')).toBe(
-        'data:image/png;base64,AAAA'
-      );
-    });
+    it('drops the previous photos for a variant with one image or none', () => {
+      manager.updatePhotoStack(['a.jpg', 'b.jpg']);
+      manager.updatePhotoStack(['z.jpg']);
+      expect(extras()).toEqual([]);
 
-    it('rebuilt thumbnails show the small image but keep the original for the hero and zoom', () => {
-      manager.updateGalleryThumbnails([ORIGINAL, `${ORIGINAL}?2`]);
-
-      const [first] = Array.from(
-        document.querySelectorAll<HTMLButtonElement>('.gallery-thumb')
-      );
-      expect(first.dataset.gallerySrc).toBe(ORIGINAL);
-      expect(first.querySelector('img')!.getAttribute('src')).toContain(
-        '/.netlify/images?'
-      );
-      expect(first.querySelector('img')!.getAttribute('src')).toContain(
-        'w=128'
-      );
+      manager.updatePhotoStack(['a.jpg', 'b.jpg']);
+      manager.updatePhotoStack(undefined);
+      expect(extras()).toEqual([]);
     });
   });
 
@@ -961,22 +950,47 @@ describe('PDPUIManager', () => {
     });
 
     it('a sold-out chip never carries the selected fill; selected and sold out gets a ring', () => {
-      const soldOutSelected = attributeChipClass(false, true);
-      expect(soldOutSelected).not.toContain(
-        'bg-(--ui-variant-selected-surface)'
-      );
-      expect(soldOutSelected).toContain('ring-2');
-      expect(soldOutSelected).toContain('line-through');
-      expect(attributeChipClass(false, false)).not.toContain('ring-2');
+      for (const marker of [true, false]) {
+        const soldOutSelected = attributeChipClass(false, true, marker);
+        expect(soldOutSelected).not.toContain(
+          'bg-(--ui-variant-selected-surface)'
+        );
+        expect(soldOutSelected).not.toContain('bg-(--surface-tertiary)');
+        expect(soldOutSelected).toContain('ring-2');
+        expect(soldOutSelected).toContain('line-through');
+        expect(attributeChipClass(false, false, marker)).not.toContain(
+          'ring-2'
+        );
+      }
     });
 
-    it('selected and in stock uses the selected surface, unselected the input surface', () => {
+    it("the product page's chips are outlines; QuickView keeps its filled ones", () => {
+      expect(attributeChipClass(true, false)).toContain('bg-transparent');
       expect(attributeChipClass(true, true)).toContain(
-        'bg-(--ui-variant-selected-surface)'
+        'bg-(--surface-tertiary)'
       );
-      expect(attributeChipClass(true, false)).toContain(
+      expect(attributeChipClass(false, false)).toContain('border-dashed');
+
+      expect(attributeChipClass(true, false, false)).toContain(
         'bg-(--ui-input-surface)'
       );
+      expect(attributeChipClass(true, true, false)).toContain(
+        'bg-(--ui-variant-selected-surface)'
+      );
+    });
+
+    it('the fallback variation buttons look like the chips, without the marker', () => {
+      document.body.innerHTML += `
+        <button data-variation-id="a" data-in-stock="true"></button>
+        <button data-variation-id="b" data-in-stock="false"></button>`;
+      const buttons = document.querySelectorAll('[data-variation-id]');
+
+      manager.updateVariationButtonStates(buttons, 'b');
+
+      expect(buttons[0].className).toBe(variationChipClass(true, false));
+      expect(buttons[1].className).toBe(variationChipClass(false, true));
+      expect(variationChipClass(true, false)).not.toContain('attribute-button');
+      expect(variationChipClass(false, true)).toContain('line-through');
     });
 
     it('only the PDP carries the attribute-button marker', () => {

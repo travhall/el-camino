@@ -29,6 +29,7 @@ interface MockedUIManager {
   updatePriceDisplay: ReturnType<typeof vi.fn>;
   updateProductImage: ReturnType<typeof vi.fn>;
   updateProductImageAlt: ReturnType<typeof vi.fn>;
+  updatePhotoStack: ReturnType<typeof vi.fn>;
   updateButtonProductData: ReturnType<typeof vi.fn>;
   updateAttributeButtonStates: ReturnType<typeof vi.fn>;
   announceVariantChange: ReturnType<typeof vi.fn>;
@@ -79,6 +80,7 @@ vi.mock('../pdpUI', () => ({
     updatePriceDisplay = vi.fn();
     updateProductImage = vi.fn();
     updateProductImageAlt = vi.fn();
+    updatePhotoStack = vi.fn();
     updateButtonProductData = vi.fn();
     updateAttributeButtonStates = vi.fn();
     announceVariantChange = vi.fn();
@@ -356,6 +358,21 @@ describe('PDPController Real Implementation Tests', () => {
 
       expect(uiManager.updateProductImage).toHaveBeenCalledWith(
         'large-red.jpg'
+      );
+    });
+
+    it('restacks the photos for every variant, even one with no set of its own', () => {
+      controller = new PDPController(mockProductData);
+      const uiManager = internals(controller).uiManager;
+      uiManager.updatePhotoStack.mockClear();
+
+      internals(controller).eventManager.handlers?.onVariationSelection(
+        'var-2'
+      );
+
+      // Otherwise the last variant's extra photos would stay on screen
+      expect(uiManager.updatePhotoStack).toHaveBeenCalledExactlyOnceWith(
+        undefined
       );
     });
 

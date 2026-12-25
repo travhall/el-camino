@@ -26,7 +26,9 @@ export const CATEGORY = { id: 'CAT_TEST_GOODS', name: 'Test Goods' };
 export const DECKS = { id: 'CAT_DECKS', name: 'Decks' };
 export const TRUCKS = { id: 'CAT_TRUCKS', name: 'Trucks' };
 export const WHEELS = { id: 'CAT_WHEELS', name: 'Wheels' };
-export const CATEGORIES = [CATEGORY, DECKS, TRUCKS, WHEELS];
+// One apparel category, so a product page shows the size guide.
+export const TEES = { id: 'CAT_TEES', name: 'Tees' };
+export const CATEGORIES = [CATEGORY, DECKS, TRUCKS, WHEELS, TEES];
 
 function product({
   id,
@@ -78,6 +80,7 @@ export const PROMO = product({
   name: 'Promo Tee',
   description: 'Default variation is sold out; a different color is promoted.',
   images: ['IMG_PROMO_BLACK', 'IMG_PROMO_WHITE'],
+  categoryIds: [TEES.id],
   variations: [
     { id: 'VAR_PROMO_BLACK_S', name: 'Black, S', price: 3000, stock: 0 },
     { id: 'VAR_PROMO_WHITE_S', name: 'White, S', price: 3000, stock: 6 },

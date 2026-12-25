@@ -1,26 +1,18 @@
 // src/lib/product/gallery.ts
 //
-// PDP image gallery: previous/next arrows, touch swipe, and a zoom lightbox,
-// layered over the existing thumbnail strip.
+// Quick view's image gallery: previous/next arrows, touch swipe and arrow keys,
+// layered over its thumbnail strip. (The product page stacks its photos
+// instead; see photoStack.ts.)
 //
 // The thumbnail strip stays the single source of truth for "which images
 // exist and which is showing" (the selected thumb is the current image).
-// pdpUI rebuilds that strip when the selected variant has its own image set,
-// and a MutationObserver here picks the change up, so the two never need to
-// call each other.
-//
-// Products with one image per variant (e.g. color variants) have no strip;
-// the controls then reduce to zoom on the single hero image.
-//
-// The PDP and QuickView run this same code, each against its own elements
-// (see GalleryConfig). QuickView has no zoom lightbox.
-import { setHeroImage, sourceImageUrl } from './pdpUI';
-import { toNetlifyImageCDN } from '@/lib/image/enhanced-optimizer';
+// QuickView rebuilds that strip when the selected variant has its own image
+// set, and a MutationObserver here picks the change up, so the two never need
+// to call each other.
 
 const SWIPE_MIN_PX = 40;
 // How much more horizontal than vertical a gesture must be to count as a swipe
 const SWIPE_DOMINANCE = 1.5;
-const LIGHTBOX_WIDTH = 1600;
 
 const THUMB_ACTIVE = ['border-(--ui-button-border)', 'opacity-100'];
 const THUMB_INACTIVE = ['border-(--border-secondary)', 'opacity-60'];
@@ -36,49 +28,15 @@ export interface GalleryConfig {
   nextId: string;
   /** Live region that announces "Image n of m" */
   statusId: string;
-  /** Wire up the zoom button, click-to-zoom and the lightbox (PDP only) */
-  zoom: boolean;
-  /**
-   * Swap the hero to `url` and fade it in. Defaults to the PDP's picture-aware
-   * swap; QuickView's plain <img> sizes its own URLs.
-   */
-  showImage?: (hero: HTMLImageElement, url: string) => void;
-}
-
-export const PDP_GALLERY: GalleryConfig = {
-  containerId: 'product-image-container',
-  heroId: 'product-image',
-  stripId: 'gallery-thumbnails',
-  thumbClass: 'gallery-thumb',
-  prevId: 'gallery-prev',
-  nextId: 'gallery-next',
-  statusId: 'gallery-status',
-  zoom: true,
-};
-
-/** Cross-fade the PDP hero. setHeroImage drops the <picture> <source>s that
- *  would otherwise pin the original image. */
-function showPdpImage(main: HTMLImageElement, url: string): void {
-  main.classList.remove('opacity-100');
-  main.classList.add('opacity-0');
-  setHeroImage(main, url);
-  const reveal = () => {
-    main.classList.remove('opacity-0');
-    main.classList.add('opacity-100');
-  };
-  if (main.complete && main.naturalWidth > 0) {
-    reveal(); // cached: onload won't fire
-  } else {
-    main.onload = reveal;
-    main.onerror = reveal;
-  }
+  /** Swap the hero to `url` */
+  showImage: (hero: HTMLImageElement, url: string) => void;
 }
 
 /**
- * Wire up a gallery for the current page. Returns a cleanup function that
- * detaches everything (call it before the DOM is swapped out).
+ * Wire up a gallery. Returns a cleanup function that detaches everything (call
+ * it before the DOM is swapped out).
  */
-export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
+export function initGallery(config: GalleryConfig): () => void {
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -90,23 +48,6 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
   const prevBtn = byId<HTMLButtonElement>(config.prevId);
   const nextBtn = byId<HTMLButtonElement>(config.nextId);
   const status = byId(config.statusId);
-  // Zoom is PDP-only: without it there's no button, dialog or click-to-open
-  const zoomBtn = config.zoom ? byId<HTMLButtonElement>('gallery-zoom') : null;
-  const dialog = config.zoom ? byId<HTMLDialogElement>('pdp-lightbox') : null;
-  const lbImage = config.zoom
-    ? byId<HTMLImageElement>('pdp-lightbox-image')
-    : null;
-  const lbCount = config.zoom ? byId('pdp-lightbox-count') : null;
-  const lbClose = config.zoom
-    ? byId<HTMLButtonElement>('pdp-lightbox-close')
-    : null;
-  const lbPrev = config.zoom
-    ? byId<HTMLButtonElement>('pdp-lightbox-prev')
-    : null;
-  const lbNext = config.zoom
-    ? byId<HTMLButtonElement>('pdp-lightbox-next')
-    : null;
-
   const hero = () => byId<HTMLImageElement>(config.heroId);
 
   if (!container || !hero()) return () => {};
@@ -120,18 +61,12 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
   const inGalleryMode = () =>
     !!strip && !strip.classList.contains('hidden') && thumbs().length > 1;
 
-  /** Source URLs of every image in the gallery (just the hero if there's no strip). */
+  /** Source URLs of every image in the strip (none if it is not live). */
   function images(): string[] {
-    if (inGalleryMode()) {
-      return thumbs()
-        .map((t) => t.dataset.gallerySrc)
-        .filter((s): s is string => !!s);
-    }
-    const main = hero();
-    const current =
-      main?.dataset.heroSrc ??
-      sourceImageUrl(main?.getAttribute('src') ?? null);
-    return current ? [current] : [];
+    if (!inGalleryMode()) return [];
+    return thumbs()
+      .map((t) => t.dataset.gallerySrc)
+      .filter((s): s is string => !!s);
   }
 
   function currentIndex(): number {
@@ -149,27 +84,8 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
   /** Show/hide controls to match how many images there are right now. */
   function refresh(): void {
     const many = images().length > 1;
-    for (const btn of [prevBtn, nextBtn, lbPrev, lbNext]) {
+    for (const btn of [prevBtn, nextBtn]) {
       btn?.classList.toggle('hidden', !many);
-    }
-    // Zoom works with a single image, so it shows whenever there is a hero
-    if (config.zoom) {
-      zoomBtn?.classList.remove('hidden');
-      container?.classList.add('cursor-zoom-in');
-    }
-  }
-
-  function syncLightbox(): void {
-    if (!dialog?.open || !lbImage) return;
-    const list = images();
-    const i = currentIndex();
-    const src = list[i];
-    if (!src) return;
-
-    lbImage.src = toNetlifyImageCDN(src, LIGHTBOX_WIDTH, { quality: 85 });
-    lbImage.alt = hero()?.alt ?? '';
-    if (lbCount) {
-      lbCount.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
     }
   }
 
@@ -192,20 +108,12 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
       });
     }
 
-    (config.showImage ?? showPdpImage)(main, list[i]);
+    config.showImage(main, list[i]);
 
     if (n > 1) announce(`Image ${i + 1} of ${n}`);
-    syncLightbox();
   }
 
   const step = (by: number) => showImage(currentIndex() + by);
-
-  function openLightbox(): void {
-    if (!dialog || !lbImage || dialog.open) return;
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-    syncLightbox();
-  }
 
   // --- thumbnails ---------------------------------------------------------
   strip?.addEventListener(
@@ -224,8 +132,6 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
   // --- arrows -------------------------------------------------------------
   prevBtn?.addEventListener('click', () => step(-1), { signal });
   nextBtn?.addEventListener('click', () => step(1), { signal });
-  lbPrev?.addEventListener('click', () => step(-1), { signal });
-  lbNext?.addEventListener('click', () => step(1), { signal });
 
   const arrowKeys = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -234,13 +140,11 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
     step(e.key === 'ArrowRight' ? 1 : -1);
   };
   container.addEventListener('keydown', arrowKeys, { signal });
-  dialog?.addEventListener('keydown', arrowKeys, { signal });
 
   // --- swipe (touch/pen only; a mouse drag shouldn't change the image) -----
   let startX = 0;
   let startY = 0;
   let tracking = false;
-  let suppressClick = false;
 
   container.addEventListener(
     'pointerdown',
@@ -266,9 +170,6 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
         images().length > 1
       ) {
         step(dx < 0 ? 1 : -1);
-        // The gesture can still end in a click; it shouldn't open the lightbox
-        suppressClick = true;
-        setTimeout(() => (suppressClick = false), 350);
       }
     },
     { signal }
@@ -277,33 +178,7 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
     signal,
   });
 
-  // --- zoom ---------------------------------------------------------------
-  zoomBtn?.addEventListener('click', openLightbox, { signal });
-  container.addEventListener(
-    'click',
-    (e) => {
-      if (!config.zoom) return;
-      if ((e.target as Element).closest('button')) return;
-      if (suppressClick) return;
-      openLightbox();
-    },
-    { signal }
-  );
-
-  lbClose?.addEventListener('click', () => dialog?.close(), { signal });
-  // A click on the dim area around the image (the dialog or its full-size
-  // wrapper) closes it; clicks on the image and buttons don't.
-  dialog?.addEventListener(
-    'click',
-    (e) => {
-      const t = e.target as Element;
-      if (t === dialog || t.hasAttribute('data-lightbox-backdrop'))
-        dialog.close();
-    },
-    { signal }
-  );
-
-  // --- keep controls in step when pdpUI rebuilds or hides the strip --------
+  // --- keep controls in step when QuickView rebuilds or hides the strip --------
   const observer = new MutationObserver(refresh);
   if (strip) {
     observer.observe(strip, {
@@ -318,6 +193,5 @@ export function initGallery(config: GalleryConfig = PDP_GALLERY): () => void {
   return () => {
     abort.abort();
     observer.disconnect();
-    if (dialog?.open) dialog.close();
   };
 }

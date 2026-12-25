@@ -57,6 +57,14 @@ describe('RelatedProducts', () => {
     }
   });
 
+  it('is headed by its title alone, with no label above it', async () => {
+    const page = await render();
+    const heading = page.querySelector('#related-products-title')!;
+
+    expect(heading.textContent!.trim()).toBe('More from Acme');
+    expect(heading.parentElement!.textContent!.trim()).toBe('More from Acme');
+  });
+
   it('offers to notify for the sold-out one only', async () => {
     const page = await render();
     const labels = [...page.querySelectorAll('button.quick-view-trigger')].map(
