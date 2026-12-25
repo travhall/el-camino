@@ -172,28 +172,67 @@ test.describe('PDP back link on small screens', () => {
   });
 });
 
-test.describe('PDP trust-signal buttons', () => {
-  test('do not promise returns: the policy says all sales are final', async ({
+test.describe('PDP "Before you buy"', () => {
+  test('each row opens in place, with no popup, and today is marked', async ({
     page,
   }) => {
     await open(page, pdp(TEE));
+    const rows = page.locator('.product-info details');
+    await expect(rows.locator('summary')).toHaveText([
+      // Not "Easy returns": the policy says all sales are final
+      'All sales final',
+      'Local pickup available',
+      'Secure checkout',
+    ]);
 
-    await expect(page.locator('#easy-returns-trigger')).toHaveText(
-      'All sales final'
+    for (const row of await rows.all()) {
+      await row.locator('summary').click();
+      await expect(row).toHaveAttribute('open', '');
+    }
+    await expect(page.locator('#modal-backdrop')).toBeHidden();
+    await expect(rows.nth(0)).toContainText('Return Policy');
+
+    const today = await page.evaluate(() =>
+      new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date())
+    );
+    await expect(page.locator('[aria-current="date"]')).toHaveAttribute(
+      'data-day',
+      today
     );
   });
 
-  test('say that they open a dialog', async ({ page }) => {
-    await open(page, pdp(TEE));
+  // The panel is taller than this window, and held by its bottom edge
+  test('opening a row while the photos are scrolled keeps it where it was', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await open(page, pdp(DECK));
+    await page.evaluate(() =>
+      window.scrollTo({ top: 900, behavior: 'instant' })
+    );
+    const summary = page
+      .locator('.product-info summary')
+      .filter({ hasText: 'Secure checkout' });
+    await expect(summary).toBeInViewport();
+    const before = (await summary.boundingBox())!.y;
 
-    // Each of these opens a modal (returns policy, pickup hours, secure checkout)
-    for (const id of [
-      '#easy-returns-trigger',
-      '#local-pickup-trigger',
-      '#secure-checkout-trigger',
-    ]) {
-      await expect(page.locator(id)).toHaveAttribute('aria-haspopup', 'dialog');
-    }
+    await summary.click();
+    // ResizeObserver reports after layout; give it two frames
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        )
+    );
+    expect(Math.abs((await summary.boundingBox())!.y - before)).toBeLessThan(2);
+
+    // and scrolling on brings the rest of the row into view
+    await page.evaluate(() =>
+      window.scrollBy({ top: 500, behavior: 'instant' })
+    );
+    await expect(
+      page.getByText('Need help?', { exact: false })
+    ).toBeInViewport();
   });
 });
 

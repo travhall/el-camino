@@ -3,11 +3,11 @@ import { siteConfig } from '@/lib/site-config';
 import Layout from '@/layouts/Layout.astro';
 import { productCacheTags } from '@/lib/cache/cdnPurge';
 import Button from '@/components/Button.astro';
-import Modal from '@/components/Modal.astro';
 import RecentlyViewed from '@/components/RecentlyViewed.astro';
 import RelatedProducts from '@/components/RelatedProducts.astro';
 import SizeGuide from '@/components/SizeGuide.astro';
 import BackInStock from '@/components/BackInStock.astro';
+import BeforeYouBuy from '@/components/BeforeYouBuy.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import {
   PHOTO_CLASS,
@@ -1065,85 +1065,7 @@ Astro.response.headers.set(
             )
           }
 
-          <!-- Trust Signals -->
-          <div class="mt-8 border-t border-(--content-meta)/20">
-            <p
-              class="text-xs uppercase tracking-widest text-(--content-meta) my-2.5"
-            >
-              Before you buy
-            </p>
-            <div
-              class="flex flex-wrap gap-x-5 gap-y-3 text-sm text-(--content-meta)"
-            >
-              <button
-                type="button"
-                id="easy-returns-trigger"
-                aria-haspopup="dialog"
-                class="flex items-center gap-1.5 py-3 -my-3 text-(--content-emphasis) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  ><circle cx="12" cy="12" r="10"></circle><path
-                    d="M12 16v-4M12 8h.01"></path></svg
-                >
-                All sales final
-              </button>
-              <button
-                id="local-pickup-trigger"
-                aria-haspopup="dialog"
-                type="button"
-                class="flex items-center gap-1.5 py-3 -my-3 text-(--content-emphasis) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  ><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"
-                  ></path><circle cx="12" cy="10" r="3"></circle></svg
-                >
-                Local pickup available
-              </button>
-              <button
-                type="button"
-                id="secure-checkout-trigger"
-                aria-haspopup="dialog"
-                class="flex items-center gap-1.5 py-3 -my-3 text-(--content-emphasis) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all cursor-pointer"
-                aria-label="Learn about our secure checkout"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  ><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-                  ></path></svg
-                >
-                Secure checkout
-              </button>
-            </div>
-          </div>
+          <BeforeYouBuy />
         </div>
       </div>
     </div>
@@ -1257,8 +1179,6 @@ Astro.response.headers.set(
       </dialog>
     )
   }
-
-  <Modal />
 </Layout>
 
 <script>
@@ -1268,11 +1188,7 @@ Astro.response.headers.set(
   import { processClientError, logError } from '@/lib/square/errorUtils';
   import { recentlyViewed } from '@/lib/product/recentlyViewed';
   import type { Product } from '@/lib/square/types';
-  import {
-    showPolicyModal,
-    showSecureCheckoutModal,
-    showLocationModal,
-  } from '@/lib/events';
+  import { markToday } from '@/lib/product/markToday';
 
   let pdpController: PDPController | null = null;
   let cleanupGallery: (() => void) | null = null;
@@ -1318,51 +1234,6 @@ Astro.response.headers.set(
       logError(appError);
       return true; // Don't fail the whole page for this
     }
-  }
-
-  function setupPolicyTriggers(): void {
-    // All sales final → return policy modal
-    const returnsTrigger = document.getElementById('easy-returns-trigger');
-    if (
-      returnsTrigger &&
-      returnsTrigger.getAttribute('data-modal-initialized') !== 'true'
-    ) {
-      returnsTrigger.setAttribute('data-modal-initialized', 'true');
-      returnsTrigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        showPolicyModal('return-policy');
-      });
-    }
-
-    // Secure checkout → security assurance modal
-    const secureTrigger = document.getElementById('secure-checkout-trigger');
-    if (
-      secureTrigger &&
-      secureTrigger.getAttribute('data-modal-initialized') !== 'true'
-    ) {
-      secureTrigger.setAttribute('data-modal-initialized', 'true');
-      secureTrigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        showSecureCheckoutModal();
-      });
-    }
-  }
-
-  function setupLocationModal(): void {
-    const triggerIds = ['location-hours-link', 'local-pickup-trigger'];
-    triggerIds.forEach((triggerId) => {
-      const trigger = document.getElementById(triggerId);
-      if (!trigger) return;
-      if (trigger.getAttribute('data-modal-initialized') === 'true') return;
-      trigger.setAttribute('data-modal-initialized', 'true');
-      trigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        showLocationModal();
-      });
-    });
   }
 
   function initializePage() {
@@ -1424,8 +1295,7 @@ Astro.response.headers.set(
         console.error('Failed to initialize PDP controller');
       }
 
-      setupLocationModal();
-      setupPolicyTriggers();
+      markToday(document);
       cleanupGallery?.();
       const photoStack = document.getElementById('photo-stack');
       cleanupGallery = photoStack ? initPhotoStack(photoStack) : null;

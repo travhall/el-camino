@@ -62,15 +62,6 @@ describe('modal-client', () => {
     expect(panel.innerHTML).toContain('310 Water St');
   });
 
-  it('opens the secure checkout modal with contact info on SHOW_SECURE_CHECKOUT_MODAL', async () => {
-    await freshInit();
-    document.dispatchEvent(new CustomEvent(EVENTS.SHOW_SECURE_CHECKOUT_MODAL));
-
-    const panel = document.getElementById('modal-panel') as HTMLElement;
-    expect(panel.innerHTML).toContain('Secure Checkout');
-    expect(panel.innerHTML).toContain('elco@elcaminoskateshop.com');
-  });
-
   it('showModal renders the confirm dialog and invokes onConfirm on click', async () => {
     await freshInit();
     const onConfirm = vi.fn();

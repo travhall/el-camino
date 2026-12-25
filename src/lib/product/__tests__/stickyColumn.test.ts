@@ -7,7 +7,10 @@ import { stickColumn } from '../stickyColumn';
 
 let wide: boolean;
 
-function column(height: number): HTMLElement {
+let height: number;
+
+function column(initial: number): HTMLElement {
+  height = initial;
   const el = document.createElement('div');
   Object.defineProperty(el, 'offsetHeight', {
     get: () => height,
@@ -17,8 +20,20 @@ function column(height: number): HTMLElement {
   return el;
 }
 
+/** The content grows or shrinks: stands in for the ResizeObserver report. */
+function resizeColumn(to: number): void {
+  height = to;
+  window.dispatchEvent(new Event('resize'));
+}
+
+function scrollPageTo(y: number): void {
+  vi.stubGlobal('scrollY', y);
+  window.dispatchEvent(new Event('scroll'));
+}
+
 beforeEach(() => {
   wide = true;
+  vi.stubGlobal('scrollY', 0);
   vi.stubGlobal('innerHeight', 900);
   vi.stubGlobal('matchMedia', () => ({ matches: wide }));
 });
@@ -53,17 +68,69 @@ describe('stickColumn', () => {
     expect(el.style.top).toBe('');
   });
 
+  it('stays where it is when its content grows, then scrolls to the rest', () => {
+    const el = column(700);
+    stickColumn(el, () => 64);
+    scrollPageTo(1000);
+
+    resizeColumn(1100);
+    expect(el.style.top).toBe('64px');
+
+    scrollPageTo(1100);
+    expect(el.style.top).toBe('-36px');
+    scrollPageTo(2000);
+    expect(el.style.top).toBe('-200px');
+  });
+
+  it('comes back down as the page scrolls up', () => {
+    const el = column(1100);
+    stickColumn(el, () => 64);
+    scrollPageTo(1000);
+
+    scrollPageTo(950);
+    expect(el.style.top).toBe('-150px');
+    scrollPageTo(0);
+    expect(el.style.top).toBe('64px');
+  });
+
+  it('does not jump when its content shrinks while it is scrolled', () => {
+    const el = column(1100);
+    stickColumn(el, () => 64);
+    scrollPageTo(1000);
+
+    resizeColumn(700);
+    expect(el.style.top).toBe('-200px');
+    scrollPageTo(1100);
+    expect(el.style.top).toBe('-200px');
+    scrollPageTo(800);
+    expect(el.style.top).toBe('64px');
+  });
+
+  it('follows the header when the header changes height', () => {
+    let header = 64;
+    const el = column(700);
+    stickColumn(el, () => header);
+
+    header = 80;
+    window.dispatchEvent(new Event('resize'));
+
+    expect(el.style.top).toBe('80px');
+  });
+
   it('follows a window resize until cleaned up', () => {
     const el = column(700);
     const cleanup = stickColumn(el, () => 64);
 
+    // The column is now taller than the window: scrolling reaches its bottom
     vi.stubGlobal('innerHeight', 600);
     window.dispatchEvent(new Event('resize'));
+    scrollPageTo(500);
     expect(el.style.top).toBe('-100px');
 
     cleanup();
     vi.stubGlobal('innerHeight', 900);
     window.dispatchEvent(new Event('resize'));
+    scrollPageTo(0);
     expect(el.style.top).toBe('-100px');
   });
 });

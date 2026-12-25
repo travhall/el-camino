@@ -32,7 +32,6 @@ vi.mock('@/lib/square/errorUtils', () => ({
 
 vi.mock('@/lib/events', () => ({
   showNotification: vi.fn(),
-  showLocationModal: vi.fn(),
 }));
 
 import { cart } from '@/lib/cart';
