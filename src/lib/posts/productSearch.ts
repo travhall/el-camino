@@ -12,6 +12,13 @@ export interface ProductHit {
   image: string;
 }
 
+export const toHit = ({ id, title, price, image }: Product): ProductHit => ({
+  id,
+  name: title,
+  price,
+  image,
+});
+
 /** By title or brand, whatever the case. No words: the first of the catalog. */
 export function searchProducts(products: Product[], q: string): ProductHit[] {
   const needle = q.trim().toLowerCase();
@@ -22,7 +29,7 @@ export function searchProducts(products: Product[], q: string): ProductHit[] {
       )
     )
     .slice(0, LIMIT)
-    .map(({ id, title, price, image }) => ({ id, name: title, price, image }));
+    .map(toHit);
 }
 
 /**

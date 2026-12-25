@@ -811,7 +811,7 @@ test('keeps changes to a published post off the site until published', async ({
   await page.goto(LIST);
   await expect(
     page.getByRole('link', { name: `${TITLE} edited` })
-  ).toContainText('Published · unpublished changes');
+  ).toContainText('Unpublished changes');
 
   await openEditor(page, postPath);
   const preview = await inNewTab(
@@ -1414,8 +1414,8 @@ test('keeps the formatting bar above the text on a computer', async ({
   const textBox = (await body(page).boundingBox())!;
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(textBox.y);
 
-  // A long post: the bar follows down the page, under the admin's top bar
-  // (which also stays put, and is taller or shorter with the window).
+  // A long post: the bar follows down the page, under the Publish row, which
+  // is under the admin's top bar (taller or shorter with the window).
   await body(page).click();
   for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
   for (const width of [1440, 800]) {
@@ -1426,15 +1426,76 @@ test('keeps the formatting bar above the text on a computer', async ({
     );
     await expect
       .poll(async () => {
-        const header = (await page.locator('header').first().boundingBox())!;
+        const top = (await page.locator('[data-editor-bar]').boundingBox())!;
         const box = (await bar.boundingBox())!;
-        return Math.abs(box.y - (header.y + header.height));
+        return Math.abs(box.y - (top.y + top.height));
       })
       .toBeLessThan(1);
     await expect(
       bar.getByRole('button', { name: 'Add product' })
     ).toBeInViewport();
   }
+});
+
+test('keeps the cursor out from under the bars on a computer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await newPost(page);
+  await body(page).click();
+  for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
+  // Back up the post with the keyboard, past the top of the window.
+  let lowest = Infinity;
+  const bar = page.locator('[data-toolbar]');
+  for (let line = 0; line < 38; line += 1) {
+    await page.keyboard.press('ArrowUp');
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 60)));
+    const under = (await bar.boundingBox())!;
+    const cursor = await page.evaluate(() => {
+      const node = window.getSelection()!.anchorNode!;
+      const element = node instanceof Element ? node : node.parentElement!;
+      return element.getBoundingClientRect().top;
+    });
+    lowest = Math.min(lowest, cursor - (under.y + under.height));
+  }
+  expect(lowest).toBeGreaterThanOrEqual(0);
+});
+
+test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
+  await newPost(page);
+  await body(page).click();
+  for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
+
+  const row = page.locator('[data-editor-bar]');
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(() =>
+      window.scrollTo({ top: 1000, behavior: 'instant' })
+    );
+    await expect
+      .poll(async () => {
+        const header = (await page.locator('header').first().boundingBox())!;
+        const box = (await row.boundingBox())!;
+        return Math.abs(box.y - (header.y + header.height));
+      })
+      .toBeLessThan(1);
+    for (const control of ['[data-preview]', '[data-publish]']) {
+      await expect(page.locator(control)).toBeInViewport({ ratio: 1 });
+    }
+    // One row: what it says beside the buttons never makes it taller.
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(58);
+  }
+
+  // Why it cannot go out is shown where it can be read, not off the top.
+  await page.locator('[data-publish]').click();
+  await expect(page.locator('[data-problems]')).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const under = (await row.boundingBox())!;
+      const box = (await page.locator('[data-problems]').boundingBox())!;
+      return box.y - (under.y + under.height);
+    })
+    .toBeGreaterThanOrEqual(0);
 });
 
 test('keeps the formatting bar at the bottom on a phone', async ({ page }) => {

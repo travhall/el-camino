@@ -175,43 +175,57 @@ const when = (at: string) =>
               noPick,
             })}
           >
-            <div class="flex items-center gap-2">
+            {/* Stays under the admin's top bar, however long the post. */}
+            <div data-editor-bar class="post-editor-bar">
               <a
                 data-back
                 href={LIST}
-                class="mr-auto inline-flex min-h-11 items-center font-semibold"
+                class="inline-flex min-h-11 min-w-6 shrink-0 items-center font-semibold"
               >
-                <span aria-hidden="true">‹&nbsp;</span>Posts
+                <span aria-hidden="true">‹&nbsp;</span>
+                <span class="max-sm:sr-only">Posts</span>
               </a>
+              <div class="post-editor-states">
+                <p data-post-status class="font-semibold max-sm:sr-only">
+                  {statusOf(post)}
+                </p>
+                <p
+                  data-save-state
+                  role="status"
+                  class="text-(--content-meta)"
+                />
+                <a
+                  data-signed-out
+                  href="/admin/login?from=/admin"
+                  target="_blank"
+                  rel="noopener"
+                  class="inline-flex min-h-11 items-center font-semibold underline"
+                  hidden
+                >
+                  Sign in
+                </a>
+              </div>
               <a
                 data-preview
                 href={`${LIST}/preview/${post.id}`}
-                class={buttonClasses({ variant: 'secondary' })}
+                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
                 Preview
               </a>
-              <Button data-publish>
+              <Button data-publish class="shrink-0 max-sm:px-3!">
                 {live ? 'Publish changes' : 'Publish'}
               </Button>
               <button type="button" data-publish-confirmed hidden />
             </div>
 
-            <div class="mb-3 flex flex-wrap items-center gap-x-3 text-sm">
-              <p data-post-status class="font-semibold">
-                {statusOf(post)}
-              </p>
-              <p data-save-state role="status" class="text-(--content-meta)" />
-              <a
-                data-signed-out
-                href="/admin/login?from=/admin"
-                target="_blank"
-                rel="noopener"
-                class="inline-flex min-h-11 items-center font-semibold underline"
-                hidden
-              >
-                Sign in
-              </a>
-            </div>
+            {/* No room for it in that row on a phone. */}
+            <p
+              data-post-status-copy
+              aria-hidden="true"
+              class="mb-3 text-sm font-semibold sm:hidden"
+            >
+              {statusOf(post)}
+            </p>
 
             <p
               data-notice

@@ -84,10 +84,43 @@ describe('listing', () => {
     expect(
       Object.fromEntries(posts.map((row) => [row.id, [row.status, row.date]]))
     ).toEqual({
-      draft: ['Draft', 'Saved Dec 20'],
-      live: ['Published', 'Mar 31, 2026'],
-      changed: ['Published · unpublished changes', 'Mar 31, 2026'],
+      draft: ['Draft', 'Last saved Dec 20'],
+      live: ['Published', 'Published Mar 31, 2026'],
+      changed: ['Published · unpublished changes', 'Published Mar 31, 2026'],
     });
+  });
+
+  it('says enough to tell one post from another', () => {
+    const draft = content('a', {
+      section: 'skate-jam',
+      summary: ' Best trick in the lot. ',
+      cover: { mediaId: 'b'.repeat(32), width: 1, height: 1 },
+    });
+
+    const [full, bare] = listing(
+      [record('a', { draft }), record('b')],
+      NOW
+    ).posts;
+
+    expect(full).toMatchObject({
+      section: 'Skate Jam',
+      summary: 'Best trick in the lot.',
+      cover: 'b'.repeat(32),
+    });
+    expect(bare).toMatchObject({ section: 'Shop News' });
+    expect(bare.summary).toBeUndefined();
+    expect(bare.cover).toBeUndefined();
+  });
+
+  it('gives a legal page no section, summary or cover to show', () => {
+    const draft = content('Terms', { summary: 'x' });
+    const [page] = listing(
+      [record('terms', { kind: 'page', draft })],
+      NOW
+    ).pages;
+
+    expect(page.section).toBeUndefined();
+    expect(page.summary).toBeUndefined();
   });
 
   // The store keeps the order of keys it is given, which is not the same for a

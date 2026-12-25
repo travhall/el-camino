@@ -37,8 +37,21 @@ const CATALOG = [
 const fetchMock = vi.fn();
 const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status });
+/** How many the shop has of each; one not named is not known. */
+const STOCK: Record<string, number> = { A: 4, B: 0 };
 const found = async (url: string) => {
-  const q = new URL(url, 'http://shop.test').searchParams.get('q')!;
+  const asked = new URL(url, 'http://shop.test').searchParams;
+  const ids = asked.get('ids')?.split(',');
+  if (ids) {
+    return respond(200, {
+      ok: true,
+      products: CATALOG.filter((one) => ids.includes(one.id)).map((one) => ({
+        ...one,
+        stock: STOCK[one.id] ?? null,
+      })),
+    });
+  }
+  const q = asked.get('q')!;
   return respond(200, {
     ok: true,
     products: CATALOG.filter((one) =>
@@ -347,5 +360,60 @@ describe('choosing how Products are laid out', () => {
     open([{ type: 'products', attrs: { ...two.attrs, style: 'list' } }]);
 
     expect(pressed()).toEqual(['List']);
+  });
+});
+
+describe('a Products block', () => {
+  const cards = () => [
+    ...document.querySelectorAll<HTMLElement>('[data-products] li'),
+  ];
+  const THREE = block(
+    ['A', 'Alpha Deck'],
+    ['B', '<b>Bravo</b> Tee'],
+    ['C', 'Charlie Wheels']
+  );
+
+  it('shows each Product with its photo, price and stock', async () => {
+    open([THREE]);
+    await wait();
+
+    const [alpha, bravo, charlie] = cards();
+    expect(alpha.textContent).toContain('$25.00');
+    expect(alpha.textContent).toContain('4 in stock');
+    expect(alpha.querySelector('img')!.getAttribute('src')).toContain('A.jpg');
+    expect(bravo.textContent).toContain('Sold out');
+    expect(bravo.querySelector('b')).toBeNull();
+    expect(charlie.textContent).not.toMatch(/in stock|Sold out/);
+  });
+
+  it('draws them in the layout the block has', async () => {
+    open([THREE]);
+    const layout = () =>
+      document.querySelector<HTMLElement>('[data-products] ul')!.dataset.layout;
+    expect(layout()).toBe('grid');
+
+    chip('Swipe row layout').click();
+    expect(layout()).toBe('swipe');
+    chip('List layout').click();
+    expect(layout()).toBe('list');
+  });
+
+  it('asks once, not again for a change of layout', async () => {
+    open([THREE]);
+    await wait();
+    chip('List layout').click();
+    await wait();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the names when nothing else could be had', async () => {
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    open([THREE]);
+    await wait();
+
+    expect(cards()).toHaveLength(3);
+    expect(cards()[0].textContent).toContain('Alpha Deck');
+    expect(chip('Remove Alpha Deck')).toBeDefined();
   });
 });
