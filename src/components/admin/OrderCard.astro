@@ -6,6 +6,7 @@
 // what src/scripts/adminOrderList.ts searches, sorts and labels toasts with.
 import AccentCard from './AccentCard.astro';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+import { itemLabel } from '@/lib/square/lineItemLabel';
 
 interface Props {
   order: AdminOrder;
@@ -19,7 +20,7 @@ const rowData = {
   'data-customer': order.customerName.toLowerCase(),
   'data-order-id': order.shortId.toLowerCase(),
   'data-items': order.items
-    .map((i) => i.name)
+    .map((i) => itemLabel(i.name, i.variation))
     .join(' ')
     .toLowerCase(),
   'data-date': order.createdAtIso,
@@ -53,7 +54,10 @@ const TONES = {
 const COPY_BTN =
   'copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left';
 const itemsLine = order.items
-  .map((i) => `${Number(i.qty) > 1 ? `${i.qty}× ` : ''}${i.name}`)
+  .map(
+    (i) =>
+      `${Number(i.qty) > 1 ? `${i.qty}× ` : ''}${itemLabel(i.name, i.variation)}`
+  )
   .join(' · ');
 ---
 
@@ -169,7 +173,7 @@ const itemsLine = order.items
                 {item.qty}×
               </span>
             )}
-            {item.name}
+            {itemLabel(item.name, item.variation)}
           </span>
         ))}
       </div>

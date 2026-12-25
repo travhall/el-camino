@@ -138,4 +138,33 @@ describe('POST /api/admin/send-pickup-reminder', () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
   });
+
+  it('passes each variation on, leaving out "Regular"', async () => {
+    const result = orderWithPickup();
+    result.order.lineItems = [
+      {
+        catalogObjectId: 'cat-1',
+        name: 'Test Tee',
+        variationName: 'Black, M',
+        quantity: '1',
+      },
+      {
+        catalogObjectId: 'cat-2',
+        name: 'Test Bearings',
+        variationName: 'Regular',
+        quantity: '2',
+      },
+    ] as unknown as typeof result.order.lineItems;
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      result as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+
+    await POST(makeContext({ orderId: 'order-1' }));
+
+    expect(vi.mocked(sendPickupReminderEmail).mock.calls[0][0].items).toEqual([
+      { name: 'Test Tee', variation: 'Black, M', qty: '1' },
+      { name: 'Test Bearings', qty: '2' },
+    ]);
+  });
 });

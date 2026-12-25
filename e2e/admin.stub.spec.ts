@@ -186,6 +186,8 @@ test.describe('admin: signed in', () => {
     const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
     await expect(ada).toBeVisible();
     await expect(ada).toContainText('Leave on the porch');
+    await expect(ada).toContainText('Test Tee — Black, M');
+    await expect(ada).toContainText('Test Deck — 8.25');
     await expect(page.getByText('Pat Pickup')).toHaveCount(0);
     await expect(page.getByText('Cory Complete')).toHaveCount(0);
 
@@ -202,6 +204,7 @@ test.describe('admin: signed in', () => {
     const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
     await expect(pat).toBeVisible();
     await expect(pat).toContainText('Coming after work');
+    await expect(pat).toContainText('Test Wheels — 54mm');
     await expect(
       pat.getByRole('button', { name: 'Mark as Picked Up' })
     ).toBeVisible();
@@ -210,9 +213,12 @@ test.describe('admin: signed in', () => {
 
   test('archive lists the completed order only', async ({ page }) => {
     await page.goto('/admin/orders/archive');
-    await expect(
-      page.locator('.order-row').filter({ hasText: 'Cory Complete' })
-    ).toBeVisible();
+    const cory = page
+      .locator('.order-row')
+      .filter({ hasText: 'Cory Complete' });
+    await expect(cory).toBeVisible();
+    await expect(cory).toContainText('Test Bearings');
+    await expect(cory).not.toContainText('Regular');
     await expect(page.getByText('Ada Shipper')).toHaveCount(0);
     await expect(page.getByText('Pat Pickup')).toHaveCount(0);
   });

@@ -17,6 +17,7 @@
 import type { Order } from 'square-legacy';
 import type { PendingOrderContact } from './pendingOrders';
 import { siteConfig } from '@/lib/site-config';
+import { itemLabel, variationOf } from '@/lib/square/lineItemLabel';
 
 interface TemplatePayload {
   order: Order;
@@ -195,7 +196,7 @@ function lineItemsTable(order: Order): string {
   const rows = items
     .map((item) => {
       const qty = item.quantity ?? '1';
-      const name = item.name ?? 'Item';
+      const name = escHtml(itemLabel(item.name ?? 'Item', variationOf(item)));
       const total = formatMoney(item.totalMoney?.amount);
       return `
         <tr>
@@ -748,7 +749,7 @@ export function buildPickupNotificationHtml({
 export interface PickupReminderPayload {
   customerName: string;
   orderId: string; // raw Square ID — short form derived internally
-  items: { name: string; qty: string }[];
+  items: { name: string; variation?: string; qty: string }[];
   pickupAt?: string; // formatted date string, e.g. "Tue, Apr 1, 2:00 PM CDT"
   hoursLine?: string; // formatted hours string, e.g. "Wed–Fri 11am–7pm · Sat 11am–7pm"
 }
@@ -768,7 +769,7 @@ export function buildPickupReminderHtml({
       (item) => `
       <tr>
         <td style="padding:8px 0;font-size:14px;color:#2b2215;vertical-align:top;">
-          ${item.name}
+          ${escHtml(itemLabel(item.name, item.variation))}
           ${Number(item.qty) > 1 ? `<span style="color:#4f3d22;font-size:13px;"> &times; ${item.qty}</span>` : ''}
         </td>
       </tr>`
