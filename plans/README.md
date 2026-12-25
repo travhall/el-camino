@@ -395,6 +395,7 @@ your row when done.
 | 260  | [Posts 3/4: upload videos](260-posts-video-upload.md) | P2 | M | MED | 259, Cloudinary account | content | DONE, branch `feat/posts-video`, stacked on 259 (not pushed). Never run against real Cloudinary: leave the variables unset on production until one real iPhone upload is checked on staging |
 | 261  | [Posts 4/4: trial, switch, remove WordPress](261-posts-cutover-remove-wordpress.md) | P2 | M | MED | 260; 211 for production | content | TODO |
 | 262  | [News post layout B and new product cards](archive/262-news-layout-and-product-cards.md) | P2 | M | MED | 259 | design | DONE (2026-12-23), #101. Lighthouse on the preview: phone 99 on Shop All, 100 on a post |
+| 263  | [Product page "One Panel": stacked photos, one info panel, no popups](263-pdp-one-panel.md) | P2 | L | MED | 262 | design | IN PROGRESS (2026-12-25), branch `feat/pdp-one-panel` |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
