@@ -23,7 +23,12 @@ export interface PostRow {
   id: string;
   title: string;
   status: PostStatus;
+  /** "Published Mar 31, 2026", or "Last saved Dec 20". */
   date: string;
+  /** These three are a post's, not a legal page's. The cover is a media id. */
+  section?: string;
+  summary?: string;
+  cover?: string;
   /** Picked Products the shop no longer has. */
   missing: number;
   /** Set on the one post the home page draws big. */
@@ -69,10 +74,24 @@ function rowEvent(content: PostContent, now: Date): RowEvent | undefined {
   };
 }
 
+const sectionName = ({ section }: PostContent) =>
+  SECTIONS.find(({ slug }) => slug === section)?.name;
+
+/** What a post shows beside its title. */
+function looks(content: PostContent) {
+  const section = sectionName(content);
+  const summary = content.summary.trim();
+  return {
+    ...(section && { section }),
+    ...(summary && { summary }),
+    ...(content.cover && { cover: content.cover.mediaId }),
+  };
+}
+
 const searchText = (content: PostContent, title: string) =>
   [
     title,
-    SECTIONS.find(({ slug }) => slug === content.section)?.name,
+    sectionName(content),
     ...content.tags.map(({ name }) => name),
     ...events(content).map(({ name }) => name),
   ]
@@ -85,8 +104,9 @@ const row = (post: PostRecord, catalog: Product[], now: Date): PostRow => ({
   status: statusOf(post),
   date:
     post.published && post.publishedAt
-      ? day(post.publishedAt, true)
-      : `Saved ${day(post.updatedAt, false)}`,
+      ? `Published ${day(post.publishedAt, true)}`
+      : `Last saved ${day(post.updatedAt, false)}`,
+  ...(post.kind === 'post' && looks(post.draft)),
   missing: missingProductIds(post.draft.doc, catalog).length,
   search: searchText(post.draft, post.draft.title.trim() || 'Untitled'),
   ...(rowEvent(post.draft, now) && { event: rowEvent(post.draft, now) }),

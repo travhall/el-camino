@@ -5,6 +5,7 @@ import type { APIContext } from 'astro';
 const signedIn = vi.fn();
 const readCatalog = vi.fn();
 const soldOutIds = vi.fn();
+const stockCounts = vi.fn();
 const recordActivity = vi.fn();
 
 vi.mock('@/lib/admin/auth', () => ({
@@ -19,12 +20,14 @@ vi.mock('@/lib/posts/store', () => ({
 vi.mock('@/lib/posts/catalog', () => ({
   readCatalog: () => readCatalog(),
   soldOutIds: (products: unknown) => soldOutIds(products),
+  stockCounts: (products: unknown) => stockCounts(products),
 }));
 
 const { GET } = await import('../product-search');
 
-const call = (q: string) => {
-  const url = new URL(`http://shop.test/api/admin/product-search?q=${q}`);
+const call = (q: string) => ask(`q=${q}`);
+const ask = (query: string) => {
+  const url = new URL(`http://shop.test/api/admin/product-search?${query}`);
   return GET({
     request: new Request(url, { headers: { Accept: 'application/json' } }),
     cookies: {},
@@ -41,6 +44,7 @@ beforeEach(() => {
   signedIn.mockReturnValue(true);
   readCatalog.mockResolvedValue([TEE, DECK]);
   soldOutIds.mockResolvedValue(new Set(['T']));
+  stockCounts.mockResolvedValue(new Map([['D', 4]]));
 });
 
 describe('GET /api/admin/product-search', () => {
@@ -77,6 +81,19 @@ describe('GET /api/admin/product-search', () => {
       ],
     });
     expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('describes the picked Products, with how many there are', async () => {
+    const response = await ask('ids=D,GONE,T');
+
+    expect(await response.json()).toEqual({
+      ok: true,
+      products: [
+        { id: 'D', name: 'Test Deck', price: 60, image: 'j', stock: 4 },
+        { id: 'T', name: 'Test Tee', price: 25, image: 'i', stock: null },
+      ],
+    });
+    expect(stockCounts).toHaveBeenCalledWith([DECK, TEE]);
   });
 
   it('asks about the stock of the matches only', async () => {

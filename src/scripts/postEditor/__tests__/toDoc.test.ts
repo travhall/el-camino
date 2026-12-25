@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import type { Block, Inline, PostContent, PostDoc } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
@@ -154,7 +154,16 @@ function open(value: PostDoc, onChange = vi.fn<(doc: PostDoc) => void>()) {
   return { editor, onChange };
 }
 
+// A Products block asks for its cards' details; these tests are not about that.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{"ok":false}'))
+  );
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   editors.forEach((editor) => editor.destroy());
   editors = [];
   document.body.innerHTML = '';

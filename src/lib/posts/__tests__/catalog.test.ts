@@ -12,7 +12,7 @@ vi.mock('@/lib/square/batchInventory', () => ({
   },
 }));
 
-const { readCatalog, soldOutIds } = await import('../catalog');
+const { readCatalog, soldOutIds, stockCounts } = await import('../catalog');
 
 const product = (
   id: string,
@@ -33,7 +33,11 @@ const stock = (left: Record<string, number>) =>
       new Map(
         ids.map((id) => [
           id,
-          { isOutOfStock: id in left && left[id] <= 0, error: !(id in left) },
+          {
+            isOutOfStock: id in left && left[id] <= 0,
+            totalQuantity: left[id] ?? 0,
+            error: !(id in left),
+          },
         ])
       )
   );
@@ -81,5 +85,32 @@ describe('soldOutIds', () => {
 
     statuses.mockRejectedValue(new Error('Square is down'));
     expect((await soldOutIds([product('a', ['a1'])])).size).toBe(0);
+  });
+});
+
+describe('stockCounts', () => {
+  it('adds up what there is of each Product, from one read', async () => {
+    stock({ a1: 2, a2: 3, b1: 0, 'c-only': -1 });
+
+    const counts = await stockCounts([
+      product('a', ['a1', 'a2']),
+      product('b', ['b1']),
+      product('c', []),
+    ]);
+
+    expect(Object.fromEntries(counts)).toEqual({ a: 5, b: 0, c: 0 });
+    expect(statuses).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives no number it does not know', async () => {
+    stock({ a1: 4, g1: 9 });
+    const counts = await stockCounts([
+      product('a', ['a1', 'a2']),
+      product('g', ['g1'], { isGiftCard: true }),
+    ]);
+    expect(counts.size).toBe(0);
+
+    statuses.mockRejectedValue(new Error('Square is down'));
+    expect((await stockCounts([product('a', ['a1'])])).size).toBe(0);
   });
 });

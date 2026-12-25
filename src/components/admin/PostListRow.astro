@@ -1,0 +1,100 @@
+---
+// One post or legal page in the Posts list: enough to know it without opening it.
+import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import type { PostRow } from '@/lib/posts/listing';
+import { mediaPath } from '@/lib/posts/mediaPath';
+
+interface Props {
+  row: PostRow;
+}
+
+const { row } = Astro.props;
+
+const STATUS = {
+  Draft: {
+    label: 'Draft',
+    style:
+      'border-(--ui-button-border) bg-(--ui-button-surface) text-(--ui-button-text)!',
+  },
+  Published: { label: 'Published', style: 'border-(--border-primary)' },
+  'Published · unpublished changes': {
+    label: 'Unpublished changes',
+    style: 'border-(--content-emphasis)',
+  },
+} as const;
+const status = STATUS[row.status];
+// Only posts have a cover to show, or to be without.
+const isPost = Boolean(row.section);
+---
+
+<a href={`/admin/content/posts/${row.id}`} class="group flex gap-0.5">
+  {
+    isPost && (
+      <span class="relative flex min-h-24 w-22 shrink-0 items-center justify-center bg-(--surface-secondary) text-xs text-(--content-meta) sm:w-46">
+        {row.cover ? (
+          <img
+            src={toNetlifyImageCDN(mediaPath(row.cover), 368)}
+            alt=""
+            loading="lazy"
+            class="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          'No cover'
+        )}
+      </span>
+    )
+  }
+  <span
+    class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1.5 bg-(--surface-secondary) px-3 py-3 group-hover:bg-(--surface-tertiary) sm:px-4"
+  >
+    <span
+      class="font-semibold wrap-anywhere text-(--content-heading) sm:text-lg"
+    >
+      {row.missing > 0 && <span aria-hidden="true">⚠ </span>}
+      {row.title}
+    </span>
+    <span
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--content-meta)"
+    >
+      <span
+        class:list={[
+          'border px-2 text-xs font-bold text-(--content-heading)',
+          status.style,
+        ]}
+      >
+        {status.label}
+      </span>
+      {row.section && <span>{row.section}</span>}
+      <span>{row.date}</span>
+    </span>
+    {
+      row.summary && (
+        <span class="hidden truncate text-sm text-(--content-body) sm:block">
+          {row.summary}
+        </span>
+      )
+    }
+    {
+      (row.event?.day || row.bigCard || row.missing > 0) && (
+        <span class="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-(--content-heading)">
+          {row.event?.day && (
+            <span
+              class:list={[
+                row.event.past && 'font-normal text-(--content-meta)!',
+              ]}
+            >
+              Event {row.event.day}
+              {row.event.past && ' (over)'}
+            </span>
+          )}
+          {row.bigCard && <span>Big card on home page</span>}
+          {row.missing > 0 && (
+            <span class="text-(--status-warning-text)">
+              {`${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
+            </span>
+          )}
+        </span>
+      )
+    }
+  </span>
+</a>

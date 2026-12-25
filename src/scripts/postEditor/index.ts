@@ -283,6 +283,8 @@ export function init({
       published !== null,
       published !== null && written(shown) !== written(published)
     );
+    const copy = root!.querySelector('[data-post-status-copy]');
+    if (copy) copy.textContent = status.textContent;
   }
   drawStatus(content);
 
@@ -727,6 +729,8 @@ export function init({
       })
     );
     problems.hidden = false;
+    // Publish can be pressed from far down the post.
+    problems.scrollIntoView?.({ block: 'nearest' });
   }
 
   publish.addEventListener('click', async () => {
@@ -820,6 +824,7 @@ export function init({
       show('conflict');
       // It was saved before asking, but the writer may have typed since.
       explainConflict(state === 'saved' ? 'saved' : onDevice ? 'kept' : 'lost');
+      conflict.scrollIntoView?.({ block: 'nearest' });
       return;
     }
     if (response.status === 401) show('signed-out');

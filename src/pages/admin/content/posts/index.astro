@@ -17,6 +17,7 @@ import {
 } from '@/lib/posts/listing';
 import { getPost, listPosts, purgeOldTrash } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
+import PostListRow from '@/components/admin/PostListRow.astro';
 import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
 const params = Astro.url.searchParams;
@@ -150,7 +151,7 @@ const sections: { name: string; list: PostRow[] }[] = rows
               )}
               {list.length > 0 && (
                 <ul
-                  class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)"
+                  class="flex flex-col gap-0.5"
                   hidden={list.every((row) => row.blank)}
                 >
                   {list.map((row) => (
@@ -159,36 +160,7 @@ const sections: { name: string; list: PostRow[] }[] = rows
                       data-blank={row.blank && row.id}
                       hidden={row.blank}
                     >
-                      <a
-                        href={`/admin/content/posts/${row.id}`}
-                        class="block min-h-11 px-3 py-3 hover:bg-(--surface-secondary)"
-                      >
-                        <span class="block font-semibold wrap-anywhere text-(--content-heading)">
-                          {row.missing > 0 && (
-                            <span aria-hidden="true">⚠ </span>
-                          )}
-                          {row.title}
-                        </span>
-                        <span class="block text-sm text-(--content-meta)">
-                          <span>{row.status}</span>
-                          {row.missing > 0 && (
-                            <span class="font-semibold text-(--status-warning-text)">
-                              {` · ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
-                            </span>
-                          )}
-                          <span class="ml-2">{row.date}</span>
-                          {row.event?.day && (
-                            <span class="ml-2 font-semibold text-(--content-heading)">
-                              Event {row.event.day}
-                            </span>
-                          )}
-                          {row.bigCard && (
-                            <span class="ml-2 font-semibold text-(--content-heading)">
-                              Big card on home
-                            </span>
-                          )}
-                        </span>
-                      </a>
+                      <PostListRow row={row} />
                     </li>
                   ))}
                 </ul>

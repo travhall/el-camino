@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** "Move up" and "Move down" on the blocks that are not text. */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import type { Block, PostDoc } from '@/lib/posts/types';
 import { createEditor } from '../index';
@@ -33,7 +33,16 @@ const move = (block: string, name: 'Move up' | 'Move down') =>
     .querySelector<HTMLButtonElement>(`${block} [aria-label="${name}"]`)!
     .click();
 
+// A Products block asks for its cards' details; these tests are not about that.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{"ok":false}'))
+  );
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   editor?.destroy();
   editor = undefined;
   document.body.innerHTML = '';

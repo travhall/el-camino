@@ -1,11 +1,15 @@
 /**
- * Picked Products in the editor: their names, and any the shop no longer has
- * flagged, with a way to find it again.
+ * Picked Products in the editor, laid out as the block says: photo, name, price
+ * and stock, and any the shop no longer has flagged, with a way to find it
+ * again. Only id and name are kept in the post; the rest is asked for.
  */
 import { closeHistory } from '@tiptap/pm/history';
 import type { EditorView } from '@tiptap/pm/view';
 import { buttonClasses } from '@/lib/admin/ui';
+import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import type { ProductHit } from '@/lib/posts/productSearch';
 import type { ProductStyle } from '@/lib/posts/types';
+import { MoneyUtils } from '@/lib/square/money';
 import { box, insertBlocks, named } from './box';
 import { MAX_PICKS, pickProducts, type Picked } from './productPicker';
 
@@ -14,6 +18,22 @@ const LAYOUTS: [string, ProductStyle | null][] = [
   ['Swipe row', 'swipe'],
   ['List', 'list'],
 ];
+
+type CardInfo = ProductHit & { stock: number | null };
+
+/** Nothing if it cannot be had: the cards then show their names alone. */
+async function cardInfo(ids: string[]): Promise<CardInfo[]> {
+  try {
+    const response = await fetch(
+      `/api/admin/product-search?ids=${ids.map(encodeURIComponent).join(',')}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    const body = await response.json();
+    return response.ok && body.ok ? body.products : [];
+  } catch {
+    return [];
+  }
+}
 
 /** "+ Product": one block holding what was ticked. */
 export function addProducts(view: EditorView): void {
@@ -98,36 +118,79 @@ export const products = (missing: ReadonlySet<string>) =>
           return group;
         }
 
+        /** What a card shows beyond the name, once it has been had. */
+        const info = new Map<string, CardInfo>();
+        const asked = new Set<string>();
+
+        function fetchInfo() {
+          const ids = items
+            .map(({ id }) => id)
+            .filter((id) => !missing.has(id) && !asked.has(id));
+          if (!ids.length) return;
+          for (const id of ids) asked.add(id);
+          void cardInfo(ids).then((found) => {
+            if (!found.length) return;
+            for (const one of found) info.set(one.id, one);
+            draw();
+          });
+        }
+
+        const make = (tag: string, className: string, text = '') =>
+          Object.assign(document.createElement(tag), {
+            className,
+            textContent: text,
+          });
+
+        function card(item: Picked) {
+          const row = document.createElement('li');
+          const known = info.get(item.id);
+          if (known) {
+            const picture = document.createElement('img');
+            picture.src = toNetlifyImageCDN(known.image, 320);
+            picture.alt = '';
+            picture.loading = 'lazy';
+            row.append(picture);
+          }
+          const name = make('span', 'post-editor-card-name', item.name);
+          row.append(name);
+          if (known) {
+            const facts = make('span', 'post-editor-card-facts');
+            const price = MoneyUtils.format(MoneyUtils.fromFloat(known.price));
+            facts.append(make('strong', '', price));
+            if (known.stock === 0) facts.append(make('em', '', 'Sold out'));
+            else if (known.stock !== null) {
+              facts.append(make('span', '', `${known.stock} in stock`));
+            }
+            row.append(facts);
+          }
+          if (missing.has(item.id)) {
+            row.dataset.missing = '';
+            name.textContent = `⚠ ${item.name}: not in the shop any more`;
+            row.append(
+              button(
+                'Find it again',
+                `${item.name} is not in the shop any more. Find it again`,
+                () => replace(item)
+              )
+            );
+          }
+          const remove = button('×', `Remove ${item.name}`, () =>
+            change(items.filter((one) => one.id !== item.id))
+          );
+          remove.classList.add('post-editor-card-remove');
+          row.append(remove);
+          return row;
+        }
+
         function draw() {
           const list = document.createElement('ul');
-          list.append(
-            ...items.map((item) => {
-              const row = document.createElement('li');
-              const name = document.createElement('span');
-              name.textContent = item.name;
-              row.append(name);
-              if (missing.has(item.id)) {
-                row.dataset.missing = '';
-                name.textContent = `⚠ ${item.name}: not in the shop any more`;
-                row.append(
-                  button(
-                    'Find it again',
-                    `${item.name} is not in the shop any more. Find it again`,
-                    () => replace(item)
-                  )
-                );
-              }
-              row.append(
-                button('Remove', `Remove ${item.name}`, () =>
-                  change(items.filter((one) => one.id !== item.id))
-                )
-              );
-              return row;
-            })
-          );
+          // As the post will lay them out.
+          list.dataset.layout = style ?? 'grid';
+          list.append(...items.map(card));
           const title = document.createElement('strong');
           title.textContent = items.length > 1 ? 'Products' : 'Product';
           dom.replaceChildren(title, layouts(), list);
+          fetchInfo();
         }
         draw();
 
