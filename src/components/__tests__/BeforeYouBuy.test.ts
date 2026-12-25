@@ -71,6 +71,22 @@ describe('BeforeYouBuy', () => {
     ).not.toBeNull();
   });
 
+  it.each(['\n  ', '<p></p>', '<p>&nbsp;</p>\n'])(
+    'links to the policy page when the policy is only %j',
+    async (rendered) => {
+      vi.mocked(getLegalPages).mockResolvedValue([
+        { ...policy, content: { rendered } },
+      ] as never);
+      const { page } = await render();
+
+      expect(
+        row(page, 'All sales final').querySelector(
+          'a[href="/legal/return-policy"]'
+        )
+      ).not.toBeNull();
+    }
+  );
+
   it('gives the address, phone, email, the week and social links for pickup', async () => {
     const { page } = await render();
     const pickup = row(page, 'Local pickup available');

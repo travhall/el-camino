@@ -217,3 +217,72 @@ test.describe('PDP photos without JavaScript', () => {
     await expect(zoom(page)).toBeHidden();
   });
 });
+
+test.describe('PDP photos and the panel', () => {
+  test('start below the header, not under it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/product/${DECK.id}`);
+
+    const header = (await page.locator('#site-header').boundingBox())!;
+    const photos = (await page.locator('#photo-stack').boundingBox())!;
+
+    expect(Math.round(photos.y)).toBeGreaterThanOrEqual(
+      Math.round(header.y + header.height)
+    );
+  });
+
+  test('the zoom viewer reports which photo it shows', async ({ page }) => {
+    await page.goto(`/product/${DECK.id}`);
+
+    await expect(page.locator('#pdp-lightbox-count')).toHaveAttribute(
+      'role',
+      'status'
+    );
+  });
+
+  // No stub product has colors with different photo counts, so the page's data
+  // is given uneven sets on the way in: white has one photo, black keeps four
+  test('a color with fewer photos keeps the chips on screen', async ({
+    page,
+  }) => {
+    await page.route(`**/product/${TEE.id}`, async (route) => {
+      const response = await route.fetch();
+      const photo = (n: number) =>
+        `https://items-images-sandbox.s3.amazonaws.com/uneven-${n}.jpg`;
+      const body = (await response.text()).replace(
+        /(id="variation-data" value=")([^"]*)(")/,
+        (_all, before: string, value: string, after: string) => {
+          const data = JSON.parse(
+            value.replace(/&(quot|#34);/g, '"').replace(/&(amp|#38);/g, '&')
+          );
+          for (const v of data.variations) {
+            v.images =
+              v.attributes.color === 'White'
+                ? [photo(9)]
+                : [photo(1), photo(2), photo(3), photo(4)];
+          }
+          const json = JSON.stringify(data)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;');
+          return before + json + after;
+        }
+      );
+      await route.fulfill({ response, body });
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/product/${TEE.id}`);
+    await expect(page.locator('#photo-stack [data-photo]')).toHaveCount(3);
+    await page.evaluate(() =>
+      window.scrollTo({ top: 1400, behavior: 'instant' })
+    );
+    const white = page.locator(
+      '.attribute-button[data-attribute-value="White"]'
+    );
+    await expect(white).toBeInViewport();
+
+    await white.click();
+
+    await expect(page.locator('#photo-stack [data-photo]')).toHaveCount(0);
+    await expect(white).toBeInViewport();
+  });
+});

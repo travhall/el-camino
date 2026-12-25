@@ -736,6 +736,42 @@ describe('PDPUIManager', () => {
       );
     });
 
+    // Fewer photos make the row shorter, which pushes the sticky panel up
+    it('updatePhotoStack scrolls back by however far the info panel moved', () => {
+      const info = document.createElement('div');
+      info.className = 'product-info';
+      document.body.append(info);
+      const tops = [64, -200];
+      info.getBoundingClientRect = () => ({ top: tops.shift() }) as DOMRect;
+      const scrollBy = vi
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+
+      manager.updatePhotoStack([NEW]);
+
+      expect(scrollBy).toHaveBeenCalledWith({
+        top: -264,
+        behavior: 'instant',
+      });
+      scrollBy.mockRestore();
+      info.remove();
+    });
+
+    it('updatePhotoStack leaves the scroll alone when the panel stays put', () => {
+      const info = document.createElement('div');
+      info.className = 'product-info';
+      document.body.append(info);
+      const scrollBy = vi
+        .spyOn(window, 'scrollBy')
+        .mockImplementation(() => {});
+
+      manager.updatePhotoStack([NEW]);
+
+      expect(scrollBy).not.toHaveBeenCalled();
+      scrollBy.mockRestore();
+      info.remove();
+    });
+
     it('is a no-op when the hero already shows that image (keeps sources and the preloaded URL)', () => {
       const img = setupPicture();
       const proxied = `/.netlify/images?${new URLSearchParams({ url: OLD, w: '800' })}`;

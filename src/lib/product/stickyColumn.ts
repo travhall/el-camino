@@ -12,11 +12,12 @@ const TWO_COLUMNS = '(min-width: 768px)';
 
 /**
  * Set `el`'s sticky offset, and keep it right as the page scrolls and the
- * window or the column changes height. Returns a cleanup.
+ * window, the column or the header changes height. Returns a cleanup.
  */
 export function stickColumn(
   el: HTMLElement,
-  headerHeight: () => number
+  headerHeight: () => number,
+  headerElement?: Element | null
 ): () => void {
   let top: number | null = null;
   let header = 0;
@@ -45,10 +46,11 @@ export function stickColumn(
     const delta = window.scrollY - scrolled;
     scrolled = window.scrollY;
     if (top === null || !delta) return;
-    top =
-      delta > 0
-        ? Math.max(top - delta, Math.min(top, lowest()))
-        : Math.min(top - delta, header);
+    const low = lowest();
+    if (delta < 0) top = Math.min(top - delta, header);
+    // Content that shrank left it higher than it needs to be: bring it down
+    else if (top < low) top = Math.min(top + delta, low);
+    else top = Math.max(top - delta, low);
     apply();
   };
 
@@ -58,6 +60,8 @@ export function stickColumn(
   const observer =
     typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   observer?.observe(el);
+  // The header grows and shrinks on its own (a banner, the breakpoint swap)
+  if (headerElement) observer?.observe(headerElement);
   resize();
 
   return () => {

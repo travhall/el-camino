@@ -509,7 +509,7 @@ Astro.response.headers.set(
     )
   }
 
-  <section class="relative">
+  <section class="relative lg:pt-1">
     <!-- Below lg the breadcrumb trail is hidden (it lives in the info column,
          under the image), so give small screens a way back at the top. The
          trail also emits the BreadcrumbList JSON-LD, so this link adds none. -->
@@ -1180,6 +1180,7 @@ Astro.response.headers.set(
           </button>
           <p
             id="pdp-lightbox-count"
+            role="status"
             class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-sm bg-(--surface-primary)/90 text-(--content-heading) text-sm empty:hidden"
           />
         </div>
@@ -1312,7 +1313,8 @@ Astro.response.headers.set(
       cleanupSticky = info
         ? stickColumn(
             info,
-            () => document.querySelector('header')?.offsetHeight ?? 0
+            () => document.getElementById('site-header')?.offsetHeight ?? 0,
+            document.getElementById('site-header')
           )
         : null;
     }

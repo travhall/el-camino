@@ -99,11 +99,48 @@ describe('stickColumn', () => {
     scrollPageTo(1000);
 
     resizeColumn(700);
+
     expect(el.style.top).toBe('-200px');
+  });
+
+  // e.g. closing a long row: what was cut off has to come back either way
+  it('brings a shortened column back into view as the page scrolls down', () => {
+    const el = column(1100);
+    stickColumn(el, () => 64);
+    scrollPageTo(1000);
+    resizeColumn(700);
+
     scrollPageTo(1100);
-    expect(el.style.top).toBe('-200px');
-    scrollPageTo(800);
+    expect(el.style.top).toBe('-100px');
+    scrollPageTo(1500);
     expect(el.style.top).toBe('64px');
+  });
+
+  it('notices the header changing height on its own', () => {
+    const observed: Element[] = [];
+    let report = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          report = callback;
+        }
+        observe(target: Element) {
+          observed.push(target);
+        }
+        disconnect() {}
+      }
+    );
+    let header = 64;
+    const banner = document.createElement('header');
+    const el = column(700);
+    stickColumn(el, () => header, banner);
+
+    header = 112;
+    report();
+
+    expect(observed).toContain(banner);
+    expect(el.style.top).toBe('112px');
   });
 
   it('follows the header when the header changes height', () => {

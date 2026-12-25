@@ -64,18 +64,23 @@ export function renderPhotos(
     stack.querySelectorAll<HTMLElement>('[data-photo]')
   );
 
+  const total = rest.length + 1;
+  const altFor = (i: number) => `${alt}, image ${i + 2} of ${total}`;
+
   if (
     current.length === rest.length &&
     current.every((el, i) => el.dataset.src === rest[i])
   ) {
+    // Same pictures, but the variation they belong to may have changed
+    current.forEach((el, i) => {
+      const img = el.querySelector('img');
+      if (img) img.alt = altFor(i);
+    });
     return;
   }
 
   current.forEach((el) => el.remove());
-  const total = rest.length + 1;
-  stack.append(
-    ...rest.map((url, i) => photo(url, `${alt}, image ${i + 2} of ${total}`))
-  );
+  stack.append(...rest.map((url, i) => photo(url, altFor(i))));
   stack.scrollLeft = 0;
 }
 

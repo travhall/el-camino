@@ -4,7 +4,7 @@
 // under the product info.
 import { getLegalPages } from '@/lib/content/source';
 import { getSiteContext } from '@/lib/siteContext';
-import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+import { htmlToText, stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 
 const { contact, social, hours } = await getSiteContext(Astro.locals);
 
@@ -12,7 +12,9 @@ let returnPolicy = '';
 try {
   const pages = await getLegalPages();
   const page = pages.find((p) => p.slug === 'return-policy');
-  returnPolicy = stripUnsafeHtml(page?.content.rendered ?? '');
+  const html = stripUnsafeHtml(page?.content.rendered ?? '');
+  // Markup with no words in it would open as an empty row
+  if (htmlToText(html).trim()) returnPolicy = html;
 } catch {
   // The row links to the policy page instead
 }

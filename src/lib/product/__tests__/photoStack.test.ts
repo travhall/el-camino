@@ -84,6 +84,18 @@ describe('renderPhotos', () => {
   });
 });
 
+describe('renderPhotos on a set already shown', () => {
+  it('still renames the photos after the new variation', () => {
+    renderPhotos(stack(), [A, B], 'Tee, Black');
+    const [kept] = extras();
+
+    renderPhotos(stack(), [C, B], 'Tee, Gray');
+
+    expect(extras()[0]).toBe(kept);
+    expect(kept.querySelector('img')!.alt).toBe('Tee, Gray, image 2 of 2');
+  });
+});
+
 describe('initPhotoStack', () => {
   let cleanup: () => void;
   beforeEach(() => {

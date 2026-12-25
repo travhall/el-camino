@@ -628,7 +628,15 @@ export class PDPUIManager {
     if (productImage && images?.[0]) setHeroImage(productImage, images[0]);
 
     const stack = document.getElementById('photo-stack');
-    if (stack) renderPhotos(stack, images, productImage?.alt ?? '');
+    if (!stack) return;
+
+    // Fewer photos make the row shorter, which would push the sticky panel,
+    // and the chip just clicked, off the screen. Scroll by what it moved.
+    const info = document.querySelector('.product-info');
+    const before = info?.getBoundingClientRect().top ?? 0;
+    renderPhotos(stack, images, productImage?.alt ?? '');
+    const moved = (info?.getBoundingClientRect().top ?? 0) - before;
+    if (moved) window.scrollBy({ top: moved, behavior: 'instant' });
   }
 
   resetQuantityToOne(): void {
