@@ -85,13 +85,13 @@ const BANNER_LABEL = { live: 'Live', expired: 'Expired', off: 'Off' } as const;
               )}
               <a
                 href="/admin/storefront/hours"
-                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+                class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 max-lg:min-w-11 text-sm font-semibold underline underline-offset-2 text-(--content-body)"
               >
                 Hours
               </a>
               <a
                 href="/admin/storefront/hours#override"
-                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+                class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 max-lg:min-w-11 text-sm font-semibold underline underline-offset-2 text-(--content-body)"
               >
                 Open status and holidays
               </a>
@@ -131,7 +131,7 @@ const BANNER_LABEL = { live: 'Live', expired: 'Expired', off: 'Off' } as const;
             <div class="mt-3">
               <a
                 href="/admin/storefront/banner"
-                class="text-sm font-semibold underline underline-offset-2 text-(--content-body)"
+                class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 max-lg:min-w-11 text-sm font-semibold underline underline-offset-2 text-(--content-body)"
               >
                 {band.value.banner.state === 'off'
                   ? 'Set a banner'

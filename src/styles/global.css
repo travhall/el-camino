@@ -84,7 +84,7 @@
   --status-warning-bg: oklch(96% 0.035 80);
   --status-warning-border: oklch(85% 0.09 80);
   --status-warning-text: oklch(32% 0.09 80);
-  --status-warning-strong: oklch(58% 0.15 80);
+  --status-warning-strong: oklch(50% 0.15 80);
 
   --status-danger-bg: oklch(96% 0.025 25.5);
   --status-danger-border: oklch(85% 0.07 25.5);

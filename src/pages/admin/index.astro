@@ -46,8 +46,8 @@ const dev = adminSections.find((s) => s.quiet);
   </div>
 
   <TodayAttention data={attention} />
-  <TodayActivity data={activity} />
   <TodayStorefront data={storefront} />
+  <TodayActivity data={activity} />
 
   <section aria-labelledby="today-links">
     <h2
@@ -87,7 +87,7 @@ const dev = adminSections.find((s) => s.quiet);
           Developer tools:{' '}
           <a
             href={sectionHref(dev)}
-            class="underline underline-offset-2 hover:text-(--content-body)"
+            class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
           >
             {dev.items.map((i) => i.label).join(', ')}
           </a>

@@ -7,6 +7,8 @@
 // sideways rather than wrapping. Each <li> is `relative` so the badge's
 // absolutely positioned sr-only text stays inside the scrolling row; without it
 // that text sat past the right edge and made the whole page scroll sideways.
+// src/scripts/adminSectionNav.ts scrolls the current tab into view and fades
+// the edge that has more tabs behind it.
 import type { NavSection } from '@/lib/admin/navigation';
 import { activeItem, tabs } from '@/lib/admin/navigation';
 import { countFailedEmails } from '@/lib/email/failedEmails';
@@ -35,7 +37,7 @@ if (section.items.some((item) => item.badge === 'email-issues')) {
   aria-label={`${section.label} pages`}
   class="px-3 mt-4 border-b border-(--border-primary)"
 >
-  <ul class="flex gap-1 overflow-x-auto">
+  <ul class="flex gap-1 overflow-x-auto" data-section-tabs>
     {
       tabs(section).map((item) => (
         <li class="relative shrink-0">
@@ -65,3 +67,32 @@ if (section.items.some((item) => item.badge === 'email-issues')) {
     }
   </ul>
 </nav>
+
+<script>
+  import { init } from '@/scripts/adminSectionNav';
+  init();
+  document.addEventListener('astro:after-swap', () => init());
+</script>
+
+<style>
+  /* The fade is a mask, so it works on any background in either theme. */
+  [data-section-tabs] {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+
+  [data-section-tabs][data-more-start] {
+    --fade-start: 2.5rem;
+  }
+
+  [data-section-tabs][data-more-end] {
+    --fade-end: 2.5rem;
+  }
+</style>

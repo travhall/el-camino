@@ -59,6 +59,9 @@ export function inputClasses(
     block ? 'w-full' : '',
     'border border-(--border-primary) bg-(--surface-primary) text-(--content-body) rounded-sm text-sm',
     size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2',
+    // 44 px touch target on phone and tablet, as for buttons. `max-lg` rather
+    // than `lg:min-h-0`, so a caller's own `min-h-*` still holds on desktop.
+    'max-lg:min-h-11',
     'focus:outline-none focus:ring-2 focus:ring-(--content-body)/30 focus:ring-offset-1',
     'disabled:opacity-40 disabled:cursor-not-allowed',
   ]
