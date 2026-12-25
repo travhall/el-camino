@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { init, MAX_BANNER_CHARS } from '../adminBanner';
+import { EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
 
 const PAGE = `
   <input type="checkbox" id="banner-active" />
@@ -117,5 +118,34 @@ describe('adminBanner', () => {
     type('after');
     expect($('banner-count').textContent).toBe(`0 / ${MAX_BANNER_CHARS}`);
     teardown = () => {};
+  });
+});
+
+describe('adminBanner, on with no message', () => {
+  let teardown: () => void;
+
+  beforeEach(() => {
+    document.body.innerHTML = PAGE;
+    teardown = init();
+  });
+  afterEach(() => {
+    teardown();
+    document.body.innerHTML = '';
+  });
+
+  it('stops the save while the banner is on with nothing to say', () => {
+    toggle(true);
+    expect(text().validationMessage).toBe(EMPTY_BANNER_MESSAGE);
+    type('   ');
+    expect(text().validationMessage).toBe(EMPTY_BANNER_MESSAGE);
+  });
+
+  it('lets it save once there is a message, or it is off', () => {
+    toggle(true);
+    type('Sale!');
+    expect(text().validationMessage).toBe('');
+    type('');
+    toggle(false);
+    expect(text().validationMessage).toBe('');
   });
 });

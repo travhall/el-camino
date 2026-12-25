@@ -337,3 +337,83 @@ describe('POST /api/admin/shop-status', () => {
     });
   });
 });
+
+const asFetch = (context: Context): Context => {
+  context.request.headers.set('accept', 'application/json');
+  return context;
+};
+
+describe('removing a holiday, with Undo', () => {
+  const xmas = { id: 'h1', label: 'Christmas', recurring: '12-25' };
+  const retreat = { id: 'h2', label: 'Retreat', date: '2027-03-01' };
+  const withHolidays = (holidays: (typeof xmas | typeof retreat)[]) =>
+    vi
+      .mocked(getShopStatusConfig)
+      .mockResolvedValue({ ...baseConfig(), holidays });
+
+  it('gives a script the removed holiday, so it can put it back', async () => {
+    withHolidays([xmas, retreat]);
+    const res = await POST(
+      asFetch(makeContext({ action: 'remove-holiday', id: 'h1' }))
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, removed: xmas });
+    expect(saveShopStatusConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ holidays: [retreat] })
+    );
+  });
+
+  it('tells a script when the holiday was already gone', async () => {
+    withHolidays([retreat]);
+    const res = await POST(
+      asFetch(makeContext({ action: 'remove-holiday', id: 'h1' }))
+    );
+    expect(res.status).toBe(404);
+    expect(saveShopStatusConfig).not.toHaveBeenCalled();
+  });
+
+  it('puts a removed holiday back as it was', async () => {
+    withHolidays([retreat]);
+    const res = await POST(
+      asFetch(makeContext({ action: 'restore-holiday', ...xmas }))
+    );
+    expect(res.status).toBe(200);
+    expect(saveShopStatusConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ holidays: [retreat, xmas] })
+    );
+  });
+
+  it('does not double a holiday that is still there', async () => {
+    withHolidays([xmas]);
+    await POST(asFetch(makeContext({ action: 'restore-holiday', ...xmas })));
+    expect(saveShopStatusConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ holidays: [xmas] })
+    );
+  });
+
+  it('refuses to restore something that is not a holiday', async () => {
+    withHolidays([]);
+    const notHolidays: Record<string, string>[] = [
+      { id: 'h1', label: '', date: '2027-03-01' },
+      { id: '', label: 'No id', date: '2027-03-01' },
+      { id: 'h1', label: 'Bad date', date: 'soon' },
+      { id: 'h1', label: 'Bad day', recurring: '02-30' },
+      { id: 'h1', label: 'No date' },
+    ];
+    for (const fields of notHolidays) {
+      const res = await POST(
+        asFetch(makeContext({ action: 'restore-holiday', ...fields }))
+      );
+      expect(res.status, JSON.stringify(fields)).toBe(400);
+    }
+    expect(saveShopStatusConfig).not.toHaveBeenCalled();
+  });
+
+  it('answers a signed-out script with a 401, not the login page', async () => {
+    vi.mocked(isAdminAuthenticated).mockReturnValue(false);
+    const res = await POST(
+      asFetch(makeContext({ action: 'remove-holiday', id: 'h1' }))
+    );
+    expect(res.status).toBe(401);
+  });
+});

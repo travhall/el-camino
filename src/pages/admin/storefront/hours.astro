@@ -10,7 +10,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import Flash from '@/components/admin/Flash.astro';
-import { inputClasses } from '@/lib/admin/ui';
+import { flashClasses, inputClasses } from '@/lib/admin/ui';
 import { describeStorefront } from '@/lib/admin/today';
 import {
   MONTHS,
@@ -82,6 +82,9 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
     )
   }
 
+  <p id="unsaved-notice" role="status" class={flashClasses('warning')} hidden>
+  </p>
+
   <!-- ── What customers see ─────────────────────────────────────────────── -->
   <div
     class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 bg-(--surface-secondary) border border-(--border-primary) rounded-sm text-sm"
@@ -111,6 +114,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
         action="/api/admin/hours"
         class="divide-y divide-(--border-primary)"
         id="hours-form"
+        data-keep="Weekly hours"
       >
         {
           DAYS_OF_WEEK.map((day) => {
@@ -219,7 +223,12 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
           )
         }
 
-        <form method="POST" action="/api/admin/shop-status" class="space-y-5">
+        <form
+          method="POST"
+          action="/api/admin/shop-status"
+          class="space-y-5"
+          data-keep="Override"
+        >
           <input type="hidden" name="action" value="save-override" />
 
           <div>
@@ -312,28 +321,29 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
         title="Holiday closures"
         subtitle="The website says Closed on these days, whatever the schedule."
       >
-        {
-          upcoming.length > 0 && (
-            <span class="shrink-0 inline-flex items-center text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-0.5">
-              {upcoming.length} upcoming
-            </span>
-          )
-        }
+        <span
+          class="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-0.5"
+          data-show-if-any="#holiday-list"
+          hidden={upcoming.length === 0}
+        >
+          <span data-count-of="#holiday-list">{upcoming.length}</span> upcoming
+        </span>
       </AccentCardHeader>
 
-      {
-        upcoming.length === 0 && (
-          <EmptyState
-            title="No upcoming holidays."
-            hint="Add a date below and the website will say Closed on it."
-          />
-        )
-      }
+      <div data-show-if-empty="#holiday-list" hidden={upcoming.length > 0}>
+        <EmptyState
+          title="No upcoming holidays."
+          hint="Add a date below and the website will say Closed on it."
+        />
+      </div>
 
       <ul id="holiday-list">
         {
           upcoming.map((h) => (
-            <li class="holiday-row flex items-center gap-4 px-4 py-3 border-b border-(--border-primary)">
+            <li
+              class="holiday-row flex items-center gap-4 px-4 py-3 border-b border-(--border-primary)"
+              data-undo-row={h.id}
+            >
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-semibold text-(--content-heading)">
                   {h.label}
@@ -354,7 +364,12 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
               >
                 {h.recurring ? 'Annual' : 'One-time'}
               </span>
-              <form method="POST" action="/api/admin/shop-status">
+              <form
+                method="POST"
+                action="/api/admin/shop-status"
+                data-undo-remove={h.label}
+                data-undo-restore="restore-holiday"
+              >
                 <input type="hidden" name="action" value="remove-holiday" />
                 <input type="hidden" name="id" value={h.id} />
                 <Button
@@ -376,20 +391,29 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
           <details
             id="past-holidays"
             class="border-b border-(--border-primary)"
+            data-show-if-any="#past-holidays"
           >
             <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-(--content-meta)">
-              Past ({past.length})
+              Past (<span data-count-of="#past-holidays">{past.length}</span>)
             </summary>
             <ul>
               {past.map((h) => (
-                <li class="holiday-row flex items-center gap-4 px-4 py-2.5 border-t border-(--border-primary)">
+                <li
+                  class="holiday-row flex items-center gap-4 px-4 py-2.5 border-t border-(--border-primary)"
+                  data-undo-row={h.id}
+                >
                   <div class="flex-1 min-w-0">
                     <p class="text-sm text-(--content-body)">{h.label}</p>
                     <p class="text-xs text-(--content-meta) mt-0.5">
                       {holidayWhen(h)}
                     </p>
                   </div>
-                  <form method="POST" action="/api/admin/shop-status">
+                  <form
+                    method="POST"
+                    action="/api/admin/shop-status"
+                    data-undo-remove={h.label}
+                    data-undo-restore="restore-holiday"
+                  >
                     <input type="hidden" name="action" value="remove-holiday" />
                     <input type="hidden" name="id" value={h.id} />
                     <Button
@@ -417,6 +441,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
           action="/api/admin/shop-status"
           class="space-y-4"
           id="add-holiday-form"
+          data-keep="New holiday"
         >
           <input type="hidden" name="action" value="add-holiday" />
 
@@ -524,6 +549,10 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
 </AdminLayout>
 
 <script>
-  import { init } from '@/scripts/adminStorefront';
+  import { init, refreshLiveStatus } from '@/scripts/adminStorefront';
+  import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
+  import { init as initUndoRemove } from '@/scripts/adminUndoRemove';
   init();
+  initUndoRemove({ onSaved: refreshLiveStatus });
+  initKeepEdits();
 </script>

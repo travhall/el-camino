@@ -122,6 +122,16 @@ export interface BannerInput {
   expiresAt: string | null;
 }
 
+export const EMPTY_BANNER_MESSAGE =
+  'Write a message, or switch off "Show on the site".';
+
+/** Why this banner cannot be saved, or null if it can. */
+export function bannerError(
+  banner: Pick<BannerInput, 'text' | 'active'>
+): string | null {
+  return banner.active && !banner.text.trim() ? EMPTY_BANNER_MESSAGE : null;
+}
+
 export interface BannerStatus {
   state: 'live' | 'expired' | 'off';
   /** One line for the banner page: "Live now", "Not showing: switched off". */

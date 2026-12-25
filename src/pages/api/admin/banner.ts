@@ -9,6 +9,7 @@ import {
   sanitizeLinkUrl,
   type AnnouncementBanner,
 } from '@/lib/announcementBanner';
+import { bannerError } from '@/lib/admin/storefront';
 
 const REDIRECT_BASE = '/admin/storefront/banner';
 
@@ -24,6 +25,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const active = body.get('active') === 'on';
   const expiresRaw = ((body.get('expiresAt') as string) ?? '').trim();
   const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(expiresRaw) ? expiresRaw : null;
+
+  if (bannerError({ text, active })) {
+    return redirect(`${REDIRECT_BASE}?error=empty-message`);
+  }
 
   const linkUrl = sanitizeLinkUrl((body.get('linkUrl') as string) ?? '');
 

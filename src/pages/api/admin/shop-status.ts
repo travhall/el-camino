@@ -1,9 +1,14 @@
 // src/pages/api/admin/shop-status.ts
 // Admin-only endpoint for managing the shop open-status override.
-// Handles three actions: save-override, add-holiday, remove-holiday.
+// Handles save-override, add-holiday, remove-holiday and restore-holiday (the
+// Undo after a remove, which the page runs with `fetch`).
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import {
+  actionResult,
+  unauthenticatedResult,
+} from '@/lib/admin/actionResponse';
 import { recordActivity } from '@/lib/admin/activityLog';
 import type { HolidayEntry } from '@/lib/shopStatus';
 import { parseMonthDay, toMonthDay } from '@/lib/admin/storefront';
@@ -13,7 +18,11 @@ const REDIRECT_BASE = '/admin/storefront/hours';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect(`/admin/login?from=${REDIRECT_BASE}`);
+    return unauthenticatedResult(
+      request,
+      redirect,
+      `/admin/login?from=${REDIRECT_BASE}`
+    );
   }
 
   const body = await parseAdminFormData(request);
@@ -99,17 +108,59 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (action === 'remove-holiday') {
     const id = (body.get('id') as string)?.trim();
     if (!id) return new Response('Missing id', { status: 400 });
-    const removedLabel = config.holidays.find((h) => h.id === id)?.label;
+    const removed = config.holidays.find((h) => h.id === id);
+    const done = `${REDIRECT_BASE}?removed=holiday`;
+    if (!removed) {
+      return actionResult(request, redirect, done, 404, {
+        ok: false,
+        message: 'That holiday was already removed.',
+      });
+    }
     config.holidays = config.holidays.filter((h) => h.id !== id);
     await saveShopStatusConfig(config);
     await recordActivity(cookies, {
       action: 'shop-status.remove-holiday',
       page: 'hours',
-      summary: removedLabel
-        ? `Removed the holiday closure "${removedLabel}"`
-        : 'Removed a holiday closure',
+      summary: `Removed the holiday closure "${removed.label}"`,
     });
-    return redirect(`${REDIRECT_BASE}?removed=holiday`);
+    return actionResult(request, redirect, done, 200, { ok: true, removed });
+  }
+
+  // ── restore-holiday ────────────────────────────────────────────────────────
+  if (action === 'restore-holiday') {
+    const get = (k: string) => ((body.get(k) as string | null) ?? '').trim();
+    const [id, label, date, recurring] = [
+      'id',
+      'label',
+      'date',
+      'recurring',
+    ].map(get);
+    const when = /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? { date }
+      : parseMonthDay(recurring)
+        ? { recurring }
+        : null;
+    if (!id || !label || !when) {
+      return new Response('Not a holiday', { status: 400 });
+    }
+
+    config.holidays = [
+      ...config.holidays.filter((h) => h.id !== id),
+      { id, label, ...when },
+    ];
+    await saveShopStatusConfig(config);
+    await recordActivity(cookies, {
+      action: 'shop-status.restore-holiday',
+      page: 'hours',
+      summary: `Put back the holiday closure "${label}"`,
+    });
+    return actionResult(
+      request,
+      redirect,
+      `${REDIRECT_BASE}?saved=holiday`,
+      200,
+      { ok: true }
+    );
   }
 
   return new Response('Unknown action', { status: 400 });

@@ -171,3 +171,82 @@ describe('POST /api/admin/social', () => {
     });
   });
 });
+
+const asFetch = (context: Context): Context => {
+  context.request.headers.set('accept', 'application/json');
+  return context;
+};
+
+describe('removing a social profile, with Undo', () => {
+  const instagram = existingLinks[0];
+  const twitter = {
+    platform: 'twitter',
+    url: 'https://twitter.com/shop',
+    icon: 'uil:twitter',
+  };
+
+  it('gives a script the removed link and where it was', async () => {
+    vi.mocked(getSocialLinks).mockResolvedValue([instagram, twitter]);
+    const res = await POST(
+      asFetch(makeContext({ action: 'remove', platform: 'twitter' }))
+    );
+    expect(await res.json()).toEqual({
+      ok: true,
+      removed: { platform: 'twitter', url: twitter.url, index: 1 },
+    });
+    expect(saveSocialLinks).toHaveBeenCalledWith([instagram]);
+  });
+
+  it('tells a script when the link was already gone', async () => {
+    const res = await POST(
+      asFetch(makeContext({ action: 'remove', platform: 'twitter' }))
+    );
+    expect(res.status).toBe(404);
+    expect(saveSocialLinks).not.toHaveBeenCalled();
+  });
+
+  it('puts a removed link back where it was', async () => {
+    vi.mocked(getSocialLinks).mockResolvedValue([twitter]);
+    const res = await POST(
+      asFetch(
+        makeContext({
+          action: 'restore',
+          platform: 'instagram',
+          url: instagram.url,
+          index: '0',
+        })
+      )
+    );
+    expect(res.status).toBe(200);
+    expect(saveSocialLinks).toHaveBeenCalledWith([instagram, twitter]);
+  });
+
+  it('does not list a platform twice', async () => {
+    await POST(
+      asFetch(
+        makeContext({
+          action: 'restore',
+          platform: 'instagram',
+          url: instagram.url,
+          index: '0',
+        })
+      )
+    );
+    expect(saveSocialLinks).toHaveBeenCalledWith([instagram]);
+  });
+
+  it('refuses to restore a link with another scheme', async () => {
+    const res = await POST(
+      asFetch(
+        makeContext({
+          action: 'restore',
+          platform: 'twitter',
+          url: 'javascript:alert(1)',
+          index: '0',
+        })
+      )
+    );
+    expect(res.status).toBe(400);
+    expect(saveSocialLinks).not.toHaveBeenCalled();
+  });
+});
