@@ -448,9 +448,12 @@ body:has([data-toolbar]) {
     padding-bottom: 0;
   }
 
-  /* Here the formatting bar is at the top too. */
+  /*
+   * Here the formatting bar is at the top too: about 6.5rem of it. The rest is
+   * room to spare, as where the browser stops the cursor varies by platform.
+   */
   html:has([data-post-editor]) {
-    scroll-padding-top: calc(var(--editor-header) + var(--editor-bar) + 7rem);
+    scroll-padding-top: calc(var(--editor-header) + var(--editor-bar) + 8.5rem);
     scroll-padding-bottom: 0;
   }
 }
