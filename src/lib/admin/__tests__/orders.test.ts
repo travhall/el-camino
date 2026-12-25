@@ -179,6 +179,38 @@ describe('line items', () => {
   });
 });
 
+describe('line item variations', () => {
+  it('keeps the variation Square returns beside the name', () => {
+    const order = asOrder({
+      lineItems: [
+        { name: 'Test Tee', variationName: 'Black, M', quantity: '1' },
+        { name: 'Test Deck', variationName: ' 8.25 ', quantity: '1' },
+      ],
+    });
+    expect(itemsOf(order)).toEqual([
+      { name: 'Test Tee', variation: 'Black, M', qty: '1' },
+      { name: 'Test Deck', variation: '8.25', qty: '1' },
+    ]);
+  });
+
+  it('leaves out an empty variation and the "Regular" placeholder', () => {
+    const order = asOrder({
+      lineItems: [
+        { name: 'A', variationName: 'Regular', quantity: '1' },
+        { name: 'B', variationName: 'regular ', quantity: '1' },
+        { name: 'C', variationName: '   ', quantity: '1' },
+        { name: 'D', variationName: null, quantity: '1' },
+      ],
+    });
+    expect(itemsOf(order).map((i) => i.variation)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
 describe('isPaid', () => {
   it('needs at least one tender', () => {
     expect(isPaid(asOrder({ tenders: [{ id: 't' }] }))).toBe(true);

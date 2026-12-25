@@ -14,6 +14,7 @@ import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
 import { recordActivity } from '@/lib/admin/activityLog';
 import { shortId } from '@/lib/admin/orders';
+import { variationOf } from '@/lib/square/lineItemLabel';
 import type { Fulfillment, OrderLineItem } from 'square-legacy';
 
 const STORE_TIMEZONE = 'America/Chicago';
@@ -91,10 +92,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const items = (order.lineItems ?? [])
       .filter((li: OrderLineItem) => li.catalogObjectId)
-      .map((li: OrderLineItem) => ({
-        name: li.name ?? 'Item',
-        qty: li.quantity ?? '1',
-      }));
+      .map((li: OrderLineItem) => {
+        const variation = variationOf(li);
+        return {
+          name: li.name ?? 'Item',
+          ...(variation && { variation }),
+          qty: li.quantity ?? '1',
+        };
+      });
 
     await sendPickupReminderEmail({
       to: email,

@@ -27,8 +27,20 @@ export const SHIP = {
   state: 'OPEN',
   created_at: '2026-11-20T15:00:00.000Z',
   line_items: [
-    { uid: 'li1', name: 'Test Tee', quantity: '2', catalog_object_id: 'VAR1' },
-    { uid: 'li2', name: 'Test Deck', quantity: '1', catalog_object_id: 'VAR2' },
+    {
+      uid: 'li1',
+      name: 'Test Tee',
+      variation_name: 'Black, M',
+      quantity: '2',
+      catalog_object_id: 'VAR1',
+    },
+    {
+      uid: 'li2',
+      name: 'Test Deck',
+      variation_name: '8.25',
+      quantity: '1',
+      catalog_object_id: 'VAR2',
+    },
   ],
   total_money: money(12500),
   tenders: paid(12500),
@@ -64,6 +76,7 @@ export const PICK = {
     {
       uid: 'li1',
       name: 'Test Wheels',
+      variation_name: '54mm',
       quantity: '1',
       catalog_object_id: 'VAR3',
     },
@@ -98,6 +111,8 @@ export const DONE = {
     {
       uid: 'li1',
       name: 'Test Bearings',
+      // What Square calls the only variation: the admin leaves it out
+      variation_name: 'Regular',
       quantity: '1',
       catalog_object_id: 'VAR4',
     },
@@ -140,6 +155,7 @@ export const HIDE = {
     {
       uid: 'li1',
       name: 'Test Stickers',
+      variation_name: 'Large',
       quantity: '1',
       catalog_object_id: 'VAR5',
     },

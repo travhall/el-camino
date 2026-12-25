@@ -182,7 +182,7 @@ export async function sendPickupReminderEmail({
   to: string;
   customerName: string;
   orderId: string;
-  items: { name: string; qty: string }[];
+  items: { name: string; variation?: string; qty: string }[];
   pickupAt?: string;
 }): Promise<void> {
   const hoursLine = await formatHoursForEmail();

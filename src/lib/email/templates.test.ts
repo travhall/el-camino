@@ -846,3 +846,92 @@ describe('buildBisAdminNotificationHtml', () => {
     );
   });
 });
+
+// ─── Item variations ──────────────────────────────────────────────────────────
+
+describe('item variations in order emails', () => {
+  const lineItems = [
+    {
+      name: 'Test Tee',
+      variationName: 'Black, M',
+      quantity: '1',
+      totalMoney: { amount: 2500n },
+    },
+    {
+      name: 'Test Bearings',
+      variationName: 'Regular',
+      quantity: '1',
+      totalMoney: { amount: 3000n },
+    },
+    {
+      name: 'Deck <b>',
+      variationName: '"8.25" & <wide>',
+      quantity: '1',
+      totalMoney: { amount: 6000n },
+    },
+  ];
+
+  const emails: [string, () => string][] = [
+    [
+      'order confirmation',
+      () =>
+        buildOrderConfirmationHtml({
+          order: makePickupOrder({ lineItems }),
+          contact: pickupContact,
+        }),
+    ],
+    [
+      'shipping order notification',
+      () =>
+        buildShippingOrderNotificationHtml({
+          order: makeShippingOrder({ lineItems }),
+          contact: shippingContact,
+        }),
+    ],
+    [
+      'pickup notification',
+      () =>
+        buildPickupNotificationHtml({
+          order: makePickupOrder({ lineItems }),
+          contact: pickupContact,
+        }),
+    ],
+    [
+      'shipping confirmation',
+      () =>
+        buildShippingConfirmationHtml({
+          order: makeShippingOrder({ lineItems }),
+          contact: shippingContact,
+        }),
+    ],
+    [
+      'pickup reminder',
+      () =>
+        buildPickupReminderHtml({
+          customerName: 'Pat Pickup',
+          orderId: 'REMINDORDER123',
+          items: [
+            { name: 'Test Tee', variation: 'Black, M', qty: '1' },
+            { name: 'Test Bearings', qty: '1' },
+            { name: 'Deck <b>', variation: '"8.25" & <wide>', qty: '1' },
+          ],
+        }),
+    ],
+  ];
+
+  it.each(emails)('%s shows the variation beside the name', (_, build) => {
+    const html = build();
+    expect(html).toContain('Test Tee — Black, M');
+    expect(html).not.toContain('Regular');
+    expect(html).not.toContain('Test Bearings —');
+  });
+
+  it.each(emails)('%s escapes item and variation names', (_, build) => {
+    const html = build();
+    expect(html).not.toContain('<wide>');
+    expect(html).not.toContain('Deck <b>');
+    expect(html).toContain(
+      'Deck &lt;b&gt; — &quot;8.25&quot; &amp; &lt;wide&gt;'
+    );
+  });
+});

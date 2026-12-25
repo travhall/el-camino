@@ -7,11 +7,14 @@
  * amounts are `bigint`; they are turned into numbers here, never stored raw.
  */
 import type { Address, Order } from 'square-legacy';
+import { variationOf } from '@/lib/square/lineItemLabel';
 
 export type OrderKind = 'shipping' | 'pickup' | 'completed';
 
 export interface AdminOrderItem {
   name: string;
+  /** Size, colour and so on; absent when the item has no choices. */
+  variation?: string;
   qty: string;
 }
 
@@ -98,10 +101,14 @@ export function isPaid(order: Order): boolean {
  * silently, so an order could show no items at all.
  */
 export function itemsOf(order: Order): AdminOrderItem[] {
-  return (order.lineItems ?? []).map((li) => ({
-    name: li.name?.trim() || 'Custom item',
-    qty: li.quantity ?? '1',
-  }));
+  return (order.lineItems ?? []).map((li) => {
+    const variation = variationOf(li);
+    return {
+      name: li.name?.trim() || 'Custom item',
+      ...(variation && { variation }),
+      qty: li.quantity ?? '1',
+    };
+  });
 }
 
 /**
