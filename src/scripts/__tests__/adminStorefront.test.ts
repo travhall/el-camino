@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { init, fillDays, CLOSE_BEFORE_OPEN_MESSAGE } from '../adminStorefront';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  init,
+  fillDays,
+  refreshLiveStatus,
+  CLOSE_BEFORE_OPEN_MESSAGE,
+} from '../adminStorefront';
 
 const row = (day: string, open: boolean, from = '11:00', to = '19:00') => `
   <div class="hours-row" data-day="${day}">
@@ -196,5 +201,38 @@ describe('adminStorefront', () => {
     fire(close, 'input');
     expect(close.validationMessage).toBe('');
     teardown = () => {};
+  });
+});
+
+describe('refreshLiveStatus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('takes "Customers see" from a fresh copy of the page', async () => {
+    document.body.innerHTML =
+      '<span id="storefront-live-status" class="old">Closed for Easter</span>';
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            '<span id="storefront-live-status" class="new">Open now</span>'
+          )
+        )
+    );
+    await refreshLiveStatus();
+    expect($('#storefront-live-status').textContent).toBe('Open now');
+    expect($('#storefront-live-status').className).toBe('new');
+  });
+
+  it('leaves the line alone when the page cannot be read', async () => {
+    document.body.innerHTML =
+      '<span id="storefront-live-status">Closed for Easter</span>';
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await refreshLiveStatus();
+    expect($('#storefront-live-status').textContent).toBe('Closed for Easter');
   });
 });

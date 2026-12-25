@@ -6,7 +6,7 @@
  *
  * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
  */
-import { bannerStatus } from '@/lib/admin/storefront';
+import { bannerError, bannerStatus } from '@/lib/admin/storefront';
 
 export const MAX_BANNER_CHARS = 200;
 
@@ -48,6 +48,11 @@ export function init(doc: Document = document): () => void {
       },
       today
     );
+    // The browser stops the save; the server refuses it too
+    text.setCustomValidity(
+      bannerError({ text: message, active: active.checked }) ?? ''
+    );
+
     state.textContent = status.label;
     state.className = `text-sm font-semibold ${STATE_CLASSES[status.state]}`;
 

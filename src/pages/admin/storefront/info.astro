@@ -10,7 +10,7 @@ import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
 import Field from '@/components/admin/Field.astro';
 import Flash from '@/components/admin/Flash.astro';
-import { inputClasses } from '@/lib/admin/ui';
+import { flashClasses, inputClasses } from '@/lib/admin/ui';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import { getContactInfo } from '@/lib/contactInfo';
 import { getSocialLinks, KNOWN_PLATFORMS } from '@/lib/socialLinks';
@@ -21,6 +21,8 @@ const [contact, links] = await Promise.all([
   getContactInfo(),
   getSocialLinks(),
 ]);
+
+const titleCase = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
 const errorMessages: Record<string, string> = {
   'missing-fields': 'Platform and URL are required.',
@@ -42,12 +44,16 @@ const errorMessages: Record<string, string> = {
     )
   }
 
+  <p id="unsaved-notice" role="status" class={flashClasses('warning')} hidden>
+  </p>
+
   <div class="space-y-6">
     <AccentCard
       as="form"
       tone="highlight"
       method="POST"
       action="/api/admin/contact"
+      data-keep="Shop details"
     >
       <AccentCardHeader
         title="Shop Details"
@@ -151,55 +157,64 @@ const errorMessages: Record<string, string> = {
         subtitle="Edit a URL or remove a profile."
       />
 
-      {
-        links.length === 0 ? (
-          <EmptyState
-            title="No social links configured yet."
-            hint="Add a profile below and it appears in the site footer."
-          />
-        ) : (
-          <div class="divide-y divide-(--border-primary)">
-            {links.map((link) => (
-              <div class="flex flex-wrap items-center gap-3 px-4 py-3.5">
-                <span class="w-28 shrink-0 capitalize text-sm font-semibold text-(--content-heading)">
-                  {link.platform}
-                </span>
+      <div data-show-if-empty="#social-links" hidden={links.length > 0}>
+        <EmptyState
+          title="No social links configured yet."
+          hint="Add a profile below and it appears in the site footer."
+        />
+      </div>
 
-                <form
-                  method="POST"
-                  action="/api/admin/social"
-                  class="flex flex-1 min-w-56 items-center gap-2"
+      <div id="social-links" class="divide-y divide-(--border-primary)">
+        {
+          links.map((link) => (
+            <div
+              class="flex flex-wrap items-center gap-3 px-4 py-3.5"
+              data-undo-row={link.platform}
+            >
+              <span class="w-28 shrink-0 capitalize text-sm font-semibold text-(--content-heading)">
+                {link.platform}
+              </span>
+
+              <form
+                method="POST"
+                action="/api/admin/social"
+                class="flex flex-1 min-w-56 items-center gap-2"
+                data-keep={`${titleCase(link.platform)} link`}
+              >
+                <input type="hidden" name="action" value="update-url" />
+                <input type="hidden" name="platform" value={link.platform} />
+                <input
+                  type="url"
+                  name="url"
+                  value={link.url}
+                  required
+                  class={`${inputClasses()} flex-1 min-w-0`}
+                  aria-label={`${link.platform} URL`}
+                />
+                <Button type="submit">Save</Button>
+              </form>
+
+              <form
+                method="POST"
+                action="/api/admin/social"
+                data-undo-remove={titleCase(link.platform)}
+                data-undo-restore="restore"
+              >
+                <input type="hidden" name="action" value="remove" />
+                <input type="hidden" name="platform" value={link.platform} />
+                <Button
+                  type="submit"
+                  variant="quiet-danger"
+                  size="sm"
+                  aria-label={`Remove ${link.platform}`}
                 >
-                  <input type="hidden" name="action" value="update-url" />
-                  <input type="hidden" name="platform" value={link.platform} />
-                  <input
-                    type="url"
-                    name="url"
-                    value={link.url}
-                    required
-                    class={`${inputClasses()} flex-1 min-w-0`}
-                    aria-label={`${link.platform} URL`}
-                  />
-                  <Button type="submit">Save</Button>
-                </form>
-
-                <form method="POST" action="/api/admin/social">
-                  <input type="hidden" name="action" value="remove" />
-                  <input type="hidden" name="platform" value={link.platform} />
-                  <Button
-                    type="submit"
-                    variant="quiet-danger"
-                    size="sm"
-                    aria-label={`Remove ${link.platform}`}
-                  >
-                    Remove
-                  </Button>
-                </form>
-              </div>
-            ))}
-          </div>
-        )
-      }
+                  Remove
+                </Button>
+              </form>
+            </div>
+          ))
+        }
+      </div>
     </AccentCard>
 
     <!-- Add new link -->
@@ -210,6 +225,7 @@ const errorMessages: Record<string, string> = {
         method="POST"
         action="/api/admin/social"
         class="flex flex-wrap items-end gap-4 px-4 py-4"
+        data-keep="New profile"
       >
         <input type="hidden" name="action" value="add" />
 
@@ -227,8 +243,13 @@ const errorMessages: Record<string, string> = {
             Object.keys(KNOWN_PLATFORMS).map((p) => {
               const alreadyAdded = links.some((l) => l.platform === p);
               return (
-                <option value={p} disabled={alreadyAdded}>
-                  {p.charAt(0).toUpperCase() + p.slice(1)}
+                <option
+                  value={p}
+                  disabled={alreadyAdded}
+                  data-taken-by={p}
+                  data-label={titleCase(p)}
+                >
+                  {titleCase(p)}
                   {alreadyAdded ? ' (added)' : ''}
                 </option>
               );
@@ -252,3 +273,10 @@ const errorMessages: Record<string, string> = {
     </AccentCard>
   </div>
 </AdminLayout>
+
+<script>
+  import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
+  import { init as initUndoRemove } from '@/scripts/adminUndoRemove';
+  initUndoRemove();
+  initKeepEdits();
+</script>

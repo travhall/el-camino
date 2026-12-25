@@ -10,11 +10,12 @@ import Button from '@/components/admin/Button.astro';
 import Field from '@/components/admin/Field.astro';
 import Flash from '@/components/admin/Flash.astro';
 import { getAnnouncementBanner } from '@/lib/announcementBanner';
-import { bannerStatus } from '@/lib/admin/storefront';
+import { bannerStatus, EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
 import { storeClock } from '@/lib/admin/today';
 import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
 
 const saved = Astro.url.searchParams.has('saved');
+const emptyMessage = Astro.url.searchParams.get('error') === 'empty-message';
 const banner = await getAnnouncementBanner();
 const today = storeClock(new Date()).date;
 const status = bannerStatus(banner, today);
@@ -32,6 +33,13 @@ const STATE_CLASS = {
 >
   <LastChanged page="banner" />
   {saved && <Flash tone="success">Banner saved successfully.</Flash>}
+  {
+    emptyMessage && (
+      <Flash tone="danger">
+        <strong>Banner not saved.</strong> {EMPTY_BANNER_MESSAGE}
+      </Flash>
+    )
+  }
 
   <p class="mb-4 text-sm">
     <span class="text-(--content-meta)">On the site right now: </span>

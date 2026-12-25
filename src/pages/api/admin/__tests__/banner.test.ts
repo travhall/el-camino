@@ -110,3 +110,22 @@ describe('POST /api/admin/banner', () => {
     );
   });
 });
+
+describe('POST /api/admin/banner, on with no message', () => {
+  it('saves nothing and says why', async () => {
+    const res = await POST(makeContext({ text: '   ', active: 'on' }));
+    expect(res.headers.get('Location')).toBe(
+      '/admin/storefront/banner?error=empty-message'
+    );
+    expect(saveAnnouncementBanner).not.toHaveBeenCalled();
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('still saves an empty banner that is off', async () => {
+    const res = await POST(makeContext({ text: '' }));
+    expect(res.headers.get('Location')).toBe(
+      '/admin/storefront/banner?saved=1'
+    );
+    expect(saveAnnouncementBanner).toHaveBeenCalled();
+  });
+});

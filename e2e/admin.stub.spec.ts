@@ -666,10 +666,96 @@ test.describe('admin: signed in', () => {
       await page.goto('/admin/storefront/info');
       await expect(page.getByText('Shop Details')).toBeVisible();
       await expect(page.getByText('Active Profiles')).toBeVisible();
-      await expect(page.getByText('Add a Profile')).toBeVisible();
+      await expect(
+        page.getByText('Add a Profile', { exact: true })
+      ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Save Contact Info' })
       ).toBeVisible();
+    });
+  });
+
+  test.describe('saving and removing on Storefront pages', () => {
+    // One blob holds every social link, so these run one at a time and take out
+    // what they add.
+    test.describe.configure({ mode: 'serial' });
+
+    const drop = (page: Page, baseURL: string) =>
+      page.request.post('/api/admin/social', {
+        form: { action: 'remove', platform: 'linkedin' },
+        headers: { Origin: new URL(baseURL).origin },
+        maxRedirects: 0,
+      });
+    test.beforeEach(async ({ page, baseURL }) => drop(page, baseURL!));
+    test.afterEach(async ({ page, baseURL }) => drop(page, baseURL!));
+
+    test('adding a profile keeps the shop details typed but not saved, and removing it can be undone', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/info');
+      await page.waitForLoadState('load');
+      const name = page.getByLabel('Business name');
+      await name.fill('Typed but not saved');
+      await page.getByLabel('Platform').selectOption('linkedin');
+      await page
+        .getByLabel('Profile URL')
+        .fill('https://www.linkedin.com/company/e2e');
+      await page.getByRole('button', { name: 'Add Profile' }).click();
+
+      await expect(page).toHaveURL(/saved=1/);
+      await expect(name).toHaveValue('Typed but not saved');
+      await expect(page.locator('#unsaved-notice')).toContainText(
+        'Not saved yet: Shop details.'
+      );
+
+      const url = page.getByLabel('linkedin URL');
+      const option = page.locator('#add-platform option[value="linkedin"]');
+      await expect(option).toBeDisabled();
+      await page.getByRole('button', { name: 'Remove linkedin' }).click();
+      await expect(url).toHaveCount(0);
+      await expect(option).toBeEnabled();
+      // In place: what was typed is still there
+      await expect(name).toHaveValue('Typed but not saved');
+
+      const toast = page.locator('#admin-toast');
+      await expect(toast).toContainText('Removed Linkedin');
+      await toast.getByRole('button', { name: 'Undo' }).click();
+      await expect(url).toHaveValue('https://www.linkedin.com/company/e2e');
+      await page.reload();
+      await expect(url).toHaveValue('https://www.linkedin.com/company/e2e');
+    });
+
+    test('a banner with no message cannot be switched on', async ({
+      page,
+      baseURL,
+    }) => {
+      await page.goto('/admin/storefront/banner');
+      await page.waitForLoadState('load');
+      await page.getByLabel('Show on the site').check();
+      const text = page.getByLabel('Message');
+      await text.fill('   ');
+      const posts: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST') posts.push(r.url());
+      });
+      await page.getByRole('button', { name: 'Save banner' }).click();
+      expect(
+        await text.evaluate(
+          (el) => (el as HTMLTextAreaElement).validationMessage
+        )
+      ).toContain('Write a message');
+      expect(posts).toHaveLength(0);
+
+      // And the server refuses the same thing sent without a browser's help
+      const res = await page.request.post('/api/admin/banner', {
+        form: { text: ' ', active: 'on' },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      await page.goto(res.headers()['location']);
+      await expect(
+        page.getByRole('alert').filter({ hasText: 'Banner not saved' })
+      ).toContainText('Write a message');
     });
   });
 
@@ -874,6 +960,8 @@ test.describe('admin: signed in', () => {
 
         const clean = async (page: Page) => {
           await page.goto('/admin/storefront/hours');
+          // Remove runs in place; a click before the script would post the form
+          await page.waitForLoadState('load');
           for (;;) {
             const mine = page
               .locator('.holiday-row')
@@ -885,10 +973,17 @@ test.describe('admin: signed in', () => {
             if ((await past.count()) > 0 && (await mine.isHidden())) {
               await past.click();
             }
+            const id = await mine.getAttribute('data-undo-row');
+            const gone = page.waitForResponse(
+              (r) => r.request().method() === 'POST'
+            );
             await mine
               .getByRole('button', { name: /^Remove/ })
               .click({ force: true });
-            await page.waitForLoadState('load');
+            await gone;
+            await expect(page.locator(`[data-undo-row="${id}"]`)).toHaveCount(
+              0
+            );
           }
         };
         test.beforeEach(async ({ page }) => clean(page));
@@ -957,6 +1052,90 @@ test.describe('admin: signed in', () => {
           await expect(
             page.locator('#holiday-list').getByText('E2E long gone')
           ).toHaveCount(0);
+        });
+
+        const addOneDay = (page: Page, baseURL: string, label: string) =>
+          page.request.post('/api/admin/shop-status', {
+            form: {
+              action: 'add-holiday',
+              label,
+              type: 'specific',
+              date: `${new Date().getFullYear() + 1}-04-01`,
+            },
+            headers: { Origin: new URL(baseURL).origin },
+            maxRedirects: 0,
+          });
+
+        test('adding a holiday keeps the hours typed but not yet saved', async ({
+          page,
+        }) => {
+          await page.goto('/admin/storefront/hours');
+          await page.waitForLoadState('load');
+          const opens = page
+            .locator('.hours-row')
+            .filter({ has: page.locator('.hours-toggle:checked') })
+            .first()
+            .locator('.hours-open');
+          const saved = await opens.inputValue();
+          await opens.fill('09:00');
+          await page
+            .getByLabel('Date', { exact: true })
+            .fill(`${new Date().getFullYear() + 1}-04-01`);
+          await page.getByLabel('Holiday name').fill('E2E kept');
+          await page.getByRole('button', { name: 'Add holiday' }).click();
+
+          await expect(page).toHaveURL(/saved=holiday/);
+          await expect(opens).toHaveValue('09:00');
+          await expect(page.locator('#unsaved-notice')).toContainText(
+            'Not saved yet: Weekly hours.'
+          );
+          await expect(page.getByLabel('Holiday name')).toHaveValue('');
+          // Kept on the screen only: nothing saved the hours
+          await page.reload();
+          await expect(opens).toHaveValue(saved);
+        });
+
+        test('removing a holiday can be undone, without leaving the page', async ({
+          page,
+          baseURL,
+        }) => {
+          await addOneDay(page, baseURL!, 'E2E undo');
+          await page.goto('/admin/storefront/hours');
+          await page.waitForLoadState('load');
+          const row = page
+            .locator('.holiday-row')
+            .filter({ hasText: 'E2E undo' });
+          await page.getByRole('button', { name: 'Remove E2E undo' }).click();
+          await expect(row).toHaveCount(0);
+          await expect(page).toHaveURL(/\/admin\/storefront\/hours$/);
+
+          const toast = page.locator('#admin-toast');
+          await expect(toast).toContainText('Removed E2E undo');
+          await toast.getByRole('button', { name: 'Undo' }).click();
+          await expect(row).toHaveCount(1);
+          await page.reload();
+          await expect(row).toHaveCount(1);
+        });
+
+        test('without JavaScript, Remove still posts and says so', async ({
+          browser,
+          page,
+          baseURL,
+        }) => {
+          await addOneDay(page, baseURL!, 'E2E no script');
+          const context = await browser.newContext({
+            javaScriptEnabled: false,
+            baseURL,
+            storageState: await page.context().storageState(),
+          });
+          const plain = await context.newPage();
+          await plain.goto('/admin/storefront/hours');
+          await plain
+            .getByRole('button', { name: 'Remove E2E no script' })
+            .click();
+          await expect(plain).toHaveURL(/removed=holiday/);
+          await expect(plain.getByText('E2E no script')).toHaveCount(0);
+          await context.close();
         });
       });
     });

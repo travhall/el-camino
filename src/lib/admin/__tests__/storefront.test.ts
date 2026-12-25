@@ -9,6 +9,8 @@ import {
   groupHolidays,
   closeBeforeOpen,
   bannerStatus,
+  bannerError,
+  EMPTY_BANNER_MESSAGE,
 } from '../storefront';
 
 describe('month and day', () => {
@@ -200,5 +202,19 @@ describe('bannerStatus', () => {
     expect(bannerStatus(banner({ expiresAt: '2026-11-30' }), today).state).toBe(
       'live'
     );
+  });
+});
+
+describe('bannerError', () => {
+  it('refuses a banner that is on with nothing to say', () => {
+    expect(bannerError({ active: true, text: '' })).toBe(EMPTY_BANNER_MESSAGE);
+    expect(bannerError({ active: true, text: '  \n ' })).toBe(
+      EMPTY_BANNER_MESSAGE
+    );
+  });
+
+  it('allows an empty banner that is off, and a message that is on', () => {
+    expect(bannerError({ active: false, text: '' })).toBeNull();
+    expect(bannerError({ active: true, text: 'Sale!' })).toBeNull();
   });
 });

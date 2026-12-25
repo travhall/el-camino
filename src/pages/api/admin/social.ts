@@ -1,8 +1,13 @@
 // src/pages/api/admin/social.ts
-// Auth-gated endpoint for managing social links (add / remove / reorder).
+// Auth-gated endpoint for managing social links (add / update / remove, and
+// restore: the Undo after a remove, which the page runs with `fetch`).
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import {
+  actionResult,
+  unauthenticatedResult,
+} from '@/lib/admin/actionResponse';
 import { recordActivity } from '@/lib/admin/activityLog';
 import {
   getSocialLinks,
@@ -24,7 +29,11 @@ function hasAllowedScheme(url: string): boolean {
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect(`/admin/login?from=${REDIRECT_BASE}`);
+    return unauthenticatedResult(
+      request,
+      redirect,
+      `/admin/login?from=${REDIRECT_BASE}`
+    );
   }
 
   const body = await parseAdminFormData(request);
@@ -62,11 +71,46 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     });
   } else if (action === 'remove') {
     const platform = ((body.get('platform') as string) ?? '').trim();
+    const index = links.findIndex((l) => l.platform === platform);
+    if (index === -1) {
+      return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 404, {
+        ok: false,
+        message: 'That profile was already removed.',
+      });
+    }
     await saveSocialLinks(links.filter((l) => l.platform !== platform));
     await recordActivity(cookies, {
       action: 'social.remove',
       page: 'info',
       summary: `Removed the ${platform} link`,
+    });
+    return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 200, {
+      ok: true,
+      removed: { platform, url: links[index].url, index },
+    });
+  } else if (action === 'restore') {
+    const platform = ((body.get('platform') as string) ?? '').trim();
+    const url = ((body.get('url') as string) ?? '').trim();
+    const index = Number(body.get('index'));
+
+    if (!platform || !hasAllowedScheme(url)) {
+      return new Response('Not a social link', { status: 400 });
+    }
+
+    const restored = links.filter((l) => l.platform !== platform);
+    restored.splice(Number.isInteger(index) ? index : restored.length, 0, {
+      platform,
+      url,
+      icon: KNOWN_PLATFORMS[platform] ?? `uil:${platform}`,
+    });
+    await saveSocialLinks(restored);
+    await recordActivity(cookies, {
+      action: 'social.restore',
+      page: 'info',
+      summary: `Put back the ${platform} link`,
+    });
+    return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 200, {
+      ok: true,
     });
   } else if (action === 'update-url') {
     const platform = ((body.get('platform') as string) ?? '').trim();

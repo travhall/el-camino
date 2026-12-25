@@ -154,6 +154,13 @@ transformation must be added to that list too.
   in `src/lib/admin/storefront.ts`, shared by the page, its script and the server
   route; change a rule there, not in one place. The shop-status blob is saved
   whole (read, change, write), so two saves in the same instant can drop one.
+- On a Storefront page with several forms, give each editable form
+  `data-keep="Name"` so saving one does not drop what is typed in the others
+  (`src/scripts/adminKeepEdits.ts`). A list's Remove form takes
+  `data-undo-remove` / `data-undo-restore` for Remove with Undo in place
+  (`src/scripts/adminUndoRemove.ts`; its route answers `{ ok, removed }` to
+  `Accept: application/json`). Without JavaScript both fall back to a plain
+  post.
 - Who is signed in, and what they did (plans 253-256). `ADMIN_ACCOUNTS` (a JSON
   object of name to password, `src/lib/admin/accounts.ts`) gives each person their
   own password; the login form still asks for a password only and the password

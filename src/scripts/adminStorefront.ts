@@ -36,6 +36,30 @@ export function fillDays(select: HTMLSelectElement, month: number): void {
   select.value = chosen >= 1 && chosen <= max ? String(chosen) : '';
 }
 
+/**
+ * After a holiday is removed or put back in place, "Customers see" may be out of
+ * date. Only the server knows the answer, so take it from a fresh copy of the
+ * page; if that fails, the old line stays until the next load.
+ */
+export async function refreshLiveStatus(
+  doc: Document = document
+): Promise<void> {
+  const id = 'storefront-live-status';
+  const shown = doc.getElementById(id);
+  if (!shown) return;
+  try {
+    const res = await fetch(doc.defaultView!.location.pathname);
+    const fresh = new DOMParser()
+      .parseFromString(await res.text(), 'text/html')
+      .getElementById(id);
+    if (!fresh) return;
+    shown.textContent = fresh.textContent;
+    shown.className = fresh.className;
+  } catch (err) {
+    console.error('[admin] Could not refresh the shop status:', err);
+  }
+}
+
 export function init(doc: Document = document): () => void {
   const off: (() => void)[] = [];
   const on = (el: Element | null, type: string, handler: () => void) => {
