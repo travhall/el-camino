@@ -200,6 +200,14 @@ transformation must be added to that list too.
   TTL (category stock can lag by about 6 minutes, by design). The PDP also
   re-checks stock on load
   (`refreshInventory`) as a backstop.
+- The product page is photos stacked beside one info panel (plan 263). The panel
+  is held by `src/lib/product/stickyColumn.ts`, which moves its sticky offset with
+  the page: a panel taller than the window stays reachable, and opening a row does
+  not throw it off screen. A fixed CSS `top` would undo both. "Before you buy" and
+  the size guide open in place, not in popups. On a phone nothing is fixed over the
+  page (a buy bar was tried and removed because it covered the options); the size choices stay
+  on the first screen (`e2e/pdp-a11y.stub.spec.ts`). Product page chips are
+  outlines and Quick view's are filled: `attributeChipClass`'s `withMarker`.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
   inline script only if that exact script already ran in this document;
