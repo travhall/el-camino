@@ -125,17 +125,27 @@ test.describe('PDP hero image', () => {
     await expect.poll(() => heroSrc(page)).toContain('IMG_TEE_BLACK');
   });
 
-  test('thumbnail clicks change the hero', async ({ page }) => {
+  test('every photo of a shared set is on the page, in order', async ({
+    page,
+  }) => {
     await open(page, pdp(DECK));
-    const thumbs = page.locator('.gallery-thumb');
-    await expect(thumbs).toHaveCount(3);
-    expect(await heroSrc(page)).toContain('IMG_DECK_1');
 
-    await thumbs.nth(2).click();
-    await expect.poll(() => heroSrc(page)).toContain('IMG_DECK_3');
+    // The originals: the stub serves no images, so a src may be the logo
+    const srcs = await page
+      .locator('#photo-stack > *')
+      .evaluateAll((els) =>
+        els.map(
+          (e) =>
+            (e as HTMLElement).dataset.src ??
+            e.querySelector('img')!.dataset.heroSrc ??
+            ''
+        )
+      );
 
-    await thumbs.nth(1).click();
-    await expect.poll(() => heroSrc(page)).toContain('IMG_DECK_2');
+    expect(srcs).toHaveLength(3);
+    expect(srcs[0]).toContain('IMG_DECK_1');
+    expect(srcs[1]).toContain('IMG_DECK_2');
+    expect(srcs[2]).toContain('IMG_DECK_3');
   });
 });
 

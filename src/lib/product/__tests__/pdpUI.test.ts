@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   PDPUIManager,
   setHeroImage,
-  thumbnailSrc,
   attributeChipClass,
   ATTRIBUTE_VALUE_SPAN_CLASS,
 } from '../pdpUI';
@@ -26,11 +25,10 @@ function setupDom(): void {
     <button id="decrease-quantity"></button>
     <button id="increase-quantity"></button>
     <img id="product-image" />
-    <div id="product-image-container"></div>
+    <div id="photo-stack"><div id="product-image-container"></div></div>
     <div id="remaining-count"></div>
     <div id="cart-quantity"></div>
     <div id="quantity-stepper"></div>
-    <div id="gallery-thumbnails"></div>
     <p id="pdp-live-status" role="status" aria-live="polite"></p>
   `;
 }
@@ -730,9 +728,9 @@ describe('PDPUIManager', () => {
       );
     });
 
-    it('updateGalleryThumbnails (variant with its own image set) swaps through a <picture>', () => {
+    it('updatePhotoStack (variant with its own image set) swaps through a <picture>', () => {
       const img = setupPicture();
-      manager.updateGalleryThumbnails([NEW, OLD]);
+      manager.updatePhotoStack([NEW, OLD]);
 
       expect(document.querySelectorAll('picture source').length).toBe(0);
       expect(img.src).toBe(NEW);
@@ -797,71 +795,29 @@ describe('PDPUIManager', () => {
     });
   });
 
-  describe('updateGalleryThumbnails', () => {
-    it('hides the container for 0 images', () => {
-      manager.updateGalleryThumbnails([]);
-      expect(
-        document
-          .getElementById('gallery-thumbnails')
-          ?.classList.contains('hidden')
-      ).toBe(true);
-    });
+  describe('updatePhotoStack', () => {
+    const extras = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-photo]')).map(
+        (el) => el.dataset.src
+      );
 
-    it('hides the container for 1 image', () => {
-      manager.updateGalleryThumbnails(['a.jpg']);
-      expect(
-        document
-          .getElementById('gallery-thumbnails')
-          ?.classList.contains('hidden')
-      ).toBe(true);
-    });
+    it('puts the first image in the hero and stacks the rest after it', () => {
+      manager.updatePhotoStack(['a.jpg', 'b.jpg', 'c.jpg']);
 
-    it('renders one thumbnail per image for 2+, marks the first aria-pressed, and updates the main image', () => {
-      manager.updateGalleryThumbnails(['a.jpg', 'b.jpg', 'c.jpg']);
-      const container = document.getElementById('gallery-thumbnails');
-      const thumbs = container?.querySelectorAll('.gallery-thumb');
-      expect(container?.classList.contains('hidden')).toBe(false);
-      expect(thumbs?.length).toBe(3);
-      expect(thumbs?.[0].getAttribute('aria-pressed')).toBe('true');
-      expect(thumbs?.[1].getAttribute('aria-pressed')).toBe('false');
       expect(
         (document.getElementById('product-image') as HTMLImageElement).src
       ).toContain('a.jpg');
-    });
-  });
-
-  describe('gallery thumbnails load a small image, not the original', () => {
-    const ORIGINAL = 'https://items-images-sandbox.s3.amazonaws.com/ONE.jpg';
-
-    it('thumbnailSrc is a 128px (2x of the 64px slot) image-CDN URL', () => {
-      const src = new URL(thumbnailSrc(ORIGINAL), 'http://localhost');
-
-      expect(src.pathname).toBe('/.netlify/images');
-      expect(src.searchParams.get('url')).toBe(ORIGINAL);
-      expect(src.searchParams.get('w')).toBe('128');
-      expect(src.searchParams.get('h')).toBe('128');
+      expect(extras()).toEqual(['b.jpg', 'c.jpg']);
     });
 
-    it('passes a non-remote URL through unchanged', () => {
-      expect(thumbnailSrc('a.jpg')).toBe('a.jpg');
-      expect(thumbnailSrc('data:image/png;base64,AAAA')).toBe(
-        'data:image/png;base64,AAAA'
-      );
-    });
+    it('drops the previous photos for a variant with one image or none', () => {
+      manager.updatePhotoStack(['a.jpg', 'b.jpg']);
+      manager.updatePhotoStack(['z.jpg']);
+      expect(extras()).toEqual([]);
 
-    it('rebuilt thumbnails show the small image but keep the original for the hero and zoom', () => {
-      manager.updateGalleryThumbnails([ORIGINAL, `${ORIGINAL}?2`]);
-
-      const [first] = Array.from(
-        document.querySelectorAll<HTMLButtonElement>('.gallery-thumb')
-      );
-      expect(first.dataset.gallerySrc).toBe(ORIGINAL);
-      expect(first.querySelector('img')!.getAttribute('src')).toContain(
-        '/.netlify/images?'
-      );
-      expect(first.querySelector('img')!.getAttribute('src')).toContain(
-        'w=128'
-      );
+      manager.updatePhotoStack(['a.jpg', 'b.jpg']);
+      manager.updatePhotoStack(undefined);
+      expect(extras()).toEqual([]);
     });
   });
 

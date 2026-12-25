@@ -193,7 +193,7 @@ test.describe('PDP stock refresh: when it cannot be trusted, leave the page alon
 });
 
 test.describe('PDP stock refresh: does not disturb what the shopper is doing', () => {
-  test("keeps the shopper's place in the gallery", async ({ page }) => {
+  test('does not rebuild the photos', async ({ page }) => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     await stubRefresh(page, [DECK_8, DECK_825], {
@@ -202,36 +202,19 @@ test.describe('PDP stock refresh: does not disturb what the shopper is doing', (
     });
     await open(page, DECK);
 
-    // Move to the third image while the refresh is still in flight...
-    await page.locator('.gallery-thumb').nth(2).click();
-    await expect
-      .poll(() =>
-        page
-          .locator('#product-image')
-          .evaluate((img) =>
-            decodeURIComponent((img as HTMLImageElement).currentSrc)
-          )
-      )
-      .toContain('IMG_DECK_3');
+    // Hold on to the third photo while the refresh is still in flight...
+    const third = await page
+      .locator('#photo-stack [data-photo]')
+      .nth(1)
+      .elementHandle();
 
     // ...then let it land and change the current variation's stock
     release();
     await expect(remaining(page)).toHaveText('2 available');
 
-    // Still on the third image, with its thumbnail still selected
-    expect(
-      await page
-        .locator('#product-image')
-        .evaluate((img) =>
-          decodeURIComponent((img as HTMLImageElement).currentSrc)
-        )
-    ).toContain('IMG_DECK_3');
-    const selected = await page
-      .locator('.gallery-thumb')
-      .evaluateAll((els) =>
-        els.findIndex((e) => e.getAttribute('aria-pressed') === 'true')
-      );
-    expect(selected).toBe(2);
+    // A rebuilt photo would reload and lose the shopper's place on a phone
+    expect(await third!.evaluate((el) => el.isConnected)).toBe(true);
+    await expect(page.locator('#photo-stack [data-photo]')).toHaveCount(2);
   });
 
   test('does not wipe an email being typed into the back-in-stock form', async ({
