@@ -1,6 +1,6 @@
 /**
- * Render tests for the size guide: a button in the size row and the table it
- * opens under the sizes.
+ * Render tests for the size guide: a button in the size row, and the chart that
+ * sits in its own "Before you buy" block.
  *
  * @vitest-environment node
  */
@@ -27,20 +27,17 @@ const cells = (page: Awaited<ReturnType<typeof render>>, selector: string) =>
   );
 
 describe('SizeGuide', () => {
-  it('is a closed disclosure button for the table', async () => {
+  it('is a button that points at the size guide block', async () => {
     const button = (await render(SizeGuide)).querySelector('button')!;
 
     expect(button.textContent!.trim()).toBe('Size Guide');
-    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.getAttribute('aria-controls')).toBe('size-guide-panel');
+    expect(button.hasAttribute('data-size-guide')).toBe(true);
   });
 
-  it('shows the bottoms table, hidden until asked for', async () => {
+  it('shows the bottoms table', async () => {
     const page = await render(SizeGuideTable, { category: 'bottoms' });
 
-    expect(
-      page.getElementById('size-guide-panel')!.hasAttribute('hidden')
-    ).toBe(true);
     expect(cells(page, 'thead th')).toEqual([
       'Waist',
       'Waist (actual)',

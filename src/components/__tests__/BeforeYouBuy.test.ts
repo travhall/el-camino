@@ -1,6 +1,6 @@
 /**
- * Render tests for BeforeYouBuy, the rows under the product info that open in
- * place (they replaced three popups).
+ * Render tests for BeforeYouBuy, the blocks under the product info that open in
+ * place (they replaced three popups and the size guide).
  *
  * @vitest-environment node
  */
@@ -22,9 +22,9 @@ const policy = {
   },
 };
 
-async function render() {
+async function render(props: Record<string, unknown> = {}) {
   const container = await AstroContainer.create();
-  const html = await container.renderToString(BeforeYouBuy);
+  const html = await container.renderToString(BeforeYouBuy, { props });
   const window = new Window();
   window.document.body.innerHTML = html;
   return { html, page: window.document };
@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe('BeforeYouBuy', () => {
-  it('has three rows, all closed', async () => {
+  it('has three rows when there is no size chart, all closed', async () => {
     const { page } = await render();
     const rows = Array.from(page.querySelectorAll('details'));
 
@@ -48,6 +48,32 @@ describe('BeforeYouBuy', () => {
       rows.map((d) => d.querySelector('summary')!.textContent!.trim())
     ).toEqual(['All sales final', 'Local pickup available', 'Secure checkout']);
     expect(rows.some((d) => d.hasAttribute('open'))).toBe(false);
+  });
+
+  it('leads with the size guide when the product has a chart', async () => {
+    const { page } = await render({ sizeGuide: 'bottoms' });
+    const rows = Array.from(page.querySelectorAll('details'));
+
+    expect(
+      rows.map((d) => d.querySelector('summary')!.textContent!.trim())
+    ).toEqual([
+      'Size guide',
+      'All sales final',
+      'Local pickup available',
+      'Secure checkout',
+    ]);
+    expect(rows[0].id).toBe('size-guide-panel');
+    expect(rows[0].hasAttribute('open')).toBe(false);
+    expect(rows[0].querySelector('thead')!.textContent).toContain('Inseam');
+  });
+
+  // The legal page's own styles are page-sized: they swamped the panel
+  it('does not set the policy in page type', async () => {
+    const { page } = await render();
+
+    expect(
+      row(page, 'All sales final').querySelector('.wp-content-block')
+    ).toBeNull();
   });
 
   it('shows the whole return policy, with scripts and handlers removed', async () => {
@@ -87,11 +113,13 @@ describe('BeforeYouBuy', () => {
     }
   );
 
-  it('gives the address, phone, email, the week and social links for pickup', async () => {
+  it('says how pickup works, and gives the address, phone and email', async () => {
     const { page } = await render();
     const pickup = row(page, 'Local pickup available');
     const { contact } = siteConfig;
 
+    expect(pickup.textContent).toContain('Choose Store Pick Up at checkout.');
+    expect(pickup.textContent).toContain('about 2 hours');
     const hrefs = Array.from(pickup.querySelectorAll('a')).map((a) =>
       a.getAttribute('href')
     );
@@ -101,10 +129,20 @@ describe('BeforeYouBuy', () => {
     expect(hrefs).toContain(`tel:${contact.phone.number}`);
     expect(hrefs).toContain(`mailto:${contact.email}`);
     expect(pickup.textContent).toContain(contact.address.street);
+    for (const link of siteConfig.social) {
+      expect(hrefs).not.toContain(link.url);
+    }
+  });
+
+  it('shows the live open badge and the week in as few lines as it takes', async () => {
+    const { page } = await render();
+    const pickup = row(page, 'Local pickup available');
+    const lines = Array.from(pickup.querySelectorAll('[data-days]'));
+
+    expect(pickup.querySelector('[data-open-status-badge]')).not.toBeNull();
+    expect(lines.length).toBeLessThan(7);
     expect(
-      Array.from(pickup.querySelectorAll('[data-day]')).map((li) =>
-        li.getAttribute('data-day')
-      )
+      lines.flatMap((li) => li.getAttribute('data-days')!.split(' '))
     ).toEqual([
       'Monday',
       'Tuesday',
@@ -114,9 +152,6 @@ describe('BeforeYouBuy', () => {
       'Saturday',
       'Sunday',
     ]);
-    for (const link of siteConfig.social) {
-      expect(hrefs).toContain(link.url);
-    }
   });
 
   // Line breaks in the source are dropped from the page: the spaces must be real

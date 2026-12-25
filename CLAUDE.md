@@ -210,8 +210,10 @@ transformation must be added to that list too.
 - The product page is photos stacked beside one info panel (plan 263). The panel
   is held by `src/lib/product/stickyColumn.ts`, which moves its sticky offset with
   the page: a panel taller than the window stays reachable, and opening a row does
-  not throw it off screen. A fixed CSS `top` would undo both. "Before you buy" and
-  the size guide open in place, not in popups. On a phone nothing is fixed over the
+  not throw it off screen. A fixed CSS `top` would undo both. The panel is a
+  stack of `.pdp-block` blocks 2px apart. "Before you buy" rows (`PanelRow.astro`,
+  the size guide is one) open in place, not in popups. The pickup row states the
+  2-hour lead time that `nextPickupTime` enforces: change both together. On a phone nothing is fixed over the
   page (a buy bar was tried and removed because it covered the options); the size choices stay
   on the first screen (`e2e/pdp-a11y.stub.spec.ts`). Product page chips are
   outlines and Quick view's are filled: `attributeChipClass`'s `withMarker`.

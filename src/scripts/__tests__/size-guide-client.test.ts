@@ -6,30 +6,40 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const page = `
-  <button type="button" data-size-guide aria-expanded="false"
+  <button type="button" data-size-guide
     aria-controls="size-guide-panel"><span>Size Guide</span></button>
-  <div id="size-guide-panel" hidden>table</div>`;
+  <details id="size-guide-panel"><summary tabindex="0">Size guide</summary>table</details>`;
 
 const button = () => document.querySelector('button')!;
-const panel = () => document.getElementById('size-guide-panel')!;
+const block = () =>
+  document.getElementById('size-guide-panel') as HTMLDetailsElement;
+const scroll = vi.fn();
 
 beforeEach(async () => {
   document.body.innerHTML = page;
+  scroll.mockClear();
+  Element.prototype.scrollIntoView = scroll;
   const { init } = await import('../size-guide-client');
   // Called by every product page's script tag; it must bind only once
   init();
   init();
 });
 
-describe('size guide toggle', () => {
-  it('opens and closes the table and says which it is', () => {
+describe('size guide link', () => {
+  it('opens the block, brings it into view and moves focus to it', () => {
     button().querySelector('span')!.click();
-    expect(panel().hidden).toBe(false);
-    expect(button().getAttribute('aria-expanded')).toBe('true');
 
+    expect(block().open).toBe(true);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(document.activeElement).toBe(block().querySelector('summary'));
+  });
+
+  it('leaves an open block open', () => {
     button().click();
-    expect(panel().hidden).toBe(true);
-    expect(button().getAttribute('aria-expanded')).toBe('false');
+    button().click();
+
+    expect(block().open).toBe(true);
   });
 
   it('works on a page swapped in after it started', () => {
@@ -38,6 +48,6 @@ describe('size guide toggle', () => {
 
     button().click();
 
-    expect(panel().hidden).toBe(false);
+    expect(block().open).toBe(true);
   });
 });

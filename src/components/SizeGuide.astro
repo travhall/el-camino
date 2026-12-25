@@ -1,14 +1,13 @@
 ---
 // src/components/SizeGuide.astro
-// The "Size Guide" button in the size row. It opens SizeGuideTable, which the
-// page puts under the sizes.
+// The "Size Guide" link in the size row. It opens the size guide block further
+// down the panel (BeforeYouBuy.astro) and takes the shopper there.
 ---
 
 <button
   type="button"
   id="size-guide-trigger"
   data-size-guide
-  aria-expanded="false"
   aria-controls="size-guide-panel"
   class="text-sm font-semibold text-(--content-emphasis) underline underline-offset-4 decoration-(--content-emphasis)/40 hover:decoration-(--content-emphasis) cursor-pointer ml-auto inline-flex items-center py-3 -my-3"
 >

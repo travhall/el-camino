@@ -1,12 +1,23 @@
 ---
 // src/components/BeforeYouBuy.astro
-// Returns policy, pickup details and checkout security, each opening in place
-// under the product info.
+// Size guide, returns policy, pickup and checkout security: blocks under the
+// product info that open in place.
+import OpenStatusBadge from '@/components/OpenStatusBadge.astro';
+import PanelRow from '@/components/PanelRow.astro';
+import SizeGuideTable from '@/components/SizeGuideTable.astro';
 import { getLegalPages } from '@/lib/content/source';
+import type { SizeGuideCategory } from '@/lib/product/sizeGuide';
+import { groupHours } from '@/lib/shopHours';
 import { getSiteContext } from '@/lib/siteContext';
 import { htmlToText, stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 
-const { contact, social, hours } = await getSiteContext(Astro.locals);
+interface Props {
+  /** Set when the product has a size chart */
+  sizeGuide?: SizeGuideCategory | null;
+}
+
+const { sizeGuide } = Astro.props;
+const { contact, hours } = await getSiteContext(Astro.locals);
 
 let returnPolicy = '';
 try {
@@ -23,70 +34,59 @@ const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(
   `${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`
 )}`;
 
-const platformName = (platform: string) =>
-  platform.charAt(0).toUpperCase() + platform.slice(1);
-
-const rowClass = 'group border-t border-(--content-meta)/20';
-const summaryClass =
-  'flex items-center justify-between gap-3 min-h-12 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-(--content-heading)';
-const bodyClass = 'pb-5 text-sm leading-relaxed text-(--content-body)';
 const linkClass =
   'text-(--content-emphasis) underline underline-offset-4 decoration-(--content-emphasis)/40 hover:decoration-(--content-emphasis)';
+const subheadClass = 'block font-bold text-(--content-heading)';
 ---
 
-<div class="mt-8">
-  <h2 class="text-sm font-semibold text-(--content-heading) mb-1">
+<div class="flex flex-col gap-0.5">
+  <h2
+    class="pdp-block pt-5 pb-3 font-display text-2xl leading-none font-bold text-(--content-heading)"
+  >
     Before you buy
   </h2>
 
-  <details class={rowClass}>
-    <summary class={summaryClass}>
-      All sales final
-      <svg
-        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
-      >
-    </summary>
-    <div class={bodyClass}>
-      {
-        returnPolicy ? (
-          <div class="wp-content-block text-sm" set:html={returnPolicy} />
-        ) : (
-          <a href="/legal/return-policy" class={linkClass}>
-            Read the return policy
-          </a>
-        )
-      }
-    </div>
-  </details>
+  {
+    sizeGuide && (
+      <PanelRow title="Size guide" id="size-guide-panel">
+        <SizeGuideTable category={sizeGuide} />
+      </PanelRow>
+    )
+  }
 
-  <details class={rowClass}>
-    <summary class={summaryClass}>
-      Local pickup available
-      <svg
-        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
-      >
-    </summary>
-    <div class={`${bodyClass} space-y-4`}>
+  <PanelRow title="All sales final">
+    {
+      returnPolicy ? (
+        <div class="policy" set:html={returnPolicy} />
+      ) : (
+        <a href="/legal/return-policy" class={linkClass}>
+          Read the return policy
+        </a>
+      )
+    }
+  </PanelRow>
+
+  <PanelRow title="Local pickup available">
+    <div class="space-y-4">
+      <div><OpenStatusBadge detail /></div>
+      <p>
+        Choose Store Pick Up at checkout. Orders are ready in about 2 hours; if
+        that runs past closing, about 2 hours after we next open. Your
+        confirmation email gives the time.
+      </p>
+      <ul class="max-w-64 tabular-nums">
+        {
+          groupHours(hours).map((line) => (
+            <li
+              data-days={line.days.join(' ')}
+              class="flex justify-between gap-4 aria-[current=date]:font-bold aria-[current=date]:text-(--content-emphasis)"
+            >
+              <span>{line.label}</span>
+              <span>{line.hours}</span>
+            </li>
+          ))
+        }
+      </ul>
       <address class="not-italic">
         <a
           href={mapsUrl}
@@ -104,77 +104,24 @@ const linkClass =
           {contact.email}
         </a>
       </address>
-      <ul class="max-w-72">
-        {
-          hours.map((entry) => (
-            <li
-              data-day={entry.day}
-              class="group/day flex justify-between gap-4 aria-[current=date]:font-semibold aria-[current=date]:text-(--content-emphasis)"
-            >
-              <span>
-                {entry.day}
-                <span class="hidden group-aria-[current=date]/day:inline">
-                  {' '}
-                  (today)
-                </span>
-              </span>
-              <span>{entry.hours}</span>
-            </li>
-          ))
-        }
-      </ul>
-      {
-        social.length > 0 && (
-          <div class="flex flex-wrap gap-x-5">
-            {social.map((link) => (
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class={linkClass}
-              >
-                {platformName(link.platform)}
-              </a>
-            ))}
-          </div>
-        )
-      }
     </div>
-  </details>
+  </PanelRow>
 
-  <details class={`${rowClass} border-b`}>
-    <summary class={summaryClass}>
-      Secure checkout
-      <svg
-        class="shrink-0 text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg
-      >
-    </summary>
-    <div class={`${bodyClass} space-y-3`}>
+  <PanelRow title="Secure checkout">
+    <div class="space-y-3">
       <p>Your information is always protected</p>
       <p>
-        <strong class="block text-(--content-heading)">SSL Encrypted</strong>
+        <strong class={subheadClass}>SSL Encrypted</strong>
         Every page on this site uses 256-bit SSL encryption. Your personal and payment
         data is protected in transit.
       </p>
       <p>
-        <strong class="block text-(--content-heading)">Powered by Square</strong
-        >
+        <strong class={subheadClass}>Powered by Square</strong>
         Payments are processed by Square — a PCI-DSS compliant payment provider. We
         never store your card details.
       </p>
       <p>
-        <strong class="block text-(--content-heading)">100% Skater Owned</strong
-        >
+        <strong class={subheadClass}>100% Skater Owned</strong>
         We're a small local skate shop. If anything goes wrong with your order, we'll
         make it right — no runaround.
       </p>
@@ -187,5 +134,41 @@ const linkClass =
         >
       </p>
     </div>
-  </details>
+  </PanelRow>
 </div>
+
+<style>
+  /* The policy is a legal page's markup: set it in the panel's type, not the
+     page's */
+  .policy :global(:is(h1, h2, h3, h4, h5, h6)) {
+    margin: 1rem 0 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--content-heading);
+  }
+  .policy :global(:is(p, ul, ol)) {
+    margin: 0 0 0.75rem;
+  }
+  .policy :global(ul) {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .policy :global(ol) {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .policy :global(a) {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  /* A legal page often ends on a rule: there is nothing under it here */
+  .policy > :global(hr:last-child) {
+    display: none;
+  }
+  .policy > :global(:first-child) {
+    margin-top: 0;
+  }
+  .policy > :global(:last-child) {
+    margin-bottom: 0;
+  }
+</style>
