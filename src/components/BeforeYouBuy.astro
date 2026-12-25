@@ -93,8 +93,7 @@ const linkClass =
           class={`block ${linkClass}`}
         >
           {contact.street}<br />
-          {contact.city}, {contact.state}
-          {contact.zip}
+          {`${contact.city}, ${contact.state} ${contact.zip}`}
         </a>
         <a href={`tel:${contact.phoneRaw}`} class={`block mt-2 ${linkClass}`}>
           {contact.phone}
@@ -178,10 +177,10 @@ const linkClass =
         make it right — no runaround.
       </p>
       <p>
-        Need help?
+        {'Need help? '}
         <a href={`tel:${contact.phoneRaw}`} class={linkClass}>{contact.phone}</a
         >
-        or
+        {' or '}
         <a href={`mailto:${contact.email}`} class={linkClass}>{contact.email}</a
         >
       </p>

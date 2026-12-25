@@ -103,6 +103,20 @@ describe('BeforeYouBuy', () => {
     }
   });
 
+  // Line breaks in the source are dropped from the page: the spaces must be real
+  it('keeps the spaces inside the address and the help line', async () => {
+    const { page } = await render();
+    const { address, phone, email } = siteConfig.contact;
+
+    expect(
+      row(page, 'Local pickup available').querySelector('address a')!
+        .textContent
+    ).toContain(`${address.city}, ${address.state} ${address.zip}`);
+    expect(
+      row(page, 'Secure checkout').querySelector('p:last-of-type')!.textContent
+    ).toContain(`Need help? ${phone.display} or ${email}`);
+  });
+
   it('says what the secure checkout popup said, word for word', async () => {
     const { page } = await render();
     const text = row(page, 'Secure checkout').textContent!.replace(/\s+/g, ' ');
