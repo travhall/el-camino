@@ -40,14 +40,16 @@ export function init(doc: Document = document): () => void {
       return;
     }
 
-    const original = btn.textContent;
-    btn.textContent = 'Copied!';
-    btn.classList.add(COPIED_CLASS);
+    // A button with a padded-out tap area draws its look on an inner label.
+    const label = btn.querySelector<HTMLElement>('[data-copy-label]') ?? btn;
+    const original = label.textContent;
+    label.textContent = 'Copied!';
+    label.classList.add(COPIED_CLASS);
     announce('Copied to clipboard');
     timers.push(
       setTimeout(() => {
-        btn.textContent = original;
-        btn.classList.remove(COPIED_CLASS);
+        label.textContent = original;
+        label.classList.remove(COPIED_CLASS);
       }, COPY_FEEDBACK_MS)
     );
   };

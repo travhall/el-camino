@@ -51,6 +51,17 @@ describe('adminCopy', () => {
     expect(writeText).toHaveBeenCalledWith('#AB12CD34');
   });
 
+  it('keeps the inner label element of a padded-out button', async () => {
+    document.body.innerHTML = `<button class="copy-btn" id="pill" data-copy="AB12"><span data-copy-label>#AB12</span></button>`;
+    $('pill').click();
+    await vi.advanceTimersByTimeAsync(0);
+    const label = $('pill').querySelector('[data-copy-label]')!;
+    expect(label.textContent).toBe('Copied!');
+
+    await vi.advanceTimersByTimeAsync(COPY_FEEDBACK_MS);
+    expect(label.textContent).toBe('#AB12');
+  });
+
   it('does not say "Copied!" when the clipboard refuses', async () => {
     writeText.mockRejectedValue(new Error('denied'));
     $('email').click();

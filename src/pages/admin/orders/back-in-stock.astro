@@ -78,10 +78,10 @@ try {
           <div class="px-4 py-2.5 border-b border-(--border-primary)">
             <ol class="space-y-0.5">
               {product.subscribers.map((sub, i) => (
-                <li class="flex items-baseline gap-1 text-sm">
+                <li class="flex items-center gap-1 text-sm">
                   <span class="text-(--status-warning-strong) font-mono text-xs shrink-0 text-right">{i + 1}.</span>
                   <button
-                    class="copy-btn text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
+                    class="copy-btn inline-flex items-center max-lg:min-h-11 min-w-0 break-all text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
                     data-copy={sub.email}
                     aria-label={`Copy email address ${sub.email}`}
                   >{sub.email}</button>
