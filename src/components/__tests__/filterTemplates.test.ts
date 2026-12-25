@@ -68,6 +68,7 @@ describe('ListingLayout', () => {
           subcategories: [{ id: 'T', name: 'Tees', slug: 'tees', count: 2 }],
         },
       ],
+      hasSale: true,
     },
     state,
     totalProducts: 34,
@@ -108,10 +109,42 @@ describe('ListingLayout', () => {
     expect(input(html, 'sort', 'brand')).not.toContain('checked');
   });
 
-  it('offers only the switches the page asks for', async () => {
+  it('offers "On sale only" only when it has something to show', async () => {
+    const none = {
+      ...props,
+      filterOptions: { ...props.filterOptions, hasSale: false },
+    };
+    expect(await render(ListingLayout, none)).not.toContain('name="onSale"');
+
+    // Ticked from the address: it must stay, so that it can be unticked
+    const ticked = await render(ListingLayout, {
+      ...none,
+      state: { ...state, onSale: true },
+    });
+    expect(input(ticked, 'onSale', 'true')).toContain('checked');
+  });
+
+  it('offers a clear link on the groups that have something ticked', async () => {
+    const link = (html: string, group: string) =>
+      html.match(
+        new RegExp(`<button[^>]*data-clear-group="${group}"[^>]*>`)
+      )?.[0] ?? '';
+
+    const html = await render(ListingLayout, {
+      ...props,
+      state: { ...state, brands: ['Baker'] },
+    });
+
+    expect(link(html, 'brands')).toContain('Clear brand filters');
+    expect(link(html, 'brands')).not.toContain('hidden');
+    expect(link(html, 'categories')).toContain('hidden');
+  });
+
+  it('offers only the toggles the page asks for, as checkboxes', async () => {
     const all = await render(ListingLayout, props);
     expect(all).toContain('name="availability"');
     expect(all).toContain('name="onSale"');
+    expect(all).not.toContain('role="switch"');
 
     const sale = await render(ListingLayout, {
       ...props,

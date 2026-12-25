@@ -3,7 +3,7 @@ import {
   collapseCategories,
   type ListingState,
 } from '@/lib/filters/listingState';
-import { categoryBase, commitListing, currentState } from './listingNav';
+import { commitListing, currentState } from './listingNav';
 
 type Sheet = 'category' | 'filter' | 'sort';
 
@@ -64,6 +64,13 @@ function setBadge(selector: string, count: number): void {
   badge.hidden = count === 0;
 }
 
+function showClearLink(group: string, count: number): void {
+  const link = document.querySelector<HTMLElement>(
+    `[data-clear-group="${group}"]`
+  );
+  if (link) link.hidden = count === 0;
+}
+
 function setDockLabel(sheet: Sheet, count: number): void {
   const label = document.querySelector(`[data-dock-label="${sheet}"]`);
   if (label) {
@@ -85,31 +92,16 @@ function showSubcategories(): void {
     });
 }
 
-function updateTitle(categories: string[]): void {
-  const title = document.querySelector<HTMLElement>('[data-listing-title]');
-  const base = categoryBase();
-  if (!title || !base) return;
-  const only =
-    categories.length === 1 && base.children.includes(categories[0])
-      ? categories[0]
-      : null;
-  const names = JSON.parse(
-    document.getElementById('applied-filters-container')?.dataset
-      .categoryNames || '{}'
-  ) as Record<string, string>;
-  title.textContent =
-    (only && names[only]) || title.dataset.default || title.textContent;
-}
-
 function showSummary(state: ListingState): void {
   setBadge('[data-category-badge]', state.categories.length);
   setBadge('[data-brand-badge]', state.brands.length);
+  showClearLink('categories', state.categories.length);
+  showClearLink('brands', state.brands.length);
   setDockLabel('category', state.categories.length);
   setDockLabel(
     'filter',
     state.brands.length + Number(state.availability) + Number(state.onSale)
   );
-  updateTitle(state.categories);
 }
 
 /** Ticks the boxes to match a choice made elsewhere (a chip, the back button). */
@@ -209,6 +201,11 @@ class ProductFilters {
     document
       .querySelector('[data-sheet-clear]')
       ?.addEventListener('click', () => this.clearSheet(), { signal });
+    document
+      .querySelectorAll<HTMLElement>('[data-clear-group]')
+      .forEach((link) =>
+        link.addEventListener('click', () => this.clearGroup(link), { signal })
+      );
     document.addEventListener(
       'keydown',
       (e) => {
@@ -321,28 +318,34 @@ class ProductFilters {
     commitListing(stateFromForm());
   }
 
+  private clearGroup(link: HTMLElement): void {
+    boxes(link.dataset.clearGroup!).forEach((b) => (b.checked = false));
+    commitListing(stateFromForm());
+    // The link hides itself, which would drop focus to the top of the page
+    link
+      .closest('section')
+      ?.querySelector<HTMLElement>('[data-section-toggle]')
+      ?.focus();
+  }
+
+  /**
+   * Sections fold while the page is up and nothing is remembered, so every load
+   * shows what the server drew. Restoring a saved state moved things on screen.
+   */
   private setupAccordions(): void {
     document
       .querySelectorAll<HTMLButtonElement>('[data-section-toggle]')
       .forEach((button) => {
-        const key = `filter-section-${button.dataset.sectionToggle}`;
         const content = document.getElementById(
           button.getAttribute('aria-controls')!
         );
         if (!content) return;
-        const setOpen = (open: boolean) => {
-          content.classList.toggle('is-closed', !open);
-          button.setAttribute('aria-expanded', String(open));
-        };
-        const saved = sessionStorage.getItem(key);
-        if (saved) setOpen(saved === 'open');
-
         button.addEventListener(
           'click',
           () => {
             const open = content.classList.contains('is-closed');
-            setOpen(open);
-            sessionStorage.setItem(key, open ? 'open' : 'closed');
+            content.classList.toggle('is-closed', !open);
+            button.setAttribute('aria-expanded', String(open));
             fitRail();
           },
           { signal: this.abortController.signal }

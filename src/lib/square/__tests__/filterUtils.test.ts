@@ -116,6 +116,19 @@ describe('filterSaleProducts', () => {
 });
 
 describe('extractFilterOptions', () => {
+  it('says whether anything in the listing is on sale', async () => {
+    const plain = { id: 'a', variations: [{ id: 'v1' }] };
+    const marked = {
+      id: 'b',
+      variations: [{ id: 'v2', saleInfo: { discountPercent: 10 } }],
+    };
+    const of = async (products: unknown[]) =>
+      (await extractFilterOptions(products as never)).hasSale;
+
+    expect(await of([plain])).toBe(false);
+    expect(await of([plain, marked])).toBe(true);
+  });
+
   it('counts brands and sorts by popularity', async () => {
     mockFetchCategoryHierarchy.mockResolvedValue([]);
     const products = [

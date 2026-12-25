@@ -34,7 +34,7 @@ function setupDom(base?: typeof BASE): void {
   document.body.innerHTML = `
     <header id="site-header"></header>
     <div data-listing ${base ? `data-category-base='${JSON.stringify(base)}'` : ''}>
-      <h1 data-listing-title data-default="Apparel">Apparel</h1>
+      <h1>Apparel</h1>
       <p data-result-count></p>
       <div id="applied-filters-container" data-category-names='{"tees":"Tees & Tops","hats":"Hats"}'></div>
       <button type="button" data-open-sheet="category"><span data-dock-label="category">Category</span></button>
@@ -48,6 +48,7 @@ function setupDom(base?: typeof BASE): void {
           <section>
             <button type="button" data-section-toggle="category" aria-controls="c" aria-expanded="true"></button>
             <span data-category-badge></span>
+            <button type="button" data-clear-group="categories" hidden>Clear</button>
             <div id="c">
               ${box('categories', 'skate', 'data-parent')}
               <div data-children-of="skate" hidden>
@@ -59,7 +60,10 @@ function setupDom(base?: typeof BASE): void {
             </div>
           </section>
           <section>
+            <button type="button" data-section-toggle="brand" aria-controls="b"></button>
             <span data-brand-badge></span>
+            <button type="button" data-clear-group="brands" hidden>Clear</button>
+            <div id="b"></div>
             <input type="search" data-brand-search>
             ${box('brands', 'Baker')}
             ${box('brands', 'Spitfire')}
@@ -68,7 +72,7 @@ function setupDom(base?: typeof BASE): void {
             <input type="radio" name="sort" value="brand" checked>
             <input type="radio" name="sort" value="price-asc">
           </section>
-          <input type="checkbox" role="switch" name="availability" value="true">
+          <input type="checkbox" name="availability" value="true">
           <button type="button" data-sheet-clear>Clear</button>
           <button type="submit" data-sheet-done>Show products</button>
         </form>
@@ -156,10 +160,8 @@ describe('choosing filters', () => {
     expect(here()).toBe('/category/apparel?categories=tees&categories=hats');
   });
 
-  it('names the page after the one ticked subcategory', async () => {
+  it('leaves the page title alone when a subcategory is ticked', async () => {
     await start(BASE);
-    tick('categories', 'tees');
-    expect(text('h1')).toBe('Tees & Tops');
     tick('categories', 'tees');
     expect(text('h1')).toBe('Apparel');
   });
@@ -175,14 +177,46 @@ describe('choosing filters', () => {
     expect(text('[data-dock-label="filter"]')).toBe('Filter (2)');
   });
 
-  it('restores the order of a section left closed', async () => {
-    sessionStorage.setItem('filter-section-category', 'closed');
+  it('offers to clear a group only while it has something ticked', async () => {
     await start();
-    expect(document.getElementById('c')!.classList.contains('is-closed')).toBe(
-      true
+    const clear = (group: string) =>
+      document.querySelector<HTMLElement>(`[data-clear-group="${group}"]`)!;
+    expect(clear('brands').hidden).toBe(true);
+
+    tick('brands', 'Baker');
+
+    expect(clear('brands').hidden).toBe(false);
+    expect(clear('categories').hidden).toBe(true);
+  });
+
+  it('clears one group and leaves the others', async () => {
+    await start();
+    tick('brands', 'Baker');
+    tick('categories', 'hats');
+    tick('availability', 'true');
+
+    click('[data-clear-group="brands"]');
+
+    expect(here()).toBe('/category/apparel?categories=hats&availability=true');
+    expect(input('brands', 'Baker').checked).toBe(false);
+    expect(input('categories', 'hats').checked).toBe(true);
+    // The link is gone, so focus goes to its section's header, not to nowhere
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-section-toggle="brand"]')
     );
+  });
+
+  it('folds a section, and opens it again on the next load', async () => {
+    const section = () => document.getElementById('c')!;
+    await start();
+
     click('[data-section-toggle="category"]');
-    expect(sessionStorage.getItem('filter-section-category')).toBe('open');
+    expect(section().classList.contains('is-closed')).toBe(true);
+
+    await start();
+
+    // Nothing is remembered: a load must not open a section then snap it shut
+    expect(section().classList.contains('is-closed')).toBe(false);
   });
 });
 

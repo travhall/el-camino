@@ -79,7 +79,11 @@ try {
       subcategories: [],
     });
   }
-  filterOptions = { brands: options.brands, categories: rows };
+  filterOptions = {
+    brands: options.brands,
+    categories: rows,
+    hasSale: options.hasSale,
+  };
 
   // Build slug→ID map for client-side filtering (passed to ProductGrid)
   rows.forEach((row) => {
@@ -186,8 +190,7 @@ const categoryPath = categoryBase.path;
   }
 
   <ListingLayout
-    title={category.name}
-    defaultTitle={top.name}
+    title={top.name}
     filterOptions={filterOptions}
     state={state}
     totalProducts={allProducts.length}

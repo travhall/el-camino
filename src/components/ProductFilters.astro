@@ -25,10 +25,14 @@ const {
 const { brands, categories } = filterOptions;
 const chosen = new Set(state.categories);
 
+// Not offered when it would empty the listing, unless it is already ticked
+const showSaleToggle =
+  !hideSaleFilter && (filterOptions.hasSale || state.onSale);
+
 const filterCount =
   state.brands.length + Number(state.availability) + Number(state.onSale);
 const hasFilterSheet =
-  brands.length > 0 || !hideStockFilter || !hideSaleFilter;
+  brands.length > 0 || !hideStockFilter || showSaleToggle;
 ---
 
 <div class="lf-dock">
@@ -78,6 +82,15 @@ const hasFilterSheet =
             <span class="lf-badge" data-category-badge hidden={!chosen.size}>
               {chosen.size || ''}
             </span>
+          </button>
+          <button
+            type="button"
+            class="lf-clear"
+            data-clear-group="categories"
+            aria-label="Clear category filters"
+            hidden={!chosen.size}
+          >
+            Clear
           </button>
           <div id="filter-section-category" class="lf-body">
             <div class="lf-inner">
@@ -154,6 +167,15 @@ const hasFilterSheet =
               {state.brands.length || ''}
             </span>
           </button>
+          <button
+            type="button"
+            class="lf-clear"
+            data-clear-group="brands"
+            aria-label="Clear brand filters"
+            hidden={!state.brands.length}
+          >
+            Clear
+          </button>
           <div id="filter-section-brand" class="lf-body">
             <div class="lf-inner">
               <input
@@ -202,7 +224,7 @@ const hasFilterSheet =
                 <label class="lf-opt">
                   <input
                     type="radio"
-                    class="elco-radio size-4"
+                    class="elco-radio"
                     name="sort"
                     value={option.key}
                     checked={state.sort === option.key}
@@ -217,38 +239,30 @@ const hasFilterSheet =
     </section>
 
     {
-      (!hideStockFilter || !hideSaleFilter) && (
-        <div data-filter-part="filter">
+      (!hideStockFilter || showSaleToggle) && (
+        <div class="lf-toggles" data-filter-part="filter">
           {!hideStockFilter && (
-            <label class="lf-switch-row">
+            <label class="lf-opt">
+              <input
+                type="checkbox"
+                class="elco-checkbox"
+                name="availability"
+                value="true"
+                checked={state.availability}
+              />
               <span>In stock only</span>
-              <span class="lf-switch-control">
-                <span class="lf-state" aria-hidden="true" />
-                <input
-                  type="checkbox"
-                  role="switch"
-                  class="lf-switch"
-                  name="availability"
-                  value="true"
-                  checked={state.availability}
-                />
-              </span>
             </label>
           )}
-          {!hideSaleFilter && (
-            <label class="lf-switch-row">
+          {showSaleToggle && (
+            <label class="lf-opt">
+              <input
+                type="checkbox"
+                class="elco-checkbox"
+                name="onSale"
+                value="true"
+                checked={state.onSale}
+              />
               <span>On sale only</span>
-              <span class="lf-switch-control">
-                <span class="lf-state" aria-hidden="true" />
-                <input
-                  type="checkbox"
-                  role="switch"
-                  class="lf-switch"
-                  name="onSale"
-                  value="true"
-                  checked={state.onSale}
-                />
-              </span>
             </label>
           )}
         </div>
