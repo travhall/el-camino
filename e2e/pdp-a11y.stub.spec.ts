@@ -196,3 +196,46 @@ test.describe('PDP trust-signal buttons', () => {
     }
   });
 });
+
+// A fixed bottom bar was tried and rejected for covering the variants (see
+// plans/archive/204), so the phone layout has to earn its place without one.
+test.describe('PDP on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('has the size choices on the first screen and Add to Cart no lower than before', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE)); // two options and a quantity stepper
+
+    const firstChip = await page
+      .locator('.attribute-button')
+      .first()
+      .boundingBox();
+    const add = await page.locator('#add-to-cart-button').boundingBox();
+    expect(firstChip!.y + firstChip!.height).toBeLessThanOrEqual(812);
+    // 846 is where it started before the one-panel layout, on this product
+    expect(Math.floor(add!.y)).toBeLessThanOrEqual(846);
+  });
+});
+
+test.describe('PDP info beside the photos', () => {
+  test.use({ viewport: { width: 1440, height: 600 } });
+
+  test('stays in view while the photos scroll, with no scrollbar of its own', async ({
+    page,
+  }) => {
+    await open(page, pdp(DECK)); // three photos, so the page is long
+
+    // Instant: the site scrolls smoothly, and the check must not run mid-way
+    await page.evaluate(() =>
+      window.scrollTo({ top: 1200, behavior: 'instant' })
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(1200);
+
+    await expect(page.locator('#add-to-cart-button')).toBeInViewport();
+    await expect(page.locator('.product-info')).toHaveCSS(
+      'overflow-y',
+      'visible'
+    );
+  });
+});

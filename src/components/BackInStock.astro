@@ -32,10 +32,7 @@ const label = variationName
   id="back-in-stock-section"
   aria-labelledby="bis-heading"
   data-product-title={productTitle}
-  class:list={[
-    'mt-6 p-4 border-2 border-(--border-secondary) rounded-sm bg-(--surface-secondary)',
-    hidden && 'hidden',
-  ]}
+  class:list={['mt-5', hidden && 'hidden']}
 >
   <p id="bis-heading" class="text-base font-bold text-(--content-heading) mb-1">
     Get notified when it's back

@@ -74,19 +74,63 @@ export function attributeChipClass(
   ]
     .filter(Boolean)
     .join(' ');
-  const state = !isAvailable
-    ? 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through'
-    : isSelected
-      ? 'border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
-      : 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)';
-  const ring =
-    !isAvailable && isSelected
-      ? 'ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
-      : '';
-  return [base, state, ring].filter(Boolean).join(' ');
+  const state = withMarker
+    ? quietChipState(isAvailable, isSelected)
+    : filledChipState(isAvailable, isSelected);
+  return [base, state, soldOutRing(isAvailable, isSelected)]
+    .filter(Boolean)
+    .join(' ');
 }
 
-// An attribute with a single value is shown as a non-interactive span.
+/**
+ * The product page's buttons for variations with no structured attributes:
+ * the chip look, without the marker the chips' event wiring selects on.
+ */
+export function variationChipClass(
+  isAvailable: boolean,
+  isSelected: boolean
+): string {
+  return [
+    'min-w-11 min-h-11 px-4 py-2 rounded-sm border cursor-pointer inline-flex items-center justify-center',
+    quietChipState(isAvailable, isSelected),
+    soldOutRing(isAvailable, isSelected),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+// The product page: outlines that fill only when chosen, so rows of sizes and
+// colors read quietly on the info panel.
+function quietChipState(isAvailable: boolean, isSelected: boolean): string {
+  if (!isAvailable) {
+    return 'border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through';
+  }
+  return isSelected
+    ? 'border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
+    : 'border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)';
+}
+
+// QuickView: filled chips
+function filledChipState(isAvailable: boolean, isSelected: boolean): string {
+  if (!isAvailable) {
+    return 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through';
+  }
+  return isSelected
+    ? 'border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
+    : 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)';
+}
+
+function soldOutRing(isAvailable: boolean, isSelected: boolean): string {
+  return !isAvailable && isSelected
+    ? 'ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
+    : '';
+}
+
+// An attribute with a single value is shown as a non-interactive span: this one
+// on the product page, ATTRIBUTE_VALUE_SPAN_CLASS in QuickView.
+export const PDP_VALUE_SPAN_CLASS =
+  'min-w-11 min-h-11 px-3 py-2 border rounded-sm border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold cursor-default inline-flex items-center justify-center';
+
 export const ATTRIBUTE_VALUE_SPAN_CLASS =
   'min-w-11 min-h-11 px-3 py-2 border rounded-sm bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) border-(--ui-variant-selected-border) cursor-default inline-flex items-center justify-center';
 
@@ -568,31 +612,10 @@ export class PDPUIManager {
   ): void {
     variationButtons.forEach((button) => {
       const btn = button as HTMLButtonElement;
-      const variationId = btn.dataset.variationId;
-
-      if (variationId === selectedVariationId) {
-        btn.classList.add(
-          'bg-(--ui-variant-selected-surface)',
-          'text-(--ui-variant-selected-text)',
-          'border-(--ui-variant-selected-border)'
-        );
-        btn.classList.remove(
-          'bg-(--ui-input-surface)',
-          'text-(--ui-input-text)',
-          'border-(--ui-input-border)'
-        );
-      } else {
-        btn.classList.remove(
-          'bg-(--ui-variant-selected-surface)',
-          'text-(--ui-variant-selected-text)',
-          'border-(--ui-variant-selected-border)'
-        );
-        btn.classList.add(
-          'bg-(--ui-input-surface)',
-          'text-(--ui-input-text)',
-          'border-(--ui-input-border)'
-        );
-      }
+      btn.className = variationChipClass(
+        btn.dataset.inStock !== 'false',
+        btn.dataset.variationId === selectedVariationId
+      );
     });
   }
 

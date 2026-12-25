@@ -8,6 +8,7 @@ import {
   PDPUIManager,
   setHeroImage,
   attributeChipClass,
+  variationChipClass,
   ATTRIBUTE_VALUE_SPAN_CLASS,
 } from '../pdpUI';
 import {
@@ -527,7 +528,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.hasAttribute('aria-label')).toBe(false);
@@ -542,7 +543,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.classList.contains('line-through')).toBe(false);
@@ -558,7 +559,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.getAttribute('aria-label')).toBe('blue — out of stock');
@@ -573,7 +574,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
+        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -589,18 +590,14 @@ describe('PDPUIManager', () => {
         () => true
       );
       expect(red.classList.contains('line-through')).toBe(false);
-      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
-        true
-      );
+      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(true);
 
       manager.updateAttributeButtonStates(
         { color: ['red', 'blue'] },
         { color: 'red' },
         () => false
       );
-      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
-        false
-      );
+      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(false);
       expect(red.classList.contains('line-through')).toBe(true);
       expect(red.classList.contains('ring-2')).toBe(true);
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -917,22 +914,47 @@ describe('PDPUIManager', () => {
     });
 
     it('a sold-out chip never carries the selected fill; selected and sold out gets a ring', () => {
-      const soldOutSelected = attributeChipClass(false, true);
-      expect(soldOutSelected).not.toContain(
-        'bg-(--ui-variant-selected-surface)'
-      );
-      expect(soldOutSelected).toContain('ring-2');
-      expect(soldOutSelected).toContain('line-through');
-      expect(attributeChipClass(false, false)).not.toContain('ring-2');
+      for (const marker of [true, false]) {
+        const soldOutSelected = attributeChipClass(false, true, marker);
+        expect(soldOutSelected).not.toContain(
+          'bg-(--ui-variant-selected-surface)'
+        );
+        expect(soldOutSelected).not.toContain('bg-(--surface-tertiary)');
+        expect(soldOutSelected).toContain('ring-2');
+        expect(soldOutSelected).toContain('line-through');
+        expect(attributeChipClass(false, false, marker)).not.toContain(
+          'ring-2'
+        );
+      }
     });
 
-    it('selected and in stock uses the selected surface, unselected the input surface', () => {
+    it("the product page's chips are outlines; QuickView keeps its filled ones", () => {
+      expect(attributeChipClass(true, false)).toContain('bg-transparent');
       expect(attributeChipClass(true, true)).toContain(
-        'bg-(--ui-variant-selected-surface)'
+        'bg-(--surface-tertiary)'
       );
-      expect(attributeChipClass(true, false)).toContain(
+      expect(attributeChipClass(false, false)).toContain('border-dashed');
+
+      expect(attributeChipClass(true, false, false)).toContain(
         'bg-(--ui-input-surface)'
       );
+      expect(attributeChipClass(true, true, false)).toContain(
+        'bg-(--ui-variant-selected-surface)'
+      );
+    });
+
+    it('the fallback variation buttons look like the chips, without the marker', () => {
+      document.body.innerHTML += `
+        <button data-variation-id="a" data-in-stock="true"></button>
+        <button data-variation-id="b" data-in-stock="false"></button>`;
+      const buttons = document.querySelectorAll('[data-variation-id]');
+
+      manager.updateVariationButtonStates(buttons, 'b');
+
+      expect(buttons[0].className).toBe(variationChipClass(true, false));
+      expect(buttons[1].className).toBe(variationChipClass(false, true));
+      expect(variationChipClass(true, false)).not.toContain('attribute-button');
+      expect(variationChipClass(false, true)).toContain('line-through');
     });
 
     it('only the PDP carries the attribute-button marker', () => {
