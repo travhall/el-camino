@@ -542,7 +542,7 @@ Astro.response.headers.set(
            swipe row on phones). photoStack.ts owns the ones after the first. -->
       <div
         id="photo-stack"
-        class="flex min-w-0 md:flex-col gap-0.5 overflow-x-auto md:overflow-visible snap-x snap-mandatory max-md:[&>*:not(:only-child)]:w-[88%]"
+        class="flex min-w-0 md:flex-col md:self-start md:sticky gap-0.5 overflow-x-auto md:overflow-visible snap-x snap-mandatory max-md:[&>*:not(:only-child)]:w-[88%]"
       >
         <div id="product-image-container" class={PHOTO_CLASS}>
           <!-- Loading placeholder with logo -->
@@ -1317,15 +1317,15 @@ Astro.response.headers.set(
       const photoStack = document.getElementById('photo-stack');
       cleanupGallery = photoStack ? initPhotoStack(photoStack) : null;
 
-      const info = document.querySelector<HTMLElement>('.product-info');
+      // Whichever column is shorter holds while the other scrolls past it
       cleanupSticky?.();
-      cleanupSticky = info
-        ? stickColumn(
-            info,
-            () => document.getElementById('site-header')?.offsetHeight ?? 0,
-            document.getElementById('site-header')
-          )
-        : null;
+      const header = document.getElementById('site-header');
+      const stops = [photoStack, document.querySelector('.product-info')]
+        .filter((column) => column instanceof HTMLElement)
+        .map((column) =>
+          stickColumn(column, () => header?.offsetHeight ?? 0, header)
+        );
+      cleanupSticky = () => stops.forEach((stop) => stop());
     }
   }
 

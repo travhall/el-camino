@@ -351,4 +351,34 @@ test.describe('PDP info beside the photos', () => {
       'visible'
     );
   });
+
+  // One photo and a long panel used to leave most of the left column blank
+  test('a single photo stays in view while the panel scrolls past it', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE)); // one photo per color
+    const photo = page.locator('#product-image-container');
+    for (const summary of await page.locator('.product-info summary').all()) {
+      await summary.click();
+    }
+    const panel = (await page.locator('.product-info').boundingBox())!;
+    expect(panel.height).toBeGreaterThan(
+      (await photo.boundingBox())!.height + 300
+    );
+
+    // To where the panel ends at the bottom of the window
+    await page.locator('.product-info').evaluate((el) =>
+      window.scrollTo({
+        top: el.getBoundingClientRect().bottom + scrollY - innerHeight,
+        behavior: 'instant',
+      })
+    );
+
+    await expect
+      .poll(async () => {
+        const box = (await photo.boundingBox())!;
+        return Math.round(box.y + box.height);
+      })
+      .toBe(600);
+  });
 });
