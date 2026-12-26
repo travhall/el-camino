@@ -6,11 +6,10 @@ import { SOURCE, TEE, DECK } from './fixtures/square-catalog.mjs';
  * Square stub's catalog (see playwright.stub.config.ts and the "Related-products
  * cluster" in e2e/fixtures/square-catalog.mjs).
  *
- * Viewed from SOURCE (brand Acme, category Decks) the cluster lands in every
- * scoring tier, so ranking and the five-card cap are both observable:
- * Acme Trucks (100) > Acme Deck Two (80) > Zeta Wheels (60) > Zeta Deck (40) >
- * Acme Sticker (20), with Acme Cap (20) cut by the cap and Unrelated Hat (0)
- * excluded.
+ * Viewed from SOURCE (brand Acme, category Decks) there are two rows: "More
+ * from Acme" (Trucks, Test Goods, Decks: one category at a time, its own last)
+ * and a second row of everything else that relates: Zeta Wheels, then Zeta Deck.
+ * Unrelated Hat (0) is in neither.
  *
  * Pins:
  * - the PDP uses the category-aware scorer (it was brand-only)
@@ -22,13 +21,14 @@ import { SOURCE, TEE, DECK } from './fixtures/square-catalog.mjs';
 const pdp = (product: { id: string }) => `/product/${product.id}`;
 
 const strip = (page: Page) => page.locator('#related-products-viewport');
+const brandStrip = (page: Page) => page.locator('#brand-products-viewport');
 const cards = (page: Page) => strip(page).locator('a[href^="/product/"]');
 const next = (page: Page) =>
-  page.getByRole('button', { name: 'Next products' });
+  page.getByRole('button', { name: 'Next Acme products' });
 const prev = (page: Page) =>
-  page.getByRole('button', { name: 'Previous products' });
+  page.getByRole('button', { name: 'Previous Acme products' });
 const scrollLeft = (page: Page) =>
-  strip(page).evaluate((el) => (el as HTMLElement).scrollLeft);
+  brandStrip(page).evaluate((el) => (el as HTMLElement).scrollLeft);
 
 async function open(page: Page, product: { id: string }) {
   await page.goto(pdp(product));
@@ -39,37 +39,36 @@ async function open(page: Page, product: { id: string }) {
 }
 
 test.describe('Related products selection', () => {
-  test('ranks by brand and category, and stops at five', async ({ page }) => {
+  const hrefs = (row: ReturnType<typeof strip>) =>
+    row
+      .locator('.product-card a[href^="/product/"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+
+  test('the brand has its own row, above the rest', async ({ page }) => {
     await open(page, SOURCE);
 
-    const hrefs = await cards(page).evaluateAll((els) =>
-      els.map((e) => e.getAttribute('href'))
+    await expect(page.locator('#brand-products-title')).toHaveText(
+      'More from Acme'
     );
-    expect(hrefs).toEqual([
-      '/product/acme-trucks', // same brand + complementary category
-      '/product/acme-deck-two', // same brand + same category
+    const brand = await hrefs(brandStrip(page));
+    expect([...new Set(brand)].sort()).toEqual([
+      '/product/acme-cap',
+      '/product/acme-deck-two',
+      '/product/acme-sticker',
+      '/product/acme-trucks',
+    ]);
+    expect([...new Set(await hrefs(strip(page)))]).toEqual([
       '/product/zeta-wheels', // complementary category
       '/product/zeta-deck', // same category
-      '/product/acme-sticker', // same brand only
     ]);
-    // Acme Cap ties Acme Sticker but is the sixth; Unrelated Hat scores 0
-    await expect(page.locator('a[href="/product/acme-cap"]')).toHaveCount(0);
     await expect(page.locator('a[href="/product/unrelated-hat"]')).toHaveCount(
       0
     );
-  });
-
-  test('a different-brand product in the same category outranks a same-brand one elsewhere', async ({
-    page,
-  }) => {
-    await open(page, SOURCE);
-
-    const hrefs = await cards(page).evaluateAll((els) =>
-      els.map((e) => e.getAttribute('href'))
-    );
-    expect(hrefs.indexOf('/product/zeta-deck')).toBeLessThan(
-      hrefs.indexOf('/product/acme-sticker')
-    );
+    const rows = page.locator('section.related-products h2');
+    await expect(rows).toHaveText(['More from Acme', 'You Might Also Like']);
+    await expect(
+      page.getByRole('link', { name: 'See all from Acme' })
+    ).toHaveAttribute('href', '/shop/all?brands=Acme');
   });
 
   test('a product with no brand still gets related products from its category', async ({
@@ -82,6 +81,7 @@ test.describe('Related products selection', () => {
       els.map((e) => e.getAttribute('href'))
     );
     expect(hrefs).toHaveLength(3);
+    await expect(brandStrip(page)).toHaveCount(0);
     expect(hrefs).toEqual(
       expect.arrayContaining([
         '/product/acme-sticker',
@@ -100,7 +100,7 @@ test.describe('Related products selection', () => {
 
 test.describe('Related products sold-out labels', () => {
   const card = (page: Page, slug: string) =>
-    strip(page).locator('.product-card', {
+    page.locator('.related-products .product-card', {
       has: page.locator(`a[href="/product/${slug}"]`),
     });
 
@@ -110,10 +110,10 @@ test.describe('Related products sold-out labels', () => {
     await open(page, SOURCE);
 
     // Both sizes of Acme Deck Two are out
-    await expect(card(page, 'acme-deck-two')).toContainText('Sold Out');
+    await expect(card(page, 'acme-deck-two')).toContainText('Out of Stock');
     // Zeta Deck's default size is out but 8.25 is in stock: still buyable
-    await expect(card(page, 'zeta-deck')).not.toContainText('Sold Out');
-    await expect(card(page, 'acme-trucks')).not.toContainText('Sold Out');
+    await expect(card(page, 'zeta-deck')).not.toContainText('Out of Stock');
+    await expect(card(page, 'acme-trucks')).not.toContainText('Out of Stock');
   });
 });
 
@@ -123,9 +123,11 @@ test.describe('Related products Quick view', () => {
   test('opens from the row, for that product', async ({ page }) => {
     await open(page, SOURCE);
 
-    await strip(page)
+    await brandStrip(page)
+      .locator('.product-card', {
+        has: page.locator('a[href="/product/acme-trucks"]'),
+      })
       .locator('button.quick-view-trigger[data-product-id]')
-      .first()
       .click();
 
     await expect(page.locator('#quick-view-product')).toBeVisible();
@@ -176,7 +178,7 @@ test.describe('Related products heading and see-all link', () => {
 });
 
 test.describe('Related products scrolling (desktop)', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 900, height: 900 } });
 
   test('the row and its title bar run edge to edge, like the grid above', async ({
     page,
@@ -188,10 +190,11 @@ test.describe('Related products scrolling (desktop)', () => {
 
     const section = (await page
       .locator('section.related-products')
+      .first()
       .boundingBox())!;
     expect(section.x).toBe(0);
     expect(section.width).toBe(width);
-    const first = (await strip(page)
+    const first = (await brandStrip(page)
       .locator('.product-card')
       .first()
       .boundingBox())!;
@@ -258,11 +261,11 @@ test.describe('Related products scrolling (desktop)', () => {
 
     await expect(next(page)).toHaveAttribute(
       'aria-controls',
-      'related-products-viewport'
+      'brand-products-viewport'
     );
     await expect(prev(page)).toHaveAttribute(
       'aria-controls',
-      'related-products-viewport'
+      'brand-products-viewport'
     );
   });
 });
@@ -280,9 +283,9 @@ test.describe('Related products scrolling (other widths)', () => {
     await page.setViewportSize({ width: 2600, height: 1000 });
     await open(page, SOURCE);
 
-    const controls = page.locator(
-      '.related-products [data-filmstrip-controls]'
-    );
+    const controls = page
+      .locator('.related-products [data-filmstrip-controls]')
+      .first();
     await expect(controls).toHaveAttribute('data-overflow', 'false');
     await expect(next(page)).toBeHidden();
   });
@@ -294,7 +297,7 @@ test.describe('Related products scrolling (other widths)', () => {
     await open(page, SOURCE);
     await expect(next(page)).toBeHidden();
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 900, height: 900 });
 
     await expect(next(page)).toBeVisible();
   });

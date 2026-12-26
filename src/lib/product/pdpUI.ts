@@ -27,12 +27,18 @@ export interface ElementIds {
   decreaseButton?: string;
   increaseButton?: string;
   productImage?: string;
-  imageContainer?: string;
+  /** Where the sold-out and sale badges go; null for none (QuickView). */
+  imageContainer?: string | null;
   remainingCount?: string;
   cartQuantity?: string;
-  /** The "On Sale" cell; null where there is none (QuickView, over a PDP). */
+  /** The "On Sale" cell; null where there is none. */
   saleFlag?: string | null;
   liveStatus?: string;
+  /**
+   * The quantity stepper, shown only when there is more than one to buy.
+   * Defaults to the PDP's 'quantity-stepper'; QuickView passes its own.
+   */
+  stepper?: string;
   /**
    * Wrapper around the whole quantity block, hidden while sold out. Defaults
    * to 'quantity-section'; pass null to leave it alone (QuickView manages its
@@ -56,9 +62,9 @@ const HERO_SRCSET_WIDTHS = [320, 640, 768, 1024, 1280];
 
 // Variant chips: one definition for the product page's server render, the
 // manager's updates, and QuickView, so a fix to one reaches all three (plans
-// 183, 224). Chips are at least 44px touch targets; a sold-out chip wins the
-// cascade outright (`!important` on the text colour) and a selected sold-out chip
-// shows a ring rather than the low-contrast selected fill.
+// 183, 224). A sold-out chip wins the cascade outright (`!important` on the text
+// colour) and a selected sold-out chip shows a ring rather than the low-contrast
+// selected fill.
 //
 // `attribute-button` is a marker, not styling: the PDP's event wiring selects on
 // it (and so do the e2e specs), which is also how a PDP's chips are told apart
@@ -71,12 +77,9 @@ export function attributeChipClass(
 ): string {
   if (!withMarker) {
     return [
-      'min-w-11 min-h-11 px-3 py-2 rounded-sm cursor-pointer relative inline-flex items-center justify-center border',
-      filledChipState(isAvailable, isSelected),
-      soldOutRing(isAvailable, isSelected),
-    ]
-      .filter(Boolean)
-      .join(' ');
+      `${QUICK_VIEW_CELL_CLASS} cursor-pointer relative inline-flex items-center justify-center`,
+      cellState(isAvailable, isSelected),
+    ].join(' ');
   }
   return [
     `${PDP_CELL_CLASS} attribute-button cursor-pointer relative inline-flex items-center justify-center`,
@@ -103,6 +106,10 @@ export function variationChipClass(
 const PDP_CELL_CLASS =
   'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm';
 
+// QuickView's cells are denser: 36px with a mouse, 44px for fingers
+const QUICK_VIEW_CELL_CLASS =
+  'min-w-min min-h-9 grow basis-9 pointer-coarse:min-h-11 pointer-coarse:basis-11 whitespace-nowrap px-2 rounded-sm text-[13px]';
+
 function cellState(isAvailable: boolean, isSelected: boolean): string {
   const fill = 'bg-(--surface-tertiary) text-(--content-body)';
   if (!isAvailable) {
@@ -116,29 +123,13 @@ function cellState(isAvailable: boolean, isSelected: boolean): string {
     : `${fill} hover:brightness-110`;
 }
 
-// QuickView: filled chips
-function filledChipState(isAvailable: boolean, isSelected: boolean): string {
-  if (!isAvailable) {
-    return 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--content-meta)! line-through';
-  }
-  return isSelected
-    ? 'border-(--ui-variant-selected-border) bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text)'
-    : 'border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)';
-}
-
-function soldOutRing(isAvailable: boolean, isSelected: boolean): string {
-  return !isAvailable && isSelected
-    ? 'ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
-    : '';
-}
-
 // An attribute with a single value is shown as a non-interactive span: this one
 // on the product page, ATTRIBUTE_VALUE_SPAN_CLASS in QuickView.
 export const PDP_VALUE_SPAN_CLASS =
   'pdp-fill text-(--content-heading) font-semibold cursor-default';
 
 export const ATTRIBUTE_VALUE_SPAN_CLASS =
-  'min-w-11 min-h-11 px-3 py-2 border rounded-sm bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) border-(--ui-variant-selected-border) cursor-default inline-flex items-center justify-center';
+  'flex flex-1 items-center min-h-9 pointer-coarse:min-h-11 px-2.5 text-[13px] bg-(--surface-secondary) text-(--content-heading) font-semibold cursor-default';
 
 /** The count beside the quantity, on the page and in QuickView. */
 export function stockText(remaining: number): string {
@@ -273,7 +264,10 @@ export class PDPUIManager {
       decreaseButton: customIds?.decreaseButton || 'decrease-quantity',
       increaseButton: customIds?.increaseButton || 'increase-quantity',
       productImage: customIds?.productImage || 'product-image',
-      imageContainer: customIds?.imageContainer || 'product-image-container',
+      imageContainer:
+        customIds?.imageContainer === null
+          ? null
+          : customIds?.imageContainer || 'product-image-container',
       remainingCount: customIds?.remainingCount || 'remaining-count',
       cartQuantity: customIds?.cartQuantity || 'cart-quantity',
       saleFlag:
@@ -290,7 +284,8 @@ export class PDPUIManager {
     const productImage = document.getElementById(
       ids.productImage
     ) as HTMLImageElement;
-    const imageContainer = document.getElementById(ids.imageContainer);
+    const imageContainer =
+      ids.imageContainer && document.getElementById(ids.imageContainer);
 
     this.elements = {
       priceDisplay: document.getElementById(ids.priceDisplay) || undefined,
@@ -427,7 +422,9 @@ export class PDPUIManager {
     }
 
     // Show stepper: always for gift cards, otherwise only when >1 unit available
-    const stepper = document.getElementById('quantity-stepper');
+    const stepper = document.getElementById(
+      this.elementIds?.stepper ?? 'quantity-stepper'
+    );
     if (stepper) {
       const showStepper =
         isGiftCard ||
@@ -480,6 +477,7 @@ export class PDPUIManager {
     isGiftCard?: boolean
   ): void {
     const { remainingCount, cartQuantity } = this.elements;
+    const allInCart = !isGiftCard && info.remaining === 0 && info.inCart > 0;
 
     if (remainingCount) {
       if (isGiftCard) {
@@ -487,12 +485,14 @@ export class PDPUIManager {
         remainingCount.classList.add('hidden');
       } else {
         remainingCount.classList.remove('hidden');
-        remainingCount.textContent = stockText(info.remaining);
+        remainingCount.textContent = allInCart
+          ? 'All in your cart'
+          : stockText(info.remaining);
       }
     }
 
     if (cartQuantity) {
-      if (info.inCart > 0) {
+      if (info.inCart > 0 && !allInCart) {
         cartQuantity.textContent = `(${info.inCart} in cart)`;
         cartQuantity.classList.remove('hidden');
       } else {

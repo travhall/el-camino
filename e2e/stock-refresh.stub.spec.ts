@@ -100,7 +100,7 @@ test.describe('PDP stock refresh: correcting a stale page', () => {
 
     await open(page, TEE); // rendered with Black/S in stock (5)
 
-    await expect(cta(page)).toHaveText('Sold Out');
+    await expect(cta(page)).toHaveText('Out of Stock');
     await expect(cta(page)).toBeDisabled();
     await expect(page.locator('#back-in-stock-section')).toBeVisible();
     await expect(page.locator('[data-overlay="stock"]')).toBeVisible();

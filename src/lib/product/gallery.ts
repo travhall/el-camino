@@ -6,6 +6,7 @@
 //
 // The thumbnail strip stays the single source of truth for "which images
 // exist and which is showing" (the selected thumb is the current image).
+// QuickView keeps it out of sight and shows a photo count instead.
 // QuickView rebuilds that strip when the selected variant has its own image
 // set, and a MutationObserver here picks the change up, so the two never need
 // to call each other.

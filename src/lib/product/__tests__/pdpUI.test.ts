@@ -329,7 +329,7 @@ describe('PDPUIManager', () => {
       expect(button.disabled).toBe(false);
     });
 
-    it('sets disabled "Sold Out" text for OUT_OF_STOCK', () => {
+    it('sets disabled "Out of Stock" text for OUT_OF_STOCK', () => {
       manager.updateAddToCartButton(
         availabilityInfo({
           state: ProductAvailabilityState.OUT_OF_STOCK,
@@ -340,7 +340,7 @@ describe('PDPUIManager', () => {
       const button = document.getElementById(
         'add-to-cart-button'
       ) as HTMLButtonElement;
-      expect(button.textContent).toBe('Sold Out');
+      expect(button.textContent).toBe('Out of Stock');
       expect(button.disabled).toBe(true);
     });
   });
@@ -434,6 +434,23 @@ describe('PDPUIManager', () => {
       const el = document.getElementById('cart-quantity');
       expect(el?.classList.contains('hidden')).toBe(false);
       expect(el?.textContent).toBe('(2 in cart)');
+    });
+
+    it('says "All in your cart" instead of a count of none', () => {
+      manager.updateInventoryDisplay(
+        availabilityInfo({
+          state: ProductAvailabilityState.ALL_IN_CART,
+          remaining: 0,
+          inCart: 2,
+          totalInventory: 2,
+        })
+      );
+      expect(document.getElementById('remaining-count')?.textContent).toBe(
+        'All in your cart'
+      );
+      expect(
+        document.getElementById('cart-quantity')?.classList.contains('hidden')
+      ).toBe(true);
     });
 
     it('hides the in-cart count when inCart is 0', () => {
@@ -974,7 +991,16 @@ describe('PDPUIManager', () => {
         expect(c).toMatch(/\b(min-w-11|basis-11)\b/);
         expect(c).toContain('min-h-13');
       }
-      expect(ATTRIBUTE_VALUE_SPAN_CLASS).toContain('min-h-11');
+    });
+
+    it("QuickView's cells are 36px, and 44px for fingers", () => {
+      for (const c of [
+        attributeChipClass(true, false, false),
+        ATTRIBUTE_VALUE_SPAN_CLASS,
+      ]) {
+        expect(c).toContain('min-h-9');
+        expect(c).toContain('pointer-coarse:min-h-11');
+      }
     });
 
     it('a sold-out chip never carries the selected fill; selected and sold out gets a ring', () => {
@@ -992,7 +1018,7 @@ describe('PDPUIManager', () => {
       }
     });
 
-    it("the product page's chips are cells that share a row; QuickView keeps its own", () => {
+    it("both are cells that share a row; only the product page's carry the marker", () => {
       expect(attributeChipClass(true, false)).toContain('grow');
       expect(attributeChipClass(true, false)).toContain(
         'bg-(--surface-tertiary)'
@@ -1002,9 +1028,12 @@ describe('PDPUIManager', () => {
       );
       expect(attributeChipClass(false, false)).toContain('pdp-cell-out');
 
-      expect(attributeChipClass(true, false, false)).not.toContain('grow');
+      expect(attributeChipClass(true, false, false)).toContain('grow');
       expect(attributeChipClass(true, false, false)).toContain(
-        'bg-(--ui-input-surface)'
+        'bg-(--surface-tertiary)'
+      );
+      expect(attributeChipClass(true, false, false)).not.toContain(
+        'attribute-button'
       );
     });
 
@@ -1054,5 +1083,40 @@ describe('PDPUIManager', () => {
           .className
       ).toBe(attributeChipClass(false, true));
     });
+  });
+});
+
+describe('PDPUIManager stepper', () => {
+  it('hides the stepper it was given, and leaves a page’s own alone', () => {
+    document.body.innerHTML = `
+      <div id="quantity-stepper"></div>
+      <div id="qv-stepper"><input id="qv-qty" value="1" /></div>`;
+    const manager = new PDPUIManager({
+      quantityInput: 'qv-qty',
+      stepper: 'qv-stepper',
+      quantitySection: null,
+    });
+
+    manager.updateQuantityControls(
+      availabilityInfo({ totalInventory: 1, remaining: 1 })
+    );
+
+    expect(
+      document.getElementById('qv-stepper')!.classList.contains('hidden')
+    ).toBe(true);
+    expect(
+      document.getElementById('quantity-stepper')!.classList.contains('hidden')
+    ).toBe(false);
+  });
+
+  it('puts no badge on a photo when told there is no container', () => {
+    document.body.innerHTML = `<div id="product-image-container"></div>`;
+    const manager = new PDPUIManager({ imageContainer: null });
+
+    manager.updateImageOverlay(
+      availabilityInfo({ state: ProductAvailabilityState.OUT_OF_STOCK })
+    );
+
+    expect(document.querySelector('[data-overlay]')).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 // src/components/MiniCart.astro
 import { Icon } from 'astro-icon/components';
 import Button from '@/components/Button.astro';
+import DrawerHeader from '@/components/DrawerHeader.astro';
 import EmptyState from '@/components/EmptyState.astro';
 ---
 
@@ -15,34 +16,22 @@ import EmptyState from '@/components/EmptyState.astro';
 <!-- Slide Panel -->
 <div
   id="mini-cart-panel"
-  class="fixed top-0 right-0 h-screen w-96 max-w-full bg-(--surface-primary) border-4 border-(--border-secondary) z-50 transform translate-x-full transition-transform duration-300 panel-shadow overflow-y-scroll"
+  class="fixed top-0 right-0 h-dvh w-96 max-w-full bg-(--surface-primary) border-2 border-(--surface-primary) z-50 transform translate-x-full transition-transform duration-300 panel-shadow overflow-hidden"
   role="dialog"
   aria-modal="true"
   aria-labelledby="mini-cart-title"
 >
-  <div class="container grid grid-rows-[auto_1fr_auto] h-full">
-    <!-- Header -->
-    <div
-      class="flex items-center justify-between p-4 border-b-4 border-(--border-secondary) bg-(--surface-secondary) sticky top-0"
+  <div class="flex h-full flex-col gap-0.5">
+    <DrawerHeader
+      titleId="mini-cart-title"
+      closeId="close-mini-cart"
+      closeLabel="Close cart"
     >
-      <h2
-        id="mini-cart-title"
-        class="font-display text-xl text-(--content-heading)"
-      >
-        Cart (<span id="mini-cart-count">0</span>)
-      </h2>
-      <button
-        id="close-mini-cart"
-        type="button"
-        class="p-2 border-(--border-secondary) hover:border-(--ui-nav-border) border-2 rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-secondary) outline-none"
-        aria-label="Close cart"
-      >
-        <Icon name="uil:times" class="w-6 h-6" />
-      </button>
-    </div>
+      Cart (<span id="mini-cart-count">0</span>)
+    </DrawerHeader>
 
     <!-- Content Area -->
-    <div id="mini-cart-content" class="flex-1 overflow-y-auto">
+    <div id="mini-cart-content" class="min-h-0 flex-1 overflow-y-auto">
       <!-- Inline undo bar — shown after item removal, dismissed after 6s -->
       <div
         id="mini-cart-undo-bar"
@@ -113,7 +102,7 @@ import EmptyState from '@/components/EmptyState.astro';
     <!-- Footer -->
     <div
       id="mini-cart-footer"
-      class="border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 sticky bottom-0 hidden"
+      class="shrink-0 border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 hidden"
     >
       <div class="flex justify-between items-start">
         <span class="font-medium text-(--content-heading)">Subtotal:</span>

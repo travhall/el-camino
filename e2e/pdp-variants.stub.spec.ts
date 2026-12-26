@@ -85,7 +85,9 @@ test.describe('PDP variant selection', () => {
     await chip(page, 'size', 'M').click(); // Black/M exists, sold out
 
     await expect.poll(() => selected(page)).toEqual(['Black', 'M']);
-    await expect(page.locator('#add-to-cart-button')).toHaveText('Sold Out');
+    await expect(page.locator('#add-to-cart-button')).toHaveText(
+      'Out of Stock'
+    );
     await expect(page.locator('#add-to-cart-button')).toBeDisabled();
     await expect(page.locator('#back-in-stock-section')).toBeVisible();
     await expect(page.locator('#bis-variation-id')).toHaveValue(BLACK_M);
@@ -158,7 +160,9 @@ test.describe('PDP sold-out ?variant= links', () => {
     expect(await selected(page)).toEqual(['Black', 'M']);
     await expect(page).toHaveURL(/\?variant=black-m$/);
     await expect(page).toHaveTitle(/Black, M/);
-    await expect(page.locator('#add-to-cart-button')).toHaveText('Sold Out');
+    await expect(page.locator('#add-to-cart-button')).toHaveText(
+      'Out of Stock'
+    );
     await expect(page.locator('#back-in-stock-section')).toBeVisible();
     await expect(page.locator('#bis-variation-id')).toHaveValue(BLACK_M);
     await expect(page.locator('#quantity-section')).toBeHidden();

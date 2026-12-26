@@ -60,6 +60,7 @@ vi.mock('@/lib/square/categories', () => ({
 
 import {
   getRelatedProducts,
+  getBrandProducts,
   getComplementaryCategories,
   describeRelatedSection,
   RELATION_SCORE,
@@ -580,5 +581,91 @@ describe('describeRelatedSection', () => {
     const section = describeRelatedSection({ brand: 'Real' }, result([], []));
     expect(section.title).toBe('You Might Also Like');
     expect(section.seeAll).toEqual(SHOP);
+  });
+});
+
+describe('getBrandProducts', () => {
+  const acme = (id: string, category: string) =>
+    makeProduct({ id, brand: 'Acme', reportingCategoryId: category });
+
+  it('takes one category at a time, leaving its own until last in each turn', async () => {
+    const source = acme('source', 'cat-trucks');
+    const all = [
+      source,
+      acme('truck-a', 'cat-trucks'),
+      acme('truck-b', 'cat-trucks'),
+      acme('truck-c', 'cat-trucks'),
+      acme('tee', 'cat-apparel'),
+      makeProduct({ id: 'other', brand: 'Zeta' }),
+    ];
+
+    const { products } = await getBrandProducts(source, all, 2);
+
+    expect(products.map((p) => p.id)[0]).toBe('tee');
+    expect(products[1].id).toMatch(/^truck-/);
+  });
+
+  it('ignores case in the brand and never includes the source', async () => {
+    const source = acme('source', 'cat-decks');
+    const all = [source, makeProduct({ id: 'cap', brand: 'ACME' })];
+
+    const { products, scores } = await getBrandProducts(source, all, 10);
+
+    expect(products.map((p) => p.id)).toEqual(['cap']);
+    expect(scores).toEqual([RELATION_SCORE.BRAND]);
+  });
+
+  it('is empty for a product with no brand', async () => {
+    const source = makeProduct({ id: 'source', brand: undefined });
+
+    const { products } = await getBrandProducts(
+      source,
+      [source, makeProduct({ id: 'other' })],
+      10
+    );
+
+    expect(products).toEqual([]);
+  });
+});
+
+describe('getRelatedProducts variety', () => {
+  const tee = (id: string) =>
+    makeProduct({ id, reportingCategoryId: 'cat-apparel' });
+  const all = Array.from({ length: 20 }, (_, i) => tee(`tee-${i}`));
+  const pick = async (source: Product) =>
+    (await getRelatedProducts(source, all, { maxResults: 5 })).products.map(
+      (p) => p.id
+    );
+
+  it('picks different products for different sources, and the same ones each time', async () => {
+    const first = await pick(all[10]);
+    const second = await pick(all[11]);
+
+    expect(await pick(all[10])).toEqual(first);
+    expect([...second].sort()).not.toEqual([...first].sort());
+  });
+
+  it('can leave the source brand out', async () => {
+    const source = makeProduct({ id: 'source', brand: 'Acme' });
+    const others = [
+      makeProduct({
+        id: 'same',
+        brand: 'acme',
+        reportingCategoryId: 'cat-decks',
+      }),
+      makeProduct({
+        id: 'zeta',
+        brand: 'Zeta',
+        reportingCategoryId: 'cat-decks',
+      }),
+    ];
+
+    const { products } = await getRelatedProducts(
+      { ...source, reportingCategoryId: 'cat-decks' },
+      others,
+      { maxResults: 5, excludeSameBrand: true }
+    );
+
+    expect(products.map((p) => p.id)).toEqual(['zeta']);
   });
 });

@@ -240,7 +240,8 @@ transformation must be added to that list too.
   `attributeChipClass`'s `withMarker`.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
-  page). Its thumbnail strip is never shown: it is the list `gallery.ts` reads
+  page). Its header is `DrawerHeader.astro`, shared with the cart drawer
+  (`MiniCart.astro`), so change both there. Its thumbnail strip is never shown: it is the list `gallery.ts` reads
   for which photo is up, so do not remove it. It shares `PDPUIManager`, so any
   element the manager finds by id needs a Quick view id or `null`, or Quick view
   on a product page changes the page behind it.

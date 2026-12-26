@@ -7,8 +7,10 @@ import { DECK, TEE } from './fixtures/square-catalog.mjs';
  * playwright.stub.config.ts). It runs the same module as the PDP gallery
  * (lib/product/gallery.ts); QuickView has no zoom.
  *
- * DECK has three images shared by every size, so QuickView shows a thumbnail
- * strip and arrows. TEE has one image per color, so it has neither.
+ * DECK has three images shared by every size, so QuickView shows arrows and a
+ * count. TEE has one image per color, so it has neither. The thumbnails are
+ * never shown: they are the gallery's list of photos, read here for which one
+ * is up.
  *
  * Images don't load under the stub (the image CDN isn't served), so
  * assertions read `src`, not pixels.
@@ -80,16 +82,12 @@ test.describe('QuickView gallery arrows', () => {
     await expect(page.locator('#quick-view-product')).toBeVisible();
   });
 
-  test('clicking a thumbnail still works and the arrows continue from it', async ({
-    page,
-  }) => {
+  test('show a count in place of thumbnails', async ({ page }) => {
     await openQuickView(page, DECK);
-    await thumbs(page).nth(2).click();
-    expect(await pressed(page)).toEqual(['false', 'false', 'true']);
-    await expect.poll(() => heroSrc(page)).toContain('IMG_DECK_3');
-
-    await next(page).click(); // wraps to the first
-    expect(await pressed(page)).toEqual(['true', 'false', 'false']);
+    await expect(page.locator('#quick-view-photo-count')).toHaveText(
+      '3 photos'
+    );
+    await expect(page.locator('#quick-view-thumbnails')).toBeHidden();
   });
 
   test('are hidden, with no strip, when there is one image per variant', async ({

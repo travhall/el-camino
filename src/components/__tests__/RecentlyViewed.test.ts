@@ -112,11 +112,14 @@ describe('RecentlyViewed cards', () => {
     expect(card.querySelector('[id]')).toBeNull();
   });
 
-  it('offers to notify when sold out', async () => {
+  it('offers to notify when out of stock', async () => {
     const card = await build({ soldOut: true });
 
     expect(card.querySelector('.card-badge')!.textContent!.trim()).toBe(
-      'Sold Out'
+      'Out of Stock'
+    );
+    expect(card.querySelector('img')!.getAttribute('alt')).toContain(
+      'currently out of stock'
     );
     expect(
       card

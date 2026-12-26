@@ -141,9 +141,9 @@ describe('adding Products', () => {
     const [alpha, bravo] = results();
     expect(alpha.textContent).toContain('Alpha Deck');
     expect(alpha.textContent).toContain('$25.00');
-    expect(alpha.textContent).not.toContain('Sold out');
+    expect(alpha.textContent).not.toContain('Out of Stock');
     expect(alpha.querySelector('img')!.getAttribute('src')).toContain('A.jpg');
-    expect(bravo.textContent).toContain('Sold out');
+    expect(bravo.textContent).toContain('Out of Stock');
     // A name is text, whatever it looks like.
     expect(bravo.querySelector('b')).toBeNull();
   });
@@ -381,9 +381,9 @@ describe('a Products block', () => {
     expect(alpha.textContent).toContain('$25.00');
     expect(alpha.textContent).toContain('4 in stock');
     expect(alpha.querySelector('img')!.getAttribute('src')).toContain('A.jpg');
-    expect(bravo.textContent).toContain('Sold out');
+    expect(bravo.textContent).toContain('Out of Stock');
     expect(bravo.querySelector('b')).toBeNull();
-    expect(charlie.textContent).not.toMatch(/in stock|Sold out/);
+    expect(charlie.textContent).not.toMatch(/in stock|Out of Stock/);
   });
 
   it('draws them in the layout the block has', async () => {

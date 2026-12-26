@@ -27,6 +27,10 @@ import {
 } from '@/lib/product/backInStockForm';
 import { showNotification } from '@/lib/events';
 
+// The label block of a row, as on the product page but denser
+const QUICK_VIEW_ROW_LABEL_CLASS =
+  'pdp-row-label min-h-9 pointer-coarse:min-h-11 font-display text-[19px] leading-none font-bold text-(--content-heading)';
+
 // QuickView Controller - Uses centralized PDPUIManager
 export class QuickViewController {
   private static instance: QuickViewController;
@@ -62,14 +66,16 @@ export class QuickViewController {
       decreaseButton: 'quick-view-decrease',
       increaseButton: 'quick-view-increase',
       productImage: 'quick-view-image',
-      imageContainer: 'quick-view-image-container',
+      // The stock row says sold out or on sale; no badge over the photo too
+      imageContainer: null,
       remainingCount: 'quick-view-remaining-count',
       cartQuantity: 'quick-view-cart-quantity',
-      saleFlag: null,
+      saleFlag: 'quick-view-sale-flag',
+      stepper: 'quick-view-quantity-section',
       liveStatus: 'quick-view-live-status',
-      // QuickView shows/hides its own quantity section in updateQuantityAndBis.
-      // Opt out so the shared manager never touches a PDP's #quantity-section
-      // when QuickView is opened on a product page.
+      // QuickView has no quantity block to hide. Opt out so the shared manager
+      // never touches a PDP's #quantity-section when QuickView is opened on a
+      // product page.
       quantitySection: null,
       // ...and keep to its own chips, not a PDP's behind it
       attributeRoot: '#quick-view-attributes',
@@ -220,11 +226,18 @@ export class QuickViewController {
     }
   }
 
-  // Build/refresh the thumbnail strip from an array of image URLs.
-  // Hides the strip when there is only one image.
+  // Build/refresh the thumbnail strip from an array of image URLs. The strip is
+  // never on screen: it is the gallery's list of photos and which one is up.
+  // Lazy, so its thumbnails are not fetched.
   private renderGallery(images: string[], activeImageSrc: string): void {
     const container = document.getElementById('quick-view-thumbnails');
     if (!container) return;
+
+    const count = document.getElementById('quick-view-photo-count');
+    if (count) {
+      count.textContent = `${images?.length ?? 0} photos`;
+      count.classList.toggle('hidden', !images || images.length <= 1);
+    }
 
     if (!images || images.length <= 1) {
       container.classList.add('hidden');
@@ -250,7 +263,7 @@ export class QuickViewController {
           aria-label="View image ${i + 1}"
           aria-pressed="${isActive ? 'true' : 'false'}"
         >
-          <img src="${thumbSrc}" alt="Product image ${i + 1}" class="w-full h-full object-cover" loading="${i < 3 ? 'eager' : 'lazy'}" width="56" height="56" />
+          <img src="${thumbSrc}" alt="Product image ${i + 1}" class="w-full h-full object-cover" loading="lazy" width="56" height="56" />
         </button>`;
       })
       .join('');
@@ -324,76 +337,26 @@ export class QuickViewController {
 
     const attributeTypes = Object.keys(selectionState.availableAttributes);
 
-    // EXACTLY mirror PDP: Multi-variation products show all attribute types;
-    // single-value attributes render as non-interactive spans, multi-value as buttons.
-    if (product.variations.length > 1) {
-      attributeTypes.forEach((attributeType) => {
-        const attributeValues =
-          selectionState.availableAttributes[attributeType];
-        const displayName = getAttributeDisplayName(attributeType);
-        const isSingleValue = attributeValues.length === 1;
+    // One row per option: its name, then a cell per value. An option with a
+    // single value has nothing to choose, so its value is not a button.
+    attributeTypes.forEach((attributeType) => {
+      const attributeValues = selectionState.availableAttributes[attributeType];
+      const displayName = getAttributeDisplayName(attributeType);
 
-        const section = document.createElement('div');
-        section.className = 'mt-4';
+      const row = document.createElement('div');
+      row.className = 'pdp-row';
 
-        const heading = document.createElement('h4');
-        heading.className = 'text-sm font-medium text-(--content-heading) mb-2';
-        heading.textContent = displayName;
+      const label = document.createElement('h4');
+      label.id = `qv-attr-label-${attributeType}`;
+      label.className = QUICK_VIEW_ROW_LABEL_CLASS;
+      label.textContent = displayName;
 
-        const buttonContainer = document.createElement('div');
-        buttonContainer.className = 'flex flex-wrap gap-2';
+      const cells = document.createElement('div');
+      cells.className = 'flex min-w-0 flex-1 flex-wrap gap-0.5';
+      cells.setAttribute('role', 'group');
+      cells.setAttribute('aria-labelledby', label.id);
 
-        if (isSingleValue) {
-          const span = document.createElement('span');
-          span.className = ATTRIBUTE_VALUE_SPAN_CLASS;
-          span.setAttribute(
-            'aria-label',
-            `${displayName}: ${attributeValues[0]}`
-          );
-          span.textContent = attributeValues[0];
-          buttonContainer.appendChild(span);
-        } else {
-          attributeValues.forEach((value) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.dataset.attributeType = attributeType;
-            button.dataset.attributeValue = value;
-            button.textContent = value;
-            // Final state (selected, sold out, aria-pressed) is applied by
-            // updateAttributeButtonStates() right after this render.
-            button.className = attributeChipClass(true, false, false);
-
-            button.addEventListener('click', () => {
-              this.handleAttributeSelection(attributeType, value);
-            });
-
-            buttonContainer.appendChild(button);
-          });
-        }
-
-        section.appendChild(heading);
-        section.appendChild(buttonContainer);
-        container.appendChild(section);
-      });
-    }
-
-    // EXACTLY mirror PDP: Single-variation attributes as non-interactive styled spans
-    if (product.variations.length === 1 && attributeTypes.length > 0) {
-      attributeTypes.forEach((attributeType) => {
-        const attributeValues =
-          selectionState.availableAttributes[attributeType];
-        const displayName = getAttributeDisplayName(attributeType);
-
-        const section = document.createElement('div');
-        section.className = 'mt-4';
-
-        const heading = document.createElement('h4');
-        heading.className = 'text-sm font-medium text-(--content-heading) mb-2';
-        heading.textContent = displayName;
-
-        const buttonContainer = document.createElement('div');
-        buttonContainer.className = 'flex flex-wrap gap-2';
-
+      if (attributeValues.length === 1) {
         const span = document.createElement('span');
         span.className = ATTRIBUTE_VALUE_SPAN_CLASS;
         span.setAttribute(
@@ -401,13 +364,29 @@ export class QuickViewController {
           `${displayName}: ${attributeValues[0]}`
         );
         span.textContent = attributeValues[0];
+        cells.appendChild(span);
+      } else {
+        attributeValues.forEach((value) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.attributeType = attributeType;
+          button.dataset.attributeValue = value;
+          button.textContent = value;
+          // Final state (selected, sold out, aria-pressed) is applied by
+          // updateAttributeButtonStates() right after this render.
+          button.className = attributeChipClass(true, false, false);
 
-        buttonContainer.appendChild(span);
-        section.appendChild(heading);
-        section.appendChild(buttonContainer);
-        container.appendChild(section);
-      });
-    }
+          button.addEventListener('click', () => {
+            this.handleAttributeSelection(attributeType, value);
+          });
+
+          cells.appendChild(button);
+        });
+      }
+
+      row.append(label, cells);
+      container.appendChild(row);
+    });
   }
 
   private handleAttributeSelection(attributeType: string, value: string): void {
@@ -525,10 +504,11 @@ export class QuickViewController {
       this.currentVariation.image || ''
     );
 
-    // Show quantity stepper only when >1 unit available; show BIS when OOS
+    // The stepper is the manager's job (above); this is the rest of the row
+    // and the sold-out form
     const qty = this.currentVariation.quantity || 0;
     const inStock = this.currentVariation.inStock ?? qty > 0;
-    this.updateQuantityAndBis(inStock, qty, isGiftCard);
+    this.updateStockState(inStock, isGiftCard);
 
     // Update button product data
     this.uiManager.updateButtonProductData(
@@ -558,35 +538,20 @@ export class QuickViewController {
     return productData;
   }
 
-  // Show/hide quantity stepper and back-in-stock form based on stock state
-  private updateQuantityAndBis(
-    inStock: boolean,
-    quantity: number,
-    isGiftCard = false
-  ): void {
-    const quantitySection = document.getElementById(
-      'quick-view-quantity-section'
-    );
-    const bisSection = document.getElementById('qv-bis-section');
-    const atcWrapper = document.getElementById('qv-atc-wrapper');
+  // The stock row's flags, and the back-in-stock form in place of Add to Cart
+  private updateStockState(inStock: boolean, isGiftCard = false): void {
+    // Gift cards have no stock to speak of
+    const showBis = !isGiftCard && !inStock;
+    const hide = (id: string, hidden: boolean) =>
+      document.getElementById(id)?.classList.toggle('hidden', hidden);
 
-    // Gift cards: always show stepper (capped at 10), never show BIS
-    const showQuantity = isGiftCard ? true : inStock && quantity > 1;
-    const showBis = isGiftCard ? false : !inStock;
-
-    // Update quantity input max for gift cards
-    if (isGiftCard) {
-      const qtyInput = document.getElementById(
-        'quick-view-quantity'
-      ) as HTMLInputElement | null;
-      if (qtyInput) qtyInput.max = '10';
-    }
-
-    quantitySection?.classList.toggle('hidden', !showQuantity);
-    bisSection?.classList.toggle('hidden', !showBis);
-    // Hide the disabled "Sold Out" CTA when BIS form is showing — it's
-    // non-actionable and competes visually with the primary BIS action
-    atcWrapper?.classList.toggle('hidden', showBis);
+    hide('quick-view-stock-row', isGiftCard);
+    hide('quick-view-out-flag', !showBis);
+    hide('quick-view-availability-indicator', showBis);
+    // The price update shows the sale flag; sold out outranks it
+    if (showBis) hide('quick-view-sale-flag', true);
+    hide('qv-bis-section', !showBis);
+    hide('qv-atc-wrapper', showBis);
 
     if (showBis && this.currentProduct && this.currentVariation) {
       // Update hidden form fields for the current sold-out variant
@@ -632,21 +597,7 @@ export class QuickViewController {
 
       // Wire up form submit once
       initBackInStockForm(QUICK_VIEW_BIS_IDS);
-
-      // With something else to buy, sold out is one button. With nothing to
-      // buy, the field is the only thing to do here, so it starts open.
-      this.setNotifyFormOpen(
-        !this.productData?.variations.some((v) => v.inStock)
-      );
     }
-  }
-
-  private setNotifyFormOpen(open: boolean): void {
-    document.getElementById('qv-bis-panel')?.classList.toggle('hidden', !open);
-    // The wrapper, not the button: its own display style beats `hidden`
-    document
-      .getElementById('qv-bis-open-wrapper')
-      ?.classList.toggle('hidden', open);
   }
 
   private updateAttributeButtonStates(): void {
@@ -990,16 +941,6 @@ export class QuickViewController {
     // Add to cart
     const addToCartBtn = document.getElementById('quick-view-add-to-cart');
     addToCartBtn?.addEventListener('click', () => this.addToCart(), { signal });
-
-    document.getElementById('qv-bis-open')?.addEventListener(
-      'click',
-      () => {
-        this.setNotifyFormOpen(true);
-        // In the same tap, or a phone will not raise its keyboard
-        document.getElementById('qv-bis-email')?.focus();
-      },
-      { signal }
-    );
 
     // Retry button
     const retryBtn = document.getElementById('quick-view-retry');

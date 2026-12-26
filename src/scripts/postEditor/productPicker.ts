@@ -73,7 +73,7 @@ function wire(dialog: HTMLDialogElement) {
       make('strong', name),
       make('span', MoneyUtils.format(MoneyUtils.fromFloat(price)))
     );
-    if (soldOut) words.append(make('em', 'Sold out'));
+    if (soldOut) words.append(make('em', 'Out of Stock'));
     // The whole row is the target.
     const label = make('label');
     label.append(box, picture, words);

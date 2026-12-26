@@ -12,24 +12,33 @@ interface Props {
   title?: string;
   /** Where "See all" goes; omit to show no see-all link or card. */
   seeAll?: { href: string; label: string };
+  /** Names the row's parts; give a second row on a page its own. */
+  id?: string;
+  /** What the arrows move through, for their names. */
+  items?: string;
 }
 
-const { products, title = 'Complete Your Setup', seeAll } = Astro.props;
+const {
+  products,
+  title = 'Complete Your Setup',
+  seeAll,
+  id = 'related-products',
+  items,
+} = Astro.props;
 
 if (products.length === 0) {
   return null;
 }
 
-// Cap at 5 — quality over quantity
-const displayProducts = products.slice(0, 5);
+const displayProducts = products.slice(0, 10);
 
 const stock = await cardStock(displayProducts);
 
-const viewportId = 'related-products-viewport';
+const viewportId = `${id}-viewport`;
 ---
 
 <section class="related-products mt-0.5" data-filmstrip>
-  <RowHeader title={title} id="related-products-title">
+  <RowHeader title={title} id={`${id}-title`}>
     {
       seeAll && (
         <a
@@ -40,7 +49,7 @@ const viewportId = 'related-products-viewport';
         </a>
       )
     }
-    <FilmstripArrows viewportId={viewportId} />
+    <FilmstripArrows viewportId={viewportId} items={items} />
   </RowHeader>
 
   <!-- Horizontal scroll, edge to edge -->

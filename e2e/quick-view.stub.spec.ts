@@ -65,6 +65,28 @@ test.describe('QuickView variant selection', () => {
     );
   });
 
+  // One line on the footer (the grid gap, no border of its own), and the
+  // stepper is one outlined control with square segments inside it
+  test('the footer has no line of its own and the stepper is one control', async ({
+    page,
+  }) => {
+    await openQuickView(page);
+
+    await expect(page.locator('#quick-view-footer')).toHaveCSS(
+      'border-top-width',
+      '0px'
+    );
+    const group = page.locator('#quick-view-quantity-section > div');
+    await expect(group).toHaveCSS('border-top-width', '1px');
+    await expect(group).toHaveCSS('column-gap', /^(normal|0px)$/);
+    for (const id of ['decrease', 'increase']) {
+      await expect(page.locator(`#quick-view-${id}`)).toHaveCSS(
+        'border-radius',
+        '0px'
+      );
+    }
+  });
+
   test('a combination that does not exist snaps to a real variant', async ({
     page,
   }) => {
@@ -92,32 +114,25 @@ test.describe('QuickView variant selection', () => {
       await page.setViewportSize({ width, height });
       await openQuickView(page);
       const add = page.locator('#quick-view-add-to-cart');
-      const open = page.locator('#qv-bis-open');
       const details = page.locator('#quick-view-full-details');
       // Height and size only: the panel is still sliding in from the side
       const spot = async (button: typeof add) => {
         const box = (await button.boundingBox())!;
         return [box.y, box.width, box.height].map(Math.round);
       };
-      const addSpot = await spot(add);
       const detailsSpot = await spot(details);
 
       await chip(page, 'size', 'M').click(); // Black/M is sold out
 
-      // One button for another: nothing moves under the shopper's finger
+      // The email row takes Add to Cart's place, with nothing to open first,
+      // and the link under it does not move
       await expect(add).toBeHidden();
-      expect(await spot(open)).toEqual(addSpot);
-      expect(await spot(details)).toEqual(detailsSpot);
-
-      await open.click();
-
-      await expect(open).toBeHidden();
-      await expect(page.locator('#qv-bis-email')).toBeFocused();
       for (const id of ['email', 'submit']) {
         await expect(page.locator(`#qv-bis-${id}`)).toBeInViewport({
           ratio: 1,
         });
       }
+      expect(await spot(details)).toEqual(detailsSpot);
       await expect(details).toBeInViewport({ ratio: 1 });
     });
   }

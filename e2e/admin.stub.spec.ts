@@ -468,7 +468,7 @@ test.describe('admin: signed in', () => {
         });
 
       await expect(card(inStock.email)).toContainText('5 in stock');
-      await expect(card(soldOut.email)).toContainText('Sold out');
+      await expect(card(soldOut.email)).toContainText('Out of Stock');
       await openRow(card(inStock.email));
       await openRow(card(soldOut.email));
       await expect(send(soldOut.email)).toBeDisabled();

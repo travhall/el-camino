@@ -321,7 +321,7 @@ describe('PostBody Products', () => {
     // Outside the card's link, so a tap does not open the product page.
     expect(shown.querySelectorAll('a button')).toHaveLength(0);
     expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
-    expect(shown.textContent).toContain('Sold Out');
+    expect(shown.textContent).toContain('Out of Stock');
     // The one the shop no longer has is left out, stored name and all.
     expect(shown.textContent).not.toContain('Stored');
   });
@@ -377,8 +377,8 @@ describe('PostBody Products', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Alpha Deck');
     expect(rows[0].textContent).toContain('$');
-    expect(rows[0].textContent).not.toContain('Sold out');
-    expect(rows[1].textContent).toContain('Sold out');
+    expect(rows[0].textContent).not.toContain('Out of Stock');
+    expect(rows[1].textContent).toContain('Out of Stock');
     expect(rows[0].querySelector('a')!.getAttribute('href')).toBeTruthy();
     expect(rows[0].querySelector('img')!.getAttribute('alt')).toBe('');
     expect(

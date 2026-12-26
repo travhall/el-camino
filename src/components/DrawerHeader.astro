@@ -1,0 +1,31 @@
+---
+// The header of the two drawers, Quick view and the cart: a title block and a
+// square close button on the grid's 2px lines.
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  titleId: string;
+  closeId: string;
+  closeLabel: string;
+}
+
+const { titleId, closeId, closeLabel } = Astro.props;
+---
+
+<div class="flex shrink-0 gap-0.5">
+  <h2
+    id={titleId}
+    class="flex h-11 flex-1 items-center px-3 bg-(--surface-secondary) font-display text-[19px] font-bold text-(--content-heading)"
+  >
+    {/* One child, or flex would drop the spaces between the title's parts */}
+    <span><slot /></span>
+  </h2>
+  <button
+    id={closeId}
+    type="button"
+    class="grid size-11 shrink-0 place-items-center bg-(--surface-secondary) cursor-pointer hover:brightness-110 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring) outline-0"
+    aria-label={closeLabel}
+  >
+    <Icon name="uil:times" class="w-5 h-5" />
+  </button>
+</div>

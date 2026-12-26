@@ -286,7 +286,7 @@ export function getAvailabilityInfo(
 export function getButtonText(state: ProductAvailabilityState): string {
   switch (state) {
     case ProductAvailabilityState.OUT_OF_STOCK:
-      return 'Sold Out';
+      return 'Out of Stock';
     case ProductAvailabilityState.ALL_IN_CART:
       return 'All in Cart';
     case ProductAvailabilityState.AVAILABLE:

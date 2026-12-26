@@ -43,7 +43,7 @@ const rows = summaries
         ? "Could not check stock"
         : inStock > 0
           ? `${inStock} in stock`
-          : "Sold out";
+          : "Out of Stock";
     return { ...s, stockLabel, inStock, canSend: !s.variationId || inStock > 0 };
   })
   // Sizes that can be announced first.

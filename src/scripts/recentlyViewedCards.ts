@@ -79,7 +79,7 @@ export function buildCard(
   );
   img.setAttribute(
     'alt',
-    `${item.brand ? `${item.brand} ` : ''}${item.title}, priced at ${money(item.price)}, ${soldOut ? 'currently sold out' : 'in stock'}`
+    `${item.brand ? `${item.brand} ` : ''}${item.title}, priced at ${money(item.price)}, ${soldOut ? 'currently out of stock' : 'in stock'}`
   );
 
   return cell;

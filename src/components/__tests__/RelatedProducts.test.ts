@@ -28,13 +28,17 @@ const product = (id: string) =>
     image: '',
   }) as Product;
 
-async function render(ids = ['cap', 'bag', 'tee', 'hat', 'sock']) {
+async function render(
+  ids = ['cap', 'bag', 'tee', 'hat', 'sock'],
+  extra: Record<string, string> = {}
+) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(RelatedProducts, {
     props: {
       products: ids.map(product),
       title: 'More from Acme',
       seeAll: { href: '/shop/all', label: 'See all from Acme' },
+      ...extra,
     },
   });
   const window = new Window();
@@ -43,6 +47,25 @@ async function render(ids = ['cap', 'bag', 'tee', 'hat', 'sock']) {
 }
 
 describe('RelatedProducts', () => {
+  it('holds ten', async () => {
+    const page = await render(Array.from({ length: 12 }, (_, i) => `p${i}`));
+
+    expect(page.querySelectorAll('.product-card')).toHaveLength(10);
+  });
+
+  it('can sit on a page beside another row, with its own names', async () => {
+    const page = await render(undefined, {
+      id: 'brand-products',
+      items: 'Acme products',
+    });
+
+    expect(page.querySelector('#brand-products-viewport')).not.toBeNull();
+    expect(page.querySelector('#brand-products-title')).not.toBeNull();
+    expect(
+      page.querySelector('[data-filmstrip-next]')!.getAttribute('aria-label')
+    ).toBe('Next Acme products');
+  });
+
   it('uses the shop card for each product in the row', async () => {
     const page = await render();
     const cards = page.querySelectorAll(

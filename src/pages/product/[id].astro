@@ -54,6 +54,7 @@ import {
 } from '@/lib/product/pdpUI';
 import {
   describeRelatedSection,
+  getBrandProducts,
   getRelatedProducts,
   type RelatedSection,
 } from '@/lib/product/relatedProducts';
@@ -326,9 +327,11 @@ const productSchema = generateProductSchema(
 const ogData = generateOGData(product, selectedVariation, baseUrl);
 const twitterData = generateTwitterCardData(product, baseUrl);
 
-// Related products: ranked by brand and category (same brand + a category that
-// completes a setup first, down to same brand only), capped at the five the
-// filmstrip shows. The section hides itself if nothing relates.
+// Two rows below the panel: the rest of the brand, then everything else that
+// relates by category. Each hides itself when it has nothing.
+const ROW_SIZE = 10;
+let brandProducts: Product[] = [];
+let brandSection: RelatedSection | undefined;
 let relatedProducts: Product[] = [];
 let relatedSection: RelatedSection | undefined;
 try {
@@ -336,8 +339,12 @@ try {
   // Score from the catalog-list entry: the single-product fetch doesn't carry
   // reportingCategoryId, which the scorer prefers for resolving the category.
   const source = allProducts.find((p) => p.id === product.id) ?? product;
+  const brand = await getBrandProducts(source, allProducts, ROW_SIZE);
+  brandProducts = brand.products;
+  brandSection = describeRelatedSection(source, brand);
   const related = await getRelatedProducts(source, allProducts, {
-    maxResults: 5,
+    maxResults: ROW_SIZE,
+    excludeSameBrand: true,
   });
   relatedProducts = related.products;
   // Name the category the scorer matched on, not the breadcrumb leaf: a pant in
@@ -347,7 +354,7 @@ try {
     ? (await categoriesPromise).find((c) => c.slug === related.categorySlug)
     : undefined;
   relatedSection = describeRelatedSection(
-    product,
+    source,
     related,
     matched && { name: matched.name, url: `/category/${matched.slug}` }
   );
@@ -664,7 +671,7 @@ Astro.response.headers.set(
                   'bg-elco-sweet-tea-700 text-elco-beeswax-100',
                 ]}
               >
-                Sold Out
+                Out of Stock
               </div>
             ) : isOnSale && saleInfo ? (
               <div
@@ -1074,7 +1081,7 @@ Astro.response.headers.set(
                   id="add-to-cart-button"
                   disabled={!selectedVariationInStock}
                 >
-                  {selectedVariationInStock ? 'Add to Cart' : 'Sold Out'}
+                  {selectedVariationInStock ? 'Add to Cart' : 'Out of Stock'}
                 </Button>
               </div>
             </div>
@@ -1109,7 +1116,18 @@ Astro.response.headers.set(
     </div>
   </section>
 
-  <!-- Related Products Section -->
+  <!-- Related Products: the brand's, then the rest -->
+  {
+    brandProducts.length > 0 && (
+      <RelatedProducts
+        id="brand-products"
+        items={`${product.brand} products`}
+        products={brandProducts}
+        title={brandSection?.title}
+        seeAll={brandSection?.seeAll}
+      />
+    )
+  }
   {
     relatedProducts.length > 0 && (
       <RelatedProducts

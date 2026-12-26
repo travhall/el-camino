@@ -9,6 +9,8 @@ import { fetchCategoryHierarchy } from '@/lib/square/categories';
 export interface RelatedProductsConfig {
   maxResults: number;
   excludeOutOfStock?: boolean;
+  /** Leave the source's brand out, for a page that gives it a row of its own. */
+  excludeSameBrand?: boolean;
 }
 
 /**
@@ -99,6 +101,23 @@ function resolveCategorySlug(
   return undefined;
 }
 
+function isSameBrand(a: Product, b: Product): boolean {
+  return !!a.brand && a.brand.toLowerCase() === b.brand?.toLowerCase();
+}
+
+/**
+ * An order for equal candidates that differs from one source to the next, so
+ * every page does not show the first few in the catalog. It is fixed for a
+ * given pair, as a cached page needs.
+ */
+function shuffleKey(sourceId: string, candidateId: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of `${sourceId}/${candidateId}`) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 /**
  * Score a product based on its relationship to the source product
  * Scoring system:
@@ -116,10 +135,7 @@ function scoreProduct(
 ): number {
   let score = 0;
 
-  const sameBrand =
-    sourceProduct.brand &&
-    candidateProduct.brand &&
-    sourceProduct.brand.toLowerCase() === candidateProduct.brand.toLowerCase();
+  const sameBrand = isSameBrand(sourceProduct, candidateProduct);
 
   const sameCategory =
     sourceCategorySlug &&
@@ -169,6 +185,8 @@ export async function getRelatedProducts(
     .filter((p) => {
       // Exclude the source product
       if (p.id === sourceProduct.id) return false;
+      if (config.excludeSameBrand && isSameBrand(sourceProduct, p))
+        return false;
 
       // Optionally exclude out of stock products
       if (config.excludeOutOfStock && !p.variations?.some((v) => v.inStock)) {
@@ -187,7 +205,12 @@ export async function getRelatedProducts(
       ),
     }))
     .filter(({ score }) => score > 0) // Only keep products with a relationship
-    .sort((a, b) => b.score - a.score) // Sort by score descending
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        shuffleKey(sourceProduct.id, a.product.id) -
+          shuffleKey(sourceProduct.id, b.product.id)
+    )
     .slice(0, config.maxResults); // Limit results
 
   // Determine match type and confidence
@@ -221,6 +244,46 @@ export async function getRelatedProducts(
     categorySlug: sourceCategorySlug,
     matchType,
     confidence,
+  };
+}
+
+/**
+ * The rest of the source's brand, one category at a time with its own last in
+ * each turn: a truck page shows the brand's shirt, not ten more trucks.
+ */
+export async function getBrandProducts(
+  sourceProduct: Product,
+  allProducts: Product[],
+  maxResults: number
+): Promise<Pick<RelatedProductsResult, 'products' | 'scores'>> {
+  const idToSlug = await buildCategoryIdToSlugMap();
+  const own = resolveCategorySlug(sourceProduct, idToSlug);
+  const key = (p: Product) => shuffleKey(sourceProduct.id, p.id);
+
+  const groups = new Map<string | undefined, Product[]>();
+  allProducts
+    .filter((p) => p.id !== sourceProduct.id && isSameBrand(sourceProduct, p))
+    .sort((a, b) => key(a) - key(b))
+    .forEach((p) => {
+      const slug = resolveCategorySlug(p, idToSlug);
+      groups.set(slug, [...(groups.get(slug) ?? []), p]);
+    });
+  const queues = [...groups]
+    .sort(([a], [b]) => Number(a === own) - Number(b === own))
+    .map(([, queue]) => queue);
+
+  const products: Product[] = [];
+  for (let turn = 0; products.length < maxResults; turn++) {
+    const next = queues.flatMap((queue) => queue[turn] ?? []);
+    if (!next.length) break;
+    products.push(...next.slice(0, maxResults - products.length));
+  }
+
+  return {
+    products,
+    scores: products.map((p) =>
+      scoreProduct(sourceProduct, p, own, resolveCategorySlug(p, idToSlug))
+    ),
   };
 }
 

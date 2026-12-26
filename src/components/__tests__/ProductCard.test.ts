@@ -54,11 +54,14 @@ describe('ProductCard', () => {
     expect(card.querySelector('.card-sizes')).toBeNull();
   });
 
-  it('offers to notify when sold out', async () => {
+  it('offers to notify when out of stock', async () => {
     const card = await render({ stock: { soldOut: true, sizes: [] } });
     const button = card.querySelector('button.quick-view-trigger')!;
 
-    expect(card.textContent).toContain('Sold Out');
+    expect(card.textContent).toContain('Out of Stock');
+    expect(card.querySelector('img')!.getAttribute('alt')).toContain(
+      'currently out of stock'
+    );
     expect(button.querySelector('.action-label')!.textContent).toBe(
       'Notify me'
     );

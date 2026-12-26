@@ -48,7 +48,7 @@ function generateProductAltText(
   const price = product.price
     ? `, priced at ${MoneyUtils.format(MoneyUtils.fromFloat(product.price))}`
     : "";
-  const stock = isOutOfStock ? ", currently sold out" : ", in stock";
+  const stock = isOutOfStock ? ", currently out of stock" : ", in stock";
 
   return `${brand}${product.title}${price}${stock}`;
 }
@@ -253,11 +253,11 @@ if (hasValidImage) {
         )
       }
 
-      <!-- Stock/Sale status overlay - Sold Out takes priority -->
+      <!-- Stock/Sale status overlay - Out of Stock takes priority -->
       {
         isOutOfStock ? (
           <div class="absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">
-            Sold Out
+            Out of Stock
           </div>
         ) : isOnSale && saleInfo ? (
           <div class="absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-2.5 py-1.5 text-sm font-bold z-20">

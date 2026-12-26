@@ -38,6 +38,7 @@ vi.mock('@/lib/product/pdpUI', async (importOriginal) => ({
   // `addToCartButton.dataset.product` directly (not through the UI manager),
   // so faithfully setting it is required to assert full cart.addItem payloads.
   PDPUIManager: class {
+    constructor(public ids?: Record<string, unknown>) {}
     updateAvailabilityDisplay = vi.fn();
     updateQuantityControls = vi.fn();
     updateAddToCartButton = vi.fn();
@@ -112,6 +113,12 @@ function setupDom(): void {
     <p id="quick-view-description" class="hidden"></p>
     <div id="quick-view-attributes"></div>
     <div id="quick-view-thumbnails" class="hidden"></div>
+    <span id="quick-view-photo-count" class="hidden"></span>
+    <div id="quick-view-stock-row">
+      <span id="quick-view-sale-flag" class="hidden"></span>
+      <span id="quick-view-out-flag" class="hidden"></span>
+      <div id="quick-view-availability-indicator"></div>
+    </div>
 
     <div id="quick-view-price"></div>
     <div id="quick-view-original-price" class="hidden"></div>
@@ -132,8 +139,6 @@ function setupDom(): void {
     </div>
 
     <div id="qv-bis-section" class="hidden">
-      <div id="qv-bis-open-wrapper"><button id="qv-bis-open" type="button"></button></div>
-      <div id="qv-bis-panel" class="hidden">
       <p id="qv-bis-label"></p>
       <form id="qv-bis-form">
         <input id="qv-bis-product-id" name="product_id" />
@@ -145,7 +150,6 @@ function setupDom(): void {
         <p id="qv-bis-email-error"></p>
         <button id="qv-bis-submit" type="submit">Notify Me</button>
       </form>
-      </div>
       <div id="qv-bis-status" role="status" aria-live="polite" data-contact-email="shop@example.com"></div>
       <p id="qv-bis-success" class="hidden" tabindex="-1">You're on the list!</p>
     </div>
@@ -569,7 +573,7 @@ describe('QuickViewController — real implementation', () => {
   });
 
   describe("chips and cart refresh match the PDP's (plan 224)", () => {
-    it('renders every chip as a 44px target, with the shared class', async () => {
+    it('renders every chip 36px tall, 44px for fingers, with the shared class', async () => {
       await openWith(controller, makeProduct());
 
       const chips = document.querySelectorAll<HTMLButtonElement>(
@@ -577,14 +581,14 @@ describe('QuickViewController — real implementation', () => {
       );
       expect(chips.length).toBeGreaterThan(0);
       chips.forEach((chip) => {
-        expect(chip.className).toContain('min-h-11');
-        expect(chip.className).toContain('min-w-11');
+        expect(chip.className).toContain('min-h-9');
+        expect(chip.className).toContain('pointer-coarse:min-h-11');
         // The PDP's own handlers and tests select on this; QuickView's chips must not carry it
         expect(chip.className).not.toContain('attribute-button');
       });
     });
 
-    it('renders a single-value attribute as a 44px non-interactive span', async () => {
+    it('renders a single-value attribute as a non-interactive cell', async () => {
       await openWith(
         controller,
         makeProduct({
@@ -601,7 +605,7 @@ describe('QuickViewController — real implementation', () => {
       const span = document.querySelector<HTMLElement>(
         '#quick-view-attributes span[aria-label]'
       )!;
-      expect(span.className).toContain('min-h-11');
+      expect(span.className).toContain('pointer-coarse:min-h-11');
       expect(span.className).toContain('cursor-default');
     });
 
@@ -1015,55 +1019,80 @@ describe('QuickViewController — real implementation', () => {
 
   // Sold out swaps Add to Cart for a button of the same size, so picking a
   // size moves nothing; the field opens when asked for.
-  describe('notify button', () => {
+  describe('the drawer', () => {
     const hidden = (id: string) =>
       document.getElementById(id)!.classList.contains('hidden');
 
-    it('stands in for Add to Cart on a sold-out size', async () => {
+    it('swaps Add to Cart for the email form on a sold-out choice', async () => {
       await openWith(controller, makeProduct());
+      expect(hidden('qv-bis-section')).toBe(true);
+
       attrButton('color', 'Blue').click(); // Small / Blue is sold out
 
-      expect(hidden('qv-bis-open-wrapper')).toBe(false);
-      expect(hidden('qv-bis-panel')).toBe(true);
+      expect(hidden('qv-bis-section')).toBe(false);
       expect(hidden('qv-atc-wrapper')).toBe(true);
     });
 
-    it('opens the form and puts the cursor in it', async () => {
+    it('flags a sold-out choice and drops the count and the sale flag', async () => {
       await openWith(controller, makeProduct());
-      controller.setupEventHandlers();
-      attrButton('color', 'Blue').click();
-      document.getElementById('qv-bis-open')!.click();
+      expect(hidden('quick-view-out-flag')).toBe(true);
+      expect(hidden('quick-view-availability-indicator')).toBe(false);
+      // The manager (stubbed here) is what shows the sale flag
+      document
+        .getElementById('quick-view-sale-flag')!
+        .classList.remove('hidden');
 
-      expect(hidden('qv-bis-panel')).toBe(false);
-      expect(hidden('qv-bis-open-wrapper')).toBe(true);
-      expect(document.activeElement?.id).toBe('qv-bis-email');
+      attrButton('color', 'Blue').click();
+
+      expect(hidden('quick-view-out-flag')).toBe(false);
+      expect(hidden('quick-view-availability-indicator')).toBe(true);
+      expect(hidden('quick-view-sale-flag')).toBe(true);
     });
 
-    it('goes back to the button when another size is picked', async () => {
-      await openWith(controller, makeProduct());
-      controller.setupEventHandlers();
-      attrButton('color', 'Blue').click();
-      document.getElementById('qv-bis-open')!.click();
-      attrButton('color', 'Red').click();
-      attrButton('color', 'Blue').click();
-
-      expect(hidden('qv-bis-open-wrapper')).toBe(false);
-      expect(hidden('qv-bis-panel')).toBe(true);
+    it('has no stock row for a gift card', async () => {
+      await openWith(controller, makeProduct({ isGiftCard: true }));
+      expect(hidden('quick-view-stock-row')).toBe(true);
     });
 
-    it('starts with the form open when there is nothing to buy', async () => {
-      const product = makeProduct();
-      await openWith(controller, {
-        ...product,
-        variations: product.variations!.map((v) => ({
-          ...v,
-          inStock: false,
-          quantity: 0,
-        })),
-      });
+    it('hands the manager its own stepper and sale flag, not the page’s', async () => {
+      await openWith(controller, makeProduct());
 
-      expect(hidden('qv-bis-panel')).toBe(false);
-      expect(hidden('qv-bis-open-wrapper')).toBe(true);
+      expect(internals(controller).uiManager.ids).toEqual(
+        expect.objectContaining({
+          stepper: 'quick-view-quantity-section',
+          saleFlag: 'quick-view-sale-flag',
+          // The stock row says it, so no badge over the photo as well
+          imageContainer: null,
+        })
+      );
+    });
+
+    it('lays each option out as a row: a label, then a group of cells', async () => {
+      await openWith(controller, makeProduct());
+
+      const rows = [
+        ...document.querySelectorAll('#quick-view-attributes .pdp-row'),
+      ];
+      expect(rows.map((r) => r.firstElementChild!.textContent)).toEqual([
+        'Size',
+        'Color',
+      ]);
+      const group = rows[0].querySelector('[role="group"]')!;
+      expect(group.getAttribute('aria-labelledby')).toBe(
+        rows[0].firstElementChild!.id
+      );
+      expect(group.querySelectorAll('button')).toHaveLength(2);
+    });
+
+    it('counts the photos when there are several', () => {
+      internals(controller).renderGallery(['a.jpg', 'b.jpg', 'c.jpg'], 'a.jpg');
+      expect(hidden('quick-view-photo-count')).toBe(false);
+      expect(
+        document.getElementById('quick-view-photo-count')!.textContent
+      ).toBe('3 photos');
+
+      internals(controller).renderGallery(['a.jpg'], 'a.jpg');
+      expect(hidden('quick-view-photo-count')).toBe(true);
     });
   });
 

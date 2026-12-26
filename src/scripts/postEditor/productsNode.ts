@@ -157,7 +157,7 @@ export const products = (missing: ReadonlySet<string>) =>
             const facts = make('span', 'post-editor-card-facts');
             const price = MoneyUtils.format(MoneyUtils.fromFloat(known.price));
             facts.append(make('strong', '', price));
-            if (known.stock === 0) facts.append(make('em', '', 'Sold out'));
+            if (known.stock === 0) facts.append(make('em', '', 'Out of Stock'));
             else if (known.stock !== null) {
               facts.append(make('span', '', `${known.stock} in stock`));
             }

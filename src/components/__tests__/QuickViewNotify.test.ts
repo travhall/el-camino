@@ -1,6 +1,6 @@
 /**
- * The quick view's notify form sits in the pinned footer, so it is on screen
- * whatever the panel's height. Under the photo it was out of sight.
+ * The quick view's markup. Buying controls sit in the pinned footer, so they are
+ * on screen whatever the panel's height; what you read sits above them.
  *
  * @vitest-environment node
  */
@@ -16,7 +16,7 @@ async function page() {
   return window.document;
 }
 
-describe('QuickView notify form', () => {
+describe('QuickView markup', () => {
   it('is in the footer, where Add to Cart sits', async () => {
     const document = await page();
     const footer = document.querySelector('#quick-view-footer')!;
@@ -56,20 +56,16 @@ describe('QuickView notify form', () => {
     );
   });
 
-  it('offers a button first, with the form folded behind it', async () => {
+  it('shows the form as soon as the choice is sold out, with no button first', async () => {
     const document = await page();
-    const section = document.querySelector('#qv-bis-section')!;
-    const open = section.querySelector('#qv-bis-open')!;
-    const panel = section.querySelector('#qv-bis-panel')!;
 
-    expect(open.textContent!.trim()).toBe('Notify me when it’s back');
-    // Hidden by its wrapper: the button's own display style beats `hidden`.
-    expect(open.parentElement!.id).toBe('qv-bis-open-wrapper');
-    // The same size as Add to Cart, whose place it takes.
-    expect(open.className).toContain('w-full min-h-11');
-    expect(panel.className).toContain('hidden');
-    expect(panel.querySelector('#qv-bis-form')).not.toBeNull();
-    expect(panel.querySelector('#qv-bis-success')).not.toBeNull();
+    expect(document.querySelector('#qv-bis-open')).toBeNull();
+    expect(
+      document.querySelector('#qv-bis-section #qv-bis-form')
+    ).not.toBeNull();
+    expect(
+      document.querySelector('#qv-bis-section #qv-bis-success')
+    ).not.toBeNull();
   });
 
   it('leaves one way to the product page, in the footer', async () => {
@@ -89,5 +85,75 @@ describe('QuickView notify form', () => {
     expect(
       document.querySelector('#qv-bis-submit')!.getAttribute('data-bis-label')
     ).toBe('Notify me');
+  });
+
+  it('puts the stepper beside Add to Cart, with full details under them', async () => {
+    const document = await page();
+    const stepper = document.querySelector('#quick-view-quantity-section')!;
+    const row = stepper.parentElement!;
+
+    expect(document.querySelector('#quick-view-footer')!.contains(row)).toBe(
+      true
+    );
+    expect(row.querySelector('#quick-view-add-to-cart')).not.toBeNull();
+    expect(row.querySelector('#quick-view-full-details')).toBeNull();
+    expect(row.nextElementSibling!.nextElementSibling!.id).toBe(
+      'quick-view-full-details'
+    );
+  });
+
+  it('draws the stepper as one outlined control', async () => {
+    const document = await page();
+    const group = document.querySelector(
+      '#quick-view-quantity'
+    )!.parentElement!;
+
+    // The same soft outline as the link under it: full strength is stark at night
+    expect(group.className).toContain('color-mix');
+    expect(group.className).toContain('var(--surface-secondary)');
+    expect(group.className).toContain('overflow-hidden');
+    expect(group.className).not.toContain('gap-');
+    for (const id of ['quick-view-decrease', 'quick-view-increase']) {
+      const button = document.querySelector(`#${id}`)!;
+      expect(button.className).toContain('bg-(--surface-tertiary)');
+      expect(button.className).not.toContain('rounded');
+    }
+  });
+
+  it('leaves the line above the footer to the grid, with no shadow', async () => {
+    const document = await page();
+    const footer = document.querySelector('#quick-view-footer')!;
+
+    expect(footer.className).not.toContain('border');
+    expect(footer.className).not.toContain('shadow');
+    // Pulled up, it would cover the grid line that sets it off
+    expect(footer.className).not.toContain('-mt-');
+  });
+
+  it('reads stock with the choices, above the footer', async () => {
+    const document = await page();
+    const product = document.querySelector('#quick-view-product')!;
+
+    for (const id of [
+      'quick-view-stock-row',
+      'quick-view-sale-flag',
+      'quick-view-out-flag',
+      'quick-view-remaining-count',
+      'quick-view-cart-quantity',
+    ]) {
+      expect(product.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
+  it('frames the photo square and keeps the thumbnail list out of sight', async () => {
+    const document = await page();
+
+    expect(
+      document.querySelector('#quick-view-image-container')!.className
+    ).toContain('aspect-square');
+    expect(
+      document.querySelector('#quick-view-thumbnails')!.parentElement!.className
+    ).toContain('hidden');
+    expect(document.querySelector('#quick-view-photo-count')).not.toBeNull();
   });
 });
