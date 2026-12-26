@@ -331,21 +331,28 @@ test.describe('Cart Operations @needs-catalog', () => {
     const availabilityText = await page
       .locator('#remaining-count')
       .textContent();
-    const available = parseInt(availabilityText?.match(/\d+/)?.[0] || '0');
+    // One left reads "Last one", with no number in it
+    const count = (text: string | null) =>
+      text?.trim() === 'Last one'
+        ? 1
+        : parseInt(text?.match(/\d+/)?.[0] || '0');
+    const available = count(availabilityText);
 
     // Add to cart
     await page.click('button:has-text("Add to Cart")');
+    // Adding checks stock first: leave before it finishes and nothing is added
+    await expect(page.locator('#cart-quantity')).toContainText('1 in cart');
 
     // Go back to product page
     await page.goto(page.url());
 
-    // Verify inventory updated
-    const newAvailability = await page
-      .locator('#remaining-count')
-      .textContent();
-    const newAvailable = parseInt(newAvailability?.match(/\d+/)?.[0] || '0');
-
-    expect(newAvailable).toBe(available - 1);
+    // Verify inventory updated. The server renders the shop's stock; the page
+    // takes the cart off it once its script has run
+    await expect
+      .poll(async () =>
+        count(await page.locator('#remaining-count').textContent())
+      )
+      .toBe(available - 1);
 
     // Verify "in cart" message
     await expect(page.locator('#cart-quantity')).toBeVisible();
