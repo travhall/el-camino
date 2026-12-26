@@ -1,8 +1,9 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
-import AccentCard from "@/components/admin/AccentCard.astro";
+import { Icon } from "astro-icon/components";
 import { getAllProductSummaries } from "@/lib/backInStock";
 import { checkBulkInventoryWithUnknown } from "@/lib/square/inventory";
+import Button from "@/components/admin/Button.astro";
 
 const params = Astro.url.searchParams;
 const sent = params.get("sent");
@@ -49,7 +50,7 @@ const rows = summaries
   .sort((a, b) => Number(b.canSend) - Number(a.canSend));
 ---
 
-<AdminLayout title="Back in Stock" description="People waiting for a size to come back.">
+<AdminLayout title="Waiting" description="People waiting for a size to come back.">
   {sent && (
     <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)">
       {failed
@@ -90,78 +91,73 @@ const rows = summaries
   )}
 
   {summaries.length > 0 && (
-    <div class="space-y-3">
-      <p class="text-sm text-(--content-meta)">
+    <>
+      <p class="pb-2 text-sm text-(--content-meta)">
         {summaries.length} {summaries.length === 1 ? "size" : "sizes"} with people waiting
       </p>
-
-      {rows.map((product) => (
-        <AccentCard
-          tone="warning"
-          class="bis-card"
-          data-product-id={product.productId}
-          data-variation-id={product.variationId}
-        >
-          <!-- Header -->
-          <div class="flex flex-wrap items-center gap-4 px-4 py-3 bg-(--surface-secondary) border-b border-(--border-primary)">
-            <div class="flex-1 min-w-0">
-              <p class="text-base font-semibold text-(--content-heading)">{product.productTitle}</p>
-              <p class:list={["bis-stock text-sm", product.inStock > 0 ? "text-(--status-success-text) font-semibold" : "text-(--content-meta)"]}>{product.stockLabel}</p>
-            </div>
-            <span class="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-1">
-              {product.count} {product.count === 1 ? "subscriber" : "subscribers"}
-            </span>
-          </div>
-          <!-- Subscriber list -->
-          <div class="px-4 py-2.5 border-b border-(--border-primary)">
-            <ol class="space-y-0.5">
-              {product.subscribers.map((sub, i) => (
-                <li class="flex items-center gap-1 text-sm">
-                  <span class="text-(--status-warning-strong) font-mono text-xs shrink-0 text-right">{i + 1}.</span>
-                  <button
-                    class="copy-btn inline-flex items-center max-lg:min-h-11 min-w-0 break-all text-sm text-(--content-meta) hover:text-(--content-body) transition-colors text-left"
-                    data-copy={sub.email}
-                    aria-label={`Copy email address ${sub.email}`}
-                  >{sub.email}</button>
-                  <span class="text-xs text-(--content-meta) ml-auto shrink-0">
-                    {new Date(sub.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <!-- Action row -->
-          <div class="px-4 py-3 bg-(--surface-primary) flex flex-wrap items-center gap-3">
-            <!-- Send -->
-            <form method="POST" action="/api/admin/send-back-in-stock"
-                  data-confirm={`Email ${product.count} ${product.count === 1 ? "subscriber" : "subscribers"} that ${product.productTitle} is back in stock? ${product.count === 1 ? "The subscriber is" : "They are all"} removed from the list after sending.`}
-                  data-confirm-action={`Send ${product.count} ${product.count === 1 ? "email" : "emails"}`}>
-              <input type="hidden" name="productId" value={product.productId} />
-              <input type="hidden" name="variationId" value={product.variationId} />
-              <button type="submit" disabled={!product.canSend}
-                      class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-(--ui-button-surface)">
-                Send Notifications
+      <div class="flex flex-col gap-0.5">
+        {rows.map((product) => (
+          <details
+            class="bis-card group"
+            data-product-id={product.productId}
+            data-variation-id={product.variationId}
+          >
+            <summary class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden">
+              <span class="min-w-0 wrap-anywhere">
+                <h2 class="text-base font-semibold leading-tight">{product.productTitle}</h2>
+                <span class="block text-sm opacity-80">{product.count} waiting</span>
+              </span>
+              <span class="bis-stock text-right text-sm font-semibold">{product.stockLabel}</span>
+              <Icon name="uil:angle-down" class="h-5 w-5 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div class="mt-0.5 flex flex-col gap-0.5">
+              <ol class="flex flex-col gap-0.5">
+                {product.subscribers.map((sub) => (
+                  <li>
+                    <button
+                      type="button"
+                      class="copy-btn flex min-h-12 w-full items-center justify-between gap-3 bg-(--surface-secondary) px-3 py-2 text-left text-sm text-(--content-body) outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+                      data-copy={sub.email}
+                      aria-label={`Copy email address ${sub.email}`}
+                    >
+                      <span data-copy-label class="min-w-0 break-all">{sub.email}</span>
+                      <span class="shrink-0 text-(--content-meta)">
+                        {new Date(sub.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div class="bg-(--surface-secondary) p-3">
+                <form method="POST" action="/api/admin/send-back-in-stock"
+                      data-confirm={`Email ${product.count} ${product.count === 1 ? "subscriber" : "subscribers"} that ${product.productTitle} is back in stock? ${product.count === 1 ? "The subscriber is" : "They are all"} removed from the list after sending.`}
+                      data-confirm-action={`Send ${product.count} ${product.count === 1 ? "email" : "emails"}`}>
+                  <input type="hidden" name="productId" value={product.productId} />
+                  <input type="hidden" name="variationId" value={product.variationId} />
+                  <Button type="submit" class="w-full" disabled={!product.canSend}>
+                    {`Email ${product.count} ${product.count === 1 ? "person" : "people"}`}
+                  </Button>
+                </form>
+                <p class="pt-2 text-xs text-(--content-meta)">
+                  {product.canSend
+                    ? "They are removed from this list after sending."
+                    : "You can send once Square shows this size in stock."}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="bis-discontinue-btn min-h-11 w-full cursor-pointer rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+                data-product-id={product.productId}
+                data-variation-id={product.variationId}
+                aria-label={`Stop waiting: ${product.productTitle}`}
+              >
+                Stop waiting
               </button>
-            </form>
-            <p class="text-xs text-(--content-meta) flex-1">
-              {product.canSend
-                ? `Emails ${product.count} ${product.count === 1 ? "person" : "people"} waiting for this and removes them from this list.`
-                : "You can send once Square shows this size in stock."}
-            </p>
-            <!-- Discontinue — pushed to the right -->
-            <button
-              type="button"
-              class="bis-discontinue-btn ml-auto font-sans font-medium transition-all ease-in-out duration-200 border border-dashed rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--content-meta) border-(--border-primary) hover:text-(--status-danger-strong) hover:border-(--status-danger-border) hover:bg-(--status-danger-bg) focus-visible:ring-(--status-danger-border) text-xs py-1.5 px-3 whitespace-nowrap"
-              data-product-id={product.productId}
-              data-variation-id={product.variationId}
-              aria-label={`Discontinue notifications for ${product.productTitle}`}
-            >
-              Discontinue
-            </button>
-          </div>
-        </AccentCard>
-      ))}
-    </div>
+            </div>
+          </details>
+        ))}
+      </div>
+    </>
   )}
 
 <script>

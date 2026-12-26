@@ -9,7 +9,7 @@ export interface Help {
 }
 
 const HIDE =
-  'Hide takes an order off the list without changing Square. Completed → Hidden orders brings it back.';
+  'Hide takes an order off the list without changing Square. Done → Hidden orders brings it back.';
 
 const HELP: Record<string, Help> = {
   '/admin': {
@@ -23,26 +23,34 @@ const HELP: Record<string, Help> = {
   '/admin/orders/shipping': {
     title: 'To ship',
     lines: [
-      'Every paid order waiting to ship, oldest first.',
-      'Add the tracking number if you have one, then Mark as Shipped. The customer gets an email.',
+      'Every paid order waiting to ship. Tap one to open its slip.',
+      'Add the tracking number if you have one, then Mark shipped and email.',
       'Paste the tracking number first and USPS, UPS or FedEx fill in by themselves.',
+      'Press Enter in the search box to look through every list.',
       HIDE,
     ],
   },
   '/admin/orders/pickups': {
-    title: 'Pick ups',
+    title: 'Pick up',
     lines: [
       'Every paid order waiting to be picked up.',
-      'Send Reminder emails the customer that it is ready. The order stays on the list.',
-      'Mark as Picked Up takes it off the list. No email is sent.',
+      'Send reminder emails the customer that it is ready. The order stays on the list.',
+      'Mark as picked up takes it off the list. No email is sent.',
       HIDE,
     ],
   },
+  '/admin/orders/search': {
+    title: 'Search',
+    lines: [
+      'Looks through To ship, Pick up and Done by name, order number or item.',
+      'A row here does the same things as on its own list.',
+    ],
+  },
   '/admin/orders/archive': {
-    title: 'Completed',
+    title: 'Done',
     lines: [
       'The last 50 finished orders, shipped and picked up.',
-      'Edit tracking fixes a wrong number. No email is sent.',
+      'Open a shipped order to fix its tracking number. No email is sent.',
       'Hidden orders are at the bottom, with Show again.',
     ],
   },
@@ -55,11 +63,11 @@ const HELP: Record<string, Help> = {
     ],
   },
   '/admin/orders/back-in-stock': {
-    title: 'Back in stock',
+    title: 'Waiting',
     lines: [
       'Who asked to hear when a size is back.',
-      'Send Notifications emails the people waiting on that size. It stays off until Square shows stock.',
-      'Discontinue clears the list without emailing anyone. You have a few seconds to undo.',
+      'Open a size to email the people waiting on it. The button stays off until Square shows stock.',
+      'Stop waiting clears the list without emailing anyone. You have a few seconds to undo.',
     ],
   },
   '/admin/content/posts': {

@@ -1,0 +1,24 @@
+---
+// src/components/admin/OrdersSearch.astro (plan 264)
+// The one order search box. A plain GET form, so Enter works without script.
+import { inputClasses } from '@/lib/admin/ui';
+
+interface Props {
+  value?: string;
+}
+
+const { value } = Astro.props;
+---
+
+<form role="search" action="/admin/orders/search" class="min-w-0 flex-1">
+  <label for="order-search" class="sr-only">Search orders</label>
+  <input
+    id="order-search"
+    name="q"
+    type="search"
+    enterkeyhint="search"
+    value={value}
+    placeholder="Name or order number"
+    class:list={[inputClasses({ size: 'sm' }), 'min-h-11']}
+  />
+</form>

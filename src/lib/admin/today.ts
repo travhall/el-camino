@@ -9,6 +9,8 @@
 import { squareClient } from '@/lib/square/client';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
 import { isPaid } from '@/lib/admin/orders';
+
+export { ageLabel } from '@/lib/admin/orders';
 import { getAllProductSummaries } from '@/lib/backInStock';
 import { countFailedEmails, listFailedEmails } from '@/lib/email/failedEmails';
 import { getShopStatusConfig, resolveShopStatus } from '@/lib/shopStatus';
@@ -63,17 +65,6 @@ export interface Queue {
   count: number;
   /** ISO time of the oldest waiting item, or null when none. */
   oldestIso: string | null;
-}
-
-/** "today", "yesterday", "3d ago", then a short date. */
-export function ageLabel(iso: string | null, now: Date = new Date()): string {
-  if (!iso) return '';
-  const then = new Date(iso);
-  const days = Math.floor((now.getTime() - then.getTime()) / 86_400_000);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days}d ago`;
-  return then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 type OrderQueueKind = 'shipping' | 'pickup';

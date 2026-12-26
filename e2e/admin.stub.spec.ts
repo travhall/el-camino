@@ -1,4 +1,10 @@
-import { test, expect, type Cookie, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Cookie,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import {
   ADMIN_TEST_TYLER_PASSWORD,
   loginAsAdmin,
@@ -30,6 +36,7 @@ const ADMIN_PAGES = [
   '/admin/orders/shipping',
   '/admin/orders/pickups',
   '/admin/orders/archive',
+  '/admin/orders/search',
   '/admin/orders/email-issues',
   '/admin/orders/back-in-stock',
   '/admin/storefront/hours',
@@ -79,6 +86,9 @@ async function expectNoSidewaysScroll(page: Page) {
     `wider than the screen: ${wide.join(' | ')}`
   ).toBeLessThanOrEqual(0);
 }
+
+/** Order rows start closed: tap the line to get at what is inside. */
+const openRow = (row: Locator) => row.locator('summary').click();
 
 test.describe('admin: signing in', () => {
   test('an unauthenticated visit is sent to login and remembers where it was going', async ({
@@ -177,6 +187,8 @@ test.describe('admin: signed in', () => {
     await page.goto('/admin/orders/shipping');
     const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
     await expect(ada).toBeVisible();
+    await expect(ada).not.toHaveAttribute('open');
+    await expect(ada.getByRole('button')).toHaveCount(0);
     await expect(ada).toContainText('Leave on the porch');
     await expect(ada).toContainText('Test Tee — Black, M');
     await expect(ada).toContainText('Test Deck — 8.25');
@@ -197,8 +209,9 @@ test.describe('admin: signed in', () => {
     await expect(pat).toBeVisible();
     await expect(pat).toContainText('Coming after work');
     await expect(pat).toContainText('Test Wheels — 54mm');
+    await openRow(pat);
     await expect(
-      pat.getByRole('button', { name: 'Mark as Picked Up' })
+      pat.getByRole('button', { name: 'Mark as picked up' })
     ).toBeVisible();
     await expect(page.getByText('Ada Shipper')).toHaveCount(0);
   });
@@ -237,7 +250,7 @@ test.describe('admin: signed in', () => {
       'USPS 9400111899223344556677'
     );
 
-    await cory.getByText('Edit tracking').click();
+    await openRow(cory);
     const tracking = cory.getByLabel(/^Tracking number for order/);
     await expect(tracking).toHaveValue('9400111899223344556677');
     await expect(cory.getByLabel(/^Carrier for order/)).toHaveValue('USPS');
@@ -281,8 +294,9 @@ test.describe('admin: signed in', () => {
     async function shipAda(page: Page, tracking: string) {
       await page.goto('/admin/orders/shipping');
       const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await openRow(ada);
       await ada.getByLabel(/^Tracking number for order/).fill(tracking);
-      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await ada.getByRole('button', { name: 'Mark shipped and email' }).click();
       // Plan 243: it now asks first
       await page.locator('#admin-confirm-ok').click();
       // Plan 246: it runs in place. The toast means the request has finished, so
@@ -449,10 +463,14 @@ test.describe('admin: signed in', () => {
       const card = (email: string) =>
         page.locator('.bis-card').filter({ hasText: email });
       const send = (email: string) =>
-        card(email).getByRole('button', { name: 'Send Notifications' });
+        card(email).getByRole('button', {
+          name: /^Email \d+ (person|people)$/,
+        });
 
       await expect(card(inStock.email)).toContainText('5 in stock');
       await expect(card(soldOut.email)).toContainText('Sold out');
+      await openRow(card(inStock.email));
+      await openRow(card(soldOut.email));
       await expect(send(soldOut.email)).toBeDisabled();
 
       await send(inStock.email).click();
@@ -464,8 +482,9 @@ test.describe('admin: signed in', () => {
       // Leave nothing behind
       await page.waitForLoadState('load');
       const removed = page.waitForResponse('**/api/admin/remove-back-in-stock');
+      await openRow(card(soldOut.email));
       await card(soldOut.email)
-        .getByRole('button', { name: /^Discontinue/ })
+        .getByRole('button', { name: /^Stop waiting/ })
         .click();
       expect((await removed).ok()).toBe(true);
     });
@@ -1206,8 +1225,8 @@ test.describe('admin: signed in', () => {
         '/admin': 'Today - El Camino Admin',
         '/admin/activity': 'Recent activity - Today - El Camino Admin',
         '/admin/orders/shipping': 'To ship - Orders - El Camino Admin',
-        '/admin/orders/pickups': 'Pick ups - Orders - El Camino Admin',
-        '/admin/orders/archive': 'Completed orders - Orders - El Camino Admin',
+        '/admin/orders/pickups': 'Pick up - Orders - El Camino Admin',
+        '/admin/orders/archive': 'Done - Orders - El Camino Admin',
         '/admin/orders/email-issues': 'Email issues - Orders - El Camino Admin',
         '/admin/storefront/hours': 'Hours and status - Shop - El Camino Admin',
         '/admin/shop': 'Shop - El Camino Admin',
@@ -1233,20 +1252,16 @@ test.describe('admin: signed in', () => {
       ).not.toHaveAttribute('aria-current');
 
       const tabs = page.getByRole('navigation', { name: 'Orders pages' });
-      await expect(
-        tabs.getByRole('link', { name: 'Pick ups' })
-      ).toHaveAttribute('aria-current', 'page');
-      for (const name of [
-        'To ship',
-        'Completed',
-        'Email issues',
-        'Back in stock',
-      ]) {
+      await expect(tabs.getByRole('link', { name: 'Pick up' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+      for (const name of ['To ship', 'Waiting', 'Done', 'Email issues']) {
         await expect(tabs.getByRole('link', { name })).toBeVisible();
       }
 
-      // Back in Stock keeps its URL but belongs to Orders
-      await tabs.getByRole('link', { name: 'Back in stock' }).click();
+      // Waiting keeps its back-in-stock URL and belongs to Orders
+      await tabs.getByRole('link', { name: 'Waiting' }).click();
       await expect(page).toHaveURL(/\/admin\/orders\/back-in-stock$/);
       await expect(
         page
@@ -1338,8 +1353,8 @@ test.describe('admin: signed in', () => {
       await page.goto('/admin/orders/pickups');
       await page.waitForLoadState('load');
       await page.getByRole('button', { name: 'Help' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Pick ups' });
-      await expect(dialog).toContainText('Send Reminder emails the customer');
+      const dialog = page.getByRole('dialog', { name: 'Pick up' });
+      await expect(dialog).toContainText('Send reminder emails the customer');
       await dialog.getByRole('button', { name: 'Close' }).click();
       await expect(dialog).toBeHidden();
 
@@ -1385,24 +1400,27 @@ test.describe('admin: signed in', () => {
       // Whatever else is listed (the Hide specs may have hidden Hana), the
       // count must not move when the action fails
       const countBefore = await page.locator('#order-count').textContent();
+      await openRow(ada);
       const tracking = ada.getByLabel(/^Tracking number for order/);
       await tracking.fill(`FAILUPDATE-${Date.now()}`);
       const typed = await tracking.inputValue();
 
-      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await ada.getByRole('button', { name: 'Mark shipped and email' }).click();
       await page.locator('#admin-confirm-ok').click();
 
       const error = ada.getByRole('alert');
       await expect(error).toContainText('Square rejected the update');
       await expect(error).toContainText('Stub refused this update');
-      await expect(ada).toBeVisible();
+      await expect(ada).toHaveAttribute('open');
       await expect(tracking).toHaveValue(typed);
       await expect(page.locator('#order-count')).toHaveText(countBefore!);
       await expect(page.locator('#admin-toast')).toBeHidden();
       await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
 
       // The button works again: correct the number and it goes through
-      const button = ada.getByRole('button', { name: 'Mark as Shipped' });
+      const button = ada.getByRole('button', {
+        name: 'Mark shipped and email',
+      });
       await expect(button).toBeEnabled();
       await tracking.fill('1Z999AA10123456784');
       await button.click();
@@ -1419,7 +1437,8 @@ test.describe('admin: signed in', () => {
       await page.goto('/admin/orders/pickups');
       const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
       await expect(pat).toContainText('Ready by');
-      await pat.getByRole('button', { name: 'Mark as Picked Up' }).click();
+      await openRow(pat);
+      await pat.getByRole('button', { name: 'Mark as picked up' }).click();
       await page.locator('#admin-confirm-ok').click();
 
       await expect(page.locator('#admin-toast')).toContainText(
@@ -1430,19 +1449,43 @@ test.describe('admin: signed in', () => {
       await expect(page.locator('#order-search')).toBeHidden();
     });
 
-    test('Completed filters by type and keeps its newest-first order', async ({
+    test('Done filters by type and keeps its newest-first order', async ({
       page,
     }) => {
       await page.goto('/admin/orders/archive');
-      await expect(page.locator('#order-sort')).toHaveValue('newest');
-      await expect(page.getByText(/^Showing 1 of 1 order$/)).toBeVisible();
-      await page.locator('#order-type').selectOption('PICKUP');
+      await page.waitForLoadState('load');
+      await expect(page.locator('#order-sort')).toHaveText('Newest first');
+      await expect(page.locator('#order-count')).toHaveText('1');
+      const types = page.getByRole('group', { name: 'Filter by order type' });
+      await types.getByRole('button', { name: 'Picked up' }).click();
       await expect(page.locator('#order-count')).toHaveText('0');
       await expect(
         page.getByText('No orders match your search.')
       ).toBeVisible();
-      await page.locator('#order-type').selectOption('SHIPMENT');
+      await types.getByRole('button', { name: 'Shipped' }).click();
       await expect(page.locator('#order-count')).toHaveText('1');
+    });
+
+    test('Enter in the search box finds the order in every list', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/shipping');
+      await page.getByLabel('Search orders').fill('test');
+      await page.getByLabel('Search orders').press('Enter');
+      await expect(page).toHaveURL(/\/admin\/orders\/search\?q=test$/);
+      for (const [list, customer] of [
+        ['To ship', 'Ada Shipper'],
+        ['Pick up', 'Pat Pickup'],
+        ['Done', 'Cory Complete'],
+      ]) {
+        const group = page.locator('section').filter({
+          has: page.getByRole('heading', { name: list, exact: true }),
+        });
+        await expect(group.locator('.order-row')).toContainText([customer]);
+      }
+      await expect(
+        page.getByText(/Done covers the 50 most recent/)
+      ).toBeVisible();
     });
 
     test('a copy button copies, says so, and puts its label back', async ({
@@ -1451,15 +1494,17 @@ test.describe('admin: signed in', () => {
     }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.goto('/admin/orders/shipping');
+      await openRow(adaRow(page));
       const email = adaRow(page).getByRole('button', {
         name: /Copy email address for Ada Shipper/,
       });
+      const label = email.locator('[data-copy-label]');
       await email.click();
-      await expect(email).toHaveText('Copied!');
+      await expect(label).toHaveText('Copied!');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         'ada.shipper@example.com'
       );
-      await expect(email).toHaveText('ada.shipper@example.com');
+      await expect(label).toHaveText('ada.shipper@example.com');
     });
 
     test('the shipping address copies too', async ({ page, context }) => {
@@ -1469,9 +1514,11 @@ test.describe('admin: signed in', () => {
       const address = adaRow(page).getByRole('button', {
         name: /Copy address for Ada Shipper/,
       });
-      const shown = (await address.innerText()).trim();
+      await openRow(adaRow(page));
+      const label = address.locator('[data-copy-label]');
+      const shown = (await label.innerText()).trim();
       await address.click();
-      await expect(address).toHaveText('Copied!');
+      await expect(label).toHaveText('Copied!');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         shown
       );
@@ -1498,7 +1545,8 @@ test.describe('admin: signed in', () => {
       const posts = countPosts(page, '/api/admin/mark-shipped');
       await page.goto('/admin/orders/shipping');
       const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
-      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await openRow(ada);
+      await ada.getByRole('button', { name: 'Mark shipped and email' }).click();
 
       await expect(dialog(page)).toBeVisible();
       await expect(dialog(page)).toContainText("Mark Ada Shipper's order #");
@@ -1516,7 +1564,7 @@ test.describe('admin: signed in', () => {
       expect(posts).toHaveLength(0);
 
       // Escape cancels too
-      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await ada.getByRole('button', { name: 'Mark shipped and email' }).click();
       await expect(dialog(page)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog(page)).toBeHidden();
@@ -1535,10 +1583,11 @@ test.describe('admin: signed in', () => {
 
       await page.goto('/admin/orders/shipping');
       const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await openRow(ada);
       await ada
         .getByLabel(/^Tracking number for order/)
         .fill('1Z999AA10123456784');
-      await ada.getByRole('button', { name: 'Mark as Shipped' }).click();
+      await ada.getByRole('button', { name: 'Mark shipped and email' }).click();
       await expect(dialog(page)).toBeVisible();
       await expect(dialog(page)).not.toContainText('No tracking number');
 
@@ -1591,7 +1640,8 @@ test.describe('admin: signed in', () => {
       const posts = countPosts(page, '/api/admin/mark-pickedup');
       await page.goto('/admin/orders/pickups');
       const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
-      await pat.getByRole('button', { name: 'Mark as Picked Up' }).click();
+      await openRow(pat);
+      await pat.getByRole('button', { name: 'Mark as picked up' }).click();
 
       await expect(dialog(page)).toBeVisible();
       await expect(dialog(page)).toContainText("Mark Pat Pickup's order #");
@@ -1611,18 +1661,19 @@ test.describe('admin: signed in', () => {
         name: /Send pickup reminder/,
       });
 
+      await openRow(pat);
       await reminder.click();
       await expect(dialog(page)).toContainText('Email Pat Pickup a reminder');
       await page.locator('#admin-confirm-cancel').click();
       expect(posts).toHaveLength(0);
-      await expect(reminder).toHaveText('Send Reminder');
+      await expect(reminder).toHaveText('Send reminder');
 
       await reminder.click();
       await page.locator('#admin-confirm-ok').click();
       await expect(page.locator('#admin-toast')).toContainText(
         'Reminder sent to Pat Pickup'
       );
-      await expect(reminder).toHaveText('Send Reminder');
+      await expect(reminder).toHaveText('Send reminder');
       await expect(reminder).toBeEnabled();
       await expect(pat).toBeVisible();
       expect(posts).toHaveLength(1);
@@ -1636,7 +1687,7 @@ test.describe('admin: signed in', () => {
       const cory = page
         .locator('.order-row')
         .filter({ hasText: 'Cory Complete' });
-      await cory.getByText('Edit tracking').click();
+      await openRow(cory);
       await cory.getByRole('button', { name: 'Update tracking' }).click();
       await expect(page).toHaveURL(
         /\/admin\/orders\/archive\?tracking=updated/
@@ -1678,10 +1729,8 @@ test.describe('admin: signed in', () => {
       const hana = page
         .locator('.order-row')
         .filter({ hasText: 'Hana Hideable' });
-      const hide = hana.getByRole('button', { name: 'Hide', exact: true });
-      await expect(hana).toContainText(
-        'Hides this order from the list. Square is not changed.'
-      );
+      const hide = hana.getByRole('button', { name: 'Hide from list' });
+      await openRow(hana);
 
       // It asks first; Cancel changes nothing
       await hide.click();
@@ -1700,7 +1749,7 @@ test.describe('admin: signed in', () => {
         'Hidden: Hana Hideable'
       );
       await expect(page.locator('#admin-toast')).toContainText(
-        'Completed → Hidden orders'
+        'Done → Hidden orders'
       );
       await expect(hana).toHaveCount(0);
       await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
@@ -1746,7 +1795,8 @@ test.describe('admin: signed in', () => {
     }) => {
       await page.goto('/admin/orders/pickups');
       const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
-      await pat.getByRole('button', { name: 'Hide', exact: true }).click();
+      await openRow(pat);
+      await pat.getByRole('button', { name: 'Hide from list' }).click();
       await expect(page.locator('#admin-confirm')).toContainText(
         "Hide Pat Pickup's order #"
       );
@@ -1776,14 +1826,15 @@ test.describe('admin: signed in', () => {
         // Read as a sentence: the pieces are inline, so a lost space would show
         await expect(page.getByText(/^2 pending shipments$/)).toBeVisible();
 
-        await page.locator('#order-sort').selectOption('newest');
+        await page.locator('#order-sort').click(); // newest first
         await page.locator('#order-search').fill('a'); // Ada and Hana both match
         await expect(page.locator('.order-row').first()).toContainText(
           'Hana Hideable'
         );
 
+        await openRow(adaRow(page));
         await adaRow(page)
-          .getByRole('button', { name: 'Mark as Shipped' })
+          .getByRole('button', { name: 'Mark shipped and email' })
           .click();
         await page.locator('#admin-confirm-ok').click();
 
@@ -1792,7 +1843,7 @@ test.describe('admin: signed in', () => {
         );
         await expect(adaRow(page)).toHaveCount(0);
         await expect(page.locator('#order-search')).toHaveValue('a');
-        await expect(page.locator('#order-sort')).toHaveValue('newest');
+        await expect(page.locator('#order-sort')).toHaveText('Newest first');
         await expect(page.locator('#order-count')).toHaveText('1');
         await expect(page.locator('#order-noun')).toHaveText('shipment');
       });
@@ -1823,12 +1874,13 @@ test.describe('admin: signed in', () => {
         const hana = page
           .locator('.order-row')
           .filter({ hasText: 'Hana Hideable' });
-        await hana.getByRole('button', { name: 'Hide', exact: true }).click();
+        await openRow(hana);
+        await hana.getByRole('button', { name: 'Hide from list' }).click();
 
         await expect(page).toHaveURL(/\/admin\/orders\/shipping\?dismissed=1$/);
         await expect(
           page.getByRole('status').filter({ hasText: 'Order hidden' })
-        ).toContainText('Completed → Hidden orders');
+        ).toContainText('Done → Hidden orders');
         await expect(hana).toHaveCount(0);
       });
     });

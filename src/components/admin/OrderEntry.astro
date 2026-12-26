@@ -1,0 +1,186 @@
+---
+// src/components/admin/OrderEntry.astro (plan 264)
+// An order row with the actions of the list it belongs to, so a list page and
+// the search across all of them offer exactly the same things. Each form posts
+// and redirects without JavaScript; src/scripts/adminOrderList.ts runs the ones
+// marked `data-order-action` in place.
+import OrderRow from './OrderRow.astro';
+import Button from './Button.astro';
+import { CARRIERS } from '@/lib/admin/carrier';
+import { inputClasses } from '@/lib/admin/ui';
+import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+
+interface Props {
+  order: AdminOrder;
+  kind: OrderKind;
+  emailFailed?: boolean;
+}
+
+const { order, kind, emailFailed } = Astro.props;
+
+const control = inputClasses({ size: 'sm', block: false });
+const open = kind !== 'completed';
+const listPage =
+  kind === 'pickup' ? '/admin/orders/pickups' : '/admin/orders/shipping';
+const who = `${order.customerName}'s order #${order.shortId}`;
+---
+
+<OrderRow order={order} kind={kind} emailFailed={emailFailed}>
+  {
+    kind === 'shipping' && (
+      <form
+        slot="actions"
+        method="POST"
+        action="/api/admin/mark-shipped"
+        class="flex flex-wrap items-center gap-2"
+        data-order-action="shipped"
+        data-confirm={`Mark ${who} shipped and email the customer a shipping confirmation? This can't be undone.`}
+        data-confirm-action="Mark as shipped"
+        data-confirm-warn-if-empty="trackingNumber"
+        data-confirm-warning="No tracking number. The email will not include tracking."
+      >
+        <input type="hidden" name="orderId" value={order.orderId} />
+        <label for={`tracking-${order.shortId}`} class="sr-only">
+          Tracking number for order {order.shortId}
+        </label>
+        <input
+          id={`tracking-${order.shortId}`}
+          name="trackingNumber"
+          type="text"
+          placeholder="Tracking number (optional)"
+          class={`${control} flex-1 min-w-40`}
+        />
+        <label for={`carrier-${order.shortId}`} class="sr-only">
+          Carrier for order {order.shortId}
+        </label>
+        <select id={`carrier-${order.shortId}`} name="carrier" class={control}>
+          <option value="">Carrier</option>
+          {CARRIERS.map((c) => (
+            <option value={c}>{c}</option>
+          ))}
+        </select>
+        <Button type="submit" class="w-full">
+          Mark shipped and email
+        </Button>
+      </form>
+    )
+  }
+  {
+    kind === 'pickup' && (
+      <div slot="actions" class="flex flex-col gap-2">
+        <form
+          method="POST"
+          action="/api/admin/mark-pickedup"
+          data-order-action="pickedup"
+          data-confirm={`Mark ${who} as picked up? This completes the order in Square and can't be undone. No email is sent.`}
+          data-confirm-action="Mark as picked up"
+        >
+          <input type="hidden" name="orderId" value={order.orderId} />
+          <Button type="submit" class="w-full">
+            Mark as picked up
+          </Button>
+        </form>
+        <Button
+          variant="secondary"
+          class="w-full"
+          data-order-reminder
+          data-order-id={order.orderId}
+          data-confirm={`Email ${order.customerName} a reminder that their order #${order.shortId} is ready for pickup?`}
+          data-confirm-action="Send reminder"
+          aria-label={`Send pickup reminder to ${order.customerName}`}
+        >
+          Send reminder
+        </Button>
+      </div>
+    )
+  }
+  {
+    kind === 'completed' && order.type === 'SHIPMENT' && (
+      <div slot="actions">
+        <p class="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span class="font-semibold text-(--content-meta)">Tracking</span>
+          {order.trackingNumber ? (
+            <span class="tracking-on-file font-mono text-(--content-body) break-all">
+              {[order.carrier, order.trackingNumber].filter(Boolean).join(' ')}
+            </span>
+          ) : (
+            <span class="tracking-on-file italic text-(--content-meta)">
+              No tracking on file
+            </span>
+          )}
+        </p>
+        <form
+          method="POST"
+          action="/api/admin/mark-shipped"
+          class="flex flex-wrap items-center gap-2"
+        >
+          <input type="hidden" name="orderId" value={order.orderId} />
+          <input type="hidden" name="from" value="/admin/orders/archive" />
+          <label for={`tracking-${order.shortId}`} class="sr-only">
+            Tracking number for order {order.shortId}
+          </label>
+          <input
+            id={`tracking-${order.shortId}`}
+            name="trackingNumber"
+            type="text"
+            required
+            placeholder="Tracking number"
+            value={order.trackingNumber}
+            class={`${control} flex-1 min-w-40`}
+          />
+          <label for={`carrier-${order.shortId}`} class="sr-only">
+            Carrier for order {order.shortId}
+          </label>
+          <select
+            id={`carrier-${order.shortId}`}
+            name="carrier"
+            class={control}
+          >
+            <option value="" selected={!order.carrier}>
+              Carrier
+            </option>
+            {CARRIERS.map((c) => (
+              <option value={c} selected={order.carrier === c}>
+                {c}
+              </option>
+            ))}
+            {order.carrier &&
+              !(CARRIERS as readonly string[]).includes(order.carrier) && (
+                <option value={order.carrier} selected>
+                  {order.carrier}
+                </option>
+              )}
+          </select>
+          <Button type="submit" variant="secondary" class="w-full">
+            Update tracking
+          </Button>
+          <p class="basis-full text-xs text-(--content-meta)">
+            Updates Square only. The customer is not emailed again.
+          </p>
+        </form>
+      </div>
+    )
+  }
+  {
+    open && (
+      <form
+        slot="foot"
+        method="POST"
+        action="/api/admin/dismiss-order"
+        data-order-action="hide"
+        data-confirm={`Hide ${who}? It is removed from this list. Square is not changed, and you can show it again from Done → Hidden orders.`}
+        data-confirm-action="Hide order"
+      >
+        <input type="hidden" name="orderId" value={order.orderId} />
+        <input type="hidden" name="customerName" value={order.customerName} />
+        <input type="hidden" name="from" value={listPage} />
+        <button
+          type="submit"
+          class="min-h-11 w-full cursor-pointer rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+        >
+          Hide from list
+        </button>
+      </form>
+    )
+  }
+</OrderRow>

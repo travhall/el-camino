@@ -44,7 +44,7 @@ describe('describeSuccess', () => {
       'Hidden: Ada Shipper, #AB12CD34.'
     );
     expect(describeSuccess('hide', ctx, null).message).toContain(
-      'Completed → Hidden orders'
+      'Done → Hidden orders'
     );
     const reminder = describeSuccess('reminder', ctx, null);
     expect(reminder.message).toBe('Reminder sent to Ada Shipper, #AB12CD34.');
@@ -82,15 +82,13 @@ function row(data: Record<string, string>): HTMLElement {
 }
 
 describe('sortRows / rowMatches', () => {
-  const a = row({ date: '2026-11-20', total: '12500', customer: 'ada' });
-  const b = row({ date: '2026-11-22', total: '500', customer: 'hana' });
-  const c = row({ date: '2026-11-21', total: '4500', customer: 'pat' });
+  const a = row({ date: '2026-11-20', customer: 'ada' });
+  const b = row({ date: '2026-11-22', customer: 'hana' });
+  const c = row({ date: '2026-11-21', customer: 'pat' });
 
-  it('sorts by date and by total, both ways', () => {
+  it('sorts by date, both ways', () => {
     expect(sortRows([b, c, a], 'oldest')).toEqual([a, c, b]);
     expect(sortRows([a, b, c], 'newest')).toEqual([b, c, a]);
-    expect(sortRows([a, b, c], 'total-high')).toEqual([a, c, b]);
-    expect(sortRows([a, b, c], 'total-low')).toEqual([b, c, a]);
   });
 
   it('leaves the order alone for an unknown key, and does not mutate its input', () => {
@@ -109,6 +107,7 @@ describe('sortRows / rowMatches', () => {
     expect(rowMatches(r, '', 'all')).toBe(true);
     expect(rowMatches(r, 'ADA', 'all')).toBe(true);
     expect(rowMatches(r, 'ab12', 'all')).toBe(true);
+    expect(rowMatches(r, '#AB12', 'all')).toBe(true);
     expect(rowMatches(r, ' deck ', 'all')).toBe(true);
     expect(rowMatches(r, 'wheels', 'all')).toBe(false);
   });
@@ -123,7 +122,7 @@ describe('sortRows / rowMatches', () => {
 
 const CARD = (id: string, name: string, short: string, extra = '') => `
   <div class="order-row" data-customer="${name.toLowerCase()}" data-order-id="${short.toLowerCase()}"
-       data-items="tee" data-date="2026-11-2${id}" data-total="${id}000" data-name="${name}" data-short="${short}">
+       data-items="tee" data-date="2026-11-2${id}" data-type="${id === '2' ? 'PICKUP' : 'SHIPMENT'}" data-name="${name}" data-short="${short}">
     <form method="POST" action="/api/admin/mark-shipped" data-order-action="shipped" class="ship-form">
       <input type="hidden" name="orderId" value="ORDER${id}" />
       <input name="trackingNumber" value="" />
@@ -137,7 +136,12 @@ const CARD = (id: string, name: string, short: string, extra = '') => `
 const PAGE = `
   <p><span id="order-count">3</span> pending <span id="order-noun" data-one="shipment" data-many="shipments">shipments</span></p>
   <input id="order-search" type="search" />
-  <select id="order-sort"><option value="oldest">Oldest</option><option value="total-high">High</option></select>
+  <button type="button" id="order-sort" data-sort="oldest">Oldest first</button>
+  <div id="order-type">
+    <button type="button" data-type-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-type-filter="SHIPMENT" aria-pressed="false">Shipped</button>
+    <button type="button" data-type-filter="PICKUP" aria-pressed="false">Picked up</button>
+  </div>
   <div id="orders-empty" class="hidden">Nothing left</div>
   <div id="orders-body">
     <div id="orders-list">
@@ -206,11 +210,28 @@ describe('adminOrderList in the page', () => {
     expect($('#no-results').classList.contains('hidden')).toBe(true);
   });
 
-  it('sorts the list when the sort changes', () => {
-    const sort = $('#order-sort') as HTMLSelectElement;
-    sort.value = 'total-high';
-    sort.dispatchEvent(new Event('change'));
+  it('flips between oldest and newest with one button that names the order', () => {
+    const sort = $('#order-sort');
+    sort.click();
     expect(names()).toEqual(['Pat', 'Hana', 'Ada']);
+    expect(sort.textContent).toBe('Newest first');
+    sort.click();
+    expect(names()).toEqual(['Ada', 'Hana', 'Pat']);
+    expect(sort.textContent).toBe('Oldest first');
+  });
+
+  it('shows one kind at a time and marks which filter is on', () => {
+    const picked = $('[data-type-filter="PICKUP"]');
+    picked.click();
+    expect(
+      rows()
+        .filter((r) => r.style.display !== 'none')
+        .map((r) => r.dataset.name)
+    ).toEqual(['Hana']);
+    expect(picked.getAttribute('aria-pressed')).toBe('true');
+    expect($('[data-type-filter="all"]').getAttribute('aria-pressed')).toBe(
+      'false'
+    );
   });
 
   it('picks the carrier from a tracking number as it is typed', () => {
@@ -262,16 +283,15 @@ describe('adminOrderList in the page', () => {
     const search = $('#order-search') as HTMLInputElement;
     search.value = 'a'; // Ada, Hana, Pat all contain "a"
     search.dispatchEvent(new Event('input'));
-    ($('#order-sort') as HTMLSelectElement).value = 'total-high';
-    $('#order-sort').dispatchEvent(new Event('change'));
+    $('#order-sort').click(); // newest first
 
     reply(200, { ok: true, emailSent: true });
     submit($('.ship-form'));
     await flush();
 
     expect(search.value).toBe('a');
-    expect(($('#order-sort') as HTMLSelectElement).value).toBe('total-high');
-    // The first card is now Pat's (highest total), so Pat is the one acted on
+    expect($('#order-sort').dataset.sort).toBe('newest');
+    // The first card is now Pat's (newest), so Pat is the one acted on
     expect(names()).toEqual(['Hana', 'Ada']);
   });
 

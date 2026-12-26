@@ -4,8 +4,8 @@
 > subagent-driven-development if asked), one phase at a time. Each phase ships
 > on its own.
 
-**Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 and
-2 built 2026-12-26.
+**Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 to
+3 built 2026-12-26.
 
 **Goal:** an admin built around Tyler's jobs on a phone: four places (Today,
 Orders, Posts, Shop), orders as a list that opens into a packing slip, and no
@@ -152,25 +152,34 @@ From `lg`, slip left and contact and actions right.
 the four pages in `src/pages/admin/orders/`, `adminOrderList.ts`, new
 `src/pages/admin/orders/search.astro` and `searchOrders` in `orders.ts`.
 
-- [ ] Tests first: `orderSummary` (quantity prefix only above 1, custom items,
+- [x] Tests first: `orderSummary` (quantity prefix only above 1, custom items,
       no items); `sortRows` with only oldest and newest; `searchOrders(groups, q)`
       matches name, short id and item text, ignoring case, and keeps groups.
-- [ ] Rows on To ship and Pick up, keeping today's confirm messages and the
+- [x] Rows on To ship and Pick up, keeping today's confirm messages and the
       no-tracking warning. A failed action leaves the row open with what
       was typed. Success removes the row, as now.
-- [ ] Waiting: one row per size, open shows who and when, Send and Stop waiting.
+- [x] Waiting: one row per size, open shows who and when, Send and Stop waiting.
       Send stays disabled when not in stock.
-- [ ] Done: the All, Shipped, Picked up filter; edit tracking in the open row;
+- [x] Done: the All, Shipped, Picked up filter; edit tracking in the open row;
       Hidden orders as the last row; "The 50 most recent."
-- [ ] Sort is one button (oldest or newest); remove the total sorts.
-- [ ] Search across: submitting the search box with Enter goes to
+- [x] Sort is one button (oldest or newest); remove the total sorts.
+- [x] Search across: submitting the search box with Enter goes to
       `/admin/orders/search?q=`, which reads To ship, Pick up and Done and groups
       matches. Done covers only the 50 most recent, and the page says so.
-- [ ] An order with a failed email carries an "Email didn't send" mark
+- [x] An order with a failed email carries an "Email didn't send" mark
       (`listFailedEmails`; if that read fails, no mark and the list still loads).
-- [ ] Update the order-list, confirm, hide and archive tests in
+- [x] Update the order-list, confirm, hide and archive tests in
       `e2e/admin.stub.spec.ts` to open the row first. Add: rows start closed; a
       failed ship keeps the row open; a search finds an order in each group.
+
+Built 2026-12-26, with these changes from the text above:
+
+- `OrderEntry.astro` wraps `OrderRow` with each list's actions, so the search
+  page and the lists cannot drift apart. The Square reads moved to
+  `orderLists.ts`.
+- Enter in the search box is a plain GET form, so it works without script.
+- Done rows also give the shipped or picked-up date in full once opened.
+- "Open in Square" stays dropped.
 
 ## Phase 4: Today to-do list
 

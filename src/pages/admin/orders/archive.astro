@@ -1,14 +1,16 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import OrderCard from '@/components/admin/OrderCard.astro';
+import OrderEntry from '@/components/admin/OrderEntry.astro';
 import OrdersToolbar from '@/components/admin/OrdersToolbar.astro';
 import Button from '@/components/admin/Button.astro';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import Flash from '@/components/admin/Flash.astro';
-import { squareClient } from '@/lib/square/client';
-import { CARRIERS } from '@/lib/admin/carrier';
-import { inputClasses } from '@/lib/admin/ui';
-import { toAdminOrder, type AdminOrder } from '@/lib/admin/orders';
+import type { AdminOrder } from '@/lib/admin/orders';
+import {
+  COMPLETED_LIMIT,
+  failedOrderIds,
+  loadCompletedOrders,
+} from '@/lib/admin/orderLists';
 import {
   listDismissed,
   type DismissedOrder,
@@ -23,32 +25,16 @@ let orders: AdminOrder[] = [];
 let fetchError = false;
 
 try {
-  const searchResult = await squareClient.orders.search({
-    locationIds: [import.meta.env.PUBLIC_SQUARE_LOCATION_ID],
-    query: {
-      filter: {
-        fulfillmentFilter: {
-          fulfillmentTypes: ['SHIPMENT', 'PICKUP'],
-          fulfillmentStates: ['COMPLETED'],
-        },
-      },
-      sort: { sortField: 'CREATED_AT', sortOrder: 'DESC' },
-    },
-    limit: 50,
-  });
-
-  for (const order of searchResult.orders ?? []) {
-    const mapped = toAdminOrder(order, 'completed');
-    if (mapped) orders.push(mapped);
-  }
+  orders = await loadCompletedOrders();
 } catch (err) {
   console.error('[admin/orders/archive] Failed to fetch:', err);
   fetchError = true;
 }
 
+const failedEmails = await failedOrderIds();
 const count = orders.length;
 
-// Orders hidden with "Hide" on To ship or Pick ups, so they can be shown again.
+// Orders hidden with "Hide" on To ship or Pick up, so they can be shown again.
 // A failure here must not take the archive down with it.
 let hidden: DismissedOrder[] = [];
 try {
@@ -71,12 +57,10 @@ function hiddenDate(iso: string) {
     year: 'numeric',
   });
 }
-
-const control = inputClasses({ size: 'sm', block: false });
 ---
 
 <AdminLayout
-  title="Completed orders"
+  title="Done"
   description="Completed shipping and pickup orders from Square."
 >
   <!-- Screen-reader live region for copy-to-clipboard feedback -->
@@ -99,7 +83,7 @@ const control = inputClasses({ size: 'sm', block: false });
   {
     restored && (
       <Flash tone="success">
-        Order shown again. It is back in To ship or Pick ups if it is still open
+        Order shown again. It is back in To ship or Pick up if it is still open
         in Square.
       </Flash>
     )
@@ -162,106 +146,17 @@ const control = inputClasses({ size: 'sm', block: false });
           count={count}
           one="order"
           many="orders"
-          lead="Showing"
-          trail={`of ${count}`}
           defaultSort="newest"
           typeFilter
         />
 
-        <div id="orders-list" class="space-y-2">
+        <div id="orders-list" class="flex flex-col gap-0.5">
           {orders.map((order) => (
-            <OrderCard order={order} kind="completed">
-              {order.type === 'SHIPMENT' && (
-                <Fragment slot="actions">
-                  <div class="px-4 py-2 text-sm border-t border-(--border-primary) bg-(--surface-primary)">
-                    <p class="flex flex-wrap items-baseline gap-x-2">
-                      <span class="text-xs font-semibold uppercase tracking-wide text-(--content-meta)">
-                        Tracking
-                      </span>
-                      {order.trackingNumber ? (
-                        <span class="tracking-on-file font-mono text-(--content-body) break-all">
-                          {[order.carrier, order.trackingNumber]
-                            .filter(Boolean)
-                            .join(' ')}
-                        </span>
-                      ) : (
-                        <span class="tracking-on-file italic text-(--content-meta)">
-                          No tracking on file
-                        </span>
-                      )}
-                    </p>
-                    <details class="mt-1">
-                      <summary class="cursor-pointer select-none max-lg:py-3.5 text-xs font-semibold text-(--content-heading)">
-                        Edit tracking
-                      </summary>
-                      <form
-                        method="POST"
-                        action="/api/admin/mark-shipped"
-                        class="flex flex-wrap items-center gap-2 mt-2"
-                      >
-                        <input
-                          type="hidden"
-                          name="orderId"
-                          value={order.orderId}
-                        />
-                        <input
-                          type="hidden"
-                          name="from"
-                          value="/admin/orders/archive"
-                        />
-                        <label
-                          for={`tracking-${order.shortId}`}
-                          class="sr-only"
-                        >
-                          Tracking number for order {order.shortId}
-                        </label>
-                        <input
-                          id={`tracking-${order.shortId}`}
-                          name="trackingNumber"
-                          type="text"
-                          required
-                          placeholder="Tracking number"
-                          value={order.trackingNumber}
-                          class={`${control} flex-1 min-w-40`}
-                        />
-                        <label for={`carrier-${order.shortId}`} class="sr-only">
-                          Carrier for order {order.shortId}
-                        </label>
-                        <select
-                          id={`carrier-${order.shortId}`}
-                          name="carrier"
-                          class={control}
-                        >
-                          <option value="" selected={!order.carrier}>
-                            Carrier
-                          </option>
-                          {CARRIERS.map((c) => (
-                            <option value={c} selected={order.carrier === c}>
-                              {c}
-                            </option>
-                          ))}
-                          {order.carrier &&
-                            !(CARRIERS as readonly string[]).includes(
-                              order.carrier
-                            ) && (
-                              <option value={order.carrier} selected>
-                                {order.carrier}
-                              </option>
-                            )}
-                        </select>
-                        <Button type="submit" class="shrink-0">
-                          Update tracking
-                        </Button>
-                        <p class="basis-full text-xs text-(--content-meta)">
-                          Updates Square only. The customer is not emailed
-                          again.
-                        </p>
-                      </form>
-                    </details>
-                  </div>
-                </Fragment>
-              )}
-            </OrderCard>
+            <OrderEntry
+              order={order}
+              kind="completed"
+              emailFailed={failedEmails.has(order.orderId)}
+            />
           ))}
         </div>
 
@@ -272,7 +167,7 @@ const control = inputClasses({ size: 'sm', block: false });
           No orders match your search.
         </p>
         <p class="text-xs text-(--content-meta) text-center pt-3">
-          Showing up to 50 most recent completed orders.
+          The {COMPLETED_LIMIT} most recent.
         </p>
       </div>
     )
@@ -280,16 +175,13 @@ const control = inputClasses({ size: 'sm', block: false });
 
   {
     hidden.length > 0 && (
-      <details
-        id="hidden-orders"
-        class="mt-6 border border-(--border-primary) rounded-sm bg-(--surface-secondary)"
-      >
-        <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-(--content-heading)">
+      <details id="hidden-orders" class="mt-0.5 bg-(--surface-secondary)">
+        <summary class="flex min-h-16 cursor-pointer select-none items-center px-3 font-semibold text-(--content-heading)">
           Hidden orders ({hidden.length})
         </summary>
         <div class="px-4 pb-3 pt-1">
           <p class="text-xs text-(--content-meta) mb-2">
-            Orders you hid from To ship or Pick ups. Square was not changed.
+            Orders you hid from To ship or Pick up. Square was not changed.
             "Show again" puts an order back if it is still open in Square.
           </p>
           <ul class="divide-y divide-(--border-primary)">

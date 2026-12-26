@@ -1,5 +1,5 @@
 /**
- * The admin order lists (plan 246): To ship, Pick ups and Completed share this
+ * The admin order lists (plans 246, 264): To ship, Pick up and Done share this
  * one script. It does what each page used to do for itself (search, sort, a type
  * filter, the count, "no results", copy, carrier-from-tracking) and runs the
  * order actions in place, so Tyler keeps his search, sort and scroll position
@@ -37,7 +37,7 @@ export interface ActionBody {
 
 export interface ActionOutcome {
   message: string;
-  /** Take the card off the list: the order has left it. */
+  /** Take the row off the list: the order has left it. */
   removeCard: boolean;
   durationMs: number;
 }
@@ -73,7 +73,7 @@ export function describeSuccess(
       };
     case 'hide':
       return {
-        message: `Hidden: ${who(ctx)}. Show it again from Completed → Hidden orders.`,
+        message: `Hidden: ${who(ctx)}. Show it again from Done → Hidden orders.`,
         removeCard: true,
         durationMs: 8000,
       };
@@ -100,19 +100,14 @@ export function nounFor(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
 
-type SortKey = 'oldest' | 'newest' | 'total-high' | 'total-low';
+const SORT_LABELS = { oldest: 'Oldest first', newest: 'Newest first' };
+type SortKey = keyof typeof SORT_LABELS;
 
 export function sortRows(rows: HTMLElement[], key: string): HTMLElement[] {
   const date = (r: HTMLElement) => r.dataset.date ?? '';
-  const total = (r: HTMLElement) => Number(r.dataset.total ?? 0);
-  const compare: Record<SortKey, (a: HTMLElement, b: HTMLElement) => number> = {
-    oldest: (a, b) => date(a).localeCompare(date(b)),
-    newest: (a, b) => date(b).localeCompare(date(a)),
-    'total-high': (a, b) => total(b) - total(a),
-    'total-low': (a, b) => total(a) - total(b),
-  };
-  const fn = compare[key as SortKey];
-  return fn ? [...rows].sort(fn) : [...rows];
+  if (key !== 'oldest' && key !== 'newest') return [...rows];
+  const direction = key === 'oldest' ? 1 : -1;
+  return [...rows].sort((a, b) => direction * date(a).localeCompare(date(b)));
 }
 
 export function rowMatches(
@@ -120,7 +115,7 @@ export function rowMatches(
   query: string,
   type: string
 ): boolean {
-  const q = query.toLowerCase().trim();
+  const q = query.toLowerCase().trim().replace(/^#/, '');
   const matchesText =
     !q ||
     (row.dataset.customer ?? '').includes(q) ||
@@ -135,8 +130,8 @@ export function init(doc: Document = document): () => void {
   const searchEl = doc.getElementById(
     'order-search'
   ) as HTMLInputElement | null;
-  const sortEl = doc.getElementById('order-sort') as HTMLSelectElement | null;
-  const typeEl = doc.getElementById('order-type') as HTMLSelectElement | null;
+  const sortEl = doc.getElementById('order-sort');
+  const typeEl = doc.getElementById('order-type');
   const list = doc.getElementById('orders-list');
   const countEl = doc.getElementById('order-count');
   const nounEl = doc.getElementById('order-noun');
@@ -152,7 +147,9 @@ export function init(doc: Document = document): () => void {
 
   function applyFilters() {
     const query = searchEl?.value ?? '';
-    const type = typeEl?.value ?? 'all';
+    const type =
+      typeEl?.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset
+        .typeFilter ?? 'all';
     let visible = 0;
     for (const row of rows()) {
       const show = rowMatches(row, query, type);
@@ -170,10 +167,27 @@ export function init(doc: Document = document): () => void {
     noResults?.classList.toggle('hidden', visible > 0 || rows().length === 0);
   }
 
-  function applySort() {
+  // One button: it names the order in use and flips to the other.
+  const onSort = () => {
     if (!list || !sortEl) return;
-    for (const row of sortRows(rows(), sortEl.value)) list.appendChild(row);
-  }
+    const next: SortKey =
+      sortEl.dataset.sort === 'oldest' ? 'newest' : 'oldest';
+    sortEl.dataset.sort = next;
+    sortEl.textContent = SORT_LABELS[next];
+    for (const row of sortRows(rows(), next)) list.appendChild(row);
+    applyFilters();
+  };
+
+  const onType = (event: Event) => {
+    const target = event.target;
+    if (!(target instanceof win.Element)) return;
+    const chosen = target.closest('[data-type-filter]');
+    if (!chosen) return;
+    for (const chip of typeEl?.querySelectorAll('[data-type-filter]') ?? []) {
+      chip.setAttribute('aria-pressed', String(chip === chosen));
+    }
+    applyFilters();
+  };
 
   function removeCard(row: HTMLElement) {
     row.style.transition = 'opacity 0.25s ease';
@@ -304,19 +318,16 @@ export function init(doc: Document = document): () => void {
   };
 
   if (searchEl) searchEl.addEventListener('input', applyFilters);
-  if (typeEl) typeEl.addEventListener('change', applyFilters);
-  if (sortEl)
-    sortEl.addEventListener('change', () => {
-      applySort();
-      applyFilters();
-    });
+  typeEl?.addEventListener('click', onType);
+  sortEl?.addEventListener('click', onSort);
   doc.addEventListener('submit', onSubmit);
   doc.addEventListener('click', onClick);
   doc.addEventListener('input', onInput);
 
   cleanups.push(() => {
     searchEl?.removeEventListener('input', applyFilters);
-    typeEl?.removeEventListener('change', applyFilters);
+    typeEl?.removeEventListener('click', onType);
+    sortEl?.removeEventListener('click', onSort);
     doc.removeEventListener('submit', onSubmit);
     doc.removeEventListener('click', onClick);
     doc.removeEventListener('input', onInput);

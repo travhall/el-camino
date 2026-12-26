@@ -1,0 +1,120 @@
+---
+// src/pages/admin/orders/search.astro (plan 264)
+// One search across To ship, Pick up and Done. A list that cannot be read says
+// so and leaves the others.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import OrderEntry from '@/components/admin/OrderEntry.astro';
+import OrdersSearch from '@/components/admin/OrdersSearch.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { searchOrders, type OrderKind } from '@/lib/admin/orders';
+import {
+  COMPLETED_LIMIT,
+  failedOrderIds,
+  loadCompletedOrders,
+  loadOpenOrders,
+} from '@/lib/admin/orderLists';
+import { settle } from '@/lib/admin/today';
+
+const query = Astro.url.searchParams.get('q')?.trim() ?? '';
+
+const LISTS = [
+  {
+    label: 'To ship',
+    kind: 'shipping' as OrderKind,
+    load: () => loadOpenOrders('shipping'),
+  },
+  {
+    label: 'Pick up',
+    kind: 'pickup' as OrderKind,
+    load: () => loadOpenOrders('pickup'),
+  },
+  { label: 'Done', kind: 'completed' as OrderKind, load: loadCompletedOrders },
+];
+
+const loaded = query
+  ? await Promise.all(
+      LISTS.map(async (list) => ({ ...list, band: await settle(list.load) }))
+    )
+  : [];
+const groups = searchOrders(
+  loaded.map(({ label, kind, band }) => ({
+    label,
+    kind,
+    orders: band.ok ? band.value : [],
+  })),
+  query
+);
+const broken = loaded.filter((l) => !l.band.ok).map((l) => l.label);
+const failedEmails = query ? await failedOrderIds() : new Set<string>();
+---
+
+<AdminLayout title="Search">
+  <div
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+    id="copy-status"
+  >
+  </div>
+
+  {
+    broken.length > 0 && (
+      <Flash tone="danger">
+        Could not load {broken.join(', ')} from Square, so this search is not
+        complete.
+      </Flash>
+    )
+  }
+
+  <div class="flex gap-0.5">
+    <OrdersSearch value={query} />
+  </div>
+
+  {
+    !query && (
+      <p class="py-4 text-sm text-(--content-meta)">
+        Type a name, order number or item, then press Enter.
+      </p>
+    )
+  }
+  {
+    query && groups.length === 0 && broken.length < LISTS.length && (
+      <p class="py-4 text-sm text-(--content-meta)">
+        No orders match “{query}”.
+      </p>
+    )
+  }
+
+  {
+    groups.map((group) => (
+      <section class="pt-4">
+        <h2 class="pb-1.5 text-sm font-semibold text-(--content-heading)">
+          {group.label}
+        </h2>
+        <div class="flex flex-col gap-0.5">
+          {group.orders.map((order) => (
+            <OrderEntry
+              order={order}
+              kind={group.kind}
+              emailFailed={failedEmails.has(order.orderId)}
+            />
+          ))}
+        </div>
+      </section>
+    ))
+  }
+
+  {
+    query && (
+      <p class="pt-4 text-center text-xs text-(--content-meta)">
+        Done covers the {COMPLETED_LIMIT} most recent.
+      </p>
+    )
+  }
+</AdminLayout>
+
+<script>
+  import { init } from '@/scripts/adminOrderList';
+  init();
+</script>

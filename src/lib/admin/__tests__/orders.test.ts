@@ -10,6 +10,10 @@ import {
   itemsOf,
   isPaid,
   toAdminOrder,
+  orderSummary,
+  searchOrders,
+  ageLabel,
+  readyLabel,
 } from '../orders';
 
 const asOrder = (o: unknown) => o as Order;
@@ -256,6 +260,7 @@ describe('toAdminOrder', () => {
       total: '$125.00',
       totalCents: 12500,
       pickupAt: '',
+      pickupAtIso: '',
       trackingNumber: '9400',
       carrier: 'USPS',
       type: 'SHIPMENT',
@@ -364,5 +369,77 @@ describe('toAdminOrder', () => {
     const order = toAdminOrder(shipmentOrder(), 'shipping')!;
     expect(typeof order.totalCents).toBe('number');
     expect(() => JSON.stringify(order)).not.toThrow();
+  });
+});
+
+const listed = (over: Record<string, unknown>) =>
+  ({
+    shortId: 'AAAA1111',
+    customerName: 'Ada Shipper',
+    items: [{ name: 'Test Deck', variation: '8.25', qty: '1' }],
+    ...over,
+  }) as unknown as import('@/lib/admin/orders').AdminOrder;
+
+describe('orderSummary', () => {
+  it('counts only above one, and keeps custom items', () => {
+    expect(
+      orderSummary(
+        listed({
+          items: [
+            { name: 'Test Tee', variation: 'M', qty: '2' },
+            { name: 'Custom item', qty: '1' },
+          ],
+        })
+      )
+    ).toBe('2× Test Tee — M · Custom item');
+  });
+
+  it('says when there is nothing on the order', () => {
+    expect(orderSummary(listed({ items: [] }))).toBe('No items');
+  });
+});
+
+describe('searchOrders', () => {
+  const ada = listed({});
+  const sam = listed({
+    shortId: 'EEEE5555',
+    customerName: 'Sam Sample',
+    items: [{ name: 'Test Wheels', variation: '54mm', qty: '1' }],
+  });
+  const groups = [
+    { label: 'To ship', orders: [ada, sam] },
+    { label: 'Done', orders: [sam] },
+  ];
+  const found = (q: string) =>
+    searchOrders(groups, q).map((g) => [
+      g.label,
+      g.orders.map((o) => o.customerName),
+    ]);
+
+  it('matches name, order number and item, ignoring case', () => {
+    expect(found('ADA')).toEqual([['To ship', ['Ada Shipper']]]);
+    expect(found('#eeee5555')).toEqual([
+      ['To ship', ['Sam Sample']],
+      ['Done', ['Sam Sample']],
+    ]);
+    expect(found('wheels')).toHaveLength(2);
+  });
+
+  it('finds nothing for an empty search', () => {
+    expect(found('  ')).toEqual([]);
+  });
+});
+
+describe('row times', () => {
+  const now = new Date('2026-12-26T18:00:00.000Z'); // noon in the store
+
+  it('says how old an order is', () => {
+    expect(ageLabel('2026-12-24T18:00:00.000Z', now)).toBe('2d ago');
+  });
+
+  it('shows the time alone for a pick up due today, the day otherwise', () => {
+    expect(readyLabel('2026-12-26T20:00:00.000Z', now)).toBe('2:00 PM today');
+    expect(readyLabel('2026-12-28T20:00:00.000Z', now)).toBe('Dec 28, 2:00 PM');
+    expect(readyLabel('', now)).toBe('');
   });
 });

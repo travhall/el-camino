@@ -126,15 +126,20 @@ transformation must be added to that list too.
   `type="button"` next to a spread that may carry `type="submit"`: both are
   emitted and the browser keeps the first (this silently broke every Save button
   once). The Content pages still have local buttons.
-- The three order pages (`src/pages/admin/orders/{shipping,pickups,archive}.astro`)
-  share `OrderCard`, `OrdersToolbar`, `src/lib/admin/orders.ts` (mapping, tested)
-  and `src/scripts/adminOrderList.ts`. Their actions (mark shipped, picked up,
+- The order pages (`src/pages/admin/orders/{shipping,pickups,archive,search}.astro`)
+  share `OrderEntry` (a row plus that list's actions, so the search offers the
+  same ones), `OrderRow` (a `<details class="order-row">`, closed until tapped),
+  `OrdersToolbar`, `src/lib/admin/orderLists.ts` (the Square reads),
+  `src/lib/admin/orders.ts` (mapping and search, tested) and
+  `src/scripts/adminOrderList.ts`. An e2e must open a row (click its `summary`)
+  before using anything inside. The search box is a plain GET form: typing
+  filters the list, Enter searches all of them. Their actions (mark shipped, picked up,
   hide, send reminder) run in place with `fetch`: `mark-shipped`,
   `mark-pickedup` and `dismiss-order` answer JSON when the request has
   `Accept: application/json` (`src/lib/admin/actionResponse.ts`) and still
   redirect to a banner otherwise, so the forms work without JavaScript. Keep both
   paths when changing one of those routes. A failed `mark-shipped` email is
-  `ok: true, emailSent: false`: the order is shipped, so the card leaves.
+  `ok: true, emailSent: false`: the order is shipped, so the row leaves.
   Line items without a catalog id (custom charges) are listed as "Custom item".
 - Today (`src/pages/admin/index.astro`) is built from bands whose data starts
   before the page renders and is read in `src/lib/admin/today.ts`, which never

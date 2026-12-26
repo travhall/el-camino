@@ -1,13 +1,11 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
-import OrderCard from "@/components/admin/OrderCard.astro";
+import OrderEntry from "@/components/admin/OrderEntry.astro";
 import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
-import Button from "@/components/admin/Button.astro";
 import EmptyState from "@/components/admin/EmptyState.astro";
 import Flash from "@/components/admin/Flash.astro";
-import { squareClient } from "@/lib/square/client";
-import { filterDismissed } from "@/lib/admin/dismissedOrders";
-import { isPaid, toAdminOrder, type AdminOrder } from "@/lib/admin/orders";
+import type { AdminOrder } from "@/lib/admin/orders";
+import { failedOrderIds, loadOpenOrders } from "@/lib/admin/orderLists";
 
 const params = Astro.url.searchParams;
 const completed = params.get("completed");
@@ -23,34 +21,19 @@ let orders: AdminOrder[] = [];
 let fetchError = false;
 
 try {
-  const searchResult = await squareClient.orders.search({
-    locationIds: [import.meta.env.PUBLIC_SQUARE_LOCATION_ID],
-    query: {
-      filter: {
-        fulfillmentFilter: { fulfillmentTypes: ["PICKUP"], fulfillmentStates: ["PROPOSED", "RESERVED", "PREPARED"] },
-        stateFilter: { states: ["OPEN"] },
-      },
-      sort: { sortField: "CREATED_AT", sortOrder: "ASC" },
-    },
-  });
-
-  for (const order of searchResult.orders ?? []) {
-    if (!isPaid(order)) continue;
-    const mapped = toAdminOrder(order, "pickup");
-    if (mapped) orders.push(mapped);
-  }
+  orders = await loadOpenOrders("pickup");
 } catch (err) {
   console.error("[admin/orders/pickups] Failed to fetch:", err);
   fetchError = true;
 }
 
-orders = await filterDismissed(orders);
 if (completedId) orders = orders.filter((o) => o.orderId !== completedId);
+const failedEmails = await failedOrderIds();
 const count = orders.length;
 ---
 
 <AdminLayout
-  title="Pick ups"
+  title="Pick up"
   description="Mark orders as picked up and notify customers that their order is ready."
 >
   <!-- Screen-reader live region for copy-to-clipboard feedback -->
@@ -59,7 +42,7 @@ const count = orders.length;
   {completed && <Flash tone="success">Order marked as picked up.</Flash>}
   {dismissedOne && (
     <Flash tone="info">
-      Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Completed → Hidden orders</a>.
+      Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Done → Hidden orders</a>.
     </Flash>
   )}
   {errorType === "dismiss" && <Flash tone="danger">That order could not be hidden. Try again.</Flash>}
@@ -80,43 +63,9 @@ const count = orders.length;
   <div id="orders-body" class:list={[count === 0 && "hidden"]}>
     <OrdersToolbar count={count} one="pick up" many="pick ups" adjective="pending" />
 
-    <div id="orders-list" class="space-y-2">
+    <div id="orders-list" class="flex flex-col gap-0.5">
       {orders.map((order) => (
-        <OrderCard order={order} kind="pickup">
-          <Fragment slot="actions">
-            <div class="flex flex-wrap items-center gap-3">
-              <form method="POST" action="/api/admin/mark-pickedup"
-                    data-order-action="pickedup"
-                    data-confirm={`Mark ${order.customerName}'s order #${order.shortId} as picked up? This completes the order in Square and can't be undone. No email is sent.`}
-                    data-confirm-action="Mark as picked up">
-                <input type="hidden" name="orderId" value={order.orderId} />
-                <Button type="submit">Mark as Picked Up</Button>
-              </form>
-              <Button
-                variant="secondary"
-                data-order-reminder
-                data-order-id={order.orderId}
-                data-confirm={`Email ${order.customerName} a reminder that their order #${order.shortId} is ready for pickup?`}
-                data-confirm-action="Send reminder"
-                aria-label={`Send pickup reminder to ${order.customerName}`}
-              >
-                Send Reminder
-              </Button>
-              <!-- Hide: takes the order off this list; Square is not changed -->
-              <form method="POST" action="/api/admin/dismiss-order"
-                    class="ml-auto flex flex-wrap items-center gap-2"
-                    data-order-action="hide"
-                    data-confirm={`Hide ${order.customerName}'s order #${order.shortId}? It is removed from this list. Square is not changed, and you can show it again from Completed → Hidden orders.`}
-                    data-confirm-action="Hide order">
-                <input type="hidden" name="orderId" value={order.orderId} />
-                <input type="hidden" name="customerName" value={order.customerName} />
-                <input type="hidden" name="from" value="/admin/orders/pickups" />
-                <span class="text-xs text-(--content-meta)">Hides this order from the list. Square is not changed.</span>
-                <Button type="submit" variant="quiet-danger" size="sm">Hide</Button>
-              </form>
-            </div>
-          </Fragment>
-        </OrderCard>
+        <OrderEntry order={order} kind="pickup" emailFailed={failedEmails.has(order.orderId)} />
       ))}
     </div>
 

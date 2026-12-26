@@ -1,0 +1,103 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, it, expect } from 'vitest';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { Window } from 'happy-dom';
+import OrderEntry from '@/components/admin/OrderEntry.astro';
+import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+
+const order: AdminOrder = {
+  orderId: 'ORDERSHIPAAAA1111',
+  shortId: 'AAAA1111',
+  createdAt: 'Nov 20, 2026',
+  createdAtIso: '2026-11-20T15:00:00.000Z',
+  completedAt: '',
+  completedAtIso: '',
+  customerName: 'Ada Shipper',
+  customerEmail: 'ada.shipper@example.com',
+  customerPhone: '',
+  address: '1 Test Street, Austin, TX 78701',
+  items: [{ name: 'Test Deck', qty: '1' }],
+  note: '',
+  total: '$65.00',
+  totalCents: 6500,
+  pickupAt: '',
+  pickupAtIso: '',
+  trackingNumber: '',
+  carrier: '',
+  type: 'SHIPMENT',
+};
+
+async function render(kind: OrderKind, over: Partial<AdminOrder> = {}) {
+  const container = await AstroContainer.create();
+  const html = await container.renderToString(OrderEntry, {
+    props: { order: { ...order, ...over }, kind },
+  });
+  const window = new Window();
+  window.document.body.innerHTML = html;
+  return window.document;
+}
+
+const form = (document: Awaited<ReturnType<typeof render>>, action: string) =>
+  document.querySelector(`form[action="/api/admin/${action}"]`);
+
+describe('OrderEntry', () => {
+  it('asks before marking shipped, and warns without tracking', async () => {
+    const document = await render('shipping');
+    const ship = form(document, 'mark-shipped')!;
+    expect(ship.getAttribute('data-order-action')).toBe('shipped');
+    expect(ship.getAttribute('data-confirm')).toContain(
+      'email the customer a shipping confirmation'
+    );
+    expect(ship.getAttribute('data-confirm-warn-if-empty')).toBe(
+      'trackingNumber'
+    );
+    const hide = form(document, 'dismiss-order')!;
+    expect(hide.getAttribute('data-confirm')).toContain(
+      'Square is not changed'
+    );
+    expect(
+      hide.querySelector('input[name="from"]')!.getAttribute('value')
+    ).toBe('/admin/orders/shipping');
+  });
+
+  it('offers picked up, a reminder and hide for a pick up', async () => {
+    const document = await render('pickup', { type: 'PICKUP', address: '' });
+    expect(
+      form(document, 'mark-pickedup')!.getAttribute('data-confirm')
+    ).toContain('No email is sent');
+    expect(
+      document
+        .querySelector('[data-order-reminder]')!
+        .getAttribute('data-order-id')
+    ).toBe(order.orderId);
+    expect(
+      form(document, 'dismiss-order')!
+        .querySelector('input[name="from"]')!
+        .getAttribute('value')
+    ).toBe('/admin/orders/pickups');
+  });
+
+  it('edits tracking on a finished shipment, with no hide', async () => {
+    const document = await render('completed', {
+      trackingNumber: '9400',
+      carrier: 'DHL Express',
+    });
+    const edit = form(document, 'mark-shipped')!;
+    expect(edit.getAttribute('data-order-action')).toBeNull();
+    expect(
+      edit.querySelector('input[name="trackingNumber"]')!.getAttribute('value')
+    ).toBe('9400');
+    // A carrier that is not in the list is kept, not silently changed.
+    expect(edit.querySelector('option[selected]')!.textContent!.trim()).toBe(
+      'DHL Express'
+    );
+    expect(form(document, 'dismiss-order')).toBeNull();
+  });
+
+  it('has no action for a finished pick up', async () => {
+    const document = await render('completed', { type: 'PICKUP' });
+    expect(document.querySelector('form')).toBeNull();
+  });
+});

@@ -42,14 +42,16 @@ export const adminSections: NavSection[] = [
     label: 'Orders',
     items: [
       { label: 'To ship', href: '/admin/orders/shipping' },
-      { label: 'Pick ups', href: '/admin/orders/pickups' },
-      { label: 'Completed', href: '/admin/orders/archive' },
+      { label: 'Pick up', href: '/admin/orders/pickups' },
+      { label: 'Waiting', href: '/admin/orders/back-in-stock' },
+      { label: 'Done', href: '/admin/orders/archive' },
       {
         label: 'Email issues',
         href: '/admin/orders/email-issues',
         badge: 'email-issues',
       },
-      { label: 'Back in stock', href: '/admin/orders/back-in-stock' },
+      // Reached by pressing Enter in an order list's search box.
+      { label: 'Search', href: '/admin/orders/search', hidden: true },
     ],
   },
   {

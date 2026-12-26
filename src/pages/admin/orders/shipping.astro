@@ -1,15 +1,11 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
-import OrderCard from "@/components/admin/OrderCard.astro";
+import OrderEntry from "@/components/admin/OrderEntry.astro";
 import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
-import Button from "@/components/admin/Button.astro";
 import EmptyState from "@/components/admin/EmptyState.astro";
 import Flash from "@/components/admin/Flash.astro";
-import { squareClient } from "@/lib/square/client";
-import { filterDismissed } from "@/lib/admin/dismissedOrders";
-import { CARRIERS } from "@/lib/admin/carrier";
-import { inputClasses } from "@/lib/admin/ui";
-import { isPaid, toAdminOrder, type AdminOrder } from "@/lib/admin/orders";
+import type { AdminOrder } from "@/lib/admin/orders";
+import { failedOrderIds, loadOpenOrders } from "@/lib/admin/orderLists";
 
 const params = Astro.url.searchParams;
 const shipped = params.get("shipped");
@@ -25,32 +21,15 @@ let orders: AdminOrder[] = [];
 let fetchError = false;
 
 try {
-  const searchResult = await squareClient.orders.search({
-    locationIds: [import.meta.env.PUBLIC_SQUARE_LOCATION_ID],
-    query: {
-      filter: {
-        fulfillmentFilter: { fulfillmentTypes: ["SHIPMENT"], fulfillmentStates: ["PROPOSED"] },
-        stateFilter: { states: ["OPEN"] },
-      },
-      sort: { sortField: "CREATED_AT", sortOrder: "ASC" },
-    },
-  });
-
-  for (const order of searchResult.orders ?? []) {
-    if (!isPaid(order)) continue;
-    const mapped = toAdminOrder(order, "shipping");
-    if (mapped) orders.push(mapped);
-  }
+  orders = await loadOpenOrders("shipping");
 } catch (err) {
   console.error("[admin/orders/shipping] Failed to fetch:", err);
   fetchError = true;
 }
 
-orders = await filterDismissed(orders);
 if (shippedId) orders = orders.filter((o) => o.orderId !== shippedId);
+const failedEmails = await failedOrderIds();
 const count = orders.length;
-
-const control = inputClasses({ size: "sm", block: false });
 ---
 
 <AdminLayout
@@ -63,7 +42,7 @@ const control = inputClasses({ size: "sm", block: false });
   {shipped && <Flash tone="success">Order marked as shipped — shipping confirmation sent to customer.</Flash>}
   {dismissedOne && (
     <Flash tone="info">
-      Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Completed → Hidden orders</a>.
+      Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Done → Hidden orders</a>.
     </Flash>
   )}
   {errorType === "dismiss" && <Flash tone="danger">That order could not be hidden. Try again.</Flash>}
@@ -91,42 +70,9 @@ const control = inputClasses({ size: "sm", block: false });
   <div id="orders-body" class:list={[count === 0 && "hidden"]}>
     <OrdersToolbar count={count} one="shipment" many="shipments" adjective="pending" />
 
-    <div id="orders-list" class="space-y-2">
+    <div id="orders-list" class="flex flex-col gap-0.5">
       {orders.map((order) => (
-        <OrderCard order={order} kind="shipping">
-          <Fragment slot="actions">
-            <form method="POST" action="/api/admin/mark-shipped"
-                  class="flex flex-wrap items-center gap-2"
-                  data-order-action="shipped"
-                  data-confirm={`Mark ${order.customerName}'s order #${order.shortId} shipped and email the customer a shipping confirmation? This can't be undone.`}
-                  data-confirm-action="Mark as shipped"
-                  data-confirm-warn-if-empty="trackingNumber"
-                  data-confirm-warning="No tracking number. The email will not include tracking.">
-              <input type="hidden" name="orderId" value={order.orderId} />
-              <label for={`tracking-${order.shortId}`} class="sr-only">Tracking number for order {order.shortId}</label>
-              <input id={`tracking-${order.shortId}`} name="trackingNumber" type="text" placeholder="Tracking number (optional)"
-                     class={`${control} flex-1 min-w-40`} />
-              <label for={`carrier-${order.shortId}`} class="sr-only">Carrier for order {order.shortId}</label>
-              <select id={`carrier-${order.shortId}`} name="carrier" class={control}>
-                <option value="">Carrier</option>
-                {CARRIERS.map((c) => <option value={c}>{c}</option>)}
-              </select>
-              <Button type="submit" class="shrink-0">Mark as Shipped</Button>
-            </form>
-            <!-- Hide: takes the order off this list; Square is not changed -->
-            <form method="POST" action="/api/admin/dismiss-order"
-                  class="mt-2 flex flex-wrap items-center gap-2"
-                  data-order-action="hide"
-                  data-confirm={`Hide ${order.customerName}'s order #${order.shortId}? It is removed from this list. Square is not changed, and you can show it again from Completed → Hidden orders.`}
-                  data-confirm-action="Hide order">
-              <input type="hidden" name="orderId" value={order.orderId} />
-              <input type="hidden" name="customerName" value={order.customerName} />
-              <input type="hidden" name="from" value="/admin/orders/shipping" />
-              <Button type="submit" variant="quiet-danger" size="sm">Hide</Button>
-              <span class="text-xs text-(--content-meta)">Hides this order from the list. Square is not changed.</span>
-            </form>
-          </Fragment>
-        </OrderCard>
+        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} />
       ))}
     </div>
 

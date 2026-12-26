@@ -7,7 +7,7 @@
  * amounts are `bigint`; they are turned into numbers here, never stored raw.
  */
 import type { Address, Order } from 'square-legacy';
-import { variationOf } from '@/lib/square/lineItemLabel';
+import { itemLabel, variationOf } from '@/lib/square/lineItemLabel';
 
 export type OrderKind = 'shipping' | 'pickup' | 'completed';
 
@@ -44,6 +44,7 @@ export interface AdminOrder {
   totalCents: number;
   /** Formatted ready-by time in store time; empty when the customer set none. */
   pickupAt: string;
+  pickupAtIso: string;
   trackingNumber: string;
   carrier: string;
   type: 'SHIPMENT' | 'PICKUP';
@@ -198,8 +199,75 @@ export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
     total: formatMoney(order.totalMoney?.amount),
     totalCents: toTotalCents(order.totalMoney?.amount),
     pickupAt: type === 'PICKUP' ? formatPickupAt(pickup?.pickupAt) : '',
+    pickupAtIso: type === 'PICKUP' ? (pickup?.pickupAt ?? '') : '',
     trackingNumber: shipment?.trackingNumber ?? '',
     carrier: shipment?.carrier ?? '',
     type,
   };
+}
+
+/** "today", "yesterday", "3d ago", then a short date. */
+export function ageLabel(iso: string | null, now: Date = new Date()): string {
+  if (!iso) return '';
+  const then = new Date(iso);
+  const days = Math.floor((now.getTime() - then.getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days}d ago`;
+  return formatShortDate(iso);
+}
+
+/** "Dec 20", in store time. */
+export function formatShortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: STORE_TIMEZONE,
+  });
+}
+
+/** When a pick up is due, short enough for a closed row. */
+export function readyLabel(iso: string, now: Date = new Date()): string {
+  if (!iso) return '';
+  const time = new Date(iso).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: STORE_TIMEZONE,
+  });
+  return formatDate(iso) === formatDate(now.toISOString())
+    ? `${time} today`
+    : `${formatShortDate(iso)}, ${time}`;
+}
+
+/** What is on an order, in one line for its closed row. */
+export function orderSummary(order: AdminOrder): string {
+  if (order.items.length === 0) return 'No items';
+  return order.items
+    .map(
+      (i) =>
+        `${Number(i.qty) > 1 ? `${i.qty}× ` : ''}${itemLabel(i.name, i.variation)}`
+    )
+    .join(' · ');
+}
+
+/**
+ * The orders in each group whose customer, number or items contain `query`.
+ * Groups with no match are left out; an empty query finds nothing.
+ */
+export function searchOrders<G extends { orders: AdminOrder[] }>(
+  groups: G[],
+  query: string
+): G[] {
+  const q = query.trim().toLowerCase().replace(/^#/, '');
+  if (!q) return [];
+  return groups.flatMap((group) => {
+    const orders = group.orders.filter((o) =>
+      [
+        o.customerName,
+        o.shortId,
+        ...o.items.map((i) => itemLabel(i.name, i.variation)),
+      ].some((text) => text.toLowerCase().includes(q))
+    );
+    return orders.length ? [{ ...group, orders }] : [];
+  });
 }

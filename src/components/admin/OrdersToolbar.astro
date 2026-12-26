@@ -1,23 +1,20 @@
 ---
-// src/components/admin/OrdersToolbar.astro (plan 246)
-// The count, search and sort (and, for Completed, a type filter) above an order
-// list. src/scripts/adminOrderList.ts wires it by id and keeps the count and its
-// noun ("1 shipment", "2 shipments") true as cards are filtered or acted on.
-import { inputClasses } from '@/lib/admin/ui';
+// src/components/admin/OrdersToolbar.astro (plans 246, 264)
+// Above an order list: Done's All / Shipped / Picked up filter, the search box,
+// one sort button and the count. Typing filters the list in place; Enter
+// searches every list (/admin/orders/search). src/scripts/adminOrderList.ts
+// wires it by id and keeps the count and its noun ("1 shipment") true.
+import OrdersSearch from './OrdersSearch.astro';
 
 interface Props {
   count: number;
   /** Singular and plural noun: "shipment", "shipments". */
   one: string;
   many: string;
-  /** Before the number: "Showing". */
-  lead?: string;
-  /** After the number: "of 50". */
-  trail?: string;
-  /** Between the number and the noun: "pending". */
+  /** After the number, before the noun: "pending". */
   adjective?: string;
   defaultSort?: 'oldest' | 'newest';
-  /** Completed only: all / shipped / picked up. */
+  /** Done only: all / shipped / picked up. */
   typeFilter?: boolean;
 }
 
@@ -25,64 +22,56 @@ const {
   count,
   one,
   many,
-  lead,
-  trail,
   adjective,
   defaultSort = 'oldest',
   typeFilter = false,
 } = Astro.props;
 
-// Words around the number, spelled out so no space is lost between inline
-// pieces: "Showing 1 of 1 order", "2 pending shipments".
-const before = lead ? `${lead} ` : '';
-const middle = [trail, adjective].filter(Boolean).join(' ');
-const middleText = middle ? `${middle} ` : '';
-const control = inputClasses({ size: 'sm', block: false });
-const SORTS = [
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'newest', label: 'Newest first' },
-  { value: 'total-high', label: 'Total: high → low' },
-  { value: 'total-low', label: 'Total: low → high' },
+const TYPES = [
+  { value: 'all', label: 'All' },
+  { value: 'SHIPMENT', label: 'Shipped' },
+  { value: 'PICKUP', label: 'Picked up' },
 ];
+const CHIP =
+  'min-h-11 cursor-pointer rounded-sm bg-(--surface-secondary) px-4 text-sm font-semibold text-(--content-body) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) aria-pressed:bg-(--content-heading) aria-pressed:text-(--surface-primary)';
 ---
 
-<div class="flex flex-wrap items-center gap-2 mb-3">
-  <p class="text-sm text-(--content-meta) mr-auto">
-    {before}<span id="order-count">{count}</span>{' '}{middleText}<span
-      id="order-noun"
-      data-one={one}
-      data-many={many}>{count === 1 ? one : many}</span
+{
+  typeFilter && (
+    <div
+      id="order-type"
+      role="group"
+      aria-label="Filter by order type"
+      class="mb-0.5 flex gap-0.5"
     >
-  </p>
-  <label for="order-search" class="sr-only">Search orders</label>
-  <input
-    id="order-search"
-    type="search"
-    placeholder="Search customer or order…"
-    class:list={[control, 'w-56']}
-  />
-  {
-    typeFilter && (
-      <>
-        <label for="order-type" class="sr-only">
-          Filter by order type
-        </label>
-        <select id="order-type" class={control}>
-          <option value="all">All types</option>
-          <option value="SHIPMENT">Shipped</option>
-          <option value="PICKUP">Picked Up</option>
-        </select>
-      </>
-    )
-  }
-  <label for="order-sort" class="sr-only">Sort orders by</label>
-  <select id="order-sort" class={control}>
-    {
-      SORTS.map((s) => (
-        <option value={s.value} selected={s.value === defaultSort}>
-          {s.label}
-        </option>
-      ))
-    }
-  </select>
+      {TYPES.map((t) => (
+        <button
+          type="button"
+          class={CHIP}
+          data-type-filter={t.value}
+          aria-pressed={t.value === 'all' ? 'true' : 'false'}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+<div class="flex gap-0.5">
+  <OrdersSearch />
+  <button
+    type="button"
+    id="order-sort"
+    data-sort={defaultSort}
+    class={`${CHIP} shrink-0`}
+  >
+    {defaultSort === 'oldest' ? 'Oldest first' : 'Newest first'}
+  </button>
 </div>
+<p class="py-2 text-sm text-(--content-meta)">
+  <span id="order-count">{count}</span>{' '}{
+    adjective ? `${adjective} ` : ''
+  }<span id="order-noun" data-one={one} data-many={many}
+    >{count === 1 ? one : many}</span
+  >
+</p>

@@ -1,0 +1,227 @@
+---
+// src/components/admin/OrderRow.astro (plan 264)
+// One order as a line that opens into its packing slip. Closed: who, what, how
+// old. Open: the items, note, address and contact with Copy, the page's action
+// (`actions` slot), then the date, total and whatever is in `foot` (Hide). The
+// `data-*` attributes are what src/scripts/adminOrderList.ts searches, sorts and
+// labels toasts with.
+import { Icon } from 'astro-icon/components';
+import {
+  NO_ADDRESS,
+  ageLabel,
+  formatShortDate,
+  orderSummary,
+  readyLabel,
+} from '@/lib/admin/orders';
+import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+import { itemLabel } from '@/lib/square/lineItemLabel';
+
+interface Props {
+  order: AdminOrder;
+  kind: OrderKind;
+  /** A customer email for this order is waiting under Email issues. */
+  emailFailed?: boolean;
+  now?: Date;
+}
+
+const { order, kind, emailFailed = false, now = new Date() } = Astro.props;
+
+const rowData = {
+  'data-customer': order.customerName.toLowerCase(),
+  'data-order-id': order.shortId.toLowerCase(),
+  'data-items': order.items
+    .map((i) => itemLabel(i.name, i.variation))
+    .join(' ')
+    .toLowerCase(),
+  'data-date': order.createdAtIso,
+  'data-type': order.type,
+  // Shown back to Tyler in the toast ("Marked shipped: Ada Shipper, #AB12CD34")
+  'data-name': order.customerName,
+  'data-short': order.shortId,
+};
+
+const left = order.type === 'SHIPMENT' ? 'shipped' : 'picked up';
+const summary =
+  kind === 'completed'
+    ? `${orderSummary(order)} · ${left}`
+    : orderSummary(order);
+
+const when =
+  kind === 'completed'
+    ? formatShortDate(order.completedAtIso || order.createdAtIso)
+    : (kind === 'pickup' && readyLabel(order.pickupAtIso, now)) ||
+      ageLabel(order.createdAtIso, now);
+
+const CELL = 'bg-(--surface-secondary)';
+const COPY_ROW = `copy-btn flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-(--content-body) ${CELL} hover:bg-(--surface-tertiary) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`;
+
+const copies = [
+  order.address &&
+    order.address !== NO_ADDRESS && { text: order.address, what: 'address' },
+  order.customerEmail && {
+    text: order.customerEmail,
+    what: 'email address',
+  },
+  order.customerPhone && { text: order.customerPhone, what: 'phone number' },
+].filter((c) => !!c);
+---
+
+<details class="order-row group" {...rowData}>
+  <summary
+    class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
+  >
+    <span class="min-w-0 wrap-anywhere">
+      <h2 class="text-base font-semibold leading-tight">
+        {order.customerName}
+      </h2>
+      <span class="block text-sm opacity-80">{summary}</span>
+      {
+        emailFailed && (
+          <span class="mt-1 inline-block bg-(--status-danger-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-danger-text)">
+            Email didn’t send
+          </span>
+        )
+      }
+    </span>
+    <span class="text-sm font-semibold whitespace-nowrap">{when}</span>
+    <Icon
+      name="uil:angle-down"
+      class="h-5 w-5 transition-transform group-open:rotate-180"
+      aria-hidden="true"
+    />
+  </summary>
+
+  <div
+    class="mt-0.5 flex flex-col gap-0.5 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
+  >
+    <div class="flex min-w-0 flex-col gap-0.5">
+      {
+        order.items.length === 0 && (
+          <p class:list={[CELL, 'px-3 py-3 text-sm italic']}>No items</p>
+        )
+      }
+      {
+        order.items.map((item) => (
+          <div
+            data-line
+            class="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-0.5"
+          >
+            <span
+              class:list={[
+                'flex min-h-12 items-center justify-center text-lg font-bold',
+                Number(item.qty) > 1
+                  ? 'bg-(--content-heading) text-(--surface-primary)'
+                  : CELL,
+              ]}
+            >
+              {item.qty}
+            </span>
+            <span
+              class:list={[
+                CELL,
+                'flex items-center px-3 py-2 text-sm wrap-anywhere',
+                !item.variation && 'col-span-2',
+              ]}
+            >
+              {item.name}
+            </span>
+            {item.variation && (
+              <span
+                class:list={[
+                  CELL,
+                  'flex min-w-16 max-w-40 items-center justify-center px-2 text-center font-bold wrap-anywhere',
+                ]}
+              >
+                {item.variation}
+              </span>
+            )}
+          </div>
+        ))
+      }
+      {
+        order.note && (
+          <p class="bg-(--status-warning-bg) px-3 py-3 text-sm text-(--status-warning-text) wrap-anywhere">
+            “{order.note}”
+          </p>
+        )
+      }
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-0.5 lg:row-span-2">
+      {
+        order.pickupAt && (
+          <p class:list={[CELL, 'px-3 py-3 text-sm font-semibold']}>
+            Ready by {order.pickupAt}
+          </p>
+        )
+      }
+      {
+        order.address === NO_ADDRESS && (
+          <p class:list={[CELL, 'px-3 py-3 text-sm']}>{order.address}</p>
+        )
+      }
+      {
+        copies.map(({ text, what }) => (
+          <button
+            type="button"
+            class={COPY_ROW}
+            data-copy={text}
+            aria-label={`Copy ${what} for ${order.customerName}`}
+          >
+            <span data-copy-label class="min-w-0 wrap-anywhere">
+              {text}
+            </span>
+            <span class="shrink-0 font-semibold" aria-hidden="true">
+              Copy
+            </span>
+          </button>
+        ))
+      }
+      {
+        Astro.slots.has('actions') && (
+          <div class:list={[CELL, 'p-3']}>
+            <slot name="actions" />
+          </div>
+        )
+      }
+      <p
+        data-order-error
+        role="alert"
+        class="hidden bg-(--status-danger-bg) px-3 py-2 text-sm text-(--status-danger-text)"
+      >
+      </p>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-0.5 lg:col-start-1">
+      <div class="flex gap-0.5">
+        <p
+          class:list={[
+            CELL,
+            'flex min-h-11 flex-1 items-center px-3 py-2 text-sm text-(--content-meta)',
+          ]}
+        >
+          {
+            kind === 'completed' && order.completedAt && (
+              <>
+                {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked up'}{' '}
+                {order.completedAt} ·{' '}
+              </>
+            )
+          }Ordered {order.createdAt} · {order.total}
+        </p>
+        <button
+          type="button"
+          class:list={[
+            CELL,
+            'copy-btn min-h-11 shrink-0 px-3 font-mono text-xs font-semibold text-(--content-meta)',
+          ]}
+          data-copy={order.shortId}
+          aria-label={`Copy order ID ${order.shortId}`}
+        >
+          <span data-copy-label>#{order.shortId}</span>
+        </button>
+      </div>
+      <slot name="foot" />
+    </div>
+  </div>
+</details>
