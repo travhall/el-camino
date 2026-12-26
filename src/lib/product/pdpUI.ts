@@ -12,7 +12,7 @@ import {
 } from '@/lib/square/types';
 import { MoneyUtils } from '@/lib/square/money';
 import { heroAlt } from '@/lib/square/variationImages';
-import { renderPhotos } from './photoStack';
+import { PHOTO_BADGE_CLASS, renderPhotos } from './photoStack';
 import {
   toNetlifyImageCDN,
   IMAGE_CDN_PREFIX,
@@ -438,8 +438,7 @@ export class PDPUIManager {
     if (info.state === ProductAvailabilityState.OUT_OF_STOCK) {
       const overlay = document.createElement('div');
       overlay.setAttribute('data-overlay', 'stock');
-      overlay.className =
-        'absolute top-0 left-0 bg-elco-sweet-tea-700 text-elco-beeswax-100 px-3 py-2 text-base font-bold rounded-br-sm';
+      overlay.className = `${PHOTO_BADGE_CLASS} bg-elco-sweet-tea-700 text-elco-beeswax-100`;
       overlay.textContent = getButtonText(info.state);
       imageContainer.appendChild(overlay);
 
@@ -448,8 +447,7 @@ export class PDPUIManager {
       const discountPercent = saleInfo.discountPercent;
       const overlay = document.createElement('div');
       overlay.setAttribute('data-overlay', 'sale');
-      overlay.className =
-        'absolute top-0 left-0 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-3 py-2 text-base font-bold rounded-br-sm';
+      overlay.className = `${PHOTO_BADGE_CLASS} bg-elco-fig-leaf-600 text-elco-beeswax-100`;
       overlay.textContent = `${discountPercent}% Off`;
       imageContainer.appendChild(overlay);
 

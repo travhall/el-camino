@@ -18,6 +18,11 @@ const LIGHTBOX_WIDTH = 1600;
 export const PHOTO_CLASS =
   'relative shrink-0 w-full snap-start aspect-4/3 md:aspect-square overflow-hidden bg-(--surface-secondary)';
 
+// The Sold Out / sale badge in the other corner. As tall as the zoom button, and
+// with the same 2px border, so both end on the line under the breadcrumbs.
+export const PHOTO_BADGE_CLASS =
+  'absolute top-0 left-0 h-12.5 grid place-items-center border-r-2 border-b-2 border-(--surface-primary) px-4 text-base font-bold';
+
 // A square cut out of the photo's corner: the page's own 2px gap on the two
 // inner sides makes it one more block of the grid.
 export const ZOOM_BUTTON_CLASS =

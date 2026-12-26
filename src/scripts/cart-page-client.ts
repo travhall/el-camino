@@ -238,7 +238,7 @@ function createCartItem(item: CartItem): string {
     <div class="bg-(--surface-secondary) p-3 flex gap-3 self-start" data-item-container="${safeItemKey}">
       <div class="shrink-0 relative w-16 h-16 lg:w-24 lg:h-24">
         ${imageSection}
-        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-state-success-surface text-state-success-text px-1.5 py-0.5 text-[10px] lg:text-xs font-bold leading-tight rounded-br-sm">${saleLabel}</div>` : ''}
+        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-1.5 py-0.5 text-[10px] lg:text-xs font-bold leading-tight">${saleLabel}</div>` : ''}
       </div>
       <div class="grow flex flex-col justify-between min-w-0">
         <div class="flex flex-row justify-between">

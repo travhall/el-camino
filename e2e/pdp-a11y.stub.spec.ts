@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEE, DECK, PROMO } from './fixtures/square-catalog.mjs';
+import { TEE, DECK, PROMO, ACME_DECK_TWO } from './fixtures/square-catalog.mjs';
 
 /**
  * PDP accessibility and robustness, against the real page and the Square
@@ -431,5 +431,51 @@ test.describe('PDP info beside the photos', () => {
         return Math.round(box.y + box.height);
       })
       .toBe(600);
+  });
+});
+
+test.describe('PDP top line', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('badge and zoom borders sit on the line under the breadcrumbs', async ({
+    page,
+  }) => {
+    await page.goto(pdp(ACME_DECK_TWO));
+    const zoom = page.locator('#photo-stack [data-zoom]').first();
+    await expect(zoom).toBeVisible();
+
+    const bottom = async (selector: ReturnType<typeof page.locator>) => {
+      const box = (await selector.boundingBox())!;
+      return Math.round(box.y + box.height);
+    };
+    const line = await bottom(page.locator('.product-info > *').first());
+    // Their borders are drawn inside them, over the 2px gap under the block
+    expect(await bottom(zoom)).toBe(line + 2);
+    expect(await bottom(page.locator('[data-overlay="stock"]'))).toBe(line + 2);
+  });
+
+  test('the price and Add to Cart share one block', async ({ page }) => {
+    await open(page, pdp(TEE));
+    const block = page
+      .locator('.product-info > .pdp-block')
+      .filter({ has: page.locator('#price-display') });
+
+    await expect(block.locator('#add-to-cart-button')).toBeVisible();
+  });
+});
+
+test.describe('PDP photo on a large screen', () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  // Past this the photo crowds the page and shop photos are upscaled
+  test('stops at 720px', async ({ page }) => {
+    await open(page, pdp(DECK));
+    await expect
+      .poll(async () =>
+        Math.round(
+          (await page.locator('#product-image-container').boundingBox())!.width
+        )
+      )
+      .toBe(720);
   });
 });

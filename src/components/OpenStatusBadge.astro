@@ -16,7 +16,7 @@ const { class: className = '', detail = false } = Astro.props;
   data-open-status-badge
   data-open-status-detail={detail ? '' : undefined}
   class:list={[
-    'hidden font-semibold px-2 py-0.5 rounded-full border-2 text-nowrap',
+    'hidden font-bold px-2.5 py-1 text-nowrap',
     detail ? 'text-sm' : 'text-xs',
     className,
   ]}></span>
@@ -91,22 +91,11 @@ const { class: className = '', detail = false } = Astro.props;
     );
   }
 
+  // The same two as the flags on photos: green for good news, brown for "not
+  // right now". Red is for something gone wrong, and a closed shop is not.
   const TONES = {
-    open: [
-      'bg-state-success-surface',
-      'text-state-success-text',
-      'border-state-success-surface',
-    ],
-    closed: [
-      'bg-(--surface-tertiary)',
-      'text-(--content-heading)',
-      'border-(--surface-tertiary)',
-    ],
-    alert: [
-      'bg-state-error-surface',
-      'text-state-error-text',
-      'border-state-error-surface',
-    ],
+    open: ['bg-elco-fig-leaf-600', 'text-elco-beeswax-100'],
+    closed: ['bg-elco-sweet-tea-700', 'text-elco-beeswax-100'],
   };
 
   async function updateOpenStatusBadges() {
@@ -162,10 +151,7 @@ const { class: className = '', detail = false } = Astro.props;
     }
 
     // ── 3. Update badge UI ───────────────────────────────────────────────────
-    // A normal closed day is just information, so it is neutral. Red is for
-    // the shop being closed against its schedule (holiday, "closed today").
-    const tone =
-      overrideStatus === 'closed' ? 'alert' : isOpenNow ? 'open' : 'closed';
+    const tone = isOpenNow ? 'open' : 'closed';
     const ALL_TONES = Object.values(TONES).flat();
     badges.forEach((badge) => {
       badge.classList.remove('hidden', ...ALL_TONES);

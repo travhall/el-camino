@@ -62,7 +62,7 @@ const SENDING_LABEL = 'Sending…';
 // Full literal class strings so Tailwind's scanner picks them up.
 const ICON_CLASS = {
   success:
-    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-state-success-surface text-state-success-text',
+    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-elco-fig-leaf-600 text-elco-beeswax-100',
   error:
     'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-state-error-surface text-state-error-text',
 } as const;

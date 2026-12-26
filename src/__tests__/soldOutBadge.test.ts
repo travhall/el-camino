@@ -32,3 +32,42 @@ describe('Sale badge', () => {
     expect(source).not.toContain('bg-state-success-surface');
   });
 });
+
+// Green is good news (sale, open, it worked), brown is "not right now" (sold
+// out, closed). The cart, the shop-status badge and the toasts use the same two.
+describe('Flags elsewhere', () => {
+  it.each([
+    'src/scripts/mini-cart-client.ts',
+    'src/scripts/cart-page-client.ts',
+    'src/components/OpenStatusBadge.astro',
+    'src/components/Notification.astro',
+    'src/lib/product/backInStockForm.ts',
+  ])('uses the shop green, not the bright state green, in %s', (file) => {
+    const source = readFileSync(file, 'utf8');
+
+    expect(source).toContain('bg-elco-fig-leaf-600');
+    expect(source).toContain('text-elco-beeswax-100');
+    expect(source).not.toContain('bg-state-success-surface');
+  });
+
+  it('shows the shop as closed in the sold-out brown, never error red', () => {
+    const source = readFileSync('src/components/OpenStatusBadge.astro', 'utf8');
+
+    expect(source).toContain('bg-elco-sweet-tea-700');
+    expect(source).not.toContain('bg-state-error-surface');
+    expect(source).not.toContain('rounded-full');
+  });
+
+  it.each([
+    ...BADGES,
+    'src/scripts/mini-cart-client.ts',
+    'src/scripts/cart-page-client.ts',
+  ])('has square corners in %s', (file) => {
+    const rounded = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => /fig-leaf-600|sweet-tea-700/.test(line))
+      .filter((line) => /\brounded/.test(line));
+
+    expect(rounded).toEqual([]);
+  });
+});

@@ -196,7 +196,7 @@ function renderCartItem(item: CartItem): string {
   return `
     <div class="flex gap-3 p-3 bg-(--surface-secondary)" data-item-key="${safeItemKey}">
       <div class="relative w-16 h-16">
-        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-state-success-surface text-state-success-text px-1 py-px text-[9px] font-bold leading-tight rounded-br-sm">${saleLabel}</div>` : ''}
+        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-1 py-px text-[9px] font-bold leading-tight">${saleLabel}</div>` : ''}
         ${
           safeImageSrc
             ? `

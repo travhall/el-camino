@@ -212,9 +212,9 @@ transformation must be added to that list too.
   offset with the page: the shorter column stays in view, one taller than the
   window stays reachable, and opening a row does not throw it off screen. A fixed
   CSS `top` would undo this, and so would letting the photo column stretch (it
-  needs `md:self-start`). The photo column's width is capped by the window's
-  height less `--header-height`, which the page script sets, so a square photo
-  always fits. The panel is a
+  needs `md:self-start`). The photo column is at most half the page and
+  720px, and no wider than the window's height less `--header-height` (which the
+  page script sets), so a square photo always fits. The panel is a
   stack of `.pdp-block` blocks 2px apart. "Before you buy" rows (`PanelRow.astro`,
   the size guide is one) open in place, not in popups. The pickup row states the
   2-hour lead time that `nextPickupTime` enforces: change both together. On a phone nothing is fixed over the
