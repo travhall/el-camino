@@ -219,8 +219,15 @@ transformation must be added to that list too.
   the size guide is one) open in place, not in popups. The pickup row states the
   2-hour lead time that `nextPickupTime` enforces: change both together. On a phone nothing is fixed over the
   page (a buy bar was tried and removed because it covered the options); the size choices stay
-  on the first screen (`e2e/pdp-a11y.stub.spec.ts`). Product page chips are
-  outlines and Quick view's are filled: `attributeChipClass`'s `withMarker`.
+  on the first screen (`e2e/pdp-a11y.stub.spec.ts`). The whole panel stops at 600px
+  and a solid band (a background on `.pdp-columns` in `global.css`, not an
+  element) fills the rest of the row beside and under it. The
+  panel is at least as tall as the first photo, so no sliver is left under it. In the buying area the options are a grid (`.pdp-rows` in `global.css`): a
+  label block, then cells that share the width, 2px apart, running to the
+  column's edges. Keep that grid. Only what can be pressed is rounded; labels and
+  single values are square filled blocks. Sold out, the email row replaces the
+  button. Product page cells and Quick view chips differ: `attributeChipClass`'s
+  `withMarker`.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
   inline script only if that exact script already ran in this document;

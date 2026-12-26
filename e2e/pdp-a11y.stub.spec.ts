@@ -338,20 +338,22 @@ test.describe('PDP buying block', () => {
     page,
   }) => {
     await open(page, pdp(TEE));
-    const label = page.locator('#availability-indicator');
-    await expect(label).toContainText('Quantity');
-    await expect(label).toContainText('available');
+    const section = page.locator('#quantity-section');
+    const count = page.locator('#remaining-count');
+    await expect(section.getByText('Qty', { exact: true })).toBeVisible();
+    await expect(count).toHaveText('5 available');
 
-    const count = (await label.boundingBox())!;
+    const text = (await count.boundingBox())!;
     const stepper = (await page.locator('#quantity-stepper').boundingBox())!;
-    expect(count.y + count.height).toBeLessThanOrEqual(stepper.y);
+    expect(text.x).toBeGreaterThanOrEqual(stepper.x + stepper.width);
 
-    // With one left there is no stepper, so nothing to head
+    // With one left there is no stepper: the row is about stock instead
     await page
       .locator('#quantity-stepper')
       .evaluate((el) => el.classList.add('hidden'));
-    await expect(label.getByText('Quantity', { exact: true })).toBeHidden();
-    await expect(page.locator('#remaining-count')).toBeVisible();
+    await expect(section.getByText('Qty', { exact: true })).toBeHidden();
+    await expect(section.getByText('Stock', { exact: true })).toBeVisible();
+    await expect(count).toBeVisible();
   });
 });
 
@@ -417,8 +419,9 @@ test.describe('PDP info beside the photos', () => {
       (await photo.boundingBox())!.height + 300
     );
 
-    // To where the panel ends at the bottom of the window
-    await page.locator('.product-info').evaluate((el) =>
+    // To where the row ends at the bottom of the window (the panel's last 2px
+    // is its line, drawn over the gap under the row)
+    await page.locator('.pdp-columns').evaluate((el) =>
       window.scrollTo({
         top: el.getBoundingClientRect().bottom + scrollY - innerHeight,
         behavior: 'instant',
@@ -452,15 +455,6 @@ test.describe('PDP top line', () => {
     // Their borders are drawn inside them, over the 2px gap under the block
     expect(await bottom(zoom)).toBe(line + 2);
     expect(await bottom(page.locator('[data-overlay="stock"]'))).toBe(line + 2);
-  });
-
-  test('the price and Add to Cart share one block', async ({ page }) => {
-    await open(page, pdp(TEE));
-    const block = page
-      .locator('.product-info > .pdp-block')
-      .filter({ has: page.locator('#price-display') });
-
-    await expect(block.locator('#add-to-cart-button')).toBeVisible();
   });
 });
 

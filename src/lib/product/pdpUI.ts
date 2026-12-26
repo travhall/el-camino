@@ -30,6 +30,8 @@ export interface ElementIds {
   imageContainer?: string;
   remainingCount?: string;
   cartQuantity?: string;
+  /** The "On Sale" cell; null where there is none (QuickView, over a PDP). */
+  saleFlag?: string | null;
   liveStatus?: string;
   /**
    * Wrapper around the whole quantity block, hidden while sold out. Defaults
@@ -54,9 +56,9 @@ const HERO_SRCSET_WIDTHS = [320, 640, 768, 1024, 1280];
 
 // Variant chips: one definition for the product page's server render, the
 // manager's updates, and QuickView, so a fix to one reaches all three (plans
-// 183, 224). Chips are 44px touch targets; a sold-out chip wins the cascade
-// outright (`!important` on the text colour) and a selected sold-out chip shows
-// a ring rather than the low-contrast selected fill.
+// 183, 224). Chips are at least 44px touch targets; a sold-out chip wins the
+// cascade outright (`!important` on the text colour) and a selected sold-out chip
+// shows a ring rather than the low-contrast selected fill.
 //
 // `attribute-button` is a marker, not styling: the PDP's event wiring selects on
 // it (and so do the e2e specs), which is also how a PDP's chips are told apart
@@ -67,19 +69,19 @@ export function attributeChipClass(
   isSelected: boolean,
   withMarker = true
 ): string {
-  const base = [
-    'min-w-11 min-h-11 px-3 py-2 rounded-sm',
-    withMarker ? 'attribute-button' : '',
-    'cursor-pointer relative inline-flex items-center justify-center border',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const state = withMarker
-    ? quietChipState(isAvailable, isSelected)
-    : filledChipState(isAvailable, isSelected);
-  return [base, state, soldOutRing(isAvailable, isSelected)]
-    .filter(Boolean)
-    .join(' ');
+  if (!withMarker) {
+    return [
+      'min-w-11 min-h-11 px-3 py-2 rounded-sm cursor-pointer relative inline-flex items-center justify-center border',
+      filledChipState(isAvailable, isSelected),
+      soldOutRing(isAvailable, isSelected),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return [
+    `${PDP_CELL_CLASS} attribute-button cursor-pointer relative inline-flex items-center justify-center`,
+    cellState(isAvailable, isSelected),
+  ].join(' ');
 }
 
 /**
@@ -91,23 +93,27 @@ export function variationChipClass(
   isSelected: boolean
 ): string {
   return [
-    'min-w-11 min-h-11 px-4 py-2 rounded-sm border cursor-pointer inline-flex items-center justify-center',
-    quietChipState(isAvailable, isSelected),
-    soldOutRing(isAvailable, isSelected),
-  ]
-    .filter(Boolean)
-    .join(' ');
+    `${PDP_CELL_CLASS} cursor-pointer inline-flex items-center justify-center`,
+    cellState(isAvailable, isSelected),
+  ].join(' ');
 }
 
-// The product page: outlines that fill only when chosen, so rows of sizes and
-// colors read quietly on the info panel.
-function quietChipState(isAvailable: boolean, isSelected: boolean): string {
+// The product page's choices are cells that share their row, so a row ends where
+// the Add to Cart button does however many sizes there are
+const PDP_CELL_CLASS =
+  'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm';
+
+function cellState(isAvailable: boolean, isSelected: boolean): string {
+  const fill = 'bg-(--surface-tertiary) text-(--content-body)';
   if (!isAvailable) {
-    return 'border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through';
+    const out = 'pdp-cell-out text-(--content-meta)! line-through';
+    return isSelected
+      ? `${out} ring-2 ring-inset ring-(--ui-variant-selected-border)`
+      : out;
   }
   return isSelected
-    ? 'border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
-    : 'border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)';
+    ? 'bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) font-semibold'
+    : `${fill} hover:brightness-110`;
 }
 
 // QuickView: filled chips
@@ -129,10 +135,15 @@ function soldOutRing(isAvailable: boolean, isSelected: boolean): string {
 // An attribute with a single value is shown as a non-interactive span: this one
 // on the product page, ATTRIBUTE_VALUE_SPAN_CLASS in QuickView.
 export const PDP_VALUE_SPAN_CLASS =
-  'min-w-11 min-h-11 px-3 py-2 border rounded-sm border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold cursor-default inline-flex items-center justify-center';
+  'pdp-fill text-(--content-heading) font-semibold cursor-default';
 
 export const ATTRIBUTE_VALUE_SPAN_CLASS =
   'min-w-11 min-h-11 px-3 py-2 border rounded-sm bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) border-(--ui-variant-selected-border) cursor-default inline-flex items-center justify-center';
+
+/** The count beside the quantity, on the page and in QuickView. */
+export function stockText(remaining: number): string {
+  return remaining === 1 ? 'Last one' : `${remaining} available`;
+}
 
 function buildHeroSrcSet(imageUrl: string): string {
   // Same widths and quality as the server render (generateResponsiveSrcSet in
@@ -233,6 +244,7 @@ export class PDPUIManager {
     imageContainer?: HTMLElement;
     remainingCount?: HTMLElement;
     cartQuantity?: HTMLElement;
+    saleFlag?: HTMLElement;
     liveStatus?: HTMLElement;
     quantitySection?: HTMLElement;
   } = {};
@@ -264,6 +276,10 @@ export class PDPUIManager {
       imageContainer: customIds?.imageContainer || 'product-image-container',
       remainingCount: customIds?.remainingCount || 'remaining-count',
       cartQuantity: customIds?.cartQuantity || 'cart-quantity',
+      saleFlag:
+        customIds?.saleFlag === null
+          ? null
+          : customIds?.saleFlag || 'sale-flag',
       liveStatus: customIds?.liveStatus || 'pdp-live-status',
       quantitySection:
         customIds?.quantitySection === undefined
@@ -297,6 +313,8 @@ export class PDPUIManager {
       imageContainer: imageContainer || undefined,
       remainingCount: document.getElementById(ids.remainingCount) || undefined,
       cartQuantity: document.getElementById(ids.cartQuantity) || undefined,
+      saleFlag:
+        (ids.saleFlag && document.getElementById(ids.saleFlag)) || undefined,
       liveStatus: document.getElementById(ids.liveStatus) || undefined,
       quantitySection: ids.quantitySection
         ? document.getElementById(ids.quantitySection) || undefined
@@ -469,7 +487,7 @@ export class PDPUIManager {
         remainingCount.classList.add('hidden');
       } else {
         remainingCount.classList.remove('hidden');
-        remainingCount.textContent = `${info.remaining} available`;
+        remainingCount.textContent = stockText(info.remaining);
       }
     }
 
@@ -492,6 +510,7 @@ export class PDPUIManager {
 
     const saleInfo = options?.saleInfo;
     const unit = options?.unit;
+    this.elements.saleFlag?.classList.toggle('hidden', !saleInfo);
 
     if (saleInfo) {
       // Show original price with strikethrough

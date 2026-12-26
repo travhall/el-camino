@@ -49,6 +49,7 @@ import { generateBreadcrumbs, getBackLink } from '@/lib/product/breadcrumbs';
 import {
   attributeChipClass,
   PDP_VALUE_SPAN_CLASS,
+  stockText,
   variationChipClass,
 } from '@/lib/product/pdpUI';
 import {
@@ -372,6 +373,10 @@ const unitDisplay = selectedVariation?.unit || product.unit || '';
 // "Size", "Color" and "Quantity" head their controls in the same type
 const choiceLabelClass =
   'font-display text-xl leading-none font-bold text-(--content-heading)';
+// The buying area is a grid: a label block, then the choices
+const choiceRowClass = 'pdp-row';
+const choiceRowLabelClass = `pdp-row-label ${choiceLabelClass}`;
+const choiceCellsClass = 'flex min-w-0 flex-1 flex-wrap gap-0.5';
 
 // Extract active category from breadcrumbs for navigation highlighting
 let activeCategory = '';
@@ -544,9 +549,7 @@ Astro.response.headers.set(
     <!-- The photo column is at most half the page and 720px (past that, shop
          photos are upscaled), and never taller than the window under the
          header; a third of the page is its floor. The panel takes the rest -->
-    <div
-      class="grid gap-0.5 md:grid-cols-[clamp(33%,min(calc(100svh-var(--header-height)),45rem),50%)_minmax(0,1fr)]"
-    >
+    <div class="pdp-columns grid gap-0.5">
       <!-- Product photos: every image of the selected variation, stacked (a
            swipe row on phones). photoStack.ts owns the ones after the first. -->
       <div
@@ -795,180 +798,183 @@ Astro.response.headers.set(
                 >Shipping &amp; taxes are calculated at checkout</small
               >
             </div>
+          </div>
+          <!-- Choosing and buying: rows of the grid under the price -->
+          <div class="pdp-rows flex flex-col gap-0.5">
+            <!-- Dynamic Attribute Selectors -->
+            {
+              hasMultipleVariations &&
+                attributeTypes.map((attributeType) => {
+                  const attributeValues = availableAttributes[attributeType];
+                  const displayName = getAttributeDisplayName(attributeType);
+                  const isSingleValue = attributeValues?.length === 1;
 
-            <!-- Choosing and buying sit under the price, in the same block -->
-            <div class="mt-4 md:mt-5 [&>:first-child]:mt-0">
-              <!-- Dynamic Attribute Selectors -->
-              {
-                hasMultipleVariations &&
-                  attributeTypes.map((attributeType) => {
-                    const attributeValues = availableAttributes[attributeType];
-                    const displayName = getAttributeDisplayName(attributeType);
-                    const isSingleValue = attributeValues?.length === 1;
+                  return (
+                    <div class={choiceRowClass}>
+                      <span
+                        class={choiceRowLabelClass}
+                        id={`attr-label-${attributeType}`}
+                      >
+                        {displayName}
+                      </span>
+                      <div
+                        class={choiceCellsClass}
+                        role="group"
+                        aria-labelledby={`attr-label-${attributeType}`}
+                      >
+                        {isSingleValue
+                          ? attributeValues.map((value) => (
+                              <span
+                                class={PDP_VALUE_SPAN_CLASS}
+                                aria-label={`${displayName}: ${value}`}
+                              >
+                                {value}
+                              </span>
+                            ))
+                          : attributeValues.map((value) => {
+                              const isAvailable = isAttributeValueAvailable(
+                                variations,
+                                selectedVariation?.attributes ?? {},
+                                attributeType,
+                                value
+                              );
+                              const isSelected =
+                                selectedVariation?.attributes?.[
+                                  attributeType
+                                ] === value;
 
-                    return (
-                      <div class="mt-4 md:mt-6">
-                        <div class="flex items-center mb-2">
-                          <span
-                            class={choiceLabelClass}
-                            id={`attr-label-${attributeType}`}
-                          >
-                            {displayName}
-                          </span>
-                        </div>
-                        <div
-                          class="flex flex-wrap gap-2"
-                          role="group"
-                          aria-labelledby={`attr-label-${attributeType}`}
-                        >
-                          {isSingleValue
-                            ? attributeValues.map((value) => (
-                                <span
-                                  class={PDP_VALUE_SPAN_CLASS}
-                                  aria-label={`${displayName}: ${value}`}
+                              return (
+                                <button
+                                  type="button"
+                                  data-attribute-type={attributeType}
+                                  data-attribute-value={value}
+                                  class={attributeChipClass(
+                                    isAvailable,
+                                    isSelected
+                                  )}
+                                  aria-pressed={isSelected ? 'true' : 'false'}
+                                  aria-label={
+                                    !isAvailable
+                                      ? `${value} — out of stock`
+                                      : undefined
+                                  }
                                 >
                                   {value}
-                                </span>
-                              ))
-                            : attributeValues.map((value) => {
-                                const isAvailable = isAttributeValueAvailable(
-                                  variations,
-                                  selectedVariation?.attributes ?? {},
-                                  attributeType,
-                                  value
-                                );
-                                const isSelected =
-                                  selectedVariation?.attributes?.[
-                                    attributeType
-                                  ] === value;
-
-                                return (
-                                  <button
-                                    type="button"
-                                    data-attribute-type={attributeType}
-                                    data-attribute-value={value}
-                                    class={attributeChipClass(
-                                      isAvailable,
-                                      isSelected
-                                    )}
-                                    aria-pressed={isSelected ? 'true' : 'false'}
-                                    aria-label={
-                                      !isAvailable
-                                        ? `${value} — out of stock`
-                                        : undefined
-                                    }
-                                  >
-                                    {value}
-                                  </button>
-                                );
-                              })}
-                        </div>
-                      </div>
-                    );
-                  })
-              }
-
-              <!-- Single attribute display (rendered as a selected, non-interactive button for visual consistency) -->
-              {
-                !hasMultipleVariations &&
-                  attributeTypes.length > 0 &&
-                  attributeTypes.map((attributeType) => {
-                    const attributeValues = availableAttributes[attributeType];
-                    const displayName = getAttributeDisplayName(attributeType);
-
-                    return (
-                      <div class="mt-4 md:mt-6">
-                        <div class="flex items-center mb-2">
-                          <span class={choiceLabelClass}>{displayName}</span>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                          {attributeValues.map((value) => (
-                            <span
-                              class={PDP_VALUE_SPAN_CLASS}
-                              aria-label={`${displayName}: ${value}`}
-                            >
-                              {value}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })
-              }
-
-              <!-- Single-variation name display: shown when the parser suppressed attribute parsing
-             (no commas in name) but the name is still meaningful — i.e. it differs from
-             the product title so we're not showing "Option: Thrasher Thorns T Shirt". -->
-              {
-                !hasMultipleVariations &&
-                  attributeTypes.length === 0 &&
-                  variations.length > 0 &&
-                  variations[0].name !== product.title &&
-                  variations[0].name?.trim() && (
-                    <div class="mt-4 md:mt-6">
-                      <div class="flex items-center mb-2">
-                        <span class={choiceLabelClass}>Option</span>
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        <span
-                          class={PDP_VALUE_SPAN_CLASS}
-                          aria-label={`Option: ${variations[0].name}`}
-                        >
-                          {variations[0].name}
-                        </span>
+                                </button>
+                              );
+                            })}
                       </div>
                     </div>
-                  )
-              }
+                  );
+                })
+            }
 
-              <!-- Fallback: Standard Variation Selection (for variations that don't have structured attributes) -->
-              {
-                hasMultipleVariations && attributeTypes.length === 0 && (
-                  <div class="mt-4 md:mt-6">
-                    <h2 class:list={[choiceLabelClass, 'mb-2']}>Options</h2>
-                    <div id="variation-buttons" class="flex flex-wrap gap-2">
-                      {variations.map((variation) => (
-                        <button
-                          type="button"
-                          data-variation-id={variation.variationId}
-                          data-price={variation.price}
-                          data-name={variation.name}
-                          data-quantity={variation.quantity}
-                          data-in-stock={variation.inStock ? 'true' : 'false'}
-                          data-image={variation.image || ''}
-                          data-unit={variation.unit || ''}
-                          class={variationChipClass(
-                            variation.inStock ?? false,
-                            variation.variationId === defaultVariationId
-                          )}
-                        >
-                          {variation.name}
-                        </button>
-                      ))}
+            <!-- Single attribute display (rendered as a selected, non-interactive button for visual consistency) -->
+            {
+              !hasMultipleVariations &&
+                attributeTypes.length > 0 &&
+                attributeTypes.map((attributeType) => {
+                  const attributeValues = availableAttributes[attributeType];
+                  const displayName = getAttributeDisplayName(attributeType);
+
+                  return (
+                    <div class={choiceRowClass}>
+                      <span class={choiceRowLabelClass}>{displayName}</span>
+                      <div class={choiceCellsClass}>
+                        {attributeValues.map((value) => (
+                          <span
+                            class={PDP_VALUE_SPAN_CLASS}
+                            aria-label={`${displayName}: ${value}`}
+                          >
+                            {value}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
+            }
+
+            <!-- Single-variation name display: shown when the parser suppressed attribute parsing
+             (no commas in name) but the name is still meaningful — i.e. it differs from
+             the product title so we're not showing "Option: Thrasher Thorns T Shirt". -->
+            {
+              !hasMultipleVariations &&
+                attributeTypes.length === 0 &&
+                variations.length > 0 &&
+                variations[0].name !== product.title &&
+                variations[0].name?.trim() && (
+                  <div class={choiceRowClass}>
+                    <span class={choiceRowLabelClass}>Option</span>
+                    <div class={choiceCellsClass}>
+                      <span
+                        class={PDP_VALUE_SPAN_CLASS}
+                        aria-label={`Option: ${variations[0].name}`}
+                      >
+                        {variations[0].name}
+                      </span>
                     </div>
                   </div>
                 )
-              }
+            }
 
-              <!-- Quantity and Add to Cart share a row, with "N available" under it.
-             The quantity part is only shown when more than 1 unit is available
-             (or gift card). It is always in the DOM (hidden while the selected
-             variation is sold out) so a shopper who lands on a sold-out
-             variation and switches to an in-stock one gets the stepper and
-             availability text; pdpUI toggles #quantity-section. -->
-              <div class="mt-4 md:mt-6 flex flex-wrap items-center gap-2">
-                <div
-                  id="quantity-section"
-                  class:list={[
-                    // Lays its children into the row, unless pdpUI has hidden it
-                    'not-[.hidden]:contents',
-                    !selectedVariationInStock && 'hidden',
-                  ]}
-                >
+            <!-- Fallback: Standard Variation Selection (for variations that don't have structured attributes) -->
+            {
+              hasMultipleVariations && attributeTypes.length === 0 && (
+                <div class={choiceRowClass}>
+                  <h2 class={choiceRowLabelClass}>Options</h2>
+                  <div id="variation-buttons" class={choiceCellsClass}>
+                    {variations.map((variation) => (
+                      <button
+                        type="button"
+                        data-variation-id={variation.variationId}
+                        data-price={variation.price}
+                        data-name={variation.name}
+                        data-quantity={variation.quantity}
+                        data-in-stock={variation.inStock ? 'true' : 'false'}
+                        data-image={variation.image || ''}
+                        data-unit={variation.unit || ''}
+                        class={variationChipClass(
+                          variation.inStock ?? false,
+                          variation.variationId === defaultVariationId
+                        )}
+                      >
+                        {variation.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            }
+
+            <!-- Quantity is a row like the choices above it, with the button under
+             it. The stepper only shows when more than 1 unit is available (or
+             gift card); with one left the row is about stock instead. It is
+             always in the DOM (hidden while the selected variation is sold out)
+             so a shopper who lands on a sold-out variation and switches to an
+             in-stock one gets it; pdpUI toggles #quantity-section. -->
+            <div class="contents">
+              <div
+                id="quantity-section"
+                class:list={[
+                  'group/qty not-[.hidden]:flex gap-0.5',
+                  !selectedVariationInStock && 'hidden',
+                ]}
+              >
+                <span class={choiceRowLabelClass}>
+                  <span class="group-has-[#quantity-stepper.hidden]/qty:hidden"
+                    >Qty</span
+                  >
+                  <span
+                    class="hidden group-has-[#quantity-stepper.hidden]/qty:inline"
+                    >Stock</span
+                  >
+                </span>
+                <div class="flex min-w-0 flex-1 gap-0.5">
                   <div
                     id="quantity-stepper"
                     class:list={[
-                      'peer order-1',
+                      'peer',
                       !isGiftCard && selectedVariationQuantity <= 1
                         ? 'hidden'
                         : '',
@@ -977,13 +983,11 @@ Astro.response.headers.set(
                     <label for="quantity-input" class="sr-only">
                       Quantity
                     </label>
-                    <div
-                      class="flex border border-(--ui-input-border) rounded-sm overflow-hidden"
-                    >
+                    <div class="flex gap-0.5">
                       <button
                         type="button"
                         id="decrease-quantity"
-                        class="w-11 h-12 flex items-center justify-center border-r border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:cursor-not-allowed disabled:opacity-50 enabled:cursor-pointer"
+                        class="w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
                         disabled={true}
                         aria-label="Decrease quantity"
                       >
@@ -995,12 +999,12 @@ Astro.response.headers.set(
                         min="1"
                         max={isGiftCard ? 10 : selectedVariationQuantity}
                         value="1"
-                        class="w-12 h-12 text-center bg-(--surface-primary) text-(--ui-input-text) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        class="w-13 h-13 text-center bg-(--surface-secondary) text-(--content-body) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                       <button
                         type="button"
                         id="increase-quantity"
-                        class="w-11 h-12 flex items-center justify-center border-l border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) disabled:cursor-not-allowed disabled:opacity-50 enabled:cursor-pointer"
+                        class="w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
                         disabled={!isGiftCard && selectedVariationQuantity <= 1}
                         aria-label="Increase quantity"
                       >
@@ -1008,85 +1012,82 @@ Astro.response.headers.set(
                       </button>
                     </div>
                   </div>
-                  <!-- Heads the stepper and the button. With one left there is no
-                     stepper, so only the count shows -->
                   <div
                     id="availability-indicator"
-                    class="order-first flex w-full items-baseline gap-x-3 text-sm peer-[.hidden]:[&>.quantity-label]:hidden"
+                    class="pdp-fill flex-wrap gap-x-2 text-sm text-(--content-body)"
                   >
-                    <span class:list={['quantity-label', choiceLabelClass]}>
-                      Quantity
-                    </span>
                     {
                       !isGiftCard && (
-                        <span
-                          class="text-(--content-meta)"
-                          id="remaining-count"
-                        >
-                          {selectedVariationQuantity} available
+                        <span id="remaining-count">
+                          {stockText(selectedVariationQuantity)}
                         </span>
                       )
                     }
                     <span id="cart-quantity" class="hidden"> (0 in cart) </span>
                   </div>
-                </div>
-
-                <!-- Hidden data for JavaScript -->
-                <input
-                  type="hidden"
-                  id="variation-data"
-                  value={JSON.stringify({
-                    variations: variations,
-                    availableAttributes: availableAttributes,
-                    selectedVariationId: defaultVariationId,
-                    productId: product.id,
-                    isGiftCard: isGiftCard || undefined,
-                  })}
-                />
-
-                <!-- Enhanced Add to Cart Button with Loading States -->
-                <div class="order-2 flex-1 min-w-40">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    classes="w-full h-12"
-                    loading={false}
-                    loadingText="Adding to Cart..."
-                    data-product={JSON.stringify({
-                      id: product.id,
-                      catalogObjectId: product.catalogObjectId,
-                      variationId: defaultVariationId,
-                      title: product.title,
-                      price: selectedVariation?.price || product.price,
-                      image: product.image,
-                      unit: unitDisplay,
-                      variationName: selectedVariation?.name || '',
-                      saleInfo: selectedVariation?.saleInfo || undefined,
-                      isGiftCard: isGiftCard || undefined,
-                      variationIds: product.variations?.map(
-                        (v) => v.variationId
-                      ),
-                    })}
-                    id="add-to-cart-button"
-                    disabled={!selectedVariationInStock}
+                  <span
+                    id="sale-flag"
+                    class:list={[
+                      'pdp-flag bg-elco-fig-leaf-600 text-elco-beeswax-100 peer-[.hidden]:order-first',
+                      !isOnSale && 'hidden',
+                    ]}
                   >
-                    {selectedVariationInStock ? 'Add to Cart' : 'Sold Out'}
-                  </Button>
+                    On Sale
+                  </span>
                 </div>
               </div>
-
-              <!-- Back-in-Stock capture — always in DOM so JS can show/hide on variant switch -->
-              <BackInStock
-                productId={product.id}
-                variationId={defaultVariationId}
-                productTitle={displayTitle}
-                variationName={selectedVariation?.name}
-                hidden={selectedVariationInStock}
+              <!-- Hidden data for JavaScript -->
+              <input
+                type="hidden"
+                id="variation-data"
+                value={JSON.stringify({
+                  variations: variations,
+                  availableAttributes: availableAttributes,
+                  selectedVariationId: defaultVariationId,
+                  productId: product.id,
+                  isGiftCard: isGiftCard || undefined,
+                })}
               />
-            </div>
-          </div>
 
+              <!-- Enhanced Add to Cart Button with Loading States -->
+              <div class="pdp-add-row">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  classes="w-full h-15"
+                  loading={false}
+                  loadingText="Adding to Cart..."
+                  data-product={JSON.stringify({
+                    id: product.id,
+                    catalogObjectId: product.catalogObjectId,
+                    variationId: defaultVariationId,
+                    title: product.title,
+                    price: selectedVariation?.price || product.price,
+                    image: product.image,
+                    unit: unitDisplay,
+                    variationName: selectedVariation?.name || '',
+                    saleInfo: selectedVariation?.saleInfo || undefined,
+                    isGiftCard: isGiftCard || undefined,
+                    variationIds: product.variations?.map((v) => v.variationId),
+                  })}
+                  id="add-to-cart-button"
+                  disabled={!selectedVariationInStock}
+                >
+                  {selectedVariationInStock ? 'Add to Cart' : 'Sold Out'}
+                </Button>
+              </div>
+            </div>
+
+            <!-- Back-in-Stock capture — always in DOM so JS can show/hide on variant switch -->
+            <BackInStock
+              productId={product.id}
+              variationId={defaultVariationId}
+              productTitle={displayTitle}
+              variationName={selectedVariation?.name}
+              hidden={selectedVariationInStock}
+            />
+          </div>
           <!-- Product Description -->
           {
             product.description && (

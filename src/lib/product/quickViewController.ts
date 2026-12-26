@@ -65,6 +65,7 @@ export class QuickViewController {
       imageContainer: 'quick-view-image-container',
       remainingCount: 'quick-view-remaining-count',
       cartQuantity: 'quick-view-cart-quantity',
+      saleFlag: null,
       liveStatus: 'quick-view-live-status',
       // QuickView shows/hides its own quantity section in updateQuantityAndBis.
       // Opt out so the shared manager never touches a PDP's #quantity-section

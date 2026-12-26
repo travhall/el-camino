@@ -793,6 +793,113 @@ h6 {
   .pdp-block > * {
     max-width: 34rem;
   }
+  /* The product page's two columns. The panel stops at 600px; past it a solid
+     band runs the height of the row, under anything shorter than the photos too.
+     --pdp-edge is where the panel ends. */
+  .pdp-columns {
+    --pdp-photo: clamp(
+      33%,
+      min(calc(100svh - var(--header-height)), 45rem),
+      50%
+    );
+    --pdp-edge: calc(var(--pdp-photo) + 0.125rem + 37.5rem);
+  }
+  @media (min-width: 768px) {
+    .pdp-columns {
+      grid-template-columns: var(--pdp-photo) minmax(0, 1fr);
+      background-image: linear-gradient(
+        to right,
+        transparent calc(var(--pdp-photo) + 0.125rem),
+        var(--surface-secondary) 0 var(--pdp-edge),
+        transparent 0 calc(var(--pdp-edge) + 0.125rem),
+        var(--surface-secondary) 0
+      );
+    }
+    .product-info {
+      max-width: 37.5rem;
+      /* At least as tall as the square first photo, so no sliver is left under
+         it. The extra 2px is its last line, drawn over the gap below the row so
+         there is one line there and not two. */
+      min-height: calc(
+        clamp(33vw, min(calc(100svh - var(--header-height)), 45rem), 50vw) +
+          0.125rem
+      );
+      margin-bottom: -0.125rem;
+      padding-bottom: 0.125rem;
+      background-color: var(--surface-primary);
+    }
+    /* Any spare height opens above "Before you buy"; its rows end the column */
+    .pdp-before,
+    .pdp-before > h2 {
+      flex-grow: 1;
+    }
+  }
+  /* The buying grid: a label block, then what is chosen, 2px apart. A block
+     that cannot be pressed is square; a button is rounded. */
+  .pdp-rows {
+    --pad: 1rem;
+    --label: 5.5rem;
+  }
+  @media (min-width: 640px) {
+    .pdp-rows {
+      --pad: 1.5rem;
+      --label: 6rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .pdp-rows {
+      --pad: clamp(20px, 3vw, 48px);
+      --label: calc(6rem + var(--pad));
+    }
+  }
+  .pdp-row {
+    display: flex;
+    gap: 0.125rem;
+  }
+  .pdp-row-label {
+    display: flex;
+    flex: 0 0 var(--label);
+    align-items: center;
+    min-height: 3.25rem;
+    padding-left: var(--pad);
+    background-color: var(--surface-secondary);
+  }
+  /* A flag as a cell of the grid: square, as tall as its row */
+  .pdp-flag {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  @media (min-width: 768px) {
+    .pdp-flag {
+      width: 8rem;
+    }
+  }
+  .pdp-fill {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding-inline: 1rem;
+    background-color: var(--surface-secondary);
+  }
+  .product-info:has(#back-in-stock-section:not(.hidden)) .pdp-add-row {
+    display: none;
+  }
+  /* A sold-out choice: flat, with a hatch, so it does not read as a button */
+  .pdp-cell-out {
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 6px,
+      var(--surface-tertiary) 6px 7px
+    );
+  }
   @media (min-width: 640px) {
     .pdp-block {
       padding-inline: 1.5rem;

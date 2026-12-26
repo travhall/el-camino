@@ -70,7 +70,7 @@ const FORMS = [
     name: 'PDP',
     open: openPdp,
     label: 'Email address',
-    region: "Get notified when it's back",
+    region: "Get notified if it's back",
     button: 'Notify Me',
     section: '#back-in-stock-section',
     email: '#bis-email',

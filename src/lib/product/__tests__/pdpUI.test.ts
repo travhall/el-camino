@@ -405,6 +405,30 @@ describe('PDPUIManager', () => {
       expect(el?.textContent).toBe('7 available');
     });
 
+    it('shows the sale flag only while the chosen variation is on sale', () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<span id="sale-flag" class="hidden"></span>'
+      );
+      const ui = new PDPUIManager();
+      const flag = document.getElementById('sale-flag')!;
+
+      ui.updatePriceDisplay(10, {
+        saleInfo: { originalPrice: 10, salePrice: 8, discountPercent: 20 },
+      });
+      expect(flag.classList.contains('hidden')).toBe(false);
+
+      ui.updatePriceDisplay(10);
+      expect(flag.classList.contains('hidden')).toBe(true);
+    });
+
+    it('says "Last one" rather than "1 available"', () => {
+      manager.updateInventoryDisplay(availabilityInfo({ remaining: 1 }));
+      expect(document.getElementById('remaining-count')?.textContent).toBe(
+        'Last one'
+      );
+    });
+
     it('shows the in-cart count only when inCart > 0', () => {
       manager.updateInventoryDisplay(availabilityInfo({ inCart: 2 }));
       const el = document.getElementById('cart-quantity');
@@ -528,7 +552,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-meta)/30 bg-transparent text-(--content-body) hover:border-(--content-meta)'
+        'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center bg-(--surface-tertiary) text-(--content-body) hover:brightness-110'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.hasAttribute('aria-label')).toBe(false);
@@ -543,7 +567,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-(--content-emphasis) bg-(--surface-tertiary) text-(--content-heading) font-semibold'
+        'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) font-semibold'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.classList.contains('line-through')).toBe(false);
@@ -559,7 +583,7 @@ describe('PDPUIManager', () => {
       );
       const blue = getButton('blue');
       expect(blue.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through'
+        'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center pdp-cell-out text-(--content-meta)! line-through'
       );
       expect(blue.getAttribute('aria-pressed')).toBe('false');
       expect(blue.getAttribute('aria-label')).toBe('blue — out of stock');
@@ -574,7 +598,7 @@ describe('PDPUIManager', () => {
       );
       const red = getButton('red');
       expect(red.className).toBe(
-        'min-w-11 min-h-11 px-3 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center border border-dashed border-(--content-meta)/30 bg-transparent text-(--content-meta)! line-through ring-2 ring-offset-1 ring-(--ui-variant-selected-border)'
+        'min-w-min min-h-13 grow basis-11 whitespace-nowrap px-2 py-2 rounded-sm attribute-button cursor-pointer relative inline-flex items-center justify-center pdp-cell-out text-(--content-meta)! line-through ring-2 ring-inset ring-(--ui-variant-selected-border)'
       );
       expect(red.getAttribute('aria-pressed')).toBe('true');
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -590,14 +614,18 @@ describe('PDPUIManager', () => {
         () => true
       );
       expect(red.classList.contains('line-through')).toBe(false);
-      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(true);
+      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
+        true
+      );
 
       manager.updateAttributeButtonStates(
         { color: ['red', 'blue'] },
         { color: 'red' },
         () => false
       );
-      expect(red.classList.contains('bg-(--surface-tertiary)')).toBe(false);
+      expect(red.classList.contains('bg-(--ui-variant-selected-surface)')).toBe(
+        false
+      );
       expect(red.classList.contains('line-through')).toBe(true);
       expect(red.classList.contains('ring-2')).toBe(true);
       expect(red.getAttribute('aria-label')).toBe('red — out of stock');
@@ -943,8 +971,8 @@ describe('PDPUIManager', () => {
         [false, true],
       ] as const) {
         const c = attributeChipClass(a, sel);
-        expect(c).toContain('min-w-11');
-        expect(c).toContain('min-h-11');
+        expect(c).toMatch(/\b(min-w-11|basis-11)\b/);
+        expect(c).toContain('min-h-13');
       }
       expect(ATTRIBUTE_VALUE_SPAN_CLASS).toContain('min-h-11');
     });
@@ -964,18 +992,19 @@ describe('PDPUIManager', () => {
       }
     });
 
-    it("the product page's chips are outlines; QuickView keeps its filled ones", () => {
-      expect(attributeChipClass(true, false)).toContain('bg-transparent');
-      expect(attributeChipClass(true, true)).toContain(
+    it("the product page's chips are cells that share a row; QuickView keeps its own", () => {
+      expect(attributeChipClass(true, false)).toContain('grow');
+      expect(attributeChipClass(true, false)).toContain(
         'bg-(--surface-tertiary)'
       );
-      expect(attributeChipClass(false, false)).toContain('border-dashed');
+      expect(attributeChipClass(true, true)).toContain(
+        'bg-(--ui-variant-selected-surface)'
+      );
+      expect(attributeChipClass(false, false)).toContain('pdp-cell-out');
 
+      expect(attributeChipClass(true, false, false)).not.toContain('grow');
       expect(attributeChipClass(true, false, false)).toContain(
         'bg-(--ui-input-surface)'
-      );
-      expect(attributeChipClass(true, true, false)).toContain(
-        'bg-(--ui-variant-selected-surface)'
       );
     });
 
