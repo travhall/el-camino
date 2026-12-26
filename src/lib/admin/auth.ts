@@ -26,7 +26,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { SHARED_ACCOUNT_NAME, passwordOf } from '@/lib/admin/accounts';
 
 export const ADMIN_COOKIE_NAME = 'admin_session';
-export const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+// 30 days: the shop's phone stays signed in. A lost phone does too, until that
+// person's password changes, which ends their sessions.
+export const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function hmac(secret: string, payload: string): string {
   return createHmac('sha256', secret).update(payload).digest('hex');

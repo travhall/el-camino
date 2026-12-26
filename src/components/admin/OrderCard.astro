@@ -5,6 +5,7 @@
 // compact one whose slot holds the tracking editor. The `data-*` attributes are
 // what src/scripts/adminOrderList.ts searches, sorts and labels toasts with.
 import AccentCard from './AccentCard.astro';
+import { NO_ADDRESS, squareOrderUrl } from '@/lib/admin/orders';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
 import { itemLabel } from '@/lib/square/lineItemLabel';
 
@@ -15,6 +16,12 @@ interface Props {
 
 const { order, kind } = Astro.props;
 const hasActions = Astro.slots.has('actions');
+const squareUrl = squareOrderUrl(
+  order.orderId,
+  import.meta.env.PUBLIC_SQUARE_ENVIRONMENT ?? ''
+);
+const SQUARE_LINK =
+  'inline-flex items-center max-lg:min-h-11 text-xs font-semibold underline underline-offset-2 text-(--content-body) hover:text-(--content-heading)';
 
 const rowData = {
   'data-customer': order.customerName.toLowerCase(),
@@ -88,7 +95,16 @@ const itemsLine = order.items
           {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked up'}
           {order.completedAt && ` ${order.completedAt}`}
         </span>
-        <span class="ml-auto text-sm font-bold text-(--content-heading) shrink-0">
+        <a
+          href={squareUrl}
+          target="_blank"
+          rel="noopener"
+          class:list={[SQUARE_LINK, 'ml-auto shrink-0']}
+          aria-label={`Open in Square: order ${order.shortId}`}
+        >
+          Open in Square
+        </a>
+        <span class="text-sm font-bold text-(--content-heading) shrink-0">
           {order.total}
         </span>
       </div>
@@ -125,9 +141,29 @@ const itemsLine = order.items
                 {order.customerPhone}
               </button>
             )}
-            {order.address && (
+            {order.address === NO_ADDRESS ? (
               <span class="text-sm text-(--content-body)">{order.address}</span>
+            ) : (
+              order.address && (
+                <button
+                  type="button"
+                  class={COPY_BTN}
+                  data-copy={order.address}
+                  aria-label={`Copy address for ${order.customerName}`}
+                >
+                  {order.address}
+                </button>
+              )
             )}
+            <a
+              href={squareUrl}
+              target="_blank"
+              rel="noopener"
+              class={SQUARE_LINK}
+              aria-label={`Open in Square: order ${order.shortId}`}
+            >
+              Open in Square
+            </a>
           </div>
         </div>
         <div class="flex flex-col items-end gap-1 ml-auto shrink-0">

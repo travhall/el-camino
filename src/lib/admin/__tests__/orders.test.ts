@@ -10,6 +10,7 @@ import {
   itemsOf,
   isPaid,
   toAdminOrder,
+  squareOrderUrl,
 } from '../orders';
 
 const asOrder = (o: unknown) => o as Order;
@@ -171,11 +172,43 @@ describe('line items', () => {
     ]);
   });
 
+  it('leaves out the delivery charge checkout adds as a line', () => {
+    const order = asOrder({
+      lineItems: [
+        { name: 'Test Deck', quantity: '1', catalogObjectId: 'V2' },
+        { name: 'Shipping', quantity: '1' },
+        { name: 'Shipping label reprint', quantity: '1' },
+        { name: 'Shipping', quantity: '1', catalogObjectId: 'V9' },
+      ],
+    });
+    expect(itemsOf(order).map((i) => i.name)).toEqual([
+      'Test Deck',
+      'Shipping label reprint',
+      'Shipping',
+    ]);
+  });
+
   it('defaults a missing quantity to 1 and handles no items', () => {
     expect(itemsOf(asOrder({ lineItems: [{ name: 'X' }] }))).toEqual([
       { name: 'X', qty: '1' },
     ]);
     expect(itemsOf(asOrder({}))).toEqual([]);
+  });
+});
+
+describe('squareOrderUrl', () => {
+  it('points at the live dashboard in production', () => {
+    expect(squareOrderUrl('ORDER1', 'production')).toBe(
+      'https://app.squareup.com/dashboard/orders/overview/ORDER1'
+    );
+  });
+
+  it('points at the sandbox dashboard otherwise', () => {
+    for (const env of ['sandbox', '']) {
+      expect(squareOrderUrl('ORDER1', env)).toBe(
+        'https://app.squareupsandbox.com/dashboard/orders/overview/ORDER1'
+      );
+    }
   });
 });
 

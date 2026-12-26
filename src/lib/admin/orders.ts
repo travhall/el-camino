@@ -51,6 +51,9 @@ export interface AdminOrder {
 
 const STORE_TIMEZONE = 'America/Chicago';
 
+/** What a shipment shows when Square has no address for it. */
+export const NO_ADDRESS = 'No address';
+
 type Money = bigint | number | undefined | null;
 
 export function toTotalCents(amount: Money): number {
@@ -100,8 +103,25 @@ export function isPaid(order: Order): boolean {
  * by hand in Square (a custom charge, a repair); the lists used to drop them
  * silently, so an order could show no items at all.
  */
+/**
+ * Checkout charges delivery as a line with no catalog id (`buildLineItems`).
+ * It is money, not something to pull off the shelf.
+ */
+const isDeliveryCharge = (li: {
+  name?: string | null;
+  catalogObjectId?: string | null;
+}) => !li.catalogObjectId && li.name === 'Shipping';
+
+/** The order's page in the Square dashboard. */
+export function squareOrderUrl(orderId: string, env: string): string {
+  const host =
+    env === 'production' ? 'app.squareup.com' : 'app.squareupsandbox.com';
+  return `https://${host}/dashboard/orders/overview/${encodeURIComponent(orderId)}`;
+}
+
 export function itemsOf(order: Order): AdminOrderItem[] {
-  return (order.lineItems ?? []).map((li) => {
+  const lines = (order.lineItems ?? []).filter((li) => !isDeliveryCharge(li));
+  return lines.map((li) => {
     const variation = variationOf(li);
     return {
       name: li.name?.trim() || 'Custom item',
@@ -175,7 +195,7 @@ export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
     customerPhone: recipient?.phoneNumber ?? '',
     address:
       type === 'SHIPMENT'
-        ? addressLine(shipment?.recipient?.address) || 'No address'
+        ? addressLine(shipment?.recipient?.address) || NO_ADDRESS
         : '',
     items: itemsOf(order),
     note: parseNote(

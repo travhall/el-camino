@@ -1423,6 +1423,39 @@ test.describe('admin: signed in', () => {
       );
       await expect(email).toHaveText('ada.shipper@example.com');
     });
+
+    test('the shipping address copies too', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.goto('/admin/orders/shipping');
+      await page.waitForLoadState('load');
+      const address = adaRow(page).getByRole('button', {
+        name: /Copy address for Ada Shipper/,
+      });
+      const shown = (await address.innerText()).trim();
+      await address.click();
+      await expect(address).toHaveText('Copied!');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        shown
+      );
+      expect(shown).toContain('1 Test Street');
+    });
+
+    test('every order links to its page in Square', async ({ page }) => {
+      for (const list of ['shipping', 'pickups', 'archive']) {
+        await page.goto(`/admin/orders/${list}`);
+        await expect(
+          page
+            .locator('.order-row')
+            .first()
+            .getByRole('link', {
+              name: /Open in Square/,
+            })
+        ).toHaveAttribute(
+          'href',
+          /^https:\/\/app\.squareupsandbox\.com\/dashboard\/orders\/overview\/ORDER[A-Z0-9]+$/
+        );
+      }
+    });
   });
 
   test.describe('confirm before customer-facing actions (plan 243)', () => {

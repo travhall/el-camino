@@ -9,6 +9,7 @@ import {
   assertSameOrigin,
   isAuthenticated,
   isAdminAuthenticated,
+  ADMIN_SESSION_TTL_SECONDS,
   parseAdminFormData,
   unauthorizedResponse,
 } from '../auth';
@@ -334,5 +335,11 @@ describe('named sessions (plan 254)', () => {
       }) as unknown as AstroCookies;
     expect(adminUserName(cookies(token))).toBe('Travis');
     expect(adminUserName(cookies())).toBe('Admin');
+  });
+});
+
+describe('how long a sign-in lasts', () => {
+  it('is 30 days, so Tyler is not asked again every week', () => {
+    expect(ADMIN_SESSION_TTL_SECONDS).toBe(30 * 24 * 60 * 60);
   });
 });
