@@ -62,7 +62,7 @@ describe('OrderEntry', () => {
     ).toBe('/admin/orders/shipping');
   });
 
-  it('offers picked up, a reminder and hide for a pick up', async () => {
+  it('offers picked up, the ready email and hide for a pick up', async () => {
     const document = await render('pickup', { type: 'PICKUP', address: '' });
     expect(
       form(document, 'mark-pickedup')!.getAttribute('data-confirm')
@@ -72,6 +72,10 @@ describe('OrderEntry', () => {
         .querySelector('[data-order-reminder]')!
         .getAttribute('data-order-id')
     ).toBe(order.orderId);
+    const send = document.querySelector('[data-order-reminder]')!;
+    expect(send.textContent!.trim()).toBe('Send ready email');
+    expect(send.getAttribute('data-confirm')).toContain('is ready for pickup?');
+    expect(send.getAttribute('data-confirm')).not.toContain('reminder');
     expect(
       form(document, 'dismiss-order')!
         .querySelector('input[name="from"]')!

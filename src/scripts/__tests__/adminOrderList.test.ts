@@ -47,7 +47,9 @@ describe('describeSuccess', () => {
       'Done → Hidden orders'
     );
     const reminder = describeSuccess('reminder', ctx, null);
-    expect(reminder.message).toBe('Reminder sent to Ada Shipper, #AB12CD34.');
+    expect(reminder.message).toBe(
+      'Ready email sent to Ada Shipper, #AB12CD34.'
+    );
     expect(reminder.removeCard).toBe(false);
   });
 });
@@ -383,7 +385,7 @@ describe('adminOrderList in the page', () => {
     expect(button.disabled).toBe(false);
     expect(button.textContent).toBe('Send Reminder');
     expect($('#admin-toast-message').textContent).toBe(
-      'Reminder sent to Pat, #PPPP2222.'
+      'Ready email sent to Pat, #PPPP2222.'
     );
   });
 

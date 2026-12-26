@@ -713,24 +713,17 @@ describe('buildPickupReminderHtml', () => {
     expect(result).not.toContain('Rivera');
   });
 
-  it('shows pickup time note when pickupAt is provided', () => {
-    const result = buildPickupReminderHtml({
-      customerName: 'Sam Rivera',
-      orderId: 'REMINDORDER12345678',
-      items: [{ name: 'Deck', qty: '1' }],
-      pickupAt: 'Thu, Apr 10 at 3:00 PM CDT',
-    });
-    expect(result).toContain('Thu, Apr 10 at 3:00 PM CDT');
-    expect(result).toContain('approximately');
-  });
-
-  it('omits pickup time note when pickupAt is not provided', () => {
+  // Staff send this once the order is bagged, so it is the news, not a nudge,
+  // and the estimate given at checkout no longer matters
+  it('says the order is ready, with no reminder or estimate', () => {
     const result = buildPickupReminderHtml({
       customerName: 'Sam Rivera',
       orderId: 'REMINDORDER12345678',
       items: [{ name: 'Deck', qty: '1' }],
     });
-    expect(result).not.toContain('approximately');
+    expect(result).toContain('Your order is ready');
+    expect(result).toContain('your pickup order is ready to collect');
+    expect(result).not.toMatch(/reminder|still here|approximately/i);
   });
 
   it('uses the default hoursLine when not provided', () => {

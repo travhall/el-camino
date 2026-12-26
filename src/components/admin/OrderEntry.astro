@@ -85,11 +85,11 @@ const who = `${order.customerName}'s order #${order.shortId}`;
           class="w-full"
           data-order-reminder
           data-order-id={order.orderId}
-          data-confirm={`Email ${order.customerName} a reminder that their order #${order.shortId} is ready for pickup?`}
-          data-confirm-action="Send reminder"
-          aria-label={`Send pickup reminder to ${order.customerName}`}
+          data-confirm={`Email ${order.customerName} that order #${order.shortId} is ready for pickup?`}
+          data-confirm-action="Send ready email"
+          aria-label={`Email ${order.customerName} that their order is ready`}
         >
-          Send reminder
+          Send ready email
         </Button>
       </div>
     )

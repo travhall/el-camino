@@ -134,7 +134,7 @@ transformation must be added to that list too.
   `src/scripts/adminOrderList.ts`. An e2e must open a row (click its `summary`)
   before using anything inside. The search box is a plain GET form: typing
   filters the list, Enter searches all of them. Their actions (mark shipped, picked up,
-  hide, send reminder) run in place with `fetch`: `mark-shipped`,
+  hide, send ready email) run in place with `fetch`: `mark-shipped`,
   `mark-pickedup` and `dismiss-order` answer JSON when the request has
   `Accept: application/json` (`src/lib/admin/actionResponse.ts`) and still
   redirect to a banner otherwise, so the forms work without JavaScript. Keep both

@@ -744,13 +744,12 @@ export function buildPickupNotificationHtml({
   return emailWrapper(content);
 }
 
-// ─── Customer Pick Up Reminder ─────────────────────────────────────────────────
+// ─── Customer Pick Up Ready ─────────────────────────────────────────────────────
 
 export interface PickupReminderPayload {
   customerName: string;
   orderId: string; // raw Square ID — short form derived internally
   items: { name: string; variation?: string; qty: string }[];
-  pickupAt?: string; // formatted date string, e.g. "Tue, Apr 1, 2:00 PM CDT"
   hoursLine?: string; // formatted hours string, e.g. "Wed–Fri 11am–7pm · Sat 11am–7pm"
 }
 
@@ -758,7 +757,6 @@ export function buildPickupReminderHtml({
   customerName,
   orderId,
   items,
-  pickupAt,
   hoursLine = 'See website for hours',
 }: PickupReminderPayload): string {
   const firstName = escHtml(customerName.split(' ')[0]);
@@ -776,12 +774,6 @@ export function buildPickupReminderHtml({
     )
     .join('');
 
-  const pickupTimeNote = pickupAt
-    ? `<p style="margin:0 0 8px;font-size:13px;color:#4f3d22;">
-        This order was expected for pickup by approximately <strong>${pickupAt}</strong>. Stop by when you can — we'll hold it for you.
-       </p>`
-    : '';
-
   const content = `
   ${emailHeader()}
 
@@ -789,10 +781,10 @@ export function buildPickupReminderHtml({
   <tr>
     <td style="background-color:#ffffff;padding:32px 32px 0;">
       <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#2b2215;">
-        Your order is waiting for you
+        Your order is ready
       </h1>
       <p style="margin:0 0 20px;font-size:15px;color:#4f3d22;">
-        Hey ${firstName}, just a reminder — your pickup order is still here and ready to collect.
+        Hey ${firstName}, your pickup order is ready to collect.
       </p>
       <p style="margin:0 0 24px;font-size:13px;color:#6b6256;">
         Order reference: <strong style="color:#2b2215;">#${shortId}</strong>
@@ -825,7 +817,7 @@ export function buildPickupReminderHtml({
       <p style="margin:0 0 8px;font-size:14px;color:#2b2215;line-height:1.6;">
         <strong>${siteConfig.contact.address.display}</strong>
       </p>
-      ${pickupTimeNote}
+      <p style="margin:0 0 8px;font-size:13px;color:#4f3d22;">Stop by when you can — we'll hold it for you.</p>
       <p style="margin:0;font-size:13px;color:#4f3d22;">
         Store hours: ${hoursLine}
       </p>

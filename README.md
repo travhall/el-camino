@@ -23,7 +23,7 @@ A modern e-commerce platform built with Astro and Square integration, featuring 
 - **QuickView** - Instant product preview modal with add-to-cart functionality
 - **Fulfillment Options** - Multiple fulfillment methods including shipping selector
 - **Back-in-Stock Notifications** - Email capture for sold-out items with automated notifications
-- **Email System** - Order confirmations, shipping notifications, pickup reminders via Resend
+- **Email System** - Order confirmations, shipping notifications, pickup ready emails via Resend
 
 ### Technical Highlights
 
@@ -262,7 +262,7 @@ src/
 
 - **Order Confirmations** - Automatic email receipts for customer orders
 - **Shipping Notifications** - Tracking number delivery when orders ship
-- **Pick Up Reminders** - Automated reminders for pick up orders
+- **Pick Up Ready Email** - Staff send it from the admin once an order is bagged
 - **Back-in-Stock Alerts** - Customer notifications when products restock
 - **Admin Notifications** - Real-time alerts for new orders and subscriptions
 
@@ -305,7 +305,7 @@ src/
 | `/api/admin/mark-shipped`              | POST   | Mark order as shipped          |
 | `/api/admin/mark-pickedup`             | POST   | Mark order as picked up        |
 | `/api/admin/send-back-in-stock`        | POST   | Send BIS notifications         |
-| `/api/admin/send-pickup-reminder`      | POST   | Send pickup reminder email     |
+| `/api/admin/send-pickup-reminder`      | POST   | Send pickup ready email   |
 | `/api/admin/dismiss-order`             | POST   | Dismiss order notification     |
 | `/api/admin/shop-visibility`           | POST   | Toggle shop open/closed        |
 | `/api/admin/sale-visibility`           | POST   | Toggle sale visibility         |

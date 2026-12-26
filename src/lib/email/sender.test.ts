@@ -352,7 +352,7 @@ describe('sendPickupReminderEmail', () => {
     );
   });
 
-  it('uses the reminder subject line', async () => {
+  it('says the order is ready, not that this is a reminder', async () => {
     await sendPickupReminderEmail({
       to: 'customer@example.com',
       customerName: 'Alex Smith',
@@ -362,21 +362,9 @@ describe('sendPickupReminderEmail', () => {
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: 'Reminder: Your El Camino pickup order is ready',
+        subject: 'Your El Camino pickup order is ready',
       })
     );
-  });
-
-  it('accepts an optional pickupAt timestamp', async () => {
-    await expect(
-      sendPickupReminderEmail({
-        to: 'customer@example.com',
-        customerName: 'Alex Smith',
-        orderId: 'REMINDORDER123456789',
-        items: [{ name: 'Deck', qty: '1' }],
-        pickupAt: 'Thu, Apr 10 at 3:00 PM CDT',
-      })
-    ).resolves.toBeUndefined();
   });
 
   it('throws when Resend returns an error', async () => {

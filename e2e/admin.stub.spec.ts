@@ -1354,7 +1354,7 @@ test.describe('admin: signed in', () => {
       await page.waitForLoadState('load');
       await page.getByRole('button', { name: 'Help' }).click();
       const dialog = page.getByRole('dialog', { name: 'Pick up' });
-      await expect(dialog).toContainText('Send reminder emails the customer');
+      await expect(dialog).toContainText('Send ready email tells the customer');
       await dialog.getByRole('button', { name: 'Close' }).click();
       await expect(dialog).toBeHidden();
 
@@ -1651,29 +1651,29 @@ test.describe('admin: signed in', () => {
       expect(posts).toHaveLength(0);
     });
 
-    test('Send Reminder asks first; nothing is sent until confirmed, then it is sent once', async ({
+    test('Send ready email asks first; nothing is sent until confirmed, then it is sent once', async ({
       page,
     }) => {
       const posts = countPosts(page, '/api/admin/send-pickup-reminder');
       await page.goto('/admin/orders/pickups');
       const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
       const reminder = pat.getByRole('button', {
-        name: /Send pickup reminder/,
+        name: /their order is ready/,
       });
 
       await openRow(pat);
       await reminder.click();
-      await expect(dialog(page)).toContainText('Email Pat Pickup a reminder');
+      await expect(dialog(page)).toContainText('Email Pat Pickup that order');
       await page.locator('#admin-confirm-cancel').click();
       expect(posts).toHaveLength(0);
-      await expect(reminder).toHaveText('Send reminder');
+      await expect(reminder).toHaveText('Send ready email');
 
       await reminder.click();
       await page.locator('#admin-confirm-ok').click();
       await expect(page.locator('#admin-toast')).toContainText(
-        'Reminder sent to Pat Pickup'
+        'Ready email sent to Pat Pickup'
       );
-      await expect(reminder).toHaveText('Send reminder');
+      await expect(reminder).toHaveText('Send ready email');
       await expect(reminder).toBeEnabled();
       await expect(pat).toBeVisible();
       expect(posts).toHaveLength(1);

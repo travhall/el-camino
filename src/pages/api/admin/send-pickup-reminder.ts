@@ -1,6 +1,7 @@
 // src/pages/api/admin/send-pickup-reminder.ts
 //
-// Sends a pickup reminder email to the customer for a pending pickup order.
+// Tells the customer their pickup order is ready. Nothing sends this on its own:
+// staff press "Send ready email" once the order is bagged.
 // Returns JSON so the calling button can show inline feedback without a page reload.
 // No Square state is mutated — this only sends an email.
 
@@ -16,20 +17,6 @@ import { recordActivity } from '@/lib/admin/activityLog';
 import { shortId } from '@/lib/admin/orders';
 import { variationOf } from '@/lib/square/lineItemLabel';
 import type { Fulfillment, OrderLineItem } from 'square-legacy';
-
-const STORE_TIMEZONE = 'America/Chicago';
-
-function formatPickupAt(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: STORE_TIMEZONE,
-    timeZoneName: 'short',
-  });
-}
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (!isAdminAuthenticated(request, cookies)) {
@@ -87,8 +74,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     const customerName = recipient.displayName ?? 'Customer';
-    const pickupAtIso = fulfillment.pickupDetails?.pickupAt;
-    const pickupAt = pickupAtIso ? formatPickupAt(pickupAtIso) : undefined;
 
     const items = (order.lineItems ?? [])
       .filter((li: OrderLineItem) => li.catalogObjectId)
@@ -106,13 +91,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       customerName,
       orderId,
       items,
-      pickupAt,
     });
 
     await recordActivity(cookies, {
       action: 'order.pickup-reminder',
       target: shortId(orderId),
-      summary: `Sent a pickup reminder for order #${shortId(orderId)}`,
+      summary: `Emailed that order #${shortId(orderId)} is ready for pickup`,
     });
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'Content-Type': 'application/json' },
@@ -125,7 +109,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         ok: false,
         error: 'send_failed',
         detail: message,
-        message: `The reminder email did not send. ${message}`,
+        message: `The ready email did not send. ${message}`,
       }),
       { status: 500 }
     );

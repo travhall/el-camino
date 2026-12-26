@@ -79,7 +79,7 @@ export function describeSuccess(
       };
     case 'reminder':
       return {
-        message: `Reminder sent to ${who(ctx)}.`,
+        message: `Ready email sent to ${who(ctx)}.`,
         removeCard: false,
         durationMs: 5000,
       };
