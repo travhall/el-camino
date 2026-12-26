@@ -103,8 +103,9 @@ describe('RelatedProducts', () => {
     expect(controls.className).toContain('gap-0.5');
     expect(controls.parentElement!.className).toContain('gap-0.5');
     for (const cell of [next, seeAll]) {
-      expect(cell).toContain('h-[34px]');
-      expect(cell).toContain('bg-(--surface-tertiary)');
+      // As tall as the title bar, which stretches them, and its colour
+      expect(cell).not.toMatch(/(^|\s)h-/);
+      expect(cell).toContain('bg-(--surface-secondary)');
       expect(cell).not.toMatch(/(^|\s)(border|rounded)/);
     }
   });

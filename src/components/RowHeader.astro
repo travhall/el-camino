@@ -1,0 +1,23 @@
+---
+// src/components/RowHeader.astro
+// The title bar over a row of Products on the product page: a block like the
+// "Before you buy" heading, with the row's controls as cells at its end.
+interface Props {
+  title: string;
+  id?: string;
+}
+
+const { title, id } = Astro.props;
+---
+
+<div class="flex min-h-16 gap-0.5">
+  <div class="pdp-block flex min-w-0 grow items-center">
+    <h2
+      id={id}
+      class="font-display text-3xl leading-none font-bold text-(--content-heading)"
+    >
+      {title}
+    </h2>
+  </div>
+  <slot />
+</div>

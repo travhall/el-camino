@@ -5,7 +5,6 @@ import { productCacheTags } from '@/lib/cache/cdnPurge';
 import Button from '@/components/Button.astro';
 import RecentlyViewed from '@/components/RecentlyViewed.astro';
 import RelatedProducts from '@/components/RelatedProducts.astro';
-import SizeGuide from '@/components/SizeGuide.astro';
 import type { SizeGuideCategory } from '@/lib/product/sizeGuide';
 import BackInStock from '@/components/BackInStock.astro';
 import BeforeYouBuy from '@/components/BeforeYouBuy.astro';
@@ -369,6 +368,10 @@ const selectedVariationForSEO =
 const fullTitle = createSEOTitle(product, selectedVariationForSEO);
 const unitDisplay = selectedVariation?.unit || product.unit || '';
 
+// "Size", "Color" and "Quantity" head their controls in the same type
+const choiceLabelClass =
+  'font-display text-xl leading-none font-bold text-(--content-heading)';
+
 // Extract active category from breadcrumbs for navigation highlighting
 let activeCategory = '';
 if (breadcrumbPath && breadcrumbPath.items.length > 1) {
@@ -537,7 +540,11 @@ Astro.response.headers.set(
       </a>
     </nav>
     <!-- Photos and one info panel, edge to edge with a hairline between -->
-    <div class="grid gap-0.5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+    <!-- The photo column stops where its square fills the window under the
+         header; on wide, short screens the panel takes the rest -->
+    <div
+      class="grid gap-0.5 md:grid-cols-[clamp(33%,calc(100svh-var(--header-height)),57.45%)_minmax(0,1fr)]"
+    >
       <!-- Product photos: every image of the selected variation, stacked (a
            swipe row on phones). photoStack.ts owns the ones after the first. -->
       <div
@@ -795,14 +802,11 @@ Astro.response.headers.set(
                     <div class="mt-4 md:mt-6">
                       <div class="flex items-center mb-2">
                         <span
-                          class="text-sm font-semibold"
+                          class={choiceLabelClass}
                           id={`attr-label-${attributeType}`}
                         >
                           {displayName}
                         </span>
-                        {sizeGuideCategory && attributeType === 'size' && (
-                          <SizeGuide />
-                        )}
                       </div>
                       <div
                         class="flex flex-wrap gap-2"
@@ -867,10 +871,7 @@ Astro.response.headers.set(
                   return (
                     <div class="mt-4 md:mt-6">
                       <div class="flex items-center mb-2">
-                        <span class="text-sm font-semibold">{displayName}</span>
-                        {sizeGuideCategory && attributeType === 'size' && (
-                          <SizeGuide />
-                        )}
+                        <span class={choiceLabelClass}>{displayName}</span>
                       </div>
                       <div class="flex flex-wrap gap-2">
                         {attributeValues.map((value) => (
@@ -898,7 +899,7 @@ Astro.response.headers.set(
                 variations[0].name?.trim() && (
                   <div class="mt-4 md:mt-6">
                     <div class="flex items-center mb-2">
-                      <span class="text-sm font-semibold">Option</span>
+                      <span class={choiceLabelClass}>Option</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
                       <span
@@ -916,9 +917,7 @@ Astro.response.headers.set(
             {
               hasMultipleVariations && attributeTypes.length === 0 && (
                 <div class="mt-4 md:mt-6">
-                  <h2 class="text-sm font-semibold text-(--content-heading) mb-2">
-                    Options
-                  </h2>
+                  <h2 class:list={[choiceLabelClass, 'mb-2']}>Options</h2>
                   <div id="variation-buttons" class="flex flex-wrap gap-2">
                     {variations.map((variation) => (
                       <button
@@ -961,7 +960,7 @@ Astro.response.headers.set(
                 <div
                   id="quantity-stepper"
                   class:list={[
-                    'order-1',
+                    'peer order-1',
                     !isGiftCard && selectedVariationQuantity <= 1
                       ? 'hidden'
                       : '',
@@ -999,7 +998,15 @@ Astro.response.headers.set(
                     </button>
                   </div>
                 </div>
-                <div id="availability-indicator" class="order-3 w-full text-sm">
+                <!-- Heads the stepper and the button. With one left there is no
+                     stepper, so only the count shows -->
+                <div
+                  id="availability-indicator"
+                  class="order-first flex w-full items-baseline gap-x-3 text-sm peer-[.hidden]:[&>.quantity-label]:hidden"
+                >
+                  <span class:list={['quantity-label', choiceLabelClass]}>
+                    Quantity
+                  </span>
                   {
                     !isGiftCard && (
                       <span class="text-(--content-meta)" id="remaining-count">
@@ -1007,9 +1014,7 @@ Astro.response.headers.set(
                       </span>
                     )
                   }
-                  <span id="cart-quantity" class="ml-1 hidden">
-                    (0 in cart)
-                  </span>
+                  <span id="cart-quantity" class="hidden"> (0 in cart) </span>
                 </div>
               </div>
 
@@ -1090,20 +1095,16 @@ Astro.response.headers.set(
   <!-- Related Products Section -->
   {
     relatedProducts.length > 0 && (
-      <div class="px-4 sm:px-6 lg:px-8">
-        <RelatedProducts
-          products={relatedProducts}
-          title={relatedSection?.title}
-          seeAll={relatedSection?.seeAll}
-        />
-      </div>
+      <RelatedProducts
+        products={relatedProducts}
+        title={relatedSection?.title}
+        seeAll={relatedSection?.seeAll}
+      />
     )
   }
 
   <!-- Recently Viewed Section -->
-  <div class="px-4 sm:px-6 lg:px-8">
-    <RecentlyViewed currentProductId={product.id} />
-  </div>
+  <RecentlyViewed currentProductId={product.id} />
 
   <!-- Zoom lightbox (native modal dialog: focus is trapped, Escape closes, and
        focus returns to the zoom button). Opened and driven by photoStack.ts. -->
@@ -1320,11 +1321,19 @@ Astro.response.headers.set(
       // Whichever column is shorter holds while the other scrolls past it
       cleanupSticky?.();
       const header = document.getElementById('site-header');
+      // The photo column's width is worked out from the header's height, so
+      // hand CSS the measured one whenever it is read
+      const headerHeight = () => {
+        const height = header?.offsetHeight ?? 0;
+        document.documentElement.style.setProperty(
+          '--header-height',
+          `${height}px`
+        );
+        return height;
+      };
       const stops = [photoStack, document.querySelector('.product-info')]
         .filter((column) => column instanceof HTMLElement)
-        .map((column) =>
-          stickColumn(column, () => header?.offsetHeight ?? 0, header)
-        );
+        .map((column) => stickColumn(column, headerHeight, header));
       cleanupSticky = () => stops.forEach((stop) => stop());
     }
   }

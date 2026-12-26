@@ -62,7 +62,6 @@ describe('BeforeYouBuy', () => {
       'Local pickup available',
       'Secure checkout',
     ]);
-    expect(rows[0].id).toBe('size-guide-panel');
     expect(rows[0].hasAttribute('open')).toBe(false);
     expect(rows[0].querySelector('thead')!.textContent).toContain('Inseam');
   });

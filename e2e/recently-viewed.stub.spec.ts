@@ -133,6 +133,20 @@ test.describe('PDP recently-viewed row', () => {
     );
   });
 
+  test('is headed like the row above, edge to edge', async ({ page }) => {
+    await open(page, SOURCE);
+    await open(page, DECK);
+
+    const row = page.locator('#recently-viewed-section');
+    await expect(row.getByRole('heading', { level: 2 })).toHaveText(
+      'Recently viewed'
+    );
+    await expect(row).not.toContainText('Your history');
+    expect((await row.locator('.product-tile').first().boundingBox())!.x).toBe(
+      0
+    );
+  });
+
   test('has arrows that scroll a row too long to fit', async ({ page }) => {
     await page.addInitScript((key) => {
       const items = Array.from({ length: 8 }, (_, i) => ({

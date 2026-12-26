@@ -14,7 +14,7 @@ const { viewportId, items = 'products' } = Astro.props;
 <div
   data-filmstrip-controls
   data-overflow="false"
-  class="flex items-center gap-0.5 max-md:hidden data-[overflow=false]:hidden"
+  class="flex gap-0.5 max-md:hidden data-[overflow=false]:hidden"
 >
   <button
     type="button"
@@ -22,7 +22,7 @@ const { viewportId, items = 'products' } = Astro.props;
     aria-disabled="true"
     aria-controls={viewportId}
     aria-label={`Previous ${items}`}
-    class="grid h-[34px] w-[34px] cursor-pointer place-items-center bg-(--surface-tertiary) text-(--content-heading) outline-0 transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-(--surface-tertiary) aria-disabled:hover:text-(--content-heading)"
+    class="grid w-16 cursor-pointer place-items-center bg-(--surface-secondary) text-(--content-heading) transition-colors hover:bg-(--surface-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) aria-disabled:cursor-default aria-disabled:text-(--content-heading)/40 aria-disabled:hover:bg-(--surface-secondary)"
   >
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -45,7 +45,7 @@ const { viewportId, items = 'products' } = Astro.props;
     aria-disabled="true"
     aria-controls={viewportId}
     aria-label={`Next ${items}`}
-    class="grid h-[34px] w-[34px] cursor-pointer place-items-center bg-(--surface-tertiary) text-(--content-heading) outline-0 transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-(--surface-tertiary) aria-disabled:hover:text-(--content-heading)"
+    class="grid w-16 cursor-pointer place-items-center bg-(--surface-secondary) text-(--content-heading) transition-colors hover:bg-(--surface-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) aria-disabled:cursor-default aria-disabled:text-(--content-heading)/40 aria-disabled:hover:bg-(--surface-secondary)"
   >
     <svg
       xmlns="http://www.w3.org/2000/svg"

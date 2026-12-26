@@ -4,34 +4,33 @@
 // like the price and Quick view blocks on a product card, opening a block below.
 interface Props {
   title: string;
-  id?: string;
 }
 
-const { title, id } = Astro.props;
+const { title } = Astro.props;
 ---
 
-<details id={id} class="group scroll-mt-24">
+<details class="group">
   <summary
-    class="flex min-h-12 cursor-pointer list-none gap-0.5 text-(--content-heading) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) [&::-webkit-details-marker]:hidden"
+    class="flex min-h-14 cursor-pointer list-none gap-0.5 text-(--content-heading) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) [&::-webkit-details-marker]:hidden"
   >
     <span
-      class="pdp-block flex grow items-center font-display text-xl leading-none font-bold transition-colors group-hover:bg-(--surface-tertiary)"
+      class="pdp-block flex grow items-center font-display text-2xl leading-none font-bold transition-colors group-hover:bg-(--surface-tertiary)"
     >
       {title}
     </span>
     <span
-      class="grid w-12 shrink-0 place-items-center bg-(--surface-secondary) transition-colors group-hover:bg-(--surface-tertiary)"
+      class="grid w-14 shrink-0 place-items-center bg-(--surface-secondary) transition-colors group-hover:bg-(--surface-tertiary)"
       aria-hidden="true"
     >
       <svg
-        class="text-(--content-meta) transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        class="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
         xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
+        width="22"
+        height="22"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        stroke-width="2"
+        stroke-width="2.5"
         stroke-linecap="round"
         stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg
       >

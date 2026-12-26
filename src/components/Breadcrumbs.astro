@@ -26,12 +26,17 @@ if (!breadcrumbPath || breadcrumbPath.items.length <= 1) {
     {
       breadcrumbPath.items.map((item, index) => {
         const isLast = index === breadcrumbPath.items.length - 1;
+        const separated = index < breadcrumbPath.items.length - 2;
 
         return (
           <li
             property="itemListElement"
             typeof="ListItem"
-            class="flex items-center gap-2"
+            class:list={[
+              // The heading under the trail already says the last one: it is
+              // left for screen readers and search engines
+              isLast ? 'sr-only' : 'flex items-center gap-2',
+            ]}
           >
             {!isLast ? (
               <>
@@ -43,16 +48,14 @@ if (!breadcrumbPath || breadcrumbPath.items.length <= 1) {
                 >
                   <span property="name">{item.name}</span>
                 </a>
-                <span class="text-(--content-meta)" aria-hidden="true">
-                  /
-                </span>
+                {separated && (
+                  <span class="text-(--content-meta)" aria-hidden="true">
+                    /
+                  </span>
+                )}
               </>
             ) : (
-              <span
-                property="name"
-                aria-current="page"
-                class="text-(--content-meta) font-medium truncate max-w-50 sm:max-w-none overflow-hidden text-ellipsis whitespace-nowrap inline-block"
-              >
+              <span property="name" aria-current="page">
                 {item.name}
               </span>
             )}

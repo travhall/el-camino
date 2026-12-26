@@ -174,13 +174,4 @@ describe('inline scripts and the per-request CSP nonce (plan 235)', () => {
       expect(reason.length, file).toBeGreaterThan(20);
     }
   });
-
-  it('the size guide, which this broke, is an external module and not an inline script', () => {
-    expect(Object.keys(found)).not.toContain('src/components/SizeGuide.astro');
-    const source = readFileSync(
-      join(SRC, 'components', 'SizeGuide.astro'),
-      'utf8'
-    );
-    expect(source).toContain("from '@/scripts/size-guide-client'");
-  });
 });

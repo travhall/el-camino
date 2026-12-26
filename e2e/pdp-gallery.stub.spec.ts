@@ -106,6 +106,20 @@ test.describe('PDP stacked photos', () => {
 });
 
 test.describe('PDP zoom lightbox', () => {
+  test('its button fills the top right corner of every photo', async ({
+    page,
+  }) => {
+    await open(page, DECK);
+
+    for (const nth of [0, 1]) {
+      const button = (await zoom(page, nth).boundingBox())!;
+      const photo = (await zoom(page, nth).locator('..').boundingBox())!;
+      expect(button.y).toBeCloseTo(photo.y, 0);
+      expect(button.x + button.width).toBeCloseTo(photo.x + photo.width, 0);
+      expect(button.width).toBeGreaterThanOrEqual(48);
+    }
+  });
+
   test('opens on the photo whose button was clicked, larger', async ({
     page,
   }) => {

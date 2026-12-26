@@ -243,7 +243,7 @@ test.describe('PDP "Before you buy"', () => {
     await page.setViewportSize({ width: 1440, height: 600 });
     await open(page, pdp(DECK));
     await page.evaluate(() =>
-      window.scrollTo({ top: 900, behavior: 'instant' })
+      window.scrollTo({ top: 400, behavior: 'instant' })
     );
     const summary = page
       .locator('.product-info summary')
@@ -272,41 +272,21 @@ test.describe('PDP "Before you buy"', () => {
 });
 
 test.describe('PDP size guide', () => {
-  const guide = (page: Page) => page.locator('[data-size-guide]');
-  const block = (page: Page) => page.locator('#size-guide-panel');
-
-  test('the link by the sizes opens its block further down', async ({
+  test('is a "Before you buy" row, with no second link by the sizes', async ({
     page,
   }) => {
     await open(page, pdp(PROMO));
-    await expect(block(page).locator('table')).toBeHidden();
+    const row = page
+      .locator('.product-info details')
+      .filter({ hasText: 'Size guide' });
+    await expect(row.locator('table')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Size Guide' })).toHaveCount(
+      0
+    );
 
-    await guide(page).click();
+    await row.locator('summary').click();
 
-    await expect(block(page).locator('table')).toBeVisible();
-    await expect(block(page).locator('summary')).toBeFocused();
-    await expect(block(page).locator('summary')).toBeInViewport();
-    await expect(page.locator('#modal-backdrop')).toBeHidden();
-  });
-
-  // The script runs once per document: the button has to work on a product
-  // reached without a full page load
-  test('works after moving to the product inside the site', async ({
-    page,
-  }) => {
-    await open(page, pdp(TEE));
-    await page.evaluate((url) => {
-      const link = document.createElement('a');
-      link.href = url;
-      link.id = 'go';
-      link.textContent = 'go';
-      document.querySelector('main')!.prepend(link);
-    }, pdp(PROMO));
-    await page.locator('#go').click();
-    await expect(guide(page)).toBeVisible();
-
-    await guide(page).click();
-    await expect(block(page).locator('table')).toBeVisible();
+    await expect(row.locator('table')).toBeVisible();
   });
 });
 
@@ -328,6 +308,77 @@ test.describe('PDP on a phone', () => {
     expect(firstChip!.y + firstChip!.height).toBeLessThanOrEqual(812);
     // 846 is where it started before the one-panel layout, on this product
     expect(Math.floor(add!.y)).toBeLessThanOrEqual(846);
+  });
+});
+
+test.describe('PDP photo on a wide, short window', () => {
+  test.use({ viewport: { width: 1440, height: 800 } });
+
+  // The column's share of the width made the square taller than the window
+  test('is still square, and fits under the header whole', async ({ page }) => {
+    await open(page, pdp(DECK));
+    const header = (await page.locator('#site-header').boundingBox())!.height;
+
+    await expect
+      .poll(async () => {
+        const box = (await page
+          .locator('#product-image-container')
+          .boundingBox())!;
+        return [
+          Math.abs(box.width - box.height) < 1,
+          box.height <= 800 - header + 0.5,
+        ];
+      })
+      .toEqual([true, true]);
+  });
+});
+
+test.describe('PDP buying block', () => {
+  test('heads the quantity like the other choices, count beside it', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+    const label = page.locator('#availability-indicator');
+    await expect(label).toContainText('Quantity');
+    await expect(label).toContainText('available');
+
+    const count = (await label.boundingBox())!;
+    const stepper = (await page.locator('#quantity-stepper').boundingBox())!;
+    expect(count.y + count.height).toBeLessThanOrEqual(stepper.y);
+
+    // With one left there is no stepper, so nothing to head
+    await page
+      .locator('#quantity-stepper')
+      .evaluate((el) => el.classList.add('hidden'));
+    await expect(label.getByText('Quantity', { exact: true })).toBeHidden();
+    await expect(page.locator('#remaining-count')).toBeVisible();
+  });
+});
+
+test.describe('PDP breadcrumbs', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('leave the name to the heading, and keep it for readers and search', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+    const current = trail.locator('[aria-current="page"]');
+
+    await expect(current).toHaveText('Test Tee');
+    // Its list item is clipped to a pixel, as screen-reader-only text is
+    expect(
+      (await current.locator('..').boundingBox())!.width
+    ).toBeLessThanOrEqual(1);
+    // One slash between each pair of links, none left trailing
+    const links = await trail.getByRole('link').count();
+    await expect(trail.getByText('/', { exact: true })).toHaveCount(links - 1);
+    const data = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(data.find((d) => d.includes('"BreadcrumbList"'))).toContain(
+      'Test Tee'
+    );
   });
 });
 

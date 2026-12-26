@@ -178,6 +178,30 @@ test.describe('Related products heading and see-all link', () => {
 test.describe('Related products scrolling (desktop)', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
+  test('the row and its title bar run edge to edge, like the grid above', async ({
+    page,
+  }) => {
+    await open(page, SOURCE);
+    const width = await page.evaluate(
+      () => document.documentElement.clientWidth
+    );
+
+    const section = (await page
+      .locator('section.related-products')
+      .boundingBox())!;
+    expect(section.x).toBe(0);
+    expect(section.width).toBe(width);
+    const first = (await strip(page)
+      .locator('.product-card')
+      .first()
+      .boundingBox())!;
+    expect(first.x).toBe(0);
+    // The arrows fill the bar's height
+    const arrow = (await next(page).boundingBox())!;
+    expect(arrow.height).toBeGreaterThanOrEqual(56);
+    expect(arrow.x + arrow.width).toBeCloseTo(width, 0);
+  });
+
   test('the arrows scroll the row, starting with only "next" available', async ({
     page,
   }) => {

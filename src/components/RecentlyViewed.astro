@@ -4,6 +4,7 @@
 // for each Product.
 import FilmstripArrows from '@/components/FilmstripArrows.astro';
 import RecentlyViewedTile from '@/components/RecentlyViewedTile.astro';
+import RowHeader from '@/components/RowHeader.astro';
 import { Icon } from 'astro-icon/components';
 
 interface Props {
@@ -26,36 +27,25 @@ const viewportId = 'recently-viewed-viewport';
 </div>
 
 <section
-  class="recently-viewed"
+  class="recently-viewed mt-0.5"
   id="recently-viewed-section"
   style="display: none;"
   data-current-product-id={currentProductId}
   data-filmstrip
 >
-  <div class="mb-6 flex items-center justify-between lg:mb-8">
-    <div>
-      <p class="mb-1.5 text-xs tracking-widest text-(--content-meta) uppercase">
-        Your history
-      </p>
-      <h2
-        class="font-display text-2xl leading-none font-bold text-(--content-heading) lg:text-3xl"
-      >
-        {title}
-      </h2>
-    </div>
+  <RowHeader title={title}>
     <FilmstripArrows viewportId={viewportId} items="recently viewed" />
-  </div>
+  </RowHeader>
 
-  <!-- Horizontal scroll — bleeds to parent edges -->
+  <!-- Horizontal scroll, edge to edge -->
   <div
     id={viewportId}
     data-filmstrip-viewport
-    class="scrollbar-hide -mx-4 snap-x snap-proximity scroll-pl-4 overflow-x-auto pb-4 sm:-mx-6 sm:scroll-pl-6 lg:-mx-8 lg:scroll-pl-8"
+    class="scrollbar-hide mt-0.5 snap-x snap-proximity overflow-x-auto"
     role="region"
     aria-label="Recently viewed products"
   >
-    <div id="recently-viewed-container" class="flex gap-1 px-4 sm:px-6 lg:px-8">
-    </div>
+    <div id="recently-viewed-container" class="flex gap-0.5"></div>
   </div>
 
   {
@@ -112,7 +102,6 @@ const viewportId = 'recently-viewed-viewport';
     );
 
     // Reveal after content is fully populated — single paint, no shift
-    section.classList.add('pt-10', 'lg:pt-12');
     section.style.display = 'block';
   }
 

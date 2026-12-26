@@ -4,6 +4,7 @@
 import type { Product } from '@/lib/square/types';
 import FilmstripArrows from '@/components/FilmstripArrows.astro';
 import ProductCard from '@/components/ProductCard.astro';
+import RowHeader from '@/components/RowHeader.astro';
 import { cardStock } from '@/lib/product/cardStock';
 
 interface Props {
@@ -27,41 +28,30 @@ const stock = await cardStock(displayProducts);
 const viewportId = 'related-products-viewport';
 ---
 
-<section class="related-products py-12 lg:py-16" data-filmstrip>
-  <!-- Header -->
-  <div class="flex items-center justify-between mb-6 lg:mb-8">
-    <div>
-      <h2
-        id="related-products-title"
-        class="text-2xl lg:text-3xl font-display font-bold text-(--content-heading) leading-none"
-      >
-        {title}
-      </h2>
-    </div>
-    <div class="flex items-center gap-0.5">
-      {
-        seeAll && (
-          <a
-            href={seeAll.href}
-            class="hidden h-[34px] items-center bg-(--surface-tertiary) px-2.5 text-sm text-(--content-heading) transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset md:flex"
-          >
-            {seeAll.label}
-          </a>
-        )
-      }
-      <FilmstripArrows viewportId={viewportId} />
-    </div>
-  </div>
+<section class="related-products mt-0.5" data-filmstrip>
+  <RowHeader title={title} id="related-products-title">
+    {
+      seeAll && (
+        <a
+          href={seeAll.href}
+          class="hidden items-center bg-(--surface-secondary) px-6 text-sm font-semibold text-(--content-heading) transition-colors hover:bg-(--surface-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) md:flex"
+        >
+          {seeAll.label}
+        </a>
+      )
+    }
+    <FilmstripArrows viewportId={viewportId} />
+  </RowHeader>
 
-  <!-- Horizontal scroll — bleeds to parent edges -->
+  <!-- Horizontal scroll, edge to edge -->
   <div
     id={viewportId}
     data-filmstrip-viewport
-    class="-mx-4 sm:-mx-6 lg:-mx-8 overflow-x-auto pb-4 scrollbar-hide snap-x snap-proximity scroll-pl-4 sm:scroll-pl-6 lg:scroll-pl-8"
+    class="mt-0.5 overflow-x-auto scrollbar-hide snap-x snap-proximity"
     role="region"
     aria-label={title}
   >
-    <div class="flex gap-1 px-4 sm:px-6 lg:px-8">
+    <div class="flex gap-0.5">
       {
         displayProducts.map((product) => (
           <div class="w-[min(280px,78vw)] flex-none snap-start">

@@ -138,7 +138,7 @@ const modalManager = {
     // Force reflow to commit display:flex + opacity:0 state before removing
     // the opacity classes. Without this, the browser can batch the display
     // change and class removal into the same frame, skipping the transition.
-    // This mirrors the SizeGuide approach and gives CSS a real starting state.
+    // This gives CSS a real starting state.
     void backdrop.offsetHeight;
     backdrop.classList.remove('opacity-0');
     panel.classList.remove('scale-95', 'opacity-0');
