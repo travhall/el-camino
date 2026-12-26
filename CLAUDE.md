@@ -63,8 +63,8 @@ transformation must be added to that list too.
 - `src/lib/wordpress/` — headless WordPress content integration (blog/news)
 - `src/lib/cache/` — Netlify Blobs cache layer (`blobCache.ts`)
 - `src/lib/admin/` — admin auth helpers (HMAC session tokens, CSRF checks) and
-  `navigation.ts`, the one tree behind the admin top bar, section tabs and
-  browser-tab titles
+  `navigation.ts`, the one tree behind the admin top bar, the phone's bottom
+  bar, the Orders tabs and browser-tab titles
 - `src/lib/email/` — Resend email sending
 - `src/pages/api/` — route handlers
 - `src/pages/admin/` — admin UI (protected by `src/middleware.ts`)
@@ -109,10 +109,15 @@ transformation must be added to that list too.
   `from "square-legacy"`.
 - A new admin page must be added to `src/lib/admin/navigation.ts`, or
   `src/lib/admin/__tests__/navigation.test.ts` fails (it lists every non-redirect
-  page under `src/pages/admin`). Sections are Tyler's jobs, not URL folders:
-  Back in stock lives under `/admin/notifications` but is an Orders tab. The
-  layout draws the tabs and the `Page - Section` title from that tree; pages do
-  not render their own sub-nav.
+  page under `src/pages/admin`). The places are Today, Orders, Posts and Shop
+  (plan 264), by Tyler's jobs, not URL folders. A section's first item is its
+  landing page; a `hidden` item has no tab and the layout links it back to that
+  landing page. Only Orders has tabs. The layout draws all of this and the
+  `Page - Section` title from the tree; pages do not render their own sub-nav.
+  `src/lib/admin/help.ts` holds the "?" text for a screen (it replaced the Help
+  pages): change it when a button changes. A screen with its own bottom bar
+  passes `hideBottomNav` to `AdminLayout`. The number on Orders is fetched after
+  load from `/api/admin/order-count`, so Square never holds up a page.
 - Admin pages use the kit in `src/components/admin/` (`Button`, `Field`, `Flash`,
   `EmptyState`, plus the toast in `AdminLayout`), not pasted class strings; bare
   controls use `buttonClasses()` / `inputClasses()` from `src/lib/admin/ui.ts`. Show
@@ -120,7 +125,7 @@ transformation must be added to that list too.
   itself and strips the parameter, and a `danger` flash stays. Never write
   `type="button"` next to a spread that may carry `type="submit"`: both are
   emitted and the browser keeps the first (this silently broke every Save button
-  once). The Content pages and Performance overview still have local buttons.
+  once). The Content pages still have local buttons.
 - The three order pages (`src/pages/admin/orders/{shipping,pickups,archive}.astro`)
   share `OrderCard`, `OrdersToolbar`, `src/lib/admin/orders.ts` (mapping, tested)
   and `src/scripts/adminOrderList.ts`. Their actions (mark shipped, picked up,
@@ -226,8 +231,14 @@ transformation must be added to that list too.
   label block, then cells that share the width, 2px apart, running to the
   column's edges. Keep that grid. Only what can be pressed is rounded; labels and
   single values are square filled blocks. Sold out, the email row replaces the
-  button. Product page cells and Quick view chips differ: `attributeChipClass`'s
-  `withMarker`.
+  button. Product page cells and Quick view cells differ (Quick view's are denser):
+  `attributeChipClass`'s `withMarker`.
+- Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
+  page's grid, denser, with a pinned footer (accepted there, not on the product
+  page). Its thumbnail strip is never shown: it is the list `gallery.ts` reads
+  for which photo is up, so do not remove it. It shares `PDPUIManager`, so any
+  element the manager finds by id needs a Quick view id or `null`, or Quick view
+  on a product page changes the page behind it.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
   inline script only if that exact script already ran in this document;

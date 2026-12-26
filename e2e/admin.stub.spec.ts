@@ -26,6 +26,7 @@ import {
 const ADMIN_PAGES = [
   '/admin',
   '/admin/activity',
+  '/admin/shop',
   '/admin/orders/shipping',
   '/admin/orders/pickups',
   '/admin/orders/archive',
@@ -42,16 +43,8 @@ const ADMIN_PAGES = [
   '/admin/content/wordpress-demo',
   '/admin/content/styleguide',
   '/admin/help/products',
-  '/admin/help/orders',
-  '/admin/help/notifications',
-  '/admin/help/settings',
   '/admin/help/square',
   '/admin/help/wordpress',
-  '/admin/performance',
-  '/admin/performance/core-vitals',
-  '/admin/performance/resources',
-  '/admin/performance/business-impact',
-  '/admin/performance/competitive',
 ];
 
 /**
@@ -63,7 +56,6 @@ const ADMIN_PAGES = [
 const MULTIPLE_H1 = new Set([
   '/admin/content/event-reference',
   '/admin/content/wordpress-demo',
-  '/admin/performance',
 ]);
 
 /**
@@ -590,6 +582,11 @@ test.describe('admin: signed in', () => {
         '/admin/notifications/back-in-stock': '/admin/orders/back-in-stock',
         '/admin/notifications': '/admin/orders/back-in-stock',
         '/admin/back-in-stock': '/admin/orders/back-in-stock',
+        '/admin/performance': '/admin',
+        '/admin/performance/core-vitals': '/admin',
+        '/admin/help/orders': '/admin',
+        '/admin/help/notifications': '/admin',
+        '/admin/help/settings': '/admin',
       };
       for (const [from, to] of Object.entries(moved)) {
         const res = await page.request.get(`${from}?saved=1`, {
@@ -919,22 +916,15 @@ test.describe('admin: signed in', () => {
       ).toHaveAttribute('href', '/admin/activity');
     });
 
-    test('jumps to the four jobs and Help, with developer tools as a small link', async ({
+    test('keeps developer tools as a small link, and no second menu', async ({
       page,
     }) => {
       await page.goto('/admin');
-      const jump = page.getByRole('region', { name: 'Jump to' });
-      for (const name of [
-        'Orders',
-        'Storefront',
-        'Content',
-        'Performance',
-        'Help',
-      ]) {
-        await expect(jump.getByRole('link', { name })).toBeVisible();
-      }
+      await expect(page.getByRole('region', { name: 'Jump to' })).toHaveCount(
+        0
+      );
       await expect(
-        jump.getByRole('link', { name: /WordPress demo, Style guide/ })
+        page.getByRole('link', { name: /WordPress demo, Style guide/ })
       ).toBeVisible();
     });
 
@@ -1219,8 +1209,9 @@ test.describe('admin: signed in', () => {
         '/admin/orders/pickups': 'Pick ups - Orders - El Camino Admin',
         '/admin/orders/archive': 'Completed orders - Orders - El Camino Admin',
         '/admin/orders/email-issues': 'Email issues - Orders - El Camino Admin',
-        '/admin/storefront/hours':
-          'Hours and status - Storefront - El Camino Admin',
+        '/admin/storefront/hours': 'Hours and status - Shop - El Camino Admin',
+        '/admin/shop': 'Shop - El Camino Admin',
+        '/admin/content/posts': 'Posts - El Camino Admin',
       };
       for (const [path, title] of Object.entries(titles)) {
         await page.goto(path);
@@ -1237,9 +1228,9 @@ test.describe('admin: signed in', () => {
         'aria-current',
         'true'
       );
-      await expect(bar.getByRole('link', { name: 'Help' })).not.toHaveAttribute(
-        'aria-current'
-      );
+      await expect(
+        bar.getByRole('link', { name: 'Today' })
+      ).not.toHaveAttribute('aria-current');
 
       const tabs = page.getByRole('navigation', { name: 'Orders pages' });
       await expect(
@@ -1264,74 +1255,121 @@ test.describe('admin: signed in', () => {
       ).toHaveAttribute('aria-current', 'true');
     });
 
-    test('Today has two tabs, Today and Recent activity, and nothing opens on hover', async ({
+    test('Today has no tabs; Recent activity is reached from it and links back', async ({
       page,
     }) => {
       await page.goto('/admin');
-      const tabs = page.getByRole('navigation', { name: /pages$/ });
-      await expect(tabs.getByRole('link')).toHaveText([
-        'Today',
-        'Recent activity',
-      ]);
-      await page
-        .getByRole('navigation', { name: 'Admin navigation' })
-        .getByRole('link', { name: 'Storefront' })
-        .hover();
-      await expect(page.getByRole('menu')).toHaveCount(0);
       await expect(
-        page.getByRole('link', { name: 'Announcement banner' })
+        page.getByRole('navigation', { name: /pages$/ })
       ).toHaveCount(0);
+      await page.getByRole('link', { name: 'See all activity' }).click();
+      await expect(page).toHaveURL(/\/admin\/activity$/);
+      await page.locator('[data-back]').click();
+      await expect(page).toHaveURL(/\/admin$/);
     });
 
-    test('on a phone the nav is one Menu button: opens, Escape closes', async ({
+    test('on a phone the four places are a bottom bar, and the rest is under More', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto('/admin/orders/shipping');
       await page.waitForLoadState('load');
 
-      const menu = page.getByRole('button', { name: 'Menu' });
-      const list = page.getByRole('navigation', { name: 'Admin navigation' });
-      await expect(menu).toHaveAttribute('aria-expanded', 'false');
-      await expect(list).toBeHidden();
+      const bar = page.getByRole('navigation', { name: 'Admin sections' });
+      await expect(bar.getByRole('link')).toHaveText([
+        /Today/,
+        /Orders/,
+        /Posts/,
+        /Shop/,
+      ]);
+      const orders = bar.getByRole('link', { name: /Orders/ });
+      await expect(orders).toHaveAttribute('aria-current', 'true');
+      // How many are waiting, filled in after the page loads
+      await expect(orders).toContainText(/\d+/);
+      const box = (await bar.boundingBox())!;
+      expect(box.y + box.height).toBeCloseTo(812, 0);
+      await expect(
+        page.getByRole('navigation', { name: 'Admin navigation' })
+      ).toBeHidden();
 
-      await menu.click();
-      await expect(menu).toHaveAttribute('aria-expanded', 'true');
-      for (const name of ['Today', 'Orders', 'Storefront', 'Sign out']) {
-        await expect(
-          list
-            .getByRole('link', { name })
-            .or(list.getByRole('button', { name }))
-        ).toBeVisible();
-      }
-
+      const more = page.getByRole('button', { name: 'More' });
+      const signOut = page.getByRole('button', { name: 'Sign out' });
+      await expect(signOut).toBeHidden();
+      await more.click();
+      await expect(more).toHaveAttribute('aria-expanded', 'true');
+      await expect(signOut).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Recent activity' })
+      ).toBeVisible();
+      await expect(page.getByRole('link', { name: 'View site' })).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(menu).toHaveAttribute('aria-expanded', 'false');
-      await expect(list).toBeHidden();
-      await expect(menu).toBeFocused();
+      await expect(signOut).toBeHidden();
+      await expect(more).toBeFocused();
 
-      // No sideways scrolling, even with the tab row wider than the screen
       await expectNoSidewaysScroll(page);
     });
 
-    test('on a desktop the full bar shows with no Menu button', async ({
+    test('on a desktop the four places are in the top bar', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/admin');
-      await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
+      await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
+      await expect(
+        page.getByRole('navigation', { name: 'Admin sections' })
+      ).toBeHidden();
       const bar = page.getByRole('navigation', { name: 'Admin navigation' });
+      await expect(bar.getByRole('link')).toHaveText([
+        /Today/,
+        /Orders/,
+        /Posts/,
+        /Shop/,
+      ]);
+      await expect(page.getByRole('button', { name: 'Help' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'View site' })).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Sign out' })
+      ).toBeVisible();
+    });
+
+    test('Help says what the screen does, and only where there is something to say', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/pickups');
+      await page.waitForLoadState('load');
+      await page.getByRole('button', { name: 'Help' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Pick ups' });
+      await expect(dialog).toContainText('Send Reminder emails the customer');
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toBeHidden();
+
+      await page.goto('/admin/content/styleguide');
+      await expect(page.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    });
+
+    test('Shop lists its screens with what each is set to, and each links back', async ({
+      page,
+    }) => {
+      await page.goto('/admin/shop');
+      const main = page.getByRole('main');
       for (const name of [
-        'Today',
-        'Orders',
-        'Storefront',
-        'Content',
-        'Performance',
-        'Help',
-        'Dev tools',
+        /Hours and status/,
+        /Announcement banner/,
+        /Shop info/,
+        /Site menu/,
+        /Adding products in Square/,
       ]) {
-        await expect(bar.getByRole('link', { name })).toBeVisible();
+        await expect(main.getByRole('link', { name })).toBeVisible();
       }
+      const hours = main.getByRole('link', { name: /Hours and status/ });
+      await expect(hours).toContainText(/Open|Closed|Forced/);
+      await expect(main.getByRole('link', { name: /Site menu/ })).toContainText(
+        /Sale (shown|hidden)/
+      );
+      await hours.click();
+      await expect(page).toHaveURL(/\/admin\/storefront\/hours$/);
+      await page.locator('[data-back]').click();
+      await expect(page).toHaveURL(/\/admin\/shop$/);
     });
   });
 
@@ -1438,23 +1476,6 @@ test.describe('admin: signed in', () => {
         shown
       );
       expect(shown).toContain('1 Test Street');
-    });
-
-    test('every order links to its page in Square', async ({ page }) => {
-      for (const list of ['shipping', 'pickups', 'archive']) {
-        await page.goto(`/admin/orders/${list}`);
-        await expect(
-          page
-            .locator('.order-row')
-            .first()
-            .getByRole('link', {
-              name: /Open in Square/,
-            })
-        ).toHaveAttribute(
-          'href',
-          /^https:\/\/app\.squareupsandbox\.com\/dashboard\/orders\/overview\/ORDER[A-Z0-9]+$/
-        );
-      }
     });
   });
 

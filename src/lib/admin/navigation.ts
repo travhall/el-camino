@@ -1,12 +1,12 @@
 /**
- * Admin navigation tree (plan 244).
+ * Admin navigation tree (plan 244, four places since plan 264).
  *
- * One list drives the top bar, the page-level tabs under it and the browser tab
- * title, so a page cannot be in one and missing from another. Sections are
- * Tyler's jobs (orders, the storefront, content, performance), not the shape of
- * the URL space. Plan 248 moved the old `/admin/settings` and
- * `/admin/notifications` pages under the section they belong to; every old URL
- * is still a 301 stub (a bookmark, or the link inside an email already sent).
+ * One list drives the top bar, the phone's bottom bar, the tabs under Orders
+ * and the browser tab title, so a page cannot be in one and missing from
+ * another. Sections are Tyler's jobs (orders, posts, the shop), not the shape
+ * of the URL space. A section's first item is its landing page; a `hidden` page
+ * is reached from there and shows a link back to it. Old URLs are still 301
+ * stubs (a bookmark, or the link inside an email already sent).
  */
 
 export interface NavItem {
@@ -34,7 +34,7 @@ export const adminSections: NavSection[] = [
     label: 'Today',
     items: [
       { label: 'Today', href: ADMIN_HOME },
-      { label: 'Recent activity', href: '/admin/activity' },
+      { label: 'Recent activity', href: '/admin/activity', hidden: true },
     ],
   },
   {
@@ -53,22 +53,17 @@ export const adminSections: NavSection[] = [
     ],
   },
   {
-    id: 'storefront',
-    label: 'Storefront',
-    items: [
-      { label: 'Hours and status', href: '/admin/storefront/hours' },
-      { label: 'Announcement banner', href: '/admin/storefront/banner' },
-      { label: 'Navigation links', href: '/admin/storefront/navigation' },
-      { label: 'Shop info', href: '/admin/storefront/info' },
-    ],
-  },
-  {
     id: 'content',
-    label: 'Content',
+    label: 'Posts',
     items: [
       { label: 'Posts', href: '/admin/content/posts' },
-      // WordPress helpers the post editor replaces. No tab; the pages stay
-      // until WordPress is removed (plan 261).
+      {
+        label: 'News setup',
+        href: '/admin/content/news-setup',
+        hidden: true,
+      },
+      // WordPress helpers the post editor replaces; they stay until WordPress
+      // is removed (plan 261). News setup links to them.
       {
         label: 'SKU reference',
         href: '/admin/content/sku-reference',
@@ -79,30 +74,44 @@ export const adminSections: NavSection[] = [
         href: '/admin/content/event-reference',
         hidden: true,
       },
-      { label: 'News setup', href: '/admin/content/news-setup' },
+      {
+        label: 'Featuring products',
+        href: '/admin/help/products',
+        hidden: true,
+      },
+      {
+        label: 'Writing in WordPress',
+        href: '/admin/help/wordpress',
+        hidden: true,
+      },
     ],
   },
   {
-    id: 'performance',
-    label: 'Performance',
+    id: 'storefront',
+    label: 'Shop',
     items: [
-      { label: 'Overview', href: '/admin/performance' },
-      { label: 'Core Web Vitals', href: '/admin/performance/core-vitals' },
-      { label: 'Resources', href: '/admin/performance/resources' },
-      { label: 'Business impact', href: '/admin/performance/business-impact' },
-      { label: 'Competitive intel', href: '/admin/performance/competitive' },
-    ],
-  },
-  {
-    id: 'help',
-    label: 'Help',
-    items: [
-      { label: 'Featuring products', href: '/admin/help/products' },
-      { label: 'Orders', href: '/admin/help/orders' },
-      { label: 'Notifications', href: '/admin/help/notifications' },
-      { label: 'Settings', href: '/admin/help/settings' },
-      { label: 'Square', href: '/admin/help/square' },
-      { label: 'WordPress', href: '/admin/help/wordpress' },
+      { label: 'Shop', href: '/admin/shop' },
+      {
+        label: 'Hours and status',
+        href: '/admin/storefront/hours',
+        hidden: true,
+      },
+      {
+        label: 'Announcement banner',
+        href: '/admin/storefront/banner',
+        hidden: true,
+      },
+      { label: 'Shop info', href: '/admin/storefront/info', hidden: true },
+      {
+        label: 'Site menu',
+        href: '/admin/storefront/navigation',
+        hidden: true,
+      },
+      {
+        label: 'Adding products in Square',
+        href: '/admin/help/square',
+        hidden: true,
+      },
     ],
   },
   {
@@ -141,8 +150,7 @@ interface Hit {
   item: NavItem;
 }
 
-// Longest matching href wins, so `/admin/performance/core-vitals` is the Core
-// Web Vitals tab and not the Overview tab (`/admin/performance`).
+// Longest matching href wins, so a sub-page belongs to the nearest item.
 function find(pathname: string): Hit | undefined {
   const path = normalize(pathname);
   let best: Hit | undefined;

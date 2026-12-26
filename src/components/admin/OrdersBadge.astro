@@ -1,0 +1,18 @@
+---
+// How many orders are waiting. Hidden until src/scripts/adminBadge.ts knows.
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<span
+  data-orders-badge
+  hidden
+  class:list={[
+    'min-w-5 px-1.5 rounded-full text-xs font-bold leading-5 text-center bg-(--ui-button-surface) text-(--ui-button-text)',
+    className,
+  ]}
+>
+  <span data-count></span><span class="sr-only"> waiting</span>
+</span>

@@ -1,0 +1,5 @@
+---
+// Performance pages removed (plan 264). Kept as a permanent redirect so a bookmark
+// still lands somewhere; the query string comes along.
+return Astro.redirect(`/admin${Astro.url.search}`, 301);
+---

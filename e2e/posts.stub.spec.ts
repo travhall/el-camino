@@ -176,6 +176,10 @@ test('writes a post on a phone, publishes it and reads it', async ({
   // big enough for a thumb, on the narrowest phones too.
   const videoMenu = page.locator('[data-video-menu]');
   await expect(videoMenu).toBeHidden();
+  // The editor's own bar is the only one at the bottom.
+  await expect(
+    page.getByRole('navigation', { name: 'Admin sections' })
+  ).toHaveCount(0);
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.getByRole('button', { name: 'Add video' }).click();

@@ -38,15 +38,50 @@ describe('admin navigation tree', () => {
     expect(quiet.slice(firstQuiet).every(Boolean)).toBe(true);
   });
 
-  it('shows no tab for the old reference tools, which keep their pages', () => {
-    const content = adminSections.find((s) => s.id === 'content')!;
-    expect(tabs(content).map((item) => item.label)).toEqual([
+  it('has the four places, in order, ahead of the developer pages', () => {
+    expect(adminSections.filter((s) => !s.quiet).map((s) => s.label)).toEqual([
+      'Today',
+      'Orders',
       'Posts',
-      'News setup',
+      'Shop',
     ]);
-    expect(activeItem('/admin/content/sku-reference')?.label).toBe(
-      'SKU reference'
-    );
+  });
+
+  it('draws tabs for Orders only', () => {
+    const withTabs = adminSections
+      .filter((s) => !s.quiet && tabs(s).length > 1)
+      .map((s) => s.id);
+    expect(withTabs).toEqual(['orders']);
+  });
+
+  it('lands each place on the page that lists the rest', () => {
+    expect(adminSections.filter((s) => !s.quiet).map(sectionHref)).toEqual([
+      '/admin',
+      '/admin/orders/shipping',
+      '/admin/content/posts',
+      '/admin/shop',
+    ]);
+  });
+
+  it('keeps the pages with no tab in the place they belong to', () => {
+    for (const [path, id] of [
+      ['/admin/activity', 'today'],
+      ['/admin/content/news-setup', 'content'],
+      ['/admin/content/sku-reference', 'content'],
+      ['/admin/help/wordpress', 'content'],
+      ['/admin/help/products', 'content'],
+      ['/admin/help/square', 'storefront'],
+      ['/admin/storefront/hours', 'storefront'],
+    ]) {
+      expect(activeSection(path)?.id, path).toBe(id);
+      expect(activeItem(path)?.hidden, path).toBe(true);
+    }
+  });
+
+  it('has no Performance and no Help section', () => {
+    const ids = adminSections.map((s) => s.id);
+    expect(ids).not.toContain('performance');
+    expect(ids).not.toContain('help');
   });
 
   it('links a section to its first page', () => {
@@ -69,9 +104,8 @@ describe('activeSection / activeItem', () => {
   });
 
   it('takes the longest matching prefix', () => {
-    expect(activeItem('/admin/performance')?.label).toBe('Overview');
-    expect(activeItem('/admin/performance/core-vitals')?.label).toBe(
-      'Core Web Vitals'
+    expect(activeItem('/admin/content/posts/preview/abc')?.href).toBe(
+      '/admin/content/posts'
     );
   });
 
@@ -82,7 +116,7 @@ describe('activeSection / activeItem', () => {
 
   it('does not match a path that only shares a name prefix', () => {
     expect(activeSection('/admin/orders/shipping-old')).toBeUndefined();
-    expect(activeSection('/admin/performances')).toBeUndefined();
+    expect(activeSection('/admin/shopping')).toBeUndefined();
   });
 
   it('puts pages by job, not by URL folder', () => {
@@ -162,7 +196,7 @@ describe('admin pages are all reachable from the tree', () => {
   const pages = walk(pagesRoot).filter((f) => f.endsWith('.astro'));
 
   it('finds the admin pages to check', () => {
-    expect(pages.length).toBeGreaterThan(20);
+    expect(pages.length).toBeGreaterThan(15);
   });
 
   // A page for one record (`[id]`) is reached from its list, which must be in

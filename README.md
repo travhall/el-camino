@@ -31,7 +31,6 @@ A modern e-commerce platform built with Astro and Square integration, featuring 
 - **Type-Safe Development** - TypeScript throughout, with `astro check` passing (zero compiler errors); remaining `any`/`unknown` escape hatches are mostly around Square SDK response shapes and are being narrowed incrementally
 - **Resilient Architecture** - Circuit breaker patterns and error recovery
 - **Netlify Blobs Caching** - Distributed caching with Netlify Blobs for serverless optimization
-- **Core Web Vitals Dashboard** - CrUX field data via Google Chrome UX Report API
 - **Mobile-First Design** - Responsive interface with Tailwind CSS v4
 - **View Transitions** - SPA-like navigation with View Transitions API
 - **Image Optimization** - Enhanced image loading with format detection (AVIF, WebP) and placeholders
@@ -71,10 +70,6 @@ A few credentials need to be obtained rather than invented:
   `src/pages/api/webhooks/square.ts` for the exact steps).
 - **Resend**: `RESEND_API_KEY` comes from your
   [Resend dashboard](https://resend.com/api-keys).
-- **Chrome UX Report** (optional): `CRUX_API_KEY` comes from the
-  [CrUX API](https://developer.chrome.com/docs/crux/api) in Google Cloud
-  Console; the admin performance dashboard works without it, just without
-  real field data.
 
 #### Revoking admin sessions
 
@@ -229,7 +224,6 @@ src/
 │   │   │   ├── back-in-stock.astro # BIS subscriber management
 │   │   │   ├── banner.astro      # Announcement banner
 │   │   │   └── shop-status.astro # Shop status message
-│   │   └── performance/          # Core Web Vitals dashboard (CrUX API)
 │   │       ├── index.astro       # Performance overview
 │   │       ├── core-vitals.astro # Core Web Vitals (field data)
 │   │       ├── business-impact.astro # Business impact analysis
@@ -305,7 +299,6 @@ src/
 | `/api/back-in-stock`                   | POST   | Back-in-stock subscription     |
 | `/api/hours`                           | GET    | Store hours                    |
 | `/api/shop-status`                     | GET    | Shop open/closed status        |
-| `/api/crux-data`                       | GET    | Core Web Vitals field data     |
 | `/api/admin-auth`                      | POST   | Admin login                    |
 | `/api/admin-logout`                    | POST   | Admin logout                   |
 | `/api/webhooks/square`                 | POST   | Square webhook receiver        |
@@ -350,7 +343,6 @@ src/
 - **`/admin/content/styleguide`** - Design system and component reference
 - **`/admin/content/event-reference`** - Analytics events and tracking guide
 - **`/admin/content/wordpress-demo`** - WordPress block component demo
-- **`/admin/performance`** - Core Web Vitals dashboard (CrUX field data)
 
 ## 🎨 Styling
 
@@ -420,7 +412,6 @@ pnpm preview-local
 - **Bundle Splitting** - Optimal JavaScript delivery with code splitting
 - **Circuit Breakers** - API resilience and failure recovery
 - **Request Deduplication** - Eliminates redundant API calls
-- **Core Web Vitals Dashboard** - CrUX field data via Google Chrome UX Report API
 - **Prefetching** - Viewport-based prefetching with Speculation Rules API
 - **View Transitions** - SPA-like navigation for improved perceived performance
 - **Lazy Loading** - Deferred Square script loading and conditional component loading
@@ -432,7 +423,6 @@ Recent comprehensive performance optimization strategy implementation:
 
 - **Netlify Blobs Migration** - Solved serverless function memory isolation with distributed caching
 - **Enhanced Image Loading** - Format detection (AVIF, WebP), shimmer placeholders, and responsive images
-- **Core Web Vitals Dashboard** - CrUX field data for real-user performance visibility
 - **Mobile Optimizations** - Device-specific component loading and mobile-first design
 - **Cache Warming** - Automated cache warming via GitHub Actions
 
@@ -584,7 +574,6 @@ For issues and questions:
 - ✅ Netlify Blobs caching migration for distributed state
 - ✅ QuickView modal with full add-to-cart functionality
 - ✅ Sale pricing system with discount badges and filtering
-- ✅ Core Web Vitals dashboard via CrUX API
 - ✅ Enhanced image optimization with format detection (AVIF, WebP)
 - ✅ Back-in-stock notification system with Netlify Blobs storage
 - ✅ Email notifications via Resend (orders, shipping, pickups, BIS)

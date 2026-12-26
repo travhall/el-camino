@@ -1,27 +1,34 @@
 ---
 // src/components/admin/AdminHeader.astro
-// Top bar: logo, the sections (plan 244) and the utility links. The sections
-// come from src/lib/admin/navigation.ts; the active section's pages are shown as
-// tabs by SectionNav. No hover menus. Below `lg` the list is one "Menu"
-// disclosure (src/scripts/adminMenu.ts).
+// Top bar. From `lg`: logo, the four places (src/lib/admin/navigation.ts), then
+// Help, View site and Sign out. On a phone the places are the bottom bar
+// (BottomNav), so this holds only the logo, "?" and a "More" disclosure
+// (src/scripts/adminMenu.ts). No hover menus.
 import { Icon } from 'astro-icon/components';
+import OrdersBadge from './OrdersBadge.astro';
 import {
   adminSections,
   sectionHref,
   activeSection,
 } from '@/lib/admin/navigation';
 
+interface Props {
+  /** Show the "?" (the layout has help for this screen). */
+  hasHelp?: boolean;
+}
+
+const { hasHelp = false } = Astro.props;
 const current = activeSection(Astro.url.pathname);
 const mainSections = adminSections.filter((s) => !s.quiet);
-const quietSections = adminSections.filter((s) => s.quiet);
 
-const LINK =
-  'flex items-center gap-2 px-3 py-3 lg:py-2 text-sm font-semibold border-l-4 lg:border-l-0 lg:border-b-2 transition-colors outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
-const ACTIVE = 'border-(--content-heading) text-(--content-heading)';
-const IDLE =
-  'border-transparent text-(--ui-nav-text) hover:text-(--ui-nav-hover)';
-const QUIET =
-  'border-transparent text-(--content-meta) hover:text-(--ui-nav-hover)';
+const FOCUS =
+  'outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
+const PLACE =
+  'flex items-center gap-2 px-3 py-2 text-sm font-semibold border-b-2 transition-colors';
+const UTILITY =
+  'flex w-full min-h-11 items-center gap-2 px-3 text-sm font-semibold text-(--content-body) hover:text-(--ui-nav-hover) lg:w-auto lg:min-h-9';
+const ICON_BUTTON =
+  '-my-0.5 flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-semibold text-(--content-body) hover:text-(--ui-nav-hover) lg:my-0 lg:min-h-9 lg:px-3';
 ---
 
 <a
@@ -33,7 +40,7 @@ const QUIET =
 <header
   class="sticky top-0 z-50 border-4 border-(--border-secondary) bg-(--surface-secondary)"
 >
-  <div class="flex flex-wrap items-center gap-x-4 px-3 lg:flex-nowrap">
+  <div class="relative flex items-center gap-x-4 px-3">
     <a
       href="/admin"
       class="flex self-center hover:opacity-60 transition-opacity rounded-sm focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-secondary) outline-none"
@@ -46,96 +53,90 @@ const QUIET =
       />
     </a>
 
-    <button
-      type="button"
-      id="admin-menu-toggle"
-      aria-expanded="false"
-      aria-controls="admin-menu"
-      class="ml-auto lg:hidden flex items-center gap-2 px-3 py-2 text-sm font-semibold text-(--content-body) border-2 border-(--border-primary) rounded-sm outline-0 focus-visible:ring-2 focus-visible:ring-(--content-body)"
-    >
-      <Icon name="uil:bars" class="w-5 h-5" aria-hidden="true" />
-      Menu
-    </button>
-
-    <nav
-      id="admin-menu"
-      aria-label="Admin navigation"
-      class="hidden w-full max-h-[calc(100dvh-5.5rem)] overflow-y-auto pb-3 lg:flex lg:w-auto lg:flex-1 lg:items-center lg:max-h-none lg:overflow-visible lg:pb-0"
-    >
-      <ul class="flex flex-col lg:flex-row lg:items-center">
+    <nav aria-label="Admin navigation" class="hidden lg:block">
+      <ul class="flex items-center">
         {
           mainSections.map((section) => (
             <li>
               <a
                 href={sectionHref(section)}
                 aria-current={current?.id === section.id ? 'true' : undefined}
-                class:list={[LINK, current?.id === section.id ? ACTIVE : IDLE]}
+                class:list={[
+                  PLACE,
+                  FOCUS,
+                  current?.id === section.id
+                    ? 'border-(--content-heading) text-(--content-heading)'
+                    : 'border-transparent text-(--ui-nav-text) hover:text-(--ui-nav-hover)',
+                ]}
               >
                 {section.label}
+                {section.id === 'orders' && <OrdersBadge />}
               </a>
             </li>
           ))
         }
       </ul>
+    </nav>
+
+    <div class="ml-auto flex items-center gap-1">
+      {
+        hasHelp && (
+          <button
+            type="button"
+            data-help-open
+            aria-haspopup="dialog"
+            class:list={[ICON_BUTTON, FOCUS]}
+          >
+            <Icon
+              name="uil:question-circle"
+              class="h-6 w-6 lg:hidden"
+              aria-hidden="true"
+            />
+            <span class="sr-only lg:not-sr-only">Help</span>
+          </button>
+        )
+      }
+
+      <button
+        type="button"
+        id="admin-menu-toggle"
+        aria-label="More"
+        aria-expanded="false"
+        aria-controls="admin-menu"
+        class:list={[ICON_BUTTON, FOCUS, 'lg:hidden']}
+      >
+        <Icon name="uil:ellipsis-h" class="h-6 w-6" aria-hidden="true" />
+      </button>
 
       <ul
-        class="flex flex-col mt-2 pt-2 border-t border-(--border-primary) lg:flex-row lg:items-center lg:ml-auto lg:mt-0 lg:pt-0 lg:border-t-0"
+        id="admin-menu"
+        class="hidden absolute right-0 top-full z-50 w-56 border border-(--border-primary) bg-(--surface-secondary) py-1 shadow-lg lg:static lg:flex lg:w-auto lg:items-center lg:border-0 lg:py-0 lg:shadow-none"
       >
-        {
-          quietSections.map((section) => (
-            <li>
-              <a
-                href={sectionHref(section)}
-                aria-current={current?.id === section.id ? 'true' : undefined}
-                class:list={[LINK, current?.id === section.id ? ACTIVE : QUIET]}
-              >
-                {section.label}
-              </a>
-            </li>
-          ))
-        }
+        <li class="lg:hidden">
+          <a href="/admin/activity" class:list={[UTILITY, FOCUS]}>
+            Recent activity
+          </a>
+        </li>
         <li>
-          <a href="/" class:list={[LINK, QUIET]}>
-            <svg
-              class="w-4 h-4 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-              ></path>
-            </svg>
+          <a href="/" class:list={[UTILITY, FOCUS]}>
+            <Icon name="uil:estate" class="h-4 w-4" aria-hidden="true" />
             View site
           </a>
         </li>
         <li>
           <form method="POST" action="/api/admin-logout" class="flex">
-            <button type="submit" class:list={[LINK, QUIET, 'w-full']}>
-              <svg
-                class="w-4 h-4 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+            <button type="submit" class:list={[UTILITY, FOCUS]}>
+              <Icon
+                name="uil:sign-out-alt"
+                class="h-4 w-4"
                 aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                ></path>
-              </svg>
+              />
               Sign out
             </button>
           </form>
         </li>
       </ul>
-    </nav>
+    </div>
   </div>
 </header>
 

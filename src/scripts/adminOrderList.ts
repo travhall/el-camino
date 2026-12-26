@@ -15,6 +15,7 @@
  * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
  */
 import { detectCarrier } from '@/lib/admin/carrier';
+import { ORDERS_CHANGED } from './adminBadge';
 import { showToast } from './adminToast';
 import { unlockForm } from './adminConfirm';
 import { init as initCopy } from './adminCopy';
@@ -180,6 +181,7 @@ export function init(doc: Document = document): () => void {
     timers.push(
       setTimeout(() => {
         row.remove();
+        document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
         applyFilters();
         if (rows().length === 0) {
           body?.classList.add('hidden');

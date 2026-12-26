@@ -1,0 +1,55 @@
+---
+// The four places, under the thumb on a phone (plan 264). The top bar carries
+// the same list from `lg` up.
+import { Icon } from 'astro-icon/components';
+import OrdersBadge from './OrdersBadge.astro';
+import {
+  activeSection,
+  adminSections,
+  sectionHref,
+} from '@/lib/admin/navigation';
+
+const current = activeSection(Astro.url.pathname);
+const ICONS: Record<string, string> = {
+  today: 'uil:estate',
+  orders: 'uil:box',
+  content: 'uil:file-alt',
+  storefront: 'uil:store',
+};
+---
+
+<nav
+  aria-label="Admin sections"
+  class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t-4 border-(--border-secondary) bg-(--surface-primary) pb-[env(safe-area-inset-bottom)]"
+>
+  <ul class="grid grid-cols-4 gap-0.5">
+    {
+      adminSections
+        .filter((section) => !section.quiet)
+        .map((section) => (
+          <li>
+            <a
+              href={sectionHref(section)}
+              aria-current={current?.id === section.id ? 'true' : undefined}
+              class:list={[
+                'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
+                current?.id === section.id
+                  ? 'bg-(--content-heading) text-(--surface-primary)'
+                  : 'bg-(--surface-secondary) text-(--content-body)',
+              ]}
+            >
+              <Icon
+                name={ICONS[section.id]}
+                class="h-5 w-5"
+                aria-hidden="true"
+              />
+              {section.label}
+              {section.id === 'orders' && (
+                <OrdersBadge class="absolute top-1 left-1/2 ml-2" />
+              )}
+            </a>
+          </li>
+        ))
+    }
+  </ul>
+</nav>

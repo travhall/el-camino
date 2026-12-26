@@ -10,7 +10,6 @@ import {
   itemsOf,
   isPaid,
   toAdminOrder,
-  squareOrderUrl,
 } from '../orders';
 
 const asOrder = (o: unknown) => o as Order;
@@ -193,22 +192,6 @@ describe('line items', () => {
       { name: 'X', qty: '1' },
     ]);
     expect(itemsOf(asOrder({}))).toEqual([]);
-  });
-});
-
-describe('squareOrderUrl', () => {
-  it('points at the live dashboard in production', () => {
-    expect(squareOrderUrl('ORDER1', 'production')).toBe(
-      'https://app.squareup.com/dashboard/orders/overview/ORDER1'
-    );
-  });
-
-  it('points at the sandbox dashboard otherwise', () => {
-    for (const env of ['sandbox', '']) {
-      expect(squareOrderUrl('ORDER1', env)).toBe(
-        'https://app.squareupsandbox.com/dashboard/orders/overview/ORDER1'
-      );
-    }
   });
 });
 

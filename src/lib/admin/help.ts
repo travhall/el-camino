@@ -1,0 +1,115 @@
+/**
+ * The "?" at the top of an admin screen: a few lines on what the screen does.
+ * It replaced the Help pages (plan 264). Keep each line true to the buttons.
+ */
+
+export interface Help {
+  title: string;
+  lines: string[];
+}
+
+const HIDE =
+  'Hide takes an order off the list without changing Square. Completed → Hidden orders brings it back.';
+
+const HELP: Record<string, Help> = {
+  '/admin': {
+    title: 'Today',
+    lines: [
+      'What needs you first, then what customers see right now.',
+      'Each card counts what is waiting. Tap it to open the list.',
+      'Close shop for today closes it on the site. Back to regular hours undoes that.',
+    ],
+  },
+  '/admin/orders/shipping': {
+    title: 'To ship',
+    lines: [
+      'Every paid order waiting to ship, oldest first.',
+      'Add the tracking number if you have one, then Mark as Shipped. The customer gets an email.',
+      'Paste the tracking number first and USPS, UPS or FedEx fill in by themselves.',
+      HIDE,
+    ],
+  },
+  '/admin/orders/pickups': {
+    title: 'Pick ups',
+    lines: [
+      'Every paid order waiting to be picked up.',
+      'Send Reminder emails the customer that it is ready. The order stays on the list.',
+      'Mark as Picked Up takes it off the list. No email is sent.',
+      HIDE,
+    ],
+  },
+  '/admin/orders/archive': {
+    title: 'Completed',
+    lines: [
+      'The last 50 finished orders, shipped and picked up.',
+      'Edit tracking fixes a wrong number. No email is sent.',
+      'Hidden orders are at the bottom, with Show again.',
+    ],
+  },
+  '/admin/orders/email-issues': {
+    title: 'Email issues',
+    lines: [
+      'Customer emails that did not send.',
+      'Try again sends it. Mark as handled clears it without sending.',
+      'If the address is wrong, contact the customer yourself.',
+    ],
+  },
+  '/admin/orders/back-in-stock': {
+    title: 'Back in stock',
+    lines: [
+      'Who asked to hear when a size is back.',
+      'Send Notifications emails the people waiting on that size. It stays off until Square shows stock.',
+      'Discontinue clears the list without emailing anyone. You have a few seconds to undo.',
+    ],
+  },
+  '/admin/content/posts': {
+    title: 'Posts',
+    lines: [
+      'Posts for the News page. New post starts one.',
+      'A draft saves as you write. Nothing is public until you publish it.',
+    ],
+  },
+  '/admin/shop': {
+    title: 'Shop',
+    lines: [
+      'What customers see: hours, banner, contact details and the site menu.',
+      'A change is live once you save it.',
+      'Products, prices and stock are changed in Square.',
+    ],
+  },
+  '/admin/storefront/hours': {
+    title: 'Hours and status',
+    lines: [
+      'Weekly hours, an override for right now, and holiday closures.',
+      'The site follows the override first, then holidays, then weekly hours.',
+      'A change can take a few minutes to reach visitors.',
+    ],
+  },
+  '/admin/storefront/banner': {
+    title: 'Banner',
+    lines: [
+      'The strip across the top of the site.',
+      'Switching it off keeps the text. It also stops on the end date you set.',
+      'Up to 200 characters. A link makes the whole banner tappable.',
+    ],
+  },
+  '/admin/storefront/info': {
+    title: 'Shop info',
+    lines: [
+      'Name, address, phone and email show in the site footer. All are required.',
+      'Each social profile saves on its own. Remove can be undone for a few seconds.',
+    ],
+  },
+  '/admin/storefront/navigation': {
+    title: 'Site menu',
+    lines: [
+      'Shows or hides Sale and The Shop in the site menu.',
+      'Hiding a page does not delete it. Turn it back on any time.',
+    ],
+  },
+};
+
+export function helpFor(pathname: string): Help | null {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return HELP[path] ?? null;
+}

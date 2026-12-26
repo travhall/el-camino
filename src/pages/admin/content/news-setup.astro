@@ -2,6 +2,7 @@
 // src/pages/admin/content/news-setup.astro
 // Copy the WordPress posts and pages into our own store, and choose which of
 // the two the public pages read (plan 258).
+import { adminSections } from '@/lib/admin/navigation';
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
 import AccentCard from '@/components/admin/AccentCard.astro';
@@ -37,6 +38,11 @@ const [source, report] = await Promise.all([
   readImportReport(),
 ]);
 const fromAdmin = source === 'admin';
+// The content pages with no tab of their own, apart from this one.
+const HELPERS = adminSections
+  .find((section) => section.id === 'content')!
+  .items.filter((item) => item.hidden && item.label !== 'News setup');
+
 const ranAt =
   report &&
   new Date(report.at).toLocaleString('en-US', {
@@ -139,4 +145,27 @@ const ranAt =
       )
     }
   </AccentCard>
+
+  <section aria-labelledby="wordpress-helpers" class="mt-4">
+    <h2
+      id="wordpress-helpers"
+      class="mb-2 text-sm font-semibold text-(--content-heading)"
+    >
+      While the shop still writes in WordPress
+    </h2>
+    <ul class="flex flex-col gap-0.5">
+      {
+        HELPERS.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class="flex min-h-11 items-center bg-(--surface-secondary) px-3 text-sm font-semibold hover:bg-(--surface-tertiary)"
+            >
+              {item.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
 </AdminLayout>

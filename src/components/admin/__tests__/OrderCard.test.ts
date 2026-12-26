@@ -39,18 +39,6 @@ async function render(kind: OrderKind, over: Partial<AdminOrder> = {}) {
 }
 
 describe('OrderCard', () => {
-  it.each<OrderKind>(['shipping', 'pickup', 'completed'])(
-    'links a %s card to that order in Square',
-    async (kind) => {
-      const link = (await render(kind)).querySelector('a')!;
-      expect(link.getAttribute('href')).toMatch(
-        /\/dashboard\/orders\/overview\/ORDERSHIPAAAA1111$/
-      );
-      expect(link.getAttribute('target')).toBe('_blank');
-      expect(link.getAttribute('rel')).toBe('noopener');
-    }
-  );
-
   it('copies the address', async () => {
     const button = (await render('shipping')).querySelector(
       '[aria-label="Copy address for Ada Shipper"]'

@@ -1,0 +1,38 @@
+---
+// src/pages/admin/shop.astro
+// The shop's settings, one row each with what it is set to (plan 264).
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { Icon } from 'astro-icon/components';
+import { loadShopRows } from '@/lib/admin/shopScreens';
+
+const rows = await loadShopRows();
+---
+
+<AdminLayout title="Shop">
+  <ul class="flex max-w-2xl flex-col gap-0.5">
+    {
+      rows.map((row) => (
+        <li>
+          <a
+            href={row.href}
+            class="flex min-h-14 items-center justify-between gap-3 bg-(--surface-secondary) px-3 py-2.5 outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+          >
+            <span class="min-w-0">
+              <span class="block font-semibold text-(--content-heading)">
+                {row.label}
+              </span>
+              <span class="block text-sm text-(--content-meta) wrap-break-word">
+                {row.value}
+              </span>
+            </span>
+            <Icon
+              name="uil:angle-right"
+              class="h-5 w-5 shrink-0 text-(--content-meta)"
+              aria-hidden="true"
+            />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</AdminLayout>

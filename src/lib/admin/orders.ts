@@ -112,13 +112,6 @@ const isDeliveryCharge = (li: {
   catalogObjectId?: string | null;
 }) => !li.catalogObjectId && li.name === 'Shipping';
 
-/** The order's page in the Square dashboard. */
-export function squareOrderUrl(orderId: string, env: string): string {
-  const host =
-    env === 'production' ? 'app.squareup.com' : 'app.squareupsandbox.com';
-  return `https://${host}/dashboard/orders/overview/${encodeURIComponent(orderId)}`;
-}
-
 export function itemsOf(order: Order): AdminOrderItem[] {
   const lines = (order.lineItems ?? []).filter((li) => !isDeliveryCharge(li));
   return lines.map((li) => {

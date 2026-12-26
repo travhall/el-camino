@@ -246,6 +246,18 @@ describe('adminOrderList in the page', () => {
     );
   });
 
+  it('says the number of waiting orders changed once a card has gone', async () => {
+    const changed = vi.fn(() => rows().length);
+    document.addEventListener('admin:orders-changed', changed);
+    const before = rows().length;
+    reply(200, { ok: true, emailSent: true });
+    submit($('.ship-form'));
+    await flush();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed.mock.results[0].value).toBe(before - 1);
+    document.removeEventListener('admin:orders-changed', changed);
+  });
+
   it('keeps the search and sort after an action', async () => {
     const search = $('#order-search') as HTMLInputElement;
     search.value = 'a'; // Ada, Hana, Pat all contain "a"

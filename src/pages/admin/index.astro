@@ -1,7 +1,7 @@
 ---
 /**
- * Today: the first screen Tyler sees (plan 247). What needs him, what customers
- * see right now, and the way to everything else. No developer tooling here.
+ * Today: the first screen Tyler sees (plan 247). What needs him and what
+ * customers see right now. No developer tooling here.
  *
  * Every band's data is started here, before anything renders, and runs at the
  * same time; each band component only waits for its own. The page shell is
@@ -14,7 +14,6 @@ import NewPostButton from '@/components/admin/NewPostButton.astro';
 import TodayAttention from '@/components/admin/TodayAttention.astro';
 import TodayActivity from '@/components/admin/TodayActivity.astro';
 import TodayStorefront from '@/components/admin/TodayStorefront.astro';
-import { Icon } from 'astro-icon/components';
 import { adminSections, sectionHref } from '@/lib/admin/navigation';
 import { loadActivity, loadAttention, loadStorefront } from '@/lib/admin/today';
 
@@ -24,14 +23,6 @@ const activity = loadActivity();
 
 const statusSaved = Astro.url.searchParams.get('saved') === 'override';
 
-const BLURB: Record<string, string> = {
-  orders: 'Ship, pick up, fix tracking, answer back-in-stock requests',
-  storefront: 'Hours, open status, banner, navigation, contact',
-  content: 'News posts, SKU reference and event generator',
-  performance: 'Core Web Vitals and how fast the site feels',
-  help: 'How each part of the admin works',
-};
-const links = adminSections.filter((s) => !s.quiet && s.id !== 'today');
 const dev = adminSections.find((s) => s.quiet);
 ---
 
@@ -49,50 +40,17 @@ const dev = adminSections.find((s) => s.quiet);
   <TodayStorefront data={storefront} />
   <TodayActivity data={activity} />
 
-  <section aria-labelledby="today-links">
-    <h2
-      id="today-links"
-      class="text-sm font-semibold uppercase tracking-widest text-(--content-meta) mb-3"
-    >
-      Jump to
-    </h2>
-    <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-      {
-        links.map((section) => (
-          <li>
-            <a
-              href={sectionHref(section)}
-              class="group flex h-full items-center justify-between gap-3 rounded-sm border border-(--border-primary) bg-(--surface-secondary) px-4 py-3 hover:shadow-md transition-shadow"
-            >
-              <span>
-                <span class="block font-semibold text-(--content-heading)">
-                  {section.label}
-                </span>
-                <span class="block text-sm text-(--content-meta)">
-                  {BLURB[section.id]}
-                </span>
-              </span>
-              <Icon
-                class="h-4 w-4 shrink-0 text-(--content-meta) group-hover:text-(--content-body)"
-                name="uil:arrow-right"
-              />
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-    {
-      dev && (
-        <p class="mt-4 text-sm text-(--content-meta)">
-          Developer tools:{' '}
-          <a
-            href={sectionHref(dev)}
-            class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
-          >
-            {dev.items.map((i) => i.label).join(', ')}
-          </a>
-        </p>
-      )
-    }
-  </section>
+  {
+    dev && (
+      <p class="mt-4 px-1 text-sm text-(--content-meta)">
+        Developer tools:{' '}
+        <a
+          href={sectionHref(dev)}
+          class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
+        >
+          {dev.items.map((i) => i.label).join(', ')}
+        </a>
+      </p>
+    )
+  }
 </AdminLayout>

@@ -4,8 +4,8 @@
 > subagent-driven-development if asked), one phase at a time. Each phase ships
 > on its own.
 
-**Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phase 1 built
-2026-12-26; the Square link still needs a click on staging.
+**Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 and
+2 built 2026-12-26.
 
 **Goal:** an admin built around Tyler's jobs on a phone: four places (Today,
 Orders, Posts, Shop), orders as a list that opens into a packing slip, and no
@@ -76,12 +76,8 @@ Small, on the current cards, so it helps before the redesign lands.
 - [x] **Copy address.** The address in `OrderCard` becomes a `copy-btn` button
       like email and phone, `aria-label="Copy address for <name>"`. Extend the
       copy test in `e2e/admin.stub.spec.ts`.
-- [x] **Open in Square.** `squareOrderUrl(orderId: string, env: string): string`
-      in `orders.ts`: `https://app.squareup.com/dashboard/orders/overview/<id>`
-      for production, `app.squareupsandbox.com` otherwise. A link on each card,
-      new tab, `rel="noopener"`. Test both hosts.
-      **The URL format is unverified:** Travis clicks one on staging; if it does
-      not open the order, remove the link.
+- **Open in Square: dropped** (2026-12-26). The guessed dashboard address
+      returned 404 on staging. Not worth chasing.
 - [x] **Stay signed in 30 days.** `ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30`
       and its comment. Trade-off accepted: a lost phone stays signed in longer;
       changing that person's password in `ADMIN_ACCOUNTS` signs it out.
@@ -100,34 +96,44 @@ pages. `performance` and `help` go. Only Orders draws tabs.
 `src/components/admin/BottomNav.astro`, `src/pages/admin/shop.astro`,
 `src/lib/admin/help.ts`.
 
-- [ ] Navigation tests first: section ids and labels, which items have tabs, the
+- [x] Navigation tests first: section ids and labels, which items have tabs, the
       title of each page, every page under `src/pages/admin` in the tree.
-- [ ] `BottomNav` below `lg`: four links with icons, current one filled, badge on
+- [x] `BottomNav` below `lg`: four links with icons, current one filled, badge on
       Orders (to ship plus pick ups, hidden at 0 or when Square cannot be read).
       Page gets bottom padding so it covers nothing. `AdminLayout` prop
       `hideBottomNav`, set by the post editor (`content/posts/[id].astro`).
-- [ ] Top bar from `lg`: the same four, then Help, View site, Sign out.
-- [ ] Phone header: logo, **?** and **⋯**. ⋯ holds Recent activity, View site,
+- [x] Top bar from `lg`: the same four, then Help, View site, Sign out.
+- [x] Phone header: logo, **?** and **⋯**. ⋯ holds Recent activity, View site,
       Sign out (replaces the Menu button).
-- [ ] **?** opens a native dialog with `helpFor(pathname): { title: string; lines: string[] } | null`.
+- [x] **?** opens a native dialog with `helpFor(pathname): { title: string; lines: string[] } | null`.
       Write two to five plain lines for Today, each Orders tab, Posts, and each
       Shop screen, taken from the five help pages before deleting them. Hidden
       where there is no entry.
-- [ ] Remove the visible page description everywhere (keep the meta tag).
-- [ ] `/admin/shop`: rows for Hours and status, Banner, Shop info, Site menu,
+- [x] Remove the visible page description everywhere (keep the meta tag).
+- [x] `/admin/shop`: rows for Hours and status, Banner, Shop info, Site menu,
       Adding products in Square, each with its current value ("Closed, opens
       11am", "On: …"). A source that fails shows "Could not load" in its row.
-- [ ] The post list ends with a News setup row, since it loses its tab.
-- [ ] Delete the five Performance pages, `src/pages/api/crux-data.ts`, their
+- [x] The post list ends with a News setup row, since it loses its tab.
+- [x] Delete the five Performance pages, `src/pages/api/crux-data.ts`, their
       tests and `CRUX_API_KEY` in `.env.example` and `README.md`. 301
       `/admin/performance*` to `/admin`.
-- [ ] Delete `help/orders`, `help/notifications`, `help/settings`; 301 to
+- [x] Delete `help/orders`, `help/notifications`, `help/settings`; 301 to
       `/admin`. Move `help/square` under Shop. **Keep `help/products`,
       `help/wordpress`, SKU reference and Event generator** until plan 261: the
       shop still writes in WordPress until the switch. Link them from News setup.
-- [ ] Update the navigation, "every admin page renders" and old-URL tests in
+- [x] Update the navigation, "every admin page renders" and old-URL tests in
       `e2e/admin.stub.spec.ts`. Add: at 375px the bottom bar is visible, is absent
       in the editor, and nothing scrolls sideways.
+
+Built 2026-12-26, with these changes from the text above:
+
+- The Orders number is fetched after load (`/api/admin/order-count`), not
+  rendered, so it never delays a page and refreshes when an order leaves a list.
+- Today's "Jump to" cards went now instead of in phase 4.
+- The tab labels (Pick up, Waiting, Done) change in phase 3 with the lists they
+  head.
+
+---
 
 ## Phase 3: Orders as a list
 
@@ -139,7 +145,7 @@ pages. `performance` and `help` go. Only Orders draws tabs.
 Closed row: name; `orderSummary(order): string` ("2× Test Tee M · Test Deck
 8.25"); age from `ageLabel` (pick ups show the ready-by time, Done the date).
 Open: quantity, item and size in a grid; note; address, email, phone with Copy;
-tracking and carrier; the action; then Hide, Open in Square, order date and total.
+tracking and carrier; the action; then Hide, order date and total.
 From `lg`, slip left and contact and actions right.
 
 **Files:** `OrderRow.astro` (replaces `OrderCard.astro`), `OrdersToolbar.astro`,
