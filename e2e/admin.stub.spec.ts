@@ -1651,6 +1651,19 @@ test.describe('admin: signed in', () => {
       expect(posts).toHaveLength(0);
     });
 
+    // The mark is kept in Blobs, which outlives the run: picking Pat up forgets it
+    test.afterAll(async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL });
+      const page = await context.newPage();
+      await loginAsAdmin(page, baseURL!);
+      await page.request.post('/api/admin/mark-pickedup', {
+        form: { orderId: 'ORDERPICKBBBB2222' },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      await context.close();
+    });
+
     test('Send ready email asks first; nothing is sent until confirmed, then it is sent once', async ({
       page,
     }) => {
@@ -1677,6 +1690,20 @@ test.describe('admin: signed in', () => {
       await expect(reminder).toBeEnabled();
       await expect(pat).toBeVisible();
       expect(posts).toHaveLength(1);
+
+      // Marked at once, and still marked after a reload
+      await expect(
+        pat.getByText('Ready email sent', { exact: true })
+      ).toBeVisible();
+      await page.reload();
+      await page.waitForLoadState('load');
+      await expect(
+        pat.getByText('Ready email sent', { exact: true })
+      ).toBeVisible();
+      await openRow(pat);
+      await reminder.click();
+      await expect(dialog(page)).toContainText('It was already sent on');
+      await page.locator('#admin-confirm-cancel').click();
     });
 
     test('forms and buttons without data-confirm are not interrupted', async ({

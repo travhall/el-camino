@@ -12,6 +12,7 @@ import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { recordActivity } from '@/lib/admin/activityLog';
 import { shortId } from '@/lib/admin/orders';
+import { clearReadyEmail } from '@/lib/admin/readyEmails';
 import { squareClient } from '@/lib/square/client';
 import {
   actionResult,
@@ -125,6 +126,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         detail,
       }
     );
+  }
+
+  // Tidying only: the order is picked up whether or not this works
+  try {
+    await clearReadyEmail(orderId);
+  } catch (err) {
+    console.error(`[mark-pickedup] Ready mark left behind: ${orderId}`, err);
   }
 
   await recordActivity(cookies, {

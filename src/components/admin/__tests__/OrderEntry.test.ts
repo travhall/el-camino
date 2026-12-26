@@ -29,10 +29,14 @@ const order: AdminOrder = {
   type: 'SHIPMENT',
 };
 
-async function render(kind: OrderKind, over: Partial<AdminOrder> = {}) {
+async function render(
+  kind: OrderKind,
+  over: Partial<AdminOrder> = {},
+  readySentAt?: string
+) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(OrderEntry, {
-    props: { order: { ...order, ...over }, kind },
+    props: { order: { ...order, ...over }, kind, readySentAt },
   });
   const window = new Window();
   window.document.body.innerHTML = html;
@@ -60,6 +64,33 @@ describe('OrderEntry', () => {
     expect(
       hide.querySelector('input[name="from"]')!.getAttribute('value')
     ).toBe('/admin/orders/shipping');
+  });
+
+  it('keeps the ready-email mark out of sight until one has been sent', async () => {
+    const document = await render('pickup', { type: 'PICKUP', address: '' });
+
+    for (const mark of ['[data-ready-tag]', '[data-ready-sent]']) {
+      expect(document.querySelector(mark)!.hasAttribute('hidden')).toBe(true);
+    }
+  });
+
+  it('shows that the ready email went, when, and warns before another', async () => {
+    const document = await render(
+      'pickup',
+      { type: 'PICKUP', address: '' },
+      '2026-12-26T21:05:00.000Z'
+    );
+    const tag = document.querySelector('summary [data-ready-tag]')!;
+    const when = document.querySelector('[data-ready-sent]')!;
+
+    expect(tag.hasAttribute('hidden')).toBe(false);
+    expect(tag.textContent!.trim()).toBe('Ready email sent');
+    expect(when.textContent).toContain('Sat, Dec 26, 3:05 PM');
+    expect(
+      document
+        .querySelector('[data-order-reminder]')!
+        .getAttribute('data-confirm')
+    ).toContain('It was already sent on Sat, Dec 26, 3:05 PM');
   });
 
   it('offers picked up, the ready email and hide for a pick up', async () => {

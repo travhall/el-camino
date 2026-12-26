@@ -8,15 +8,19 @@ import OrderRow from './OrderRow.astro';
 import Button from './Button.astro';
 import { CARRIERS } from '@/lib/admin/carrier';
 import { inputClasses } from '@/lib/admin/ui';
+import { formatPickupAt } from '@/lib/admin/orders';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
 
 interface Props {
   order: AdminOrder;
   kind: OrderKind;
   emailFailed?: boolean;
+  /** When the "your order is ready" email last went. */
+  readySentAt?: string;
 }
 
-const { order, kind, emailFailed } = Astro.props;
+const { order, kind, emailFailed, readySentAt } = Astro.props;
+const sentOn = formatPickupAt(readySentAt);
 
 const control = inputClasses({ size: 'sm', block: false });
 const open = kind !== 'completed';
@@ -25,7 +29,12 @@ const listPage =
 const who = `${order.customerName}'s order #${order.shortId}`;
 ---
 
-<OrderRow order={order} kind={kind} emailFailed={emailFailed}>
+<OrderRow
+  order={order}
+  kind={kind}
+  emailFailed={emailFailed}
+  readySentAt={readySentAt}
+>
   {
     kind === 'shipping' && (
       <form
@@ -85,12 +94,19 @@ const who = `${order.customerName}'s order #${order.shortId}`;
           class="w-full"
           data-order-reminder
           data-order-id={order.orderId}
-          data-confirm={`Email ${order.customerName} that order #${order.shortId} is ready for pickup?`}
+          data-confirm={`Email ${order.customerName} that order #${order.shortId} is ready for pickup?${sentOn && ` It was already sent on ${sentOn}.`}`}
           data-confirm-action="Send ready email"
           aria-label={`Email ${order.customerName} that their order is ready`}
         >
           Send ready email
         </Button>
+        <p
+          data-ready-sent
+          hidden={!sentOn}
+          class="text-sm text-(--content-meta)"
+        >
+          {sentOn && `Sent ${sentOn}`}
+        </p>
       </div>
     )
   }

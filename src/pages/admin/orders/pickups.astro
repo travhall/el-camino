@@ -6,6 +6,7 @@ import EmptyState from "@/components/admin/EmptyState.astro";
 import Flash from "@/components/admin/Flash.astro";
 import type { AdminOrder } from "@/lib/admin/orders";
 import { failedOrderIds, loadOpenOrders } from "@/lib/admin/orderLists";
+import { readyEmailTimes } from "@/lib/admin/readyEmails";
 
 const params = Astro.url.searchParams;
 const completed = params.get("completed");
@@ -29,6 +30,7 @@ try {
 
 if (completedId) orders = orders.filter((o) => o.orderId !== completedId);
 const failedEmails = await failedOrderIds();
+const readySent = await readyEmailTimes(orders.map((o) => o.orderId));
 const count = orders.length;
 ---
 
@@ -65,7 +67,12 @@ const count = orders.length;
 
     <div id="orders-list" class="flex flex-col gap-0.5">
       {orders.map((order) => (
-        <OrderEntry order={order} kind="pickup" emailFailed={failedEmails.has(order.orderId)} />
+        <OrderEntry
+          order={order}
+          kind="pickup"
+          emailFailed={failedEmails.has(order.orderId)}
+          readySentAt={readySent.get(order.orderId)}
+        />
       ))}
     </div>
 

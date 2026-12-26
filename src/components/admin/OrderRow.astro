@@ -21,10 +21,18 @@ interface Props {
   kind: OrderKind;
   /** A customer email for this order is waiting under Email issues. */
   emailFailed?: boolean;
+  /** When the "your order is ready" email last went. */
+  readySentAt?: string;
   now?: Date;
 }
 
-const { order, kind, emailFailed = false, now = new Date() } = Astro.props;
+const {
+  order,
+  kind,
+  emailFailed = false,
+  readySentAt,
+  now = new Date(),
+} = Astro.props;
 
 const rowData = {
   'data-customer': order.customerName.toLowerCase(),
@@ -79,6 +87,17 @@ const copies = [
         emailFailed && (
           <span class="mt-1 inline-block bg-(--status-danger-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-danger-text)">
             Email didn’t send
+          </span>
+        )
+      }
+      {
+        kind === 'pickup' && (
+          <span
+            data-ready-tag
+            hidden={!readySentAt}
+            class="mt-1 inline-block bg-(--status-success-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-success-text)"
+          >
+            Ready email sent
           </span>
         )
       }

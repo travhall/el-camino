@@ -20,7 +20,10 @@ vi.mock('@/lib/square/client', () => ({
   },
 }));
 
+vi.mock('@/lib/admin/readyEmails', () => ({ clearReadyEmail: vi.fn() }));
+
 import { POST } from '../mark-pickedup';
+import { clearReadyEmail } from '@/lib/admin/readyEmails';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { squareClient } from '@/lib/square/client';
 
@@ -112,6 +115,8 @@ describe('POST /api/admin/mark-pickedup', () => {
     expect(states).toEqual(['RESERVED', 'PREPARED', 'COMPLETED']);
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toContain('completed=1');
+    // Collected, so nothing left to remember about the ready email
+    expect(clearReadyEmail).toHaveBeenCalledWith('order-1');
   });
 
   it('only takes the remaining steps when the order is already partway through the state machine', async () => {

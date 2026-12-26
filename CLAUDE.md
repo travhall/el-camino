@@ -140,6 +140,9 @@ transformation must be added to that list too.
   redirect to a banner otherwise, so the forms work without JavaScript. Keep both
   paths when changing one of those routes. A failed `mark-shipped` email is
   `ok: true, emailSent: false`: the order is shipped, so the row leaves.
+  The pick up "ready" email is sent only by hand. Each send is marked in the
+  `admin-ready-emails` Blobs store (`src/lib/admin/readyEmails.ts`) so the row
+  says so; marking the order picked up removes it.
   Line items without a catalog id (custom charges) are listed as "Custom item".
 - Today (`src/pages/admin/index.astro`) is built from bands whose data starts
   before the page renders and is read in `src/lib/admin/today.ts`, which never

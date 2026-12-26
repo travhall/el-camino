@@ -149,7 +149,7 @@ const PAGE = `
     <div id="orders-list">
       ${CARD('1', 'Ada', 'AAAA1111')}
       ${CARD('2', 'Hana', 'DDDD4444')}
-      ${CARD('3', 'Pat', 'PPPP2222', '<button type="button" data-order-reminder data-order-id="ORDER3">Send Reminder</button>')}
+      ${CARD('3', 'Pat', 'PPPP2222', '<span data-ready-tag hidden>Ready email sent</span><button type="button" data-order-reminder data-order-id="ORDER3" data-confirm="Email Pat that order #PPPP2222 is ready for pickup?">Send Reminder</button><p data-ready-sent hidden></p>')}
     </div>
     <p id="no-results" class="hidden">No match</p>
   </div>
@@ -386,6 +386,37 @@ describe('adminOrderList in the page', () => {
     expect(button.textContent).toBe('Send Reminder');
     expect($('#admin-toast-message').textContent).toBe(
       'Ready email sent to Pat, #PPPP2222.'
+    );
+  });
+
+  it('marks the row as told, and warns before a second send', async () => {
+    const button = $('[data-order-reminder]') as HTMLButtonElement;
+    for (const when of [
+      'Sat, Dec 26, 3:05 PM CST',
+      'Sun, Dec 27, 9:00 AM CST',
+    ]) {
+      reply(200, { ok: true, saved: true, sentOn: when });
+      button.click();
+      await flush();
+    }
+
+    expect(($('[data-ready-tag]') as HTMLElement).hidden).toBe(false);
+    expect($('[data-ready-sent]').textContent).toBe(
+      'Sent Sun, Dec 27, 9:00 AM CST'
+    );
+    // The latest time only, not one sentence per send
+    expect(button.dataset.confirm).toBe(
+      'Email Pat that order #PPPP2222 is ready for pickup? It was already sent on Sun, Dec 27, 9:00 AM CST.'
+    );
+  });
+
+  it('says so when the send could not be remembered', async () => {
+    reply(200, { ok: true, saved: false, sentOn: 'Sat, Dec 26, 3:05 PM CST' });
+    ($('[data-order-reminder]') as HTMLButtonElement).click();
+    await flush();
+
+    expect($('#admin-toast-message').textContent).toContain(
+      'The mark on this row will be gone after a reload.'
     );
   });
 

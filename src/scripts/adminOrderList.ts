@@ -33,6 +33,9 @@ export interface ActionBody {
   message?: string;
   error?: string;
   emailSent?: boolean;
+  /** Ready email: when it went, in words, and whether that was remembered. */
+  sentOn?: string;
+  saved?: boolean;
 }
 
 export interface ActionOutcome {
@@ -78,6 +81,13 @@ export function describeSuccess(
         durationMs: 8000,
       };
     case 'reminder':
+      if (body?.saved === false) {
+        return {
+          message: `Ready email sent to ${who(ctx)}. The mark on this row will be gone after a reload.`,
+          removeCard: false,
+          durationMs: 12000,
+        };
+      }
       return {
         message: `Ready email sent to ${who(ctx)}.`,
         removeCard: false,
@@ -219,6 +229,22 @@ export function init(doc: Document = document): () => void {
     slot.classList.add('hidden');
   }
 
+  /** The same marks the server draws after a send, without a reload. */
+  function markReadySent(row: HTMLElement, sentOn: string) {
+    const tag = row.querySelector<HTMLElement>('[data-ready-tag]');
+    if (tag) tag.hidden = false;
+    const line = row.querySelector<HTMLElement>('[data-ready-sent]');
+    if (line) {
+      line.textContent = `Sent ${sentOn}`;
+      line.hidden = false;
+    }
+    const button = row.querySelector<HTMLElement>('[data-order-reminder]');
+    if (button?.dataset.confirm) {
+      const ask = button.dataset.confirm.replace(/ It was already sent.*$/, '');
+      button.dataset.confirm = `${ask} It was already sent on ${sentOn}.`;
+    }
+  }
+
   async function run(
     action: OrderAction,
     url: string,
@@ -243,6 +269,9 @@ export function init(doc: Document = document): () => void {
         showError(row, failureMessage(json, res.status));
         release();
         return;
+      }
+      if (action === 'reminder' && row && json?.sentOn) {
+        markReadySent(row, json.sentOn);
       }
       const outcome = describeSuccess(action, ctx, json);
       showToast(

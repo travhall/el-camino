@@ -14,7 +14,8 @@ import {
 import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
 import { recordActivity } from '@/lib/admin/activityLog';
-import { shortId } from '@/lib/admin/orders';
+import { formatPickupAt, shortId } from '@/lib/admin/orders';
+import { recordReadyEmail } from '@/lib/admin/readyEmails';
 import { variationOf } from '@/lib/square/lineItemLabel';
 import type { Fulfillment, OrderLineItem } from 'square-legacy';
 
@@ -93,14 +94,27 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       items,
     });
 
+    // The email has gone, so a failed save is reported, not treated as a failure
+    const sentAt = new Date().toISOString();
+    let saved = true;
+    try {
+      await recordReadyEmail(orderId, sentAt);
+    } catch (err) {
+      saved = false;
+      console.error(`[send-pickup-reminder] Sent, not marked: ${orderId}`, err);
+    }
+
     await recordActivity(cookies, {
       action: 'order.pickup-reminder',
       target: shortId(orderId),
       summary: `Emailed that order #${shortId(orderId)} is ready for pickup`,
     });
-    return new Response(JSON.stringify({ ok: true }), {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({ ok: true, saved, sentOn: formatPickupAt(sentAt) }),
+      {
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[send-pickup-reminder] Error:', message, err);

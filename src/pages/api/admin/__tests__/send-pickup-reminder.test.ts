@@ -28,7 +28,10 @@ vi.mock('@/lib/email/sender', () => ({
   sendPickupReminderEmail: vi.fn(),
 }));
 
+vi.mock('@/lib/admin/readyEmails', () => ({ recordReadyEmail: vi.fn() }));
+
 import { POST } from '../send-pickup-reminder';
+import { recordReadyEmail } from '@/lib/admin/readyEmails';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
@@ -137,6 +140,55 @@ describe('POST /api/admin/send-pickup-reminder', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
+  });
+
+  it('remembers the send and says when, for the row', async () => {
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+
+    const res = await POST(makeContext({ orderId: 'order-1' }));
+    const body = await res.json();
+
+    expect(recordReadyEmail).toHaveBeenCalledWith(
+      'order-1',
+      expect.any(String)
+    );
+    expect(body.saved).toBe(true);
+    expect(body.sentOn).toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('does not mark an order whose email failed', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(recordReadyEmail).mockClear();
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockRejectedValue(new Error('nope'));
+
+    const res = await POST(makeContext({ orderId: 'order-1' }));
+
+    expect(res.status).toBe(500);
+    expect(recordReadyEmail).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  // The email is gone either way: say so, and that the mark was not kept
+  it('still succeeds when the mark cannot be saved', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+    vi.mocked(recordReadyEmail).mockRejectedValueOnce(new Error('down'));
+
+    const res = await POST(makeContext({ orderId: 'order-1' }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, saved: false });
+    error.mockRestore();
   });
 
   it('passes each variation on, leaving out "Regular"', async () => {
