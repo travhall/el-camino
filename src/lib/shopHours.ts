@@ -121,6 +121,28 @@ export async function getShopHours(): Promise<HoursDisplayEntry[]> {
   }));
 }
 
+/**
+ * The week in as few lines as it takes: days in a row with the same hours share
+ * one ("Wed – Sat"), closed days included.
+ */
+export function groupHours(
+  entries: HoursDisplayEntry[]
+): { days: string[]; label: string; hours: string }[] {
+  const groups: { days: string[]; hours: string }[] = [];
+  for (const { day, hours } of entries) {
+    const last = groups[groups.length - 1];
+    if (last?.hours === hours) last.days.push(day);
+    else groups.push({ days: [day], hours });
+  }
+  return groups.map(({ days, hours }) => ({
+    days,
+    label: [days[0], ...(days.length > 1 ? [days[days.length - 1]] : [])]
+      .map((day) => day.slice(0, 3))
+      .join(' – '),
+    hours,
+  }));
+}
+
 export async function saveShopHours(entries: ShopHoursEntry[]): Promise<void> {
   await store().setJSON('shop-hours', entries);
 }

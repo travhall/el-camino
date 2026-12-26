@@ -17,6 +17,7 @@ import {
   getShopHours,
   saveShopHours,
   formatHoursForEmail,
+  groupHours,
   DAYS_OF_WEEK,
   type ShopHoursEntry,
 } from '../shopHours';
@@ -192,5 +193,44 @@ describe('formatHoursForEmail', () => {
     mockBlobStore.get.mockResolvedValue(raw);
 
     expect(await formatHoursForEmail()).toBe('Mon 11am–7pm · Fri 10am–6pm');
+  });
+});
+
+describe('groupHours', () => {
+  const week = (hours: string[]) =>
+    DAYS_OF_WEEK.map((day, i) => ({
+      day,
+      isOpen: hours[i] !== 'Closed',
+      hours: hours[i],
+    }));
+
+  it('joins days in a row that keep the same hours, closed days included', () => {
+    const groups = groupHours(
+      week([
+        'Closed',
+        'Closed',
+        '11am - 7pm',
+        '11am - 7pm',
+        '11am - 7pm',
+        '11am - 7pm',
+        '11am - 5pm',
+      ])
+    );
+
+    expect(groups).toEqual([
+      { days: ['Monday', 'Tuesday'], label: 'Mon – Tue', hours: 'Closed' },
+      {
+        days: ['Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        label: 'Wed – Sat',
+        hours: '11am - 7pm',
+      },
+      { days: ['Sunday'], label: 'Sun', hours: '11am - 5pm' },
+    ]);
+  });
+
+  it('keeps days with equal hours apart when another day sits between them', () => {
+    const groups = groupHours(week(['a', 'b', 'a', 'a', 'a', 'a', 'a']));
+
+    expect(groups.map((g) => g.label)).toEqual(['Mon', 'Tue', 'Wed – Sun']);
   });
 });

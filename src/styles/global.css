@@ -785,6 +785,25 @@ h6 {
    ============================================================================= */
 
 @layer components {
+  /* The product page's info panel is a stack of these, 2px apart */
+  .pdp-block {
+    background-color: var(--surface-secondary);
+    padding-inline: 1rem;
+  }
+  .pdp-block > * {
+    max-width: 34rem;
+  }
+  @media (min-width: 640px) {
+    .pdp-block {
+      padding-inline: 1.5rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .pdp-block {
+      padding-inline: clamp(20px, 3vw, 48px);
+    }
+  }
+
   .wp-content-block h1,
   .wp-content-block h2,
   .wp-content-block h3,

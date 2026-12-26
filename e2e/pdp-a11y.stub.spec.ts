@@ -172,6 +172,37 @@ test.describe('PDP back link on small screens', () => {
   });
 });
 
+test.describe('PDP panel blocks', () => {
+  test('breadcrumbs sit in their own block above the name', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, pdp(TEE));
+    const first = page.locator('.product-info > *').first();
+
+    await expect(first.locator('.breadcrumb-nav')).toBeVisible();
+    await expect(first.locator('h1')).toHaveCount(0);
+  });
+
+  test('a regular price sits to the right of the sale price', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE));
+    // No stub product is on sale: show the element the sale path fills
+    await page.locator('#original-price-display').evaluate((el) => {
+      el.textContent = '$99.00';
+      el.classList.remove('hidden');
+    });
+
+    const price = (await page.locator('#price-display').boundingBox())!;
+    const was = (await page.locator('#original-price-display').boundingBox())!;
+
+    expect(was.x).toBeGreaterThanOrEqual(price.x + price.width);
+    expect(was.y).toBeLessThan(price.y + price.height);
+    expect(was.y + was.height).toBeGreaterThan(price.y);
+  });
+});
+
 test.describe('PDP "Before you buy"', () => {
   test('each row opens in place, with no popup, and today is marked', async ({
     page,
@@ -192,12 +223,16 @@ test.describe('PDP "Before you buy"', () => {
     await expect(page.locator('#modal-backdrop')).toBeHidden();
     await expect(rows.nth(0)).toContainText('Return Policy');
 
+    // The day at the shop, whichever line of the week holds it
     const today = await page.evaluate(() =>
-      new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date())
+      new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        timeZone: 'America/Chicago',
+      }).format(new Date())
     );
     await expect(page.locator('[aria-current="date"]')).toHaveAttribute(
-      'data-day',
-      today
+      'data-days',
+      new RegExp(today)
     );
   });
 
@@ -237,21 +272,21 @@ test.describe('PDP "Before you buy"', () => {
 });
 
 test.describe('PDP size guide', () => {
-  const guide = (page: Page) =>
-    page.getByRole('button', { name: 'Size Guide' });
-  const table = (page: Page) => page.locator('#size-guide-panel');
+  const guide = (page: Page) => page.locator('[data-size-guide]');
+  const block = (page: Page) => page.locator('#size-guide-panel');
 
-  test('opens and closes on the page, with no popup', async ({ page }) => {
+  test('the link by the sizes opens its block further down', async ({
+    page,
+  }) => {
     await open(page, pdp(PROMO));
-    await expect(table(page)).toBeHidden();
+    await expect(block(page).locator('table')).toBeHidden();
 
     await guide(page).click();
-    await expect(table(page)).toBeVisible();
-    await expect(guide(page)).toHaveAttribute('aria-expanded', 'true');
+
+    await expect(block(page).locator('table')).toBeVisible();
+    await expect(block(page).locator('summary')).toBeFocused();
+    await expect(block(page).locator('summary')).toBeInViewport();
     await expect(page.locator('#modal-backdrop')).toBeHidden();
-
-    await guide(page).click();
-    await expect(table(page)).toBeHidden();
   });
 
   // The script runs once per document: the button has to work on a product
@@ -271,7 +306,7 @@ test.describe('PDP size guide', () => {
     await expect(guide(page)).toBeVisible();
 
     await guide(page).click();
-    await expect(table(page)).toBeVisible();
+    await expect(block(page).locator('table')).toBeVisible();
   });
 });
 
@@ -315,5 +350,35 @@ test.describe('PDP info beside the photos', () => {
       'overflow-y',
       'visible'
     );
+  });
+
+  // One photo and a long panel used to leave most of the left column blank
+  test('a single photo stays in view while the panel scrolls past it', async ({
+    page,
+  }) => {
+    await open(page, pdp(TEE)); // one photo per color
+    const photo = page.locator('#product-image-container');
+    for (const summary of await page.locator('.product-info summary').all()) {
+      await summary.click();
+    }
+    const panel = (await page.locator('.product-info').boundingBox())!;
+    expect(panel.height).toBeGreaterThan(
+      (await photo.boundingBox())!.height + 300
+    );
+
+    // To where the panel ends at the bottom of the window
+    await page.locator('.product-info').evaluate((el) =>
+      window.scrollTo({
+        top: el.getBoundingClientRect().bottom + scrollY - innerHeight,
+        behavior: 'instant',
+      })
+    );
+
+    await expect
+      .poll(async () => {
+        const box = (await photo.boundingBox())!;
+        return Math.round(box.y + box.height);
+      })
+      .toBe(600);
   });
 });

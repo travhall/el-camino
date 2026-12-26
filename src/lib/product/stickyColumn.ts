@@ -1,6 +1,7 @@
 // src/lib/product/stickyColumn.ts
 //
-// Keeps the product info beside the photos while they scroll. A column shorter
+// Keeps the product info and the photos beside each other: the page uses it on
+// both columns, and only the shorter one has room to move. A column shorter
 // than the window sticks under the header. A taller one moves with the page
 // until its top or bottom is in view, then holds, so every control stays
 // reachable without a second scrollbar. It never jumps when its content grows
