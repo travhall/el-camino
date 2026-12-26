@@ -1,14 +1,15 @@
 // src/pages/api/admin/send-back-in-stock.ts
-// Sends back-in-stock notification emails to all subscribers for a given
+// Sends back-in-stock notification emails to everyone waiting on one size of a
 // product and removes their entries from the blob store.
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
 import { recordActivity } from '@/lib/admin/activityLog';
 import {
-  getSubscriptionsForProduct,
+  getSubscriptionsForVariation,
   removeSubscription,
 } from '@/lib/backInStock';
+import { checkBulkInventory } from '@/lib/square/inventory';
 import { sendBackInStockNotification } from '@/lib/email/sender';
 
 function toAbsoluteUrl(url: string, origin: string): string {
@@ -32,9 +33,23 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   if (!productId) return new Response('Missing productId', { status: 400 });
 
-  const subscribers = await getSubscriptionsForProduct(productId);
+  // Empty for signups that recorded no size.
+  const variationId = (body.get('variationId') as string | null)?.trim() ?? '';
+
+  const subscribers = await getSubscriptionsForVariation(
+    productId,
+    variationId
+  );
   if (subscribers.length === 0) {
     return redirect('/admin/orders/back-in-stock?error=none');
+  }
+
+  // The email says it is back, so it must be buyable. Unknown stock counts as 0.
+  if (variationId) {
+    const stock = await checkBulkInventory([variationId]);
+    if (!((stock[variationId] ?? 0) > 0)) {
+      return redirect('/admin/orders/back-in-stock?error=stock');
+    }
   }
 
   const siteOrigin = new URL(request.url).origin;
@@ -52,7 +67,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         // Resolve against current origin so old relative URLs still work
         productUrl: toAbsoluteUrl(sub.productUrl, siteOrigin),
       });
-      await removeSubscription(sub.productId, sub.email);
+      await removeSubscription(sub);
       sent++;
     } catch (err) {
       // Log full error detail so the server-side logs surface Resend's rejection reason

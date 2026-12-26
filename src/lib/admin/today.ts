@@ -126,7 +126,8 @@ export async function loadBackInStock(): Promise<Queue & { products: number }> {
   return {
     count: subscribers.length,
     oldestIso: oldest ?? null,
-    products: summaries.length,
+    // A summary is one size; count each product once.
+    products: new Set(summaries.map((s) => s.productId)).size,
   };
 }
 

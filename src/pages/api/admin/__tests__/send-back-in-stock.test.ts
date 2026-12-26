@@ -12,8 +12,12 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 
 vi.mock('@/lib/backInStock', () => ({
-  getSubscriptionsForProduct: vi.fn(),
+  getSubscriptionsForVariation: vi.fn(),
   removeSubscription: vi.fn(),
+}));
+
+vi.mock('@/lib/square/inventory', () => ({
+  checkBulkInventory: vi.fn(),
 }));
 
 vi.mock('@/lib/email/sender', () => ({
@@ -23,11 +27,12 @@ vi.mock('@/lib/email/sender', () => ({
 import { POST } from '../send-back-in-stock';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import {
-  getSubscriptionsForProduct,
+  getSubscriptionsForVariation,
   removeSubscription,
   type BisSubscription,
 } from '@/lib/backInStock';
 import { sendBackInStockNotification } from '@/lib/email/sender';
+import { checkBulkInventory } from '@/lib/square/inventory';
 
 const URL_BASE = 'https://example.com/api/admin/send-back-in-stock';
 
@@ -67,12 +72,15 @@ const subscribers: BisSubscription[] = [
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isAdminAuthenticated).mockReturnValue(true);
+  vi.mocked(checkBulkInventory).mockResolvedValue({ 'var-1': 3 });
 });
 
 describe('POST /api/admin/send-back-in-stock', () => {
   it('redirects to login when not authenticated', async () => {
     vi.mocked(isAdminAuthenticated).mockReturnValue(false);
-    const res = await POST(makeContext({ productId: 'prod-1' }));
+    const res = await POST(
+      makeContext({ productId: 'prod-1', variationId: 'var-1' })
+    );
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toContain('/admin/login');
   });
@@ -83,18 +91,22 @@ describe('POST /api/admin/send-back-in-stock', () => {
   });
 
   it('redirects with error=none when there are no subscribers', async () => {
-    vi.mocked(getSubscriptionsForProduct).mockResolvedValue([]);
-    const res = await POST(makeContext({ productId: 'prod-1' }));
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue([]);
+    const res = await POST(
+      makeContext({ productId: 'prod-1', variationId: 'var-1' })
+    );
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toContain('error=none');
   });
 
   it('sends emails, removes subscriptions, and redirects with sent count', async () => {
-    vi.mocked(getSubscriptionsForProduct).mockResolvedValue(subscribers);
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
     vi.mocked(sendBackInStockNotification).mockResolvedValue(undefined);
     vi.mocked(removeSubscription).mockResolvedValue(undefined);
 
-    const res = await POST(makeContext({ productId: 'prod-1' }));
+    const res = await POST(
+      makeContext({ productId: 'prod-1', variationId: 'var-1' })
+    );
     expect(sendBackInStockNotification).toHaveBeenCalledTimes(2);
     expect(removeSubscription).toHaveBeenCalledTimes(2);
     expect(res.status).toBe(302);
@@ -102,15 +114,48 @@ describe('POST /api/admin/send-back-in-stock', () => {
   });
 
   it('counts failed sends separately and includes failed param in redirect', async () => {
-    vi.mocked(getSubscriptionsForProduct).mockResolvedValue(subscribers);
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
     vi.mocked(sendBackInStockNotification)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('Resend error'));
     vi.mocked(removeSubscription).mockResolvedValue(undefined);
 
-    const res = await POST(makeContext({ productId: 'prod-1' }));
+    const res = await POST(
+      makeContext({ productId: 'prod-1', variationId: 'var-1' })
+    );
     const loc = res.headers.get('Location') ?? '';
     expect(loc).toContain('sent=1');
     expect(loc).toContain('failed=1');
+  });
+
+  it('asks only for the people waiting on that size', async () => {
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
+    await POST(makeContext({ productId: 'prod-1', variationId: 'var-1' }));
+    expect(getSubscriptionsForVariation).toHaveBeenCalledWith(
+      'prod-1',
+      'var-1'
+    );
+  });
+
+  it('sends nothing and keeps the list while that size is sold out', async () => {
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
+    vi.mocked(checkBulkInventory).mockResolvedValue({ 'var-1': 0 });
+
+    const res = await POST(
+      makeContext({ productId: 'prod-1', variationId: 'var-1' })
+    );
+
+    expect(sendBackInStockNotification).not.toHaveBeenCalled();
+    expect(removeSubscription).not.toHaveBeenCalled();
+    expect(res.headers.get('Location')).toContain('error=stock');
+  });
+
+  it('sends without a stock check when the signup recorded no size', async () => {
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
+
+    const res = await POST(makeContext({ productId: 'prod-1' }));
+
+    expect(checkBulkInventory).not.toHaveBeenCalled();
+    expect(res.headers.get('Location')).toContain('sent=2');
   });
 });

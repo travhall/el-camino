@@ -2,6 +2,7 @@
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import AccentCard from "@/components/admin/AccentCard.astro";
 import { getAllProductSummaries } from "@/lib/backInStock";
+import { checkBulkInventoryWithUnknown } from "@/lib/square/inventory";
 
 const params = Astro.url.searchParams;
 const sent = params.get("sent");
@@ -18,9 +19,37 @@ try {
   console.error("[admin/orders/back-in-stock] Failed to load subscriptions:", err);
   fetchError = true;
 }
+
+// Stock per size, so nothing can be announced that nobody can buy.
+let stock: Record<string, number> = {};
+let unknown = new Set<string>();
+const variationIds = summaries.map((s) => s.variationId).filter(Boolean);
+try {
+  const result = await checkBulkInventoryWithUnknown(variationIds);
+  stock = result.inventory;
+  unknown = new Set(result.unknown);
+} catch (err) {
+  console.error("[admin/orders/back-in-stock] Failed to check stock:", err);
+  unknown = new Set(variationIds);
+}
+
+const rows = summaries
+  .map((s) => {
+    const inStock = s.variationId ? (stock[s.variationId] ?? 0) : 0;
+    const stockLabel = !s.variationId
+      ? "Size not recorded, stock not checked"
+      : unknown.has(s.variationId)
+        ? "Could not check stock"
+        : inStock > 0
+          ? `${inStock} in stock`
+          : "Sold out";
+    return { ...s, stockLabel, inStock, canSend: !s.variationId || inStock > 0 };
+  })
+  // Sizes that can be announced first.
+  .sort((a, b) => Number(b.canSend) - Number(a.canSend));
 ---
 
-<AdminLayout title="Back in Stock" description="Manage back-in-stock notification subscribers by product.">
+<AdminLayout title="Back in Stock" description="People waiting for a size to come back.">
   {sent && (
     <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)">
       {failed
@@ -34,9 +63,14 @@ try {
       Removed {removed} subscriber{Number(removed) !== 1 ? "s" : ""} without sending notifications.
     </div>
   )}
+  {errorType === "stock" && (
+    <div role="alert" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
+      Nothing sent. Square shows no stock for that size.
+    </div>
+  )}
   {errorType === "none" && (
     <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
-      No subscribers found for that product.
+      Nobody is waiting on that size any more.
     </div>
   )}
   {fetchError && (
@@ -58,18 +92,22 @@ try {
   {summaries.length > 0 && (
     <div class="space-y-3">
       <p class="text-sm text-(--content-meta)">
-        {summaries.length} {summaries.length === 1 ? "product" : "products"} with pending subscribers
+        {summaries.length} {summaries.length === 1 ? "size" : "sizes"} with people waiting
       </p>
 
-      {summaries.map((product) => (
+      {rows.map((product) => (
         <AccentCard
           tone="warning"
           class="bis-card"
           data-product-id={product.productId}
+          data-variation-id={product.variationId}
         >
           <!-- Header -->
           <div class="flex flex-wrap items-center gap-4 px-4 py-3 bg-(--surface-secondary) border-b border-(--border-primary)">
-            <p class="text-base font-semibold text-(--content-heading) flex-1 min-w-0">{product.productTitle}</p>
+            <div class="flex-1 min-w-0">
+              <p class="text-base font-semibold text-(--content-heading)">{product.productTitle}</p>
+              <p class:list={["bis-stock text-sm", product.inStock > 0 ? "text-(--status-success-text) font-semibold" : "text-(--content-meta)"]}>{product.stockLabel}</p>
+            </div>
             <span class="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-1">
               {product.count} {product.count === 1 ? "subscriber" : "subscribers"}
             </span>
@@ -99,19 +137,23 @@ try {
                   data-confirm={`Email ${product.count} ${product.count === 1 ? "subscriber" : "subscribers"} that ${product.productTitle} is back in stock? ${product.count === 1 ? "The subscriber is" : "They are all"} removed from the list after sending.`}
                   data-confirm-action={`Send ${product.count} ${product.count === 1 ? "email" : "emails"}`}>
               <input type="hidden" name="productId" value={product.productId} />
-              <button type="submit"
-                      class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap">
+              <input type="hidden" name="variationId" value={product.variationId} />
+              <button type="submit" disabled={!product.canSend}
+                      class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-(--ui-button-surface)">
                 Send Notifications
               </button>
             </form>
             <p class="text-xs text-(--content-meta) flex-1">
-              Emails all {product.count} {product.count === 1 ? "subscriber" : "subscribers"} and removes them from this list.
+              {product.canSend
+                ? `Emails ${product.count} ${product.count === 1 ? "person" : "people"} waiting for this and removes them from this list.`
+                : "You can send once Square shows this size in stock."}
             </p>
             <!-- Discontinue — pushed to the right -->
             <button
               type="button"
               class="bis-discontinue-btn ml-auto font-sans font-medium transition-all ease-in-out duration-200 border border-dashed rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--content-meta) border-(--border-primary) hover:text-(--status-danger-strong) hover:border-(--status-danger-border) hover:bg-(--status-danger-bg) focus-visible:ring-(--status-danger-border) text-xs py-1.5 px-3 whitespace-nowrap"
               data-product-id={product.productId}
+              data-variation-id={product.variationId}
               aria-label={`Discontinue notifications for ${product.productTitle}`}
             >
               Discontinue
@@ -185,6 +227,7 @@ try {
       try {
         const fd = new FormData();
         fd.append("productId", productId);
+        fd.append("variationId", btn.dataset.variationId ?? "");
 
         const res = await fetch("/api/admin/remove-back-in-stock", {
           method: "POST",

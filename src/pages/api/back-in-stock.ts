@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import {
   addSubscription,
   isAlreadySubscribed,
-  getSubscriptionsForProduct,
+  getSubscriptionsForVariation,
 } from '@/lib/backInStock';
 import { sendBisAdminNotification } from '@/lib/email/sender';
 import { createRateLimiter, clientIp } from '@/lib/rateLimit';
@@ -69,7 +69,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Silently succeed if already subscribed — avoids leaking whether an
     // email is on the list while still giving the customer a success message.
-    const alreadyOn = await isAlreadySubscribed(productId, email);
+    const alreadyOn = await isAlreadySubscribed(productId, variationId, email);
     if (!alreadyOn) {
       await addSubscription({
         email,
@@ -83,7 +83,10 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Notify Tyler of new subscription (non-blocking)
     if (!alreadyOn) {
-      const allSubs = await getSubscriptionsForProduct(productId);
+      const allSubs = await getSubscriptionsForVariation(
+        productId,
+        variationId
+      );
       const origin = siteConfig.url;
       sendBisAdminNotification({
         subscriberEmail: email,

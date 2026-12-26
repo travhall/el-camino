@@ -418,6 +418,67 @@ test.describe('admin: signed in', () => {
     });
   });
 
+  test.describe('back in stock, by size', () => {
+    test('only an in-stock size can be announced, and only to its own people', async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Test Tee in the stub catalog: Black/S in stock, Black/M sold out
+      const stamp = Date.now();
+      const waiting = [
+        { variationId: 'VAR_TEE_BLACK_S', size: 'Black, S' },
+        { variationId: 'VAR_TEE_BLACK_M', size: 'Black, M' },
+      ].map((v) => ({
+        ...v,
+        email: `bis-${v.variationId}-${stamp}@example.com`,
+      }));
+
+      for (const [i, person] of waiting.entries()) {
+        const response = await request.post('/api/back-in-stock', {
+          form: {
+            email: person.email,
+            product_id: 'TESTTEE0000000000000000AA',
+            variation_id: person.variationId,
+            product_title: `Test Tee — ${person.size}`,
+          },
+          headers: {
+            Origin: baseURL!,
+            'x-nf-client-connection-ip': `bis-${stamp}-${i}`,
+          },
+        });
+        expect(response.ok()).toBe(true);
+      }
+      const [inStock, soldOut] = waiting;
+
+      // The summaries are cached in memory, which a signup clears
+      await page.goto('/admin/orders/back-in-stock');
+      await page.waitForLoadState('load');
+      const card = (email: string) =>
+        page.locator('.bis-card').filter({ hasText: email });
+      const send = (email: string) =>
+        card(email).getByRole('button', { name: 'Send Notifications' });
+
+      await expect(card(inStock.email)).toContainText('5 in stock');
+      await expect(card(soldOut.email)).toContainText('Sold out');
+      await expect(send(soldOut.email)).toBeDisabled();
+
+      await send(inStock.email).click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page).toHaveURL(/back-in-stock\?sent=/);
+      await expect(card(inStock.email)).toHaveCount(0);
+      await expect(card(soldOut.email)).toHaveCount(1);
+
+      // Leave nothing behind
+      await page.waitForLoadState('load');
+      const removed = page.waitForResponse('**/api/admin/remove-back-in-stock');
+      await card(soldOut.email)
+        .getByRole('button', { name: /^Discontinue/ })
+        .click();
+      expect((await removed).ok()).toBe(true);
+    });
+  });
+
   test.describe('admin kit (plan 245)', () => {
     test('a saved confirmation clears itself and leaves the URL', async ({
       page,

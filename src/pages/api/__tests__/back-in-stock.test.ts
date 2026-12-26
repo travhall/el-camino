@@ -11,7 +11,7 @@ vi.mock('@/lib/rateLimit', () => ({
 vi.mock('@/lib/backInStock', () => ({
   addSubscription: vi.fn().mockResolvedValue(undefined),
   isAlreadySubscribed: vi.fn().mockResolvedValue(false),
-  getSubscriptionsForProduct: vi.fn().mockResolvedValue([]),
+  getSubscriptionsForVariation: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/lib/email/sender', () => ({
@@ -22,7 +22,7 @@ import { POST } from '../back-in-stock';
 import {
   addSubscription,
   isAlreadySubscribed,
-  getSubscriptionsForProduct,
+  getSubscriptionsForVariation,
   type BisSubscription,
 } from '@/lib/backInStock';
 import { sendBisAdminNotification } from '@/lib/email/sender';
@@ -57,7 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockCheck.mockReturnValue(false);
   vi.mocked(isAlreadySubscribed).mockResolvedValue(false);
-  vi.mocked(getSubscriptionsForProduct).mockResolvedValue([]);
+  vi.mocked(getSubscriptionsForVariation).mockResolvedValue([]);
 });
 
 describe('POST /api/back-in-stock', () => {
@@ -134,7 +134,7 @@ describe('POST /api/back-in-stock', () => {
   });
 
   it('notifies the admin of the new subscription', async () => {
-    vi.mocked(getSubscriptionsForProduct).mockResolvedValue([
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue([
       {} as BisSubscription,
       {} as BisSubscription,
     ]);
@@ -153,6 +153,15 @@ describe('POST /api/back-in-stock', () => {
     expect(res.status).toBe(200);
     expect(addSubscription).not.toHaveBeenCalled();
     expect(sendBisAdminNotification).not.toHaveBeenCalled();
+  });
+
+  it('checks for an existing signup on the same size only', async () => {
+    await POST(makeContext({ ...validFields, variation_id: 'VAR_M' }));
+    expect(isAlreadySubscribed).toHaveBeenCalledWith(
+      'PROD123',
+      'VAR_M',
+      'customer@example.com'
+    );
   });
 
   it('returns 500 when an unexpected error occurs', async () => {

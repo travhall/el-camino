@@ -12,13 +12,13 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 
 vi.mock('@/lib/backInStock', () => ({
-  removeAllSubscriptionsForProduct: vi.fn(),
+  removeSubscriptionsForVariation: vi.fn(),
 }));
 
 import { POST } from '../remove-back-in-stock';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import {
-  removeAllSubscriptionsForProduct,
+  removeSubscriptionsForVariation,
   type BisSubscription,
 } from '@/lib/backInStock';
 
@@ -87,15 +87,24 @@ describe('POST /api/admin/remove-back-in-stock', () => {
   });
 
   it('removes subscriptions and redirects with removed count on form request', async () => {
-    vi.mocked(removeAllSubscriptionsForProduct).mockResolvedValue(removed);
+    vi.mocked(removeSubscriptionsForVariation).mockResolvedValue(removed);
     const res = await POST(makeFormContext({ productId: 'prod-1' }));
-    expect(removeAllSubscriptionsForProduct).toHaveBeenCalledWith('prod-1');
+    expect(removeSubscriptionsForVariation).toHaveBeenCalledWith('prod-1', '');
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toContain('removed=1');
   });
 
+  it('removes only the size asked for', async () => {
+    vi.mocked(removeSubscriptionsForVariation).mockResolvedValue(removed);
+    await POST(makeFormContext({ productId: 'prod-1', variationId: 'var-1' }));
+    expect(removeSubscriptionsForVariation).toHaveBeenCalledWith(
+      'prod-1',
+      'var-1'
+    );
+  });
+
   it('returns JSON with removed list when accept is application/json', async () => {
-    vi.mocked(removeAllSubscriptionsForProduct).mockResolvedValue(removed);
+    vi.mocked(removeSubscriptionsForVariation).mockResolvedValue(removed);
     const res = await POST(
       makeFormContext({ productId: 'prod-1' }, 'application/json')
     );

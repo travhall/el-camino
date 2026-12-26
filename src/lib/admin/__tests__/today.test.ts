@@ -392,10 +392,25 @@ describe('loadOrderQueue', () => {
 });
 
 describe('loadBackInStock / loadEmailIssues', () => {
+  it('counts a product once however many sizes are waiting', async () => {
+    const size = (variationId: string) => ({
+      productId: 'p1',
+      variationId,
+      productTitle: `A — ${variationId}`,
+      productUrl: '/a',
+      count: 1,
+      subscribers: [{ email: 'a@x.test', submittedAt: '2026-11-05T10:00:00Z' }],
+    });
+    vi.mocked(getAllProductSummaries).mockResolvedValue([size('M'), size('L')]);
+
+    expect(await loadBackInStock()).toMatchObject({ count: 2, products: 1 });
+  });
+
   it('totals subscribers and finds the oldest request', async () => {
     vi.mocked(getAllProductSummaries).mockResolvedValue([
       {
         productId: 'p1',
+        variationId: 'v1',
         productTitle: 'A',
         productUrl: '/a',
         count: 2,
@@ -406,6 +421,7 @@ describe('loadBackInStock / loadEmailIssues', () => {
       },
       {
         productId: 'p2',
+        variationId: 'v2',
         productTitle: 'B',
         productUrl: '/b',
         count: 1,
