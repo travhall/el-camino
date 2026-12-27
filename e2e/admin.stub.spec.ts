@@ -957,6 +957,31 @@ test.describe('admin: signed in', () => {
       ).toHaveAttribute('href', '/admin/activity');
     });
 
+    test('a long activity entry wraps beside its date and name, not under them', async ({
+      page,
+      baseURL,
+    }) => {
+      await page.request.post('/api/admin/banner', {
+        form: { text: '', expiresAt: '', linkUrl: '' },
+        headers: { Origin: new URL(baseURL!).origin },
+        maxRedirects: 0,
+      });
+      for (const [url, rows] of [
+        ['/admin', '[data-today-activity] li'],
+        ['/admin/activity', '.activity-row'],
+      ]) {
+        await page.goto(url);
+        const spans = page.locator(rows).first().locator('span');
+        await spans.nth(2).evaluate((el) => {
+          el.textContent = 'Published a very long headline. '.repeat(12);
+        });
+        const who = (await spans.nth(1).boundingBox())!;
+        const summary = (await spans.nth(2).boundingBox())!;
+        expect(summary.x, url).toBeGreaterThan(who.x + who.width);
+        expect(summary.y, url).toBeLessThan(who.y + who.height);
+      }
+    });
+
     test('keeps developer tools as a small link, and no second menu', async ({
       page,
     }) => {
@@ -1482,6 +1507,9 @@ test.describe('admin: signed in', () => {
       await page.waitForLoadState('load');
       await expect(page.locator('#order-sort')).toHaveText('Newest first');
       await expect(page.locator('#order-count')).toHaveText('1');
+      // Done holds only the newest orders, so its count is not a total
+      const tally = page.locator('p', { has: page.locator('#order-count') });
+      await expect(tally).toContainText('newest 50 only');
       const types = page.getByRole('group', { name: 'Filter by order type' });
       await types.getByRole('button', { name: 'Picked up' }).click();
       await expect(page.locator('#order-count')).toHaveText('0');

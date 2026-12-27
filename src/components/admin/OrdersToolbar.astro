@@ -16,6 +16,8 @@ interface Props {
   defaultSort?: 'oldest' | 'newest';
   /** Done only: all / shipped / picked up. */
   typeFilter?: boolean;
+  /** After the noun, and kept while filtering: what the list leaves out. */
+  note?: string;
 }
 
 const {
@@ -23,6 +25,7 @@ const {
   one,
   many,
   adjective,
+  note,
   defaultSort = 'oldest',
   typeFilter = false,
 } = Astro.props;
@@ -73,5 +76,5 @@ const CHIP =
     adjective ? `${adjective} ` : ''
   }<span id="order-noun" data-one={one} data-many={many}
     >{count === 1 ? one : many}</span
-  >
+  >{note && ` · ${note}`}
 </p>

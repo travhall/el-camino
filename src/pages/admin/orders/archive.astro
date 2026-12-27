@@ -148,6 +148,7 @@ function hiddenDate(iso: string) {
           many="orders"
           defaultSort="newest"
           typeFilter
+          note={`newest ${COMPLETED_LIMIT} only`}
         />
 
         <div id="orders-list" class="flex flex-col gap-0.5">
@@ -165,9 +166,6 @@ function hiddenDate(iso: string) {
           class="hidden text-sm text-(--content-meta) text-center py-8"
         >
           No orders match your search.
-        </p>
-        <p class="text-xs text-(--content-meta) text-center pt-3">
-          The {COMPLETED_LIMIT} most recent.
         </p>
       </div>
     )

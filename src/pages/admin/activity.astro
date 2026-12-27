@@ -70,7 +70,9 @@ const when = (iso: string) =>
               <span class="text-sm font-semibold text-(--content-heading) shrink-0">
                 {entry.who}
               </span>
-              <span class="text-sm text-(--content-body)">{entry.summary}</span>
+              <span class="min-w-0 flex-1 basis-60 text-sm text-(--content-body)">
+                {entry.summary}
+              </span>
             </li>
           ))}
         </ul>
