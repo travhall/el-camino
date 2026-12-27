@@ -14,7 +14,7 @@ const PAGE = `
     <input type="radio" name="mode" value="closed" />
   </form>
   <form id="holiday" data-keep="New holiday">
-    <input type="text" name="label" value="" />
+    <details><summary>Add a holiday</summary><input type="text" name="label" value="" /></details>
     <select name="recurringMonth"><option value="">Month</option><option value="12">December</option></select>
     <button type="submit">Add</button>
   </form>`;
@@ -47,6 +47,13 @@ describe('adminKeepEdits', () => {
     teardown();
     teardown = () => {};
     document.body.innerHTML = '';
+  });
+
+  it('opens the closed row that holds what it brought back', () => {
+    control('[name="label"]').value = 'Easter';
+    submit('hours');
+    load();
+    expect(control<HTMLDetailsElement>('#holiday details').open).toBe(true);
   });
 
   it('keeps what was typed in other forms when one form is saved', () => {

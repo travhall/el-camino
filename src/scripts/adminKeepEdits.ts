@@ -49,6 +49,8 @@ function fill(form: HTMLFormElement, [name, value]: Edit): void {
     (c) => c.name === name && (!isRadio(c) || c.value === value)
   );
   if (!el) return;
+  // What is kept has to be on screen, or "not saved yet" points at nothing
+  el.closest('details')?.setAttribute('open', '');
   if (isCheckbox(el)) el.checked = value === true;
   else if (isRadio(el)) el.checked = true;
   else el.value = String(value);

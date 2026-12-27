@@ -82,8 +82,8 @@ const HELP: Record<string, Help> = {
   '/admin/storefront/hours': {
     title: 'Hours and status',
     lines: [
-      'Weekly hours, an override for right now, and holiday closures.',
-      'The site follows the override first, then holidays, then weekly hours.',
+      'Open or closed right now, the hours for every week, and holidays.',
+      'Right now wins, then holidays, then the weekly hours.',
       'A change can take a few minutes to reach visitors.',
     ],
   },

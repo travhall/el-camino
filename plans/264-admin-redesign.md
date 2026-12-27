@@ -5,7 +5,8 @@
 > on its own.
 
 **Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 to
-3 built 2026-12-26.
+4 built 2026-12-26, phase 6 on 2026-12-27 (the home-screen icon still needs a
+check on a real iPhone).
 
 **Goal:** an admin built around Tyler's jobs on a phone: four places (Today,
 Orders, Posts, Shop), orders as a list that opens into a packing slip, and no
@@ -246,18 +247,20 @@ export function recordPickupNotice(orderId: string, kind: 'ready' | 'reminder'):
 
 Restyle only; the routes, rules and fields do not change.
 
-- [ ] Hours: live status line; Follow hours, Open, Closed with the until date;
+- [x] Hours: live status line; Follow hours, Open, Closed with the until date;
       one row per day that opens (open switch, times, copy to open days);
       holidays with Remove and Undo; add and past as rows. Keep `data-keep`,
       the unsaved notice and `src/lib/admin/storefront.ts` as the only rules.
-- [ ] Banner: switch, preview above, message with counter (200), link, end date.
-- [ ] Shop info: stacked fields; one row per social profile; add as a row.
-- [ ] Site menu (`storefront/navigation`): a switch each for Sale and The Shop.
-- [ ] Home-screen icon: `public/admin.webmanifest` (`start_url: /admin`,
+- [x] Banner: switch, preview above, message with counter (200), link, end date.
+      (The switch is its own row, not on the title line as mocked.)
+- [x] Shop info: stacked fields; one row per social profile; add as a row.
+- [x] Site menu (`storefront/navigation`): a switch each for Sale and The Shop.
+- [x] Home-screen icon: `public/admin.webmanifest` (`start_url: /admin`,
       `display: standalone`) and a 180px PNG `apple-touch-icon`, linked from
-      `AdminLayout` only. Check on a real iPhone that it opens signed in; if the
-      installed app keeps its own cookie, one sign-in there is expected.
-- [ ] Existing Storefront e2e tests pass with rows opened first.
+      `AdminLayout` only.
+- [ ] Check on a real iPhone that it opens signed in; if the installed app keeps
+      its own cookie, one sign-in there is expected.
+- [x] Existing Storefront e2e tests pass with rows opened first.
 
 ## Not in this plan
 

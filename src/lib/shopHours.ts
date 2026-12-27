@@ -4,6 +4,7 @@
 
 import { getStore } from '@netlify/blobs';
 import { siteConfig } from '@/lib/site-config';
+import { formatTime } from '@/lib/admin/storefront';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -43,16 +44,8 @@ function store() {
 
 // ── Format helpers ─────────────────────────────────────────────────────────────
 
-/** "11:00" → "11am" | "19:00" → "7pm" | "13:30" → "1:30pm" */
-export function formatTime(hhmm: string): string {
-  if (!hhmm) return '';
-  const [h, m] = hhmm.split(':').map(Number);
-  const period = h >= 12 ? 'pm' : 'am';
-  const hour = h % 12 || 12;
-  return m > 0
-    ? `${hour}:${String(m).padStart(2, '0')}${period}`
-    : `${hour}${period}`;
-}
+// The admin Hours page's script needs it too, and cannot import Blobs
+export { formatTime };
 
 /** ("11:00", "19:00") → "11am - 7pm" */
 export function toDisplayHours(open: string, close: string): string {

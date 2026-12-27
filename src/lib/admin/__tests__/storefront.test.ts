@@ -11,7 +11,20 @@ import {
   bannerStatus,
   bannerError,
   EMPTY_BANNER_MESSAGE,
+  dayHoursLabel,
 } from '../storefront';
+
+describe('dayHoursLabel', () => {
+  it('says the open hours in words a person would', () => {
+    expect(dayHoursLabel(true, '11:00', '19:00')).toBe('11am to 7pm');
+    expect(dayHoursLabel(true, '12:30', '00:00')).toBe('12:30pm to 12am');
+  });
+
+  it('says Closed for a day switched off or without both times', () => {
+    expect(dayHoursLabel(false, '11:00', '19:00')).toBe('Closed');
+    expect(dayHoursLabel(true, '', '19:00')).toBe('Closed');
+  });
+});
 
 describe('month and day', () => {
   it('knows how many days each month allows', () => {

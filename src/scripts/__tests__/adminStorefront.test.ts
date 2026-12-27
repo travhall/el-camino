@@ -8,7 +8,8 @@ import {
 } from '../adminStorefront';
 
 const row = (day: string, open: boolean, from = '11:00', to = '19:00') => `
-  <div class="hours-row" data-day="${day}">
+  <details class="hours-row" data-day="${day}">
+    <summary><span data-day-summary></span></summary>
     <input type="checkbox" class="hours-toggle" ${open ? 'checked' : ''} />
     <input type="time" class="hours-open" value="${from}" ${open ? '' : 'disabled'} />
     <input type="time" class="hours-close" value="${to}" ${open ? '' : 'disabled'} />
@@ -51,6 +52,40 @@ describe('adminStorefront', () => {
   afterEach(() => {
     teardown();
     document.body.innerHTML = '';
+  });
+
+  describe('day rows', () => {
+    const line = (day: string) =>
+      rows()
+        .find((r) => r.dataset.day === day)!
+        .querySelector('[data-day-summary]')!.textContent;
+
+    it('says what the switch and the times now say', () => {
+      const toggle = get('Monday', '.hours-toggle');
+      toggle.checked = false;
+      fire(toggle, 'change');
+      expect(line('Monday')).toBe('Closed');
+
+      toggle.checked = true;
+      fire(toggle, 'change');
+      get('Monday', '.hours-close').value = '17:30';
+      fire(get('Monday', '.hours-close'), 'input');
+      expect(line('Monday')).toBe('10am to 5:30pm');
+    });
+
+    it('follows times copied from another day', () => {
+      get('Monday', '.copy-day').click();
+      expect(line('Thursday')).toBe('10am to 5pm');
+    });
+
+    it('opens a closed row holding a time the browser will refuse', () => {
+      const close = get('Tuesday', '.hours-close');
+      close.value = '09:00';
+      fire(close, 'input');
+      close.checkValidity();
+      expect((rows()[1] as HTMLDetailsElement).open).toBe(true);
+      expect((rows()[0] as HTMLDetailsElement).open).toBe(false);
+    });
   });
 
   describe('override', () => {

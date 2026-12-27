@@ -24,6 +24,27 @@ export const MONTHS = [
 // so "Feb 29" can be chosen (it simply does not occur in common years).
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
+/** "11:00" → "11am" | "19:00" → "7pm" | "13:30" → "1:30pm" */
+export function formatTime(hhmm: string): string {
+  if (!hhmm) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  const period = h >= 12 ? 'pm' : 'am';
+  const hour = h % 12 || 12;
+  return m > 0
+    ? `${hour}:${String(m).padStart(2, '0')}${period}`
+    : `${hour}${period}`;
+}
+
+/** The line under a day's name on the Hours page. */
+export function dayHoursLabel(
+  isOpen: boolean,
+  open: string,
+  close: string
+): string {
+  if (!isOpen || !open || !close) return 'Closed';
+  return `${formatTime(open)} to ${formatTime(close)}`;
+}
+
 /** How many days a recurring holiday may pick in this month (1 to 12). */
 export function daysInMonth(month: number): number {
   return DAYS[month - 1] ?? 0;

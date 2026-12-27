@@ -1,0 +1,36 @@
+---
+// A filled row that opens in place (plan 264): a day, a social profile, "add a
+// holiday". Closed, it says what is inside; `label` and `sub` slots take live
+// text. Anything else (id, open, data-*) goes on the <details>.
+import { Icon } from 'astro-icon/components';
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = HTMLAttributes<'details'> & { label?: string };
+
+const { label, class: className, ...rest } = Astro.props;
+---
+
+<details class:list={['group bg-(--surface-secondary)', className]} {...rest}>
+  <summary
+    class="flex min-h-14 cursor-pointer list-none select-none items-center justify-between gap-3 px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
+  >
+    <span class="min-w-0">
+      <span class="block font-semibold"><slot name="label">{label}</slot></span>
+      {
+        Astro.slots.has('sub') && (
+          <span class="block truncate text-sm">
+            <slot name="sub" />
+          </span>
+        )
+      }
+    </span>
+    <Icon
+      name="uil:angle-down"
+      class="h-5 w-5 shrink-0 group-open:rotate-180"
+      aria-hidden="true"
+    />
+  </summary>
+  <div class="flex flex-col gap-3 px-3 py-3">
+    <slot />
+  </div>
+</details>

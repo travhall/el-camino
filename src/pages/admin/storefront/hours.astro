@@ -5,15 +5,15 @@
 // closures. Each form posts to its existing route (hours, shop-status).
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
-import AccentCard from '@/components/admin/AccentCard.astro';
-import AccentCardHeader from '@/components/admin/AccentCardHeader.astro';
 import Button from '@/components/admin/Button.astro';
-import EmptyState from '@/components/admin/EmptyState.astro';
+import RowDetails from '@/components/admin/RowDetails.astro';
+import Switch from '@/components/admin/Switch.astro';
 import Flash from '@/components/admin/Flash.astro';
 import { flashClasses, inputClasses } from '@/lib/admin/ui';
 import { describeStorefront } from '@/lib/admin/today';
 import {
   MONTHS,
+  dayHoursLabel,
   daysInMonth,
   groupHolidays,
   monthDayLabel,
@@ -46,6 +46,14 @@ const { upcoming, past } = groupHolidays(config.holidays, today);
 const time = inputClasses({ size: 'sm', block: false });
 const field = inputClasses({ block: false });
 
+const holidayError = error === 'missing-label' || error === 'invalid-date';
+const HEADING = 'px-1 pb-2 text-sm font-semibold text-(--content-meta)';
+const LABEL = 'text-sm font-semibold text-(--content-heading)';
+const CHIP =
+  'flex min-h-11 items-center justify-center rounded-sm bg-(--surface-secondary) px-2 text-center text-sm font-semibold text-(--content-body) peer-checked:bg-(--content-heading) peer-checked:text-(--surface-primary) peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-(--content-body)';
+const RADIO =
+  'flex min-h-11 cursor-pointer items-center gap-2 text-sm text-(--content-body)';
+
 function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   if (h.date) return formatFullDate(h.date);
   return `Every ${monthDayLabel(h.recurring!)}`;
@@ -56,9 +64,8 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   title="Hours and status"
   description="When the shop is open, and what the website says about it."
 >
-  <LastChanged page="hours" />
   {saved === '1' && <Flash tone="success">Hours saved successfully.</Flash>}
-  {saved === 'override' && <Flash tone="success">Override saved.</Flash>}
+  {saved === 'override' && <Flash tone="success">Status saved.</Flash>}
   {saved === 'holiday' && <Flash tone="success">Holiday added.</Flash>}
   {removed === 'holiday' && <Flash tone="neutral">Holiday removed.</Flash>}
   {
@@ -85,34 +92,97 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   <p id="unsaved-notice" role="status" class={flashClasses('warning')} hidden>
   </p>
 
-  <!-- ── What customers see ─────────────────────────────────────────────── -->
-  <div
-    class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 bg-(--surface-secondary) border border-(--border-primary) rounded-sm text-sm"
-  >
-    <span class="text-(--content-meta) shrink-0">Customers see:</span>
-    <span
-      id="storefront-live-status"
-      class:list={[
-        'font-semibold',
-        view.isOpen
-          ? 'text-(--status-success-strong)'
-          : 'text-(--content-heading)',
-      ]}>{view.text}</span
-    >
-  </div>
+  <div class="flex max-w-2xl flex-col gap-5">
+    <p class="bg-(--surface-secondary) px-3 py-3 text-sm">
+      <span class="text-(--content-meta)">Customers see: </span>
+      <span
+        id="storefront-live-status"
+        class:list={[
+          'font-semibold',
+          view.isOpen
+            ? 'text-(--status-success-strong)'
+            : 'text-(--content-heading)',
+        ]}>{view.text}</span
+      >
+    </p>
 
-  <div class="space-y-6">
-    <!-- ── Weekly hours ─────────────────────────────────────────────────── -->
-    <AccentCard tone="highlight" id="hours">
-      <AccentCardHeader
-        title="Weekly hours"
-        subtitle="The regular schedule. Changes show on the site within a couple of minutes, no rebuild required."
-      />
+    <section id="override" aria-labelledby="override-title">
+      <h2 id="override-title" class={HEADING}>Right now</h2>
+      {
+        overrideExpired && (
+          <Flash tone="warning">
+            The last Open or Closed setting has ended. The site is following the
+            hours.
+          </Flash>
+        )
+      }
+      <form
+        method="POST"
+        action="/api/admin/shop-status"
+        class="flex flex-col gap-0.5"
+        data-keep="Right now"
+      >
+        <input type="hidden" name="action" value="save-override" />
+        <div
+          class="grid grid-cols-3 gap-0.5"
+          role="group"
+          aria-label="Website says"
+        >
+          {
+            [
+              ['auto', 'Follow hours'],
+              ['open', 'Open'],
+              ['closed', 'Closed'],
+            ].map(([value, label]) => (
+              <label class="cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="mode"
+                  value={value}
+                  class="peer sr-only"
+                  checked={formMode === value}
+                />
+                <span class={CHIP}>{label}</span>
+              </label>
+            ))
+          }
+        </div>
 
+        <div
+          id="until-row"
+          class:list={[
+            'bg-(--surface-secondary) px-3 py-3',
+            formMode === 'auto' && 'hidden',
+          ]}
+        >
+          <label class={`${LABEL} mb-1 block`} for="until-date"
+            >Back to the regular hours after</label
+          >
+          <input
+            type="date"
+            id="until-date"
+            name="until"
+            value={formUntil}
+            min={today}
+            class={`${field} max-w-48`}
+          />
+          <p class="mt-1.5 text-xs text-(--content-meta)">
+            Leave empty to keep it going until you change it.
+          </p>
+        </div>
+
+        <div class="bg-(--surface-secondary) px-3 py-3">
+          <Button type="submit" fullWidth>Save status</Button>
+        </div>
+      </form>
+    </section>
+
+    <section id="hours" aria-labelledby="hours-title">
+      <h2 id="hours-title" class={HEADING}>Every week</h2>
       <form
         method="POST"
         action="/api/admin/hours"
-        class="divide-y divide-(--border-primary)"
+        class="flex flex-col gap-0.5"
         id="hours-form"
         data-keep="Weekly hours"
       >
@@ -124,55 +194,48 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
               open: '',
               close: '',
             };
+            const opens = entry.open || '11:00';
+            const closes = entry.close || '19:00';
+            const bad = badDays.includes(day);
             return (
-              <div
-                class:list={[
-                  'hours-row flex flex-wrap items-center gap-4 px-4 py-3.5',
-                  badDays.includes(day) && 'bg-(--status-danger-bg)',
-                ]}
+              <RowDetails
+                label={day}
+                class={`hours-row ${bad ? 'bg-(--status-danger-bg)' : ''}`}
                 data-day={day}
+                open={bad}
               >
-                <span class="w-28 shrink-0 text-sm font-semibold text-(--content-heading)">
-                  {day}
+                <span slot="sub" data-day-summary>
+                  {dayHoursLabel(entry.isOpen, opens, closes)}
                 </span>
 
-                <label class="flex items-center gap-2 cursor-pointer select-none shrink-0 max-lg:min-h-11">
-                  <input
-                    type="checkbox"
+                <label class="flex min-h-11 cursor-pointer select-none items-center justify-between gap-3">
+                  <span class={LABEL}>Open this day</span>
+                  <Switch
                     name={`isOpen_${day}`}
-                    class="hours-toggle w-4 h-4 accent-(--content-heading) cursor-pointer"
+                    class="hours-toggle"
                     checked={entry.isOpen}
                     aria-label={`${day} is open`}
                   />
-                  <span class="text-sm text-(--content-body)">Open</span>
                 </label>
 
-                <div
-                  class="hours-times flex items-center gap-2 flex-wrap"
-                  aria-label={`${day} hours`}
-                >
-                  <label class="flex items-center gap-1.5">
-                    <span class="text-xs text-(--content-meta) shrink-0">
-                      Opens
-                    </span>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="flex flex-col gap-1">
+                    <span class="text-xs text-(--content-meta)">Opens</span>
                     <input
                       type="time"
                       name={`open_${day}`}
-                      value={entry.open || '11:00'}
+                      value={opens}
                       disabled={!entry.isOpen}
                       class={`${time} hours-open`}
                       aria-label={`${day} opening time`}
                     />
                   </label>
-                  <span class="text-(--content-meta) text-sm">–</span>
-                  <label class="flex items-center gap-1.5">
-                    <span class="text-xs text-(--content-meta) shrink-0">
-                      Closes
-                    </span>
+                  <label class="flex flex-col gap-1">
+                    <span class="text-xs text-(--content-meta)">Closes</span>
                     <input
                       type="time"
                       name={`close_${day}`}
-                      value={entry.close || '19:00'}
+                      value={closes}
                       disabled={!entry.isOpen}
                       class={`${time} hours-close`}
                       aria-label={`${day} closing time`}
@@ -182,369 +245,225 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
 
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  class="copy-day sm:ml-auto"
+                  variant="filled"
+                  fullWidth
+                  class="copy-day"
                   data-day={day}
                   disabled={!entry.isOpen}
                 >
                   Copy to open days
                 </Button>
-              </div>
+              </RowDetails>
             );
           })
         }
 
-        <div
-          class="flex items-center justify-between gap-4 px-4 py-3 bg-(--surface-primary)"
-        >
-          <p class="text-xs text-(--content-meta)">
-            "Copy to open days" gives every other day that is switched on this
-            day's times.
-          </p>
-          <Button type="submit" class="shrink-0">Save hours</Button>
+        <div class="bg-(--surface-secondary) px-3 py-3">
+          <Button type="submit" fullWidth>Save hours</Button>
         </div>
       </form>
-    </AccentCard>
+    </section>
 
-    <!-- ── Closed for a few days ────────────────────────────────────────── -->
-    <AccentCard tone="highlight" id="override">
-      <AccentCardHeader
-        title="Override: closed (or open) for a few days"
-        subtitle="Replaces the regular schedule for everyone until the date you choose."
-      />
+    <section id="holidays" aria-labelledby="holidays-title">
+      <h2 id="holidays-title" class={HEADING}>Holidays</h2>
+      <div class="flex flex-col gap-0.5">
+        <p
+          class="bg-(--surface-secondary) px-3 py-3 text-sm text-(--content-meta)"
+          data-show-if-empty="#holiday-list"
+          hidden={upcoming.length > 0}
+        >
+          No holidays coming. Add one and the website will say Closed that day.
+        </p>
 
-      <div class="px-4 py-5">
+        <ul id="holiday-list" class="flex flex-col gap-0.5">
+          {
+            upcoming.map((h) => (
+              <li
+                class="holiday-row flex min-h-14 items-center gap-3 bg-(--surface-secondary) px-3 py-2.5"
+                data-undo-row={h.id}
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold text-(--content-heading) wrap-break-word">
+                    {h.label}
+                  </p>
+                  <p class="text-sm text-(--content-meta)">
+                    {h.date
+                      ? `${holidayWhen(h)} · One-time`
+                      : `${holidayWhen(h)} · next ${formatFullDate(h.next)} · Annual`}
+                  </p>
+                </div>
+                <form
+                  method="POST"
+                  action="/api/admin/shop-status"
+                  data-undo-remove={h.label}
+                  data-undo-restore="restore-holiday"
+                >
+                  <input type="hidden" name="action" value="remove-holiday" />
+                  <input type="hidden" name="id" value={h.id} />
+                  <Button
+                    type="submit"
+                    variant="filled"
+                    aria-label={`Remove ${h.label}`}
+                  >
+                    Remove
+                  </Button>
+                </form>
+              </li>
+            ))
+          }
+        </ul>
+
+        <RowDetails id="add-holiday" label="Add a holiday" open={holidayError}>
+          <span slot="sub">Name and date</span>
+          <form
+            method="POST"
+            action="/api/admin/shop-status"
+            class="flex flex-col gap-3"
+            id="add-holiday-form"
+            data-keep="New holiday"
+          >
+            <input type="hidden" name="action" value="add-holiday" />
+
+            <div>
+              <label class={`${LABEL} mb-1 block`} for="holiday-label"
+                >Holiday name</label
+              >
+              <input
+                type="text"
+                id="holiday-label"
+                name="label"
+                placeholder="e.g. Easter, Thanksgiving, Staff Retreat"
+                required
+                class={inputClasses()}
+              />
+            </div>
+
+            <fieldset>
+              <legend class={LABEL}>Date type</legend>
+              <div class="flex items-center gap-6">
+                <label class={RADIO}>
+                  <input
+                    type="radio"
+                    name="type"
+                    value="specific"
+                    id="type-specific"
+                    checked
+                    class="accent-(--content-heading)"
+                  />
+                  One day
+                </label>
+                <label class={RADIO}>
+                  <input
+                    type="radio"
+                    name="type"
+                    value="recurring"
+                    id="type-recurring"
+                    class="accent-(--content-heading)"
+                  />
+                  Every year
+                </label>
+              </div>
+            </fieldset>
+
+            <div id="specific-date-row">
+              <label class={`${LABEL} mb-1 block`} for="holiday-date"
+                >Date</label
+              >
+              <input
+                type="date"
+                id="holiday-date"
+                name="date"
+                min={today}
+                class={`${field} max-w-48`}
+              />
+            </div>
+
+            <div id="recurring-date-row" class="hidden">
+              <p class={`${LABEL} mb-1`}>Month and day</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="sr-only" for="holiday-month">Month</label>
+                <select id="holiday-month" name="recurringMonth" class={field}>
+                  <option value="">Month</option>
+                  {
+                    MONTHS.map((name, i) => (
+                      <option value={String(i + 1)}>{name}</option>
+                    ))
+                  }
+                </select>
+                <label class="sr-only" for="holiday-day">Day</label>
+                <select
+                  id="holiday-day"
+                  name="recurringDay"
+                  class={field}
+                  data-max-days={daysInMonth(1)}
+                >
+                  <option value="">Day</option>
+                  {
+                    Array.from({ length: 31 }, (_, i) => (
+                      <option value={String(i + 1)}>{i + 1}</option>
+                    ))
+                  }
+                </select>
+              </div>
+              <p class="mt-1.5 text-xs text-(--content-meta)">
+                The year does not matter: it closes on this day every year.
+              </p>
+            </div>
+
+            <Button type="submit" fullWidth>Add holiday</Button>
+          </form>
+        </RowDetails>
+
         {
-          overrideExpired && (
-            <Flash tone="warning" class="mb-5">
-              Previous override expired — currently following schedule.
-            </Flash>
+          past.length > 0 && (
+            <RowDetails id="past-holidays" data-show-if-any="#past-holidays">
+              <Fragment slot="label">
+                Past (<span data-count-of="#past-holidays">{past.length}</span>)
+              </Fragment>
+              <ul class="flex flex-col gap-0.5">
+                {past.map((h) => (
+                  <li
+                    class="holiday-row flex min-h-11 items-center gap-3"
+                    data-undo-row={h.id}
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm text-(--content-body) wrap-break-word">
+                        {h.label}
+                      </p>
+                      <p class="text-xs text-(--content-meta)">
+                        {holidayWhen(h)}
+                      </p>
+                    </div>
+                    <form
+                      method="POST"
+                      action="/api/admin/shop-status"
+                      data-undo-remove={h.label}
+                      data-undo-restore="restore-holiday"
+                    >
+                      <input
+                        type="hidden"
+                        name="action"
+                        value="remove-holiday"
+                      />
+                      <input type="hidden" name="id" value={h.id} />
+                      <Button
+                        type="submit"
+                        variant="filled"
+                        aria-label={`Remove ${h.label}`}
+                      >
+                        Remove
+                      </Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </RowDetails>
           )
         }
-
-        <form
-          method="POST"
-          action="/api/admin/shop-status"
-          class="space-y-5"
-          data-keep="Override"
-        >
-          <input type="hidden" name="action" value="save-override" />
-
-          <div>
-            <p class="text-sm font-medium text-(--content-body) mb-2">
-              Website says
-            </p>
-            <div
-              class="flex border border-(--border-primary) rounded-sm overflow-hidden"
-              role="group"
-              aria-label="Website says"
-            >
-              <label
-                class="flex-1 text-center cursor-pointer select-none"
-                title="Follow the regular business-hours schedule"
-              >
-                <input
-                  type="radio"
-                  name="mode"
-                  value="auto"
-                  class="sr-only peer"
-                  checked={formMode === 'auto'}
-                />
-                <span
-                  class="block py-2.5 px-3 text-sm font-medium text-(--content-meta) peer-checked:bg-(--surface-tertiary) peer-checked:text-(--content-heading) peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset transition-colors"
-                  >Follow schedule</span
-                >
-              </label>
-              <label
-                class="flex-1 text-center cursor-pointer select-none border-l border-(--border-primary)"
-                title="Always show Open, regardless of hours"
-              >
-                <input
-                  type="radio"
-                  name="mode"
-                  value="open"
-                  class="sr-only peer"
-                  checked={formMode === 'open'}
-                />
-                <span
-                  class="block py-2.5 px-3 text-sm font-medium text-(--status-success-strong) peer-checked:bg-(--status-success-bg) peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset transition-colors"
-                  >Force open</span
-                >
-              </label>
-              <label
-                class="flex-1 text-center cursor-pointer select-none border-l border-(--border-primary)"
-                title="Always show Closed, regardless of hours"
-              >
-                <input
-                  type="radio"
-                  name="mode"
-                  value="closed"
-                  class="sr-only peer"
-                  checked={formMode === 'closed'}
-                />
-                <span
-                  class="block py-2.5 px-3 text-sm font-medium text-(--status-danger-strong) peer-checked:bg-(--status-danger-bg) peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset transition-colors"
-                  >Force closed</span
-                >
-              </label>
-            </div>
-          </div>
-
-          <div id="until-row" class:list={[formMode === 'auto' && 'hidden']}>
-            <label
-              class="text-sm font-medium text-(--content-body) mb-1 block"
-              for="until-date">Back to the regular schedule after</label
-            >
-            <input
-              type="date"
-              id="until-date"
-              name="until"
-              value={formUntil}
-              min={today}
-              class={`${field} max-w-48`}
-            />
-            <p class="text-xs text-(--content-meta) mt-1.5">
-              Leave empty to keep it going until you change it. The override is
-              on through this date, then the regular schedule takes over.
-            </p>
-          </div>
-
-          <Button type="submit">Save override</Button>
-        </form>
       </div>
-    </AccentCard>
+    </section>
 
-    <!-- ── Holidays ─────────────────────────────────────────────────────── -->
-    <AccentCard tone="warning" id="holidays">
-      <AccentCardHeader
-        title="Holiday closures"
-        subtitle="The website says Closed on these days, whatever the schedule."
-      >
-        <span
-          class="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-(--status-warning-text) bg-(--status-warning-bg) border border-(--status-warning-border) rounded-full px-3 py-0.5"
-          data-show-if-any="#holiday-list"
-          hidden={upcoming.length === 0}
-        >
-          <span data-count-of="#holiday-list">{upcoming.length}</span> upcoming
-        </span>
-      </AccentCardHeader>
-
-      <div data-show-if-empty="#holiday-list" hidden={upcoming.length > 0}>
-        <EmptyState
-          title="No upcoming holidays."
-          hint="Add a date below and the website will say Closed on it."
-        />
-      </div>
-
-      <ul id="holiday-list">
-        {
-          upcoming.map((h) => (
-            <li
-              class="holiday-row flex items-center gap-4 px-4 py-3 border-b border-(--border-primary)"
-              data-undo-row={h.id}
-            >
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-semibold text-(--content-heading)">
-                  {h.label}
-                </p>
-                <p class="text-xs text-(--content-meta) mt-0.5">
-                  {h.date
-                    ? holidayWhen(h)
-                    : `${holidayWhen(h)} · next ${formatFullDate(h.next)}`}
-                </p>
-              </div>
-              <span
-                class:list={[
-                  'shrink-0 text-xs font-medium px-2 py-0.5 rounded-full border',
-                  h.recurring
-                    ? 'text-(--status-highlight-text) bg-(--status-highlight-bg) border-(--status-highlight-border)'
-                    : 'text-(--status-info-text) bg-(--status-info-bg) border-(--status-info-border)',
-                ]}
-              >
-                {h.recurring ? 'Annual' : 'One-time'}
-              </span>
-              <form
-                method="POST"
-                action="/api/admin/shop-status"
-                data-undo-remove={h.label}
-                data-undo-restore="restore-holiday"
-              >
-                <input type="hidden" name="action" value="remove-holiday" />
-                <input type="hidden" name="id" value={h.id} />
-                <Button
-                  type="submit"
-                  variant="quiet-danger"
-                  size="sm"
-                  aria-label={`Remove ${h.label}`}
-                >
-                  Remove
-                </Button>
-              </form>
-            </li>
-          ))
-        }
-      </ul>
-
-      {
-        past.length > 0 && (
-          <details
-            id="past-holidays"
-            class="border-b border-(--border-primary)"
-            data-show-if-any="#past-holidays"
-          >
-            <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-(--content-meta)">
-              Past (<span data-count-of="#past-holidays">{past.length}</span>)
-            </summary>
-            <ul>
-              {past.map((h) => (
-                <li
-                  class="holiday-row flex items-center gap-4 px-4 py-2.5 border-t border-(--border-primary)"
-                  data-undo-row={h.id}
-                >
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm text-(--content-body)">{h.label}</p>
-                    <p class="text-xs text-(--content-meta) mt-0.5">
-                      {holidayWhen(h)}
-                    </p>
-                  </div>
-                  <form
-                    method="POST"
-                    action="/api/admin/shop-status"
-                    data-undo-remove={h.label}
-                    data-undo-restore="restore-holiday"
-                  >
-                    <input type="hidden" name="action" value="remove-holiday" />
-                    <input type="hidden" name="id" value={h.id} />
-                    <Button
-                      type="submit"
-                      variant="quiet-danger"
-                      size="sm"
-                      aria-label={`Remove ${h.label}`}
-                    >
-                      Remove
-                    </Button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )
-      }
-
-      <div class="px-4 py-5 bg-(--surface-primary)">
-        <p class="text-sm font-semibold text-(--content-heading) mb-4">
-          Add a holiday
-        </p>
-        <form
-          method="POST"
-          action="/api/admin/shop-status"
-          class="space-y-4"
-          id="add-holiday-form"
-          data-keep="New holiday"
-        >
-          <input type="hidden" name="action" value="add-holiday" />
-
-          <div>
-            <label
-              class="text-sm font-medium text-(--content-body) mb-1 block"
-              for="holiday-label">Holiday name</label
-            >
-            <input
-              type="text"
-              id="holiday-label"
-              name="label"
-              placeholder="e.g. Easter, Thanksgiving, Staff Retreat"
-              required
-              class={inputClasses()}
-            />
-          </div>
-
-          <fieldset>
-            <legend class="text-sm font-medium text-(--content-body) mb-2"
-              >Date type</legend
-            >
-            <div class="flex items-center gap-6">
-              <label
-                class="flex items-center gap-2 cursor-pointer text-sm text-(--content-body)"
-              >
-                <input
-                  type="radio"
-                  name="type"
-                  value="specific"
-                  id="type-specific"
-                  checked
-                  class="accent-(--content-heading)"
-                />
-                One day
-              </label>
-              <label
-                class="flex items-center gap-2 cursor-pointer text-sm text-(--content-body)"
-              >
-                <input
-                  type="radio"
-                  name="type"
-                  value="recurring"
-                  id="type-recurring"
-                  class="accent-(--content-heading)"
-                />
-                Every year
-              </label>
-            </div>
-          </fieldset>
-
-          <div id="specific-date-row">
-            <label
-              class="text-sm font-medium text-(--content-body) mb-1 block"
-              for="holiday-date">Date</label
-            >
-            <input
-              type="date"
-              id="holiday-date"
-              name="date"
-              min={today}
-              class={`${field} max-w-48`}
-            />
-          </div>
-
-          <div id="recurring-date-row" class="hidden">
-            <p class="text-sm font-medium text-(--content-body) mb-1">
-              Month and day
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="sr-only" for="holiday-month">Month</label>
-              <select id="holiday-month" name="recurringMonth" class={field}>
-                <option value="">Month</option>
-                {
-                  MONTHS.map((name, i) => (
-                    <option value={String(i + 1)}>{name}</option>
-                  ))
-                }
-              </select>
-              <label class="sr-only" for="holiday-day">Day</label>
-              <select
-                id="holiday-day"
-                name="recurringDay"
-                class={field}
-                data-max-days={daysInMonth(1)}
-              >
-                <option value="">Day</option>
-                {
-                  Array.from({ length: 31 }, (_, i) => (
-                    <option value={String(i + 1)}>{i + 1}</option>
-                  ))
-                }
-              </select>
-            </div>
-            <p class="text-xs text-(--content-meta) mt-1.5">
-              The year does not matter: it closes on this day every year.
-            </p>
-          </div>
-
-          <Button type="submit">Add holiday</Button>
-        </form>
-      </div>
-    </AccentCard>
+    <LastChanged page="hours" />
   </div>
 </AdminLayout>
 

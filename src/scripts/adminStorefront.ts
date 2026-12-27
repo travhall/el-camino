@@ -12,7 +12,7 @@
  *
  * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
  */
-import { daysInMonth } from '@/lib/admin/storefront';
+import { dayHoursLabel, daysInMonth } from '@/lib/admin/storefront';
 
 export const CLOSE_BEFORE_OPEN_MESSAGE =
   'Closing time must be after opening time';
@@ -111,10 +111,19 @@ export function init(doc: Document = document): () => void {
       open: row.querySelector<HTMLInputElement>('.hours-open'),
       close: row.querySelector<HTMLInputElement>('.hours-close'),
       copy: row.querySelector<HTMLButtonElement>('.copy-day'),
+      summary: row.querySelector<HTMLElement>('[data-day-summary]'),
     }));
 
+  // A day's row is closed until tapped, so its own line has to say what is in it
   const validate = () => {
-    for (const { toggle, open, close } of rows()) {
+    for (const { toggle, open, close, summary } of rows()) {
+      if (summary) {
+        summary.textContent = dayHoursLabel(
+          !!toggle?.checked,
+          open?.value ?? '',
+          close?.value ?? ''
+        );
+      }
       if (!close) continue;
       const backwards =
         !!toggle?.checked &&
@@ -146,6 +155,14 @@ export function init(doc: Document = document): () => void {
     });
   }
   validate();
+
+  // The browser cannot point at a control inside a closed row, and would refuse
+  // the save without saying why. `invalid` does not bubble, hence the capture.
+  const reveal = (event: Event) => {
+    (event.target as Element).closest('details')?.setAttribute('open', '');
+  };
+  doc.addEventListener('invalid', reveal, true);
+  off.push(() => doc.removeEventListener('invalid', reveal, true));
 
   return () => off.forEach((fn) => fn());
 }

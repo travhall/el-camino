@@ -84,6 +84,10 @@ const nonce = Astro.locals.nonce;
     </script>
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Add to Home Screen opens the admin, full screen (plan 264) -->
+    <link rel="manifest" href="/admin.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/admin-icon-180.png" />
+    <meta name="apple-mobile-web-app-title" content="El Camino" />
 
     <link rel="canonical" href={Astro.url.toString()} />
     <meta property="og:type" content="website" />

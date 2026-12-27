@@ -396,7 +396,7 @@ your row when done.
 | 261  | [Posts 4/4: trial, switch, remove WordPress](261-posts-cutover-remove-wordpress.md) | P2 | M | MED | 260; 211 for production | content | TODO |
 | 262  | [News post layout B and new product cards](archive/262-news-layout-and-product-cards.md) | P2 | M | MED | 259 | design | DONE (2026-12-23), #101. Lighthouse on the preview: phone 99 on Shop All, 100 on a post |
 | 263  | [Product page "One Panel": stacked photos, one info panel, no popups](263-pdp-one-panel.md) | P2 | L | MED | 262 | design | BUILT (2026-12-25) on branch `feat/pdp-one-panel`, not merged; phone buy bar dropped |
-| 264  | [Admin redesign: four places, orders as a list, no lost features](264-admin-redesign.md) | P2 | L | MED | — | design | IN PROGRESS (2026-12-26). Six phases, each ships alone; phases 1-4 built |
+| 264  | [Admin redesign: four places, orders as a list, no lost features](264-admin-redesign.md) | P2 | L | MED | — | design | IN PROGRESS (2026-12-26). Six phases, each ships alone; phases 1-4 and 6 built (iPhone check of the home-screen icon pending) |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 

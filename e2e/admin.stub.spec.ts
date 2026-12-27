@@ -565,11 +565,11 @@ test.describe('admin: signed in', () => {
       page,
     }) => {
       await page.goto('/admin/storefront/banner');
-      const link = page.getByLabel('Link URL');
+      const link = page.getByLabel('Link when tapped (optional)');
       await expect(link).toHaveAttribute('type', 'url');
       const hintId = await link.getAttribute('aria-describedby');
       expect(hintId).toBe('banner-link-hint');
-      await expect(page.locator(`#${hintId}`)).toContainText('Optional');
+      await expect(page.locator(`#${hintId}`)).toContainText('https://');
       // The message box is a textarea behind the same component
       await expect(page.getByLabel('Message')).toHaveJSProperty(
         'tagName',
@@ -614,7 +614,7 @@ test.describe('admin: signed in', () => {
       // the browser ignore the second one and the form would never submit.
       await page.goto('/admin/storefront/info');
       const html = await page
-        .getByRole('button', { name: 'Save Contact Info' })
+        .getByRole('button', { name: 'Save shop info' })
         .evaluate((el) => el.outerHTML);
       expect(html.match(/\btype=/g)).toHaveLength(1);
       expect(html).toContain('type="submit"');
@@ -623,7 +623,7 @@ test.describe('admin: signed in', () => {
     test('buttons are at least 44px tall on a phone', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto('/admin/storefront/info');
-      const save = page.getByRole('button', { name: 'Save Contact Info' });
+      const save = page.getByRole('button', { name: 'Save shop info' });
       const box = await save.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
     });
@@ -666,15 +666,14 @@ test.describe('admin: signed in', () => {
       await expect(page.locator('#storefront-live-status')).toContainText(
         /Open now|Closed|Forced/
       );
+      await expect(
+        page.locator('#storefront-live-status').locator('..')
+      ).toContainText(/Customers see: \S/);
       // The three sections, in the order Tyler thinks about them
-      const titles = [
-        'Weekly hours',
-        'Override: closed (or open) for a few days',
-        'Holiday closures',
-      ];
+      const titles = ['Right now', 'Every week', 'Holidays'];
       const tops: number[] = [];
       for (const title of titles) {
-        const el = page.getByText(title, { exact: true });
+        const el = page.getByRole('heading', { name: title, exact: true });
         await expect(el).toBeVisible();
         tops.push((await el.boundingBox())!.y);
       }
@@ -691,6 +690,7 @@ test.describe('admin: signed in', () => {
         .locator('.hours-row')
         .filter({ has: page.locator('.hours-toggle:checked') })
         .first();
+      await row.locator('summary').click();
       await row.locator('.hours-open').fill('18:00');
       await row.locator('.hours-close').fill('09:00');
       const posts: string[] = [];
@@ -734,6 +734,7 @@ test.describe('admin: signed in', () => {
       const first = rows
         .filter({ has: page.locator('.hours-toggle:checked') })
         .first();
+      await first.locator('summary').click();
       await first.locator('.hours-open').fill('08:15');
       await first.locator('.hours-close').fill('16:45');
       await first.getByRole('button', { name: 'Copy to open days' }).click();
@@ -753,6 +754,92 @@ test.describe('admin: signed in', () => {
         }
       }
       expect(copied).toBeGreaterThan(0);
+    });
+
+    test('each day is a row that says its hours and opens to change them', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/hours');
+      const rows = page.locator('details.hours-row');
+      await expect(rows).toHaveCount(7);
+      await expect(page.locator('details.hours-row[open]')).toHaveCount(0);
+      const open = rows
+        .filter({ has: page.locator('.hours-toggle:checked') })
+        .first();
+      // Held by name: "the first open day" is another row once this one is off
+      const day = await open.getAttribute('data-day');
+      const row = page.locator(`details.hours-row[data-day="${day}"]`);
+      await expect(row.locator('[data-day-summary]')).toHaveText(/ to /);
+      await row.locator('summary').click();
+      await row.getByRole('switch').uncheck();
+      await expect(row.locator('[data-day-summary]')).toHaveText('Closed');
+    });
+
+    test('hours: a wrong time inside a closed row opens it instead of failing quietly', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/hours');
+      await page.waitForLoadState('load');
+      const row = page
+        .locator('details.hours-row')
+        .filter({ has: page.locator('.hours-toggle:checked') })
+        .first();
+      await row.locator('summary').click();
+      await row.locator('.hours-open').fill('18:00');
+      await row.locator('.hours-close').fill('09:00');
+      await row.locator('summary').click();
+      await expect(row).not.toHaveAttribute('open', '');
+      await page.getByRole('button', { name: 'Save hours' }).click();
+      await expect(row).toHaveAttribute('open', '');
+    });
+
+    test('Site menu has a switch for Sale and one for The Shop', async ({
+      page,
+    }) => {
+      await page.goto('/admin/storefront/navigation');
+      await expect(page).toHaveTitle('Site menu - Shop - El Camino Admin');
+      await expect(page.getByRole('main').getByRole('switch')).toHaveCount(2);
+      for (const name of [
+        'Show Sale link in navigation',
+        'Show The Shop link in navigation',
+      ]) {
+        const box = (await page.getByRole('switch', { name }).boundingBox())!;
+        expect(box.width, name).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('the admin can be added to a phone home screen, and only the admin', async ({
+      page,
+      request,
+    }) => {
+      await page.goto('/admin');
+      await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+        'href',
+        '/admin.webmanifest'
+      );
+      const icon = await page
+        .locator('link[rel="apple-touch-icon"]')
+        .getAttribute('href');
+      const png = await request.get(icon!);
+      expect(png.headers()['content-type']).toBe('image/png');
+      // A PNG's size is in its header
+      const bytes = await png.body();
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([
+        180, 180,
+      ]);
+
+      // Fetched without the sign-in cookie, as a browser fetches a manifest
+      const manifest = await (await request.get('/admin.webmanifest')).json();
+      expect(manifest).toMatchObject({
+        start_url: '/admin',
+        display: 'standalone',
+      });
+      for (const { src } of manifest.icons) {
+        expect((await request.get(src)).ok(), src).toBe(true);
+      }
+
+      await page.goto('/');
+      await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
     });
 
     test('the banner page says whether it is showing, previews, and counts', async ({
@@ -775,6 +862,9 @@ test.describe('admin: signed in', () => {
         'Open late on Friday'
       );
       await expect(page.locator('#banner-count')).toHaveText('19 / 200');
+      await expect(page.locator('#banner-count').locator('..')).toContainText(
+        '19 / 200 · Links'
+      );
 
       const show = page.getByLabel('Show on the site');
       await show.uncheck();
@@ -790,13 +880,15 @@ test.describe('admin: signed in', () => {
       page,
     }) => {
       await page.goto('/admin/storefront/info');
-      await expect(page.getByText('Shop Details')).toBeVisible();
-      await expect(page.getByText('Active Profiles')).toBeVisible();
+      await expect(page.getByLabel('Business name')).toBeVisible();
       await expect(
-        page.getByText('Add a Profile', { exact: true })
+        page.getByRole('heading', { name: 'Social profiles' })
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Save Contact Info' })
+        page.getByText('Add a profile', { exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Save shop info' })
       ).toBeVisible();
     });
   });
@@ -822,11 +914,12 @@ test.describe('admin: signed in', () => {
       await page.waitForLoadState('load');
       const name = page.getByLabel('Business name');
       await name.fill('Typed but not saved');
+      await page.locator('#add-profile summary').click();
       await page.getByLabel('Platform').selectOption('linkedin');
       await page
         .getByLabel('Profile URL')
         .fill('https://www.linkedin.com/company/e2e');
-      await page.getByRole('button', { name: 'Add Profile' }).click();
+      await page.getByRole('button', { name: 'Add profile' }).click();
 
       await expect(page).toHaveURL(/saved=1/);
       await expect(name).toHaveValue('Typed but not saved');
@@ -837,6 +930,7 @@ test.describe('admin: signed in', () => {
       const url = page.getByLabel('linkedin URL');
       const option = page.locator('#add-platform option[value="linkedin"]');
       await expect(option).toBeDisabled();
+      await page.locator('[data-undo-row="linkedin"] summary').click();
       await page.getByRole('button', { name: 'Remove linkedin' }).click();
       await expect(url).toHaveCount(0);
       await expect(option).toBeEnabled();
@@ -1118,6 +1212,7 @@ test.describe('admin: signed in', () => {
           page,
         }) => {
           await page.goto('/admin/storefront/hours');
+          await page.locator('#add-holiday summary').click();
           await page.getByLabel('Every year').check();
           const month = page.getByLabel('Month');
           const day = page.getByLabel('Day', { exact: true });
@@ -1202,7 +1297,14 @@ test.describe('admin: signed in', () => {
             .first()
             .locator('.hours-open');
           const saved = await opens.inputValue();
+          await page
+            .locator('.hours-row')
+            .filter({ has: page.locator('.hours-toggle:checked') })
+            .first()
+            .locator('summary')
+            .click();
           await opens.fill('09:00');
+          await page.locator('#add-holiday summary').click();
           await page
             .getByLabel('Date', { exact: true })
             .fill(`${new Date().getFullYear() + 1}-04-01`);
