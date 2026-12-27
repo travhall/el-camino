@@ -524,7 +524,7 @@ Astro.response.headers.set(
     )
   }
 
-  <section class="relative lg:pt-1">
+  <section class="relative mx-1 lg:pt-1">
     <!-- Below lg the breadcrumb trail is hidden (it lives in the info column,
          under the image), so give small screens a way back at the top. The
          trail also emits the BreadcrumbList JSON-LD, so this link adds none. -->
@@ -552,11 +552,11 @@ Astro.response.headers.set(
         <span class="truncate">Back to {backLink.name}</span>
       </a>
     </nav>
-    <!-- Photos and one info panel, edge to edge with a hairline between -->
+    <!-- Photos and one info panel, 4px apart and 4px off the window edges -->
     <!-- The photo column is at most half the page and 720px (past that, shop
          photos are upscaled), and never taller than the window under the
          header; a third of the page is its floor. The panel takes the rest -->
-    <div class="pdp-columns grid gap-0.5">
+    <div class="pdp-columns grid gap-1">
       <!-- Product photos: every image of the selected variation, stacked (a
            swipe row on phones). photoStack.ts owns the ones after the first. -->
       <div

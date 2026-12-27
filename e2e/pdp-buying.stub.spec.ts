@@ -71,7 +71,7 @@ test.describe('on a wide screen', () => {
     const last = await box(page, '.pdp-before > :last-child');
     const next = await box(page, '.related-products');
 
-    expect(next.y - (last.y + last.height)).toBeCloseTo(2, 0);
+    expect(next.y - (last.y + last.height)).toBeCloseTo(4, 0);
   });
 
   test('ends a short panel level with the photo, no sliver under it', async ({
@@ -197,13 +197,15 @@ test.describe('on a wide screen', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('uses the whole width and has no band', async ({ page }) => {
+  test('uses the width, less the 4px edges, and has no band', async ({
+    page,
+  }) => {
     await open(page, TEE);
     await expect(page.locator('.pdp-columns')).toHaveCSS(
       'background-image',
       'none'
     );
-    expect((await box(page, '.product-info')).width).toBeCloseTo(390, 0);
+    expect((await box(page, '.product-info')).width).toBeCloseTo(382, 0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth

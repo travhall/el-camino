@@ -797,35 +797,38 @@ h6 {
      band runs the height of the row, under anything shorter than the photos too.
      --pdp-edge is where the panel ends. */
   .pdp-columns {
+    /* Between separate blocks, as on the home page; parts of one block sit 2px
+       apart */
+    --pdp-gap: 0.25rem;
     --pdp-photo: clamp(
       33%,
       min(calc(100svh - var(--header-height)), 45rem),
       50%
     );
-    --pdp-edge: calc(var(--pdp-photo) + 0.125rem + 37.5rem);
+    --pdp-edge: calc(var(--pdp-photo) + var(--pdp-gap) + 37.5rem);
   }
   @media (min-width: 768px) {
     .pdp-columns {
       grid-template-columns: var(--pdp-photo) minmax(0, 1fr);
       background-image: linear-gradient(
         to right,
-        transparent calc(var(--pdp-photo) + 0.125rem),
+        transparent calc(var(--pdp-photo) + var(--pdp-gap)),
         var(--surface-secondary) 0 var(--pdp-edge),
-        transparent 0 calc(var(--pdp-edge) + 0.125rem),
+        transparent 0 calc(var(--pdp-edge) + var(--pdp-gap)),
         var(--surface-secondary) 0
       );
     }
     .product-info {
       max-width: 37.5rem;
       /* At least as tall as the square first photo, so no sliver is left under
-         it. The extra 2px is its last line, drawn over the gap below the row so
-         there is one line there and not two. */
+         it. The extra gap's worth is its last line, drawn over the gap below the
+         row so there is one line there and not two. */
       min-height: calc(
         clamp(33vw, min(calc(100svh - var(--header-height)), 45rem), 50vw) +
-          0.125rem
+          var(--pdp-gap)
       );
-      margin-bottom: -0.125rem;
-      padding-bottom: 0.125rem;
+      margin-bottom: calc(-1 * var(--pdp-gap));
+      padding-bottom: var(--pdp-gap);
       background-color: var(--surface-primary);
     }
     /* Any spare height opens above "Before you buy"; its rows end the column */

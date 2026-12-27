@@ -102,21 +102,18 @@ describe('QuickView markup', () => {
     );
   });
 
-  it('draws the stepper as one outlined control', async () => {
+  it("draws the product page's stepper: three separate blocks", async () => {
     const document = await page();
     const group = document.querySelector(
       '#quick-view-quantity'
     )!.parentElement!;
 
-    // The same soft outline as the link under it: full strength is stark at night
-    expect(group.className).toContain('color-mix');
-    expect(group.className).toContain('var(--surface-secondary)');
-    expect(group.className).toContain('overflow-hidden');
-    expect(group.className).not.toContain('gap-');
+    expect(group.className).toContain('gap-0.5');
+    expect(group.className).not.toContain('border');
     for (const id of ['quick-view-decrease', 'quick-view-increase']) {
       const button = document.querySelector(`#${id}`)!;
       expect(button.className).toContain('bg-(--surface-tertiary)');
-      expect(button.className).not.toContain('rounded');
+      expect(button.className).toContain('rounded-sm');
     }
   });
 

@@ -180,7 +180,7 @@ test.describe('Related products heading and see-all link', () => {
 test.describe('Related products scrolling (desktop)', () => {
   test.use({ viewport: { width: 900, height: 900 } });
 
-  test('the row and its title bar run edge to edge, like the grid above', async ({
+  test('the row and its title bar run 4px off the edges, like the grid above', async ({
     page,
   }) => {
     await open(page, SOURCE);
@@ -192,17 +192,17 @@ test.describe('Related products scrolling (desktop)', () => {
       .locator('section.related-products')
       .first()
       .boundingBox())!;
-    expect(section.x).toBe(0);
-    expect(section.width).toBe(width);
+    expect(section.x).toBe(4);
+    expect(section.width).toBe(width - 8);
     const first = (await brandStrip(page)
       .locator('.product-card')
       .first()
       .boundingBox())!;
-    expect(first.x).toBe(0);
+    expect(first.x).toBe(4);
     // The arrows fill the bar's height
     const arrow = (await next(page).boundingBox())!;
     expect(arrow.height).toBeGreaterThanOrEqual(56);
-    expect(arrow.x + arrow.width).toBeCloseTo(width, 0);
+    expect(arrow.x + arrow.width).toBeCloseTo(width - 4, 0);
   });
 
   test('the arrows scroll the row, starting with only "next" available', async ({

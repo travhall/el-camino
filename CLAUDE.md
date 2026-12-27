@@ -240,12 +240,23 @@ transformation must be added to that list too.
   on the first screen (`e2e/pdp-a11y.stub.spec.ts`). The whole panel stops at 600px
   and a solid band (a background on `.pdp-columns` in `global.css`, not an
   element) fills the rest of the row beside and under it. The
-  panel is at least as tall as the first photo, so no sliver is left under it. In the buying area the options are a grid (`.pdp-rows` in `global.css`): a
+  panel is at least as tall as the first photo, so no sliver is left under it.
+  Spacing follows the home page: 4px between separate blocks (and off the window
+  edges), 2px between the parts of one block. Sticky headings draw their
+  line with a border in `--border-secondary`, not a gap, so content is cut by it
+  when it scrolls under. A second button beside a primary one is
+  `<Button variant="quiet">`. In the buying area the options are a grid (`.pdp-rows` in `global.css`): a
   label block, then cells that share the width, 2px apart, running to the
   column's edges. Keep that grid. Only what can be pressed is rounded; labels and
   single values are square filled blocks. Sold out, the email row replaces the
   button. Product page cells and Quick view cells differ (Quick view's are denser):
   `attributeChipClass`'s `withMarker`.
+- A listing's filter column is exactly one product card wide: the page has one
+  column more than the card grid (`ListingLayout.astro` and `ProductGrid.astro`,
+  change both). A card holds its photo in a 4px frame of its own colour that
+  turns page colour on hover, and the brand list ends on a whole row
+  (`endOnWholeRow`). Every gap in the filters is 4px, rows included: 2px read
+  as too faint there.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer

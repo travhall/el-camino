@@ -133,7 +133,7 @@ test.describe('PDP recently-viewed row', () => {
     );
   });
 
-  test('is headed like the row above, edge to edge', async ({ page }) => {
+  test('is headed like the row above, 4px off the edge', async ({ page }) => {
     await open(page, SOURCE);
     await open(page, DECK);
 
@@ -142,9 +142,9 @@ test.describe('PDP recently-viewed row', () => {
       'Recently viewed'
     );
     await expect(row).not.toContainText('Your history');
-    expect((await row.locator('.product-tile').first().boundingBox())!.x).toBe(
-      0
-    );
+    const tile = row.locator('.product-tile').first();
+    await expect(tile).toBeVisible();
+    expect((await tile.boundingBox())!.x).toBe(4);
   });
 
   test('has arrows that scroll a row too long to fit', async ({ page }) => {

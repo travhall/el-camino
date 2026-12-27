@@ -8,14 +8,13 @@ import { getContactInfo } from '@/lib/contactInfo';
 const contact = await getContactInfo();
 
 // The outline of the footer's controls: faint, not a border colour at full strength
-const faintLine =
-  'border-[color-mix(in_oklab,var(--ui-input-border)_35%,var(--surface-secondary))]';
 // The label block of a row (quickViewController builds the option rows)
 const rowLabel =
   'pdp-row-label min-h-9 pointer-coarse:min-h-11 font-display text-[19px] leading-none font-bold text-(--content-heading)';
 // One outlined control: the outline rounds it, the segments inside stay square
+// The product page's stepper, a size down (48px for its 52px)
 const stepButton =
-  'w-12 flex items-center justify-center bg-(--surface-tertiary) text-[22px] text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring) outline-0';
+  'size-12 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring) outline-0';
 ---
 
 <!-- Overlay -->
@@ -30,13 +29,13 @@ without it a keyboard or screen reader would still walk through it. -->
 <div
   id="quick-view-panel"
   inert
-  class="fixed top-0 left-0 h-dvh w-96 max-w-full bg-(--surface-primary) border-2 border-(--surface-primary) z-50 transform -translate-x-full transition-transform duration-300 panel-shadow inert:shadow-none overflow-hidden"
+  class="fixed top-0 left-0 h-dvh w-96 max-w-full bg-(--surface-primary) border-4 border-(--surface-primary) z-50 transform -translate-x-full transition-transform duration-300 panel-shadow inert:shadow-none overflow-hidden"
   role="dialog"
   aria-modal="true"
   aria-labelledby="quick-view-title"
 >
-  {/* Blocks on 2px grid lines, as on the product page */}
-  <div class="flex h-full flex-col gap-0.5">
+  {/* Header, content and footer are separate blocks: 4px apart */}
+  <div class="flex h-full flex-col gap-1">
     <DrawerHeader
       titleId="quick-view-title"
       closeId="close-quick-view"
@@ -259,7 +258,7 @@ without it a keyboard or screen reader would still walk through it. -->
         <div class="flex-1 bg-(--surface-secondary)">
           <div
             id="quick-view-description"
-            class="px-3 py-2.5 text-xs text-(--content-body) leading-relaxed hidden"
+            class="px-3 pt-4 pb-2.5 text-xs text-(--content-body) leading-relaxed hidden"
           >
           </div>
         </div>
@@ -278,10 +277,7 @@ without it a keyboard or screen reader would still walk through it. -->
         <div id="quick-view-quantity-section" class="hidden">
           <label for="quick-view-quantity" class="sr-only">Quantity</label>
           <div
-            class:list={[
-              'flex h-13 overflow-hidden rounded-sm border',
-              faintLine,
-            ]}
+            class="flex gap-0.5 rounded-sm bg-(--surface-primary) outline-2 outline-(--surface-primary)"
           >
             <button
               type="button"
@@ -297,7 +293,7 @@ without it a keyboard or screen reader would still walk through it. -->
               id="quick-view-quantity"
               min="1"
               value="1"
-              class="w-11 text-center bg-(--surface-primary) font-semibold text-(--content-body) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              class="size-12 text-center bg-(--surface-secondary) text-(--content-body) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <button
               type="button"
@@ -313,7 +309,7 @@ without it a keyboard or screen reader would still walk through it. -->
           <Button
             id="quick-view-add-to-cart"
             variant="primary"
-            classes="w-full min-h-13"
+            classes="w-full min-h-12"
             disabled
           >
             <span class="add-to-cart-text">Add to Cart</span>
@@ -385,14 +381,14 @@ without it a keyboard or screen reader would still walk through it. -->
               required
               autocomplete="email"
               aria-describedby="qv-bis-email-error"
-              class="h-13 min-w-0 grow px-3 text-base border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
+              class="h-12 min-w-0 grow px-3 text-base border border-(--ui-input-border) rounded-sm bg-(--ui-input-surface) text-(--ui-input-text) placeholder:text-(--content-meta) focus:outline-none focus:ring-2 focus:ring-(--ui-button-ring) transition"
             />
             <button
               type="submit"
               id="qv-bis-submit"
               data-bis-label="Notify me"
               aria-describedby="qv-bis-label"
-              class="h-13 shrink-0 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              class="h-12 shrink-0 px-4 text-sm font-semibold rounded-sm bg-(--ui-button-surface) text-(--ui-button-text) border-2 border-(--ui-button-border) hover:opacity-80 transition whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               Notify me
             </button>
@@ -420,16 +416,13 @@ without it a keyboard or screen reader would still walk through it. -->
           You're on the list! We'll email you when it's available.
         </p>
       </section>
-      <button
-        type="button"
+      <Button
         id="quick-view-full-details"
-        class:list={[
-          'min-h-11 w-full cursor-pointer rounded-sm border text-sm font-semibold text-(--content-heading) hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-(--ui-button-ring) outline-0',
-          faintLine,
-        ]}
+        variant="quiet"
+        classes="w-full min-h-11"
       >
         View full details
-      </button>
+      </Button>
     </div>
   </div>
 </div>

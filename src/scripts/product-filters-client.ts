@@ -149,6 +149,7 @@ function fitRail(): void {
   if (!window.matchMedia('(min-width: 1024px)').matches) {
     rail.style.top = '';
     rail.style.maxHeight = '';
+    endOnWholeRow(rail, false);
     return;
   }
   const header =
@@ -158,6 +159,23 @@ function fitRail(): void {
   const top = header + toolbar;
   rail.style.top = `${top}px`;
   rail.style.maxHeight = `${window.innerHeight - Math.max(top, rail.getBoundingClientRect().top) - 4}px`;
+  endOnWholeRow(rail, true);
+}
+
+/** A brand list that scrolls stops after a row: a sliver reads as a stray gap. */
+function endOnWholeRow(rail: HTMLElement, snap: boolean): void {
+  const list = rail.querySelector<HTMLElement>('.lf-brand .lf-list');
+  if (!list) return;
+  const scrolled = list.scrollTop;
+  list.style.maxHeight = '';
+  if (!snap || list.scrollHeight <= list.clientHeight) return;
+  const start = list.getBoundingClientRect().top - list.scrollTop;
+  const end = Array.from(list.querySelectorAll('.lf-opt'))
+    .map((row) => row.getBoundingClientRect().bottom - start)
+    .filter((bottom) => bottom <= list.clientHeight + 0.5)
+    .pop();
+  if (end) list.style.maxHeight = `${end}px`;
+  list.scrollTop = scrolled;
 }
 
 // ── One page's controls ──────────────────────────────────────────────────────
@@ -221,6 +239,10 @@ class ProductFilters {
     window.addEventListener('scroll', fit, { signal, passive: true });
     window.addEventListener('resize', fit, { signal });
     window.addEventListener('filterchange', fit, { signal });
+    // A folding section changes the room the brand list has
+    document
+      .querySelector('[data-rail]')
+      ?.addEventListener('transitionend', fit, { signal });
 
     this.setupAccordions();
     showSubcategories();

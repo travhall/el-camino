@@ -610,30 +610,37 @@ const prototypes = [
         </thead>
         <tbody class="divide-y divide-(--border-primary)">
           {
-            (['primary', 'secondary', 'outline', 'ghost', 'link'] as const).map(
-              (variant) => (
-                <tr>
-                  <td class="py-4 pr-6 font-sans text-xs text-(--content-meta) align-middle">
-                    {variant}
-                  </td>
-                  <td class="py-4 pr-4 align-middle">
-                    <Button variant={variant} size="sm">
-                      Button
-                    </Button>
-                  </td>
-                  <td class="py-4 pr-4 align-middle">
-                    <Button variant={variant} size="md">
-                      Button
-                    </Button>
-                  </td>
-                  <td class="py-4 pr-4 align-middle">
-                    <Button variant={variant} size="lg">
-                      Button
-                    </Button>
-                  </td>
-                </tr>
-              )
-            )
+            (
+              [
+                'primary',
+                'secondary',
+                'outline',
+                'quiet',
+                'ghost',
+                'link',
+              ] as const
+            ).map((variant) => (
+              <tr>
+                <td class="py-4 pr-6 font-sans text-xs text-(--content-meta) align-middle">
+                  {variant}
+                </td>
+                <td class="py-4 pr-4 align-middle">
+                  <Button variant={variant} size="sm">
+                    Button
+                  </Button>
+                </td>
+                <td class="py-4 pr-4 align-middle">
+                  <Button variant={variant} size="md">
+                    Button
+                  </Button>
+                </td>
+                <td class="py-4 pr-4 align-middle">
+                  <Button variant={variant} size="lg">
+                    Button
+                  </Button>
+                </td>
+              </tr>
+            ))
           }
         </tbody>
       </table>

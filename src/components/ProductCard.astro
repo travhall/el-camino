@@ -1,7 +1,8 @@
 ---
 // A product in a grid (plan 262): photo and words, then a row with the price on
-// one side and the quiet action on the other, the cells split by 2px of page. The
-// whole card opens the product page; the action sits above that.
+// one side and the quiet action on the other, the cells split by 2px of page. A
+// 4px frame in the card's colour holds the photo and turns page colour on hover.
+// The whole card opens the product page; the action sits above that.
 import type { CardStock } from "@/lib/product/cardStock";
 import type { Product } from "@/lib/square/types";
 import { cardPrice } from "@/lib/product/cardPrice";
@@ -101,14 +102,14 @@ const imageSizes =
 const layout = {
   none: { link: "", info: "", name: "line-clamp-2", foot: "", price: "" },
   sm: {
-    link: "sm:grid sm:grid-cols-2",
+    link: "sm:grid sm:grid-cols-2 sm:pb-1",
     info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-11",
     name: "line-clamp-2 sm:line-clamp-3 sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
     foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pt-0.5 sm:bg-(--surface-primary)",
     price: "sm:pl-4",
   },
   lg: {
-    link: "lg:grid lg:grid-cols-2",
+    link: "lg:grid lg:grid-cols-2 lg:pb-1",
     info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-11",
     name: "line-clamp-2 lg:line-clamp-3 lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
     foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pt-0.5 lg:bg-(--surface-primary)",
@@ -174,7 +175,7 @@ if (hasValidImage) {
     href={product.url}
     data-astro-prefetch="viewport"
     class:list={[
-      "flex grow flex-col text-(--ui-card-text) after:absolute after:inset-0 after:z-[1]",
+      "flex grow flex-col bg-(--ui-card-surface) p-1 pb-0 text-(--ui-card-text) transition-colors group-hover:bg-(--surface-primary) after:absolute after:inset-0 after:z-[1]",
       layout.link,
     ]}
   >
@@ -270,7 +271,7 @@ if (hasValidImage) {
     <!-- Product Info -->
     <div
       class:list={[
-        "flex grow flex-col bg-(--ui-card-surface) px-3 pt-3 pb-3 transition-colors group-hover:bg-(--surface-primary)",
+        "flex grow flex-col bg-(--ui-card-surface) px-2 pt-3 pb-3 transition-colors group-hover:bg-(--surface-primary)",
         layout.info,
       ]}
     >

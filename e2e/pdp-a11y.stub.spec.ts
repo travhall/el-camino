@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEE, DECK, PROMO, ACME_DECK_TWO } from './fixtures/square-catalog.mjs';
+import {
+  TEE,
+  DECK,
+  PROMO,
+  SOURCE,
+  ACME_DECK_TWO,
+} from './fixtures/square-catalog.mjs';
 
 /**
  * PDP accessibility and robustness, against the real page and the Square
@@ -457,6 +463,66 @@ test.describe('PDP top line', () => {
     expect(await bottom(page.locator('[data-overlay="stock"]'))).toBe(line + 2);
   });
 });
+
+// The home page sets the spacing: 4px between separate blocks, 2px between the
+// parts of one block
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`PDP spacing at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test('4px between blocks, 2px inside them', async ({ page }) => {
+      await open(page, pdp(TEE)); // so SOURCE has a recently viewed row
+      await open(page, pdp(SOURCE));
+      await expect(
+        page.locator('#recently-viewed-container > *').first()
+      ).toBeVisible();
+
+      const gaps = await page.evaluate(() => {
+        const box = (selector: string, i = 0) =>
+          document.querySelectorAll(selector)[i].getBoundingClientRect();
+        const below = (a: DOMRect, b: DOMRect) => Math.round(b.top - a.bottom);
+        const beside = (a: DOMRect, b: DOMRect) => Math.round(b.left - a.right);
+        const columns = box('.pdp-columns');
+        const photo = box('#photo-stack');
+        const info = box('.pdp-columns > :nth-child(2)');
+        const brand = box('.related-products', 0);
+        const rest = box('.related-products', 1);
+        const recent = box('#recently-viewed-section');
+        const [first, second] = [
+          ...document.querySelectorAll('.product-info > *'),
+        ]
+          .map((el) => el.getBoundingClientRect())
+          .filter((rect) => rect.height > 0);
+        return {
+          edge: Math.round(columns.left),
+          photoToPanel:
+            innerWidth >= 768 ? beside(photo, info) : below(photo, info),
+          productToRow: below(columns, brand),
+          rowToRow: below(brand, rest),
+          rowToRecent: below(rest, recent),
+          brandCards: beside(
+            box('#brand-products-viewport .product-card', 0),
+            box('#brand-products-viewport .product-card', 1)
+          ),
+          insidePanel: below(first, second),
+        };
+      });
+
+      expect(gaps).toEqual({
+        edge: 4,
+        photoToPanel: 4,
+        productToRow: 4,
+        rowToRow: 4,
+        rowToRecent: 4,
+        brandCards: 4,
+        insidePanel: 2,
+      });
+    });
+  });
+}
 
 test.describe('PDP photo on a large screen', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });

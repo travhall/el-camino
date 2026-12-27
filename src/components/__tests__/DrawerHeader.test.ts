@@ -53,7 +53,7 @@ describe('the two drawers', () => {
       cart.querySelector('#mini-cart-panel')!,
     ]) {
       expect(panel.className).toContain('h-dvh');
-      expect(panel.className).toContain('border-2 border-(--surface-primary)');
+      expect(panel.className).toContain('border-4 border-(--surface-primary)');
     }
   });
 });

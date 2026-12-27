@@ -46,7 +46,7 @@ const wide =
         const { price, original } = cardPrice(product);
         const gone = stock.get(product.id)?.soldOut ?? false;
         return (
-          <li class="relative mb-0 bg-(--ui-card-surface)">
+          <li class="group relative mb-0 bg-(--ui-card-surface)">
             <a href={product.url} class="flex text-(--ui-card-text)">
               <img
                 src={thumb(product.image)}

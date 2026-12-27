@@ -145,14 +145,16 @@ describe('ProductCard', () => {
     const action = card.querySelector('button.quick-view-trigger')!.className;
 
     expect(action).toContain('h-[34px]');
-    expect(action).toContain('px-2.5');
+    // 9 + the 16px icon + 9: a square at rest
+    expect(action).toContain('px-[9px]');
+    expect(action).toContain('min-w-[34px]');
     expect(action).toContain('after:-top-2.5');
     expect(action).not.toContain('min-h-11');
   });
 
   // Shop grid cards run 241 to 251px wide. A worded button there left no room
   // for the old price, so sale items showed none.
-  it('keeps only the icon on a small card, and the old price with it', async () => {
+  it('keeps only the icon at rest, and the old price with it', async () => {
     const card = await render({
       stock: inStock,
       product: {
@@ -171,10 +173,12 @@ describe('ProductCard', () => {
     });
     const button = card.querySelector('button.quick-view-trigger')!;
 
-    expect(button.className).toContain('@max-[16rem]:w-[34px]');
-    expect(button.querySelector('.action-label')!.className).toContain(
-      '@max-[16rem]:hidden'
-    );
+    const slot =
+      button.querySelector('.action-label')!.parentElement!.parentElement!
+        .className;
+    expect(slot).toContain('grid-cols-[0fr]');
+    expect(slot).toContain('group-hover:grid-cols-[1fr]');
+    expect(slot).toContain('group-has-[:focus-visible]:grid-cols-[1fr]');
     expect(card.querySelector('.card-price s')!.className).not.toContain(
       'hidden'
     );
@@ -184,7 +188,7 @@ describe('ProductCard', () => {
     const card = await render({ stock: inStock });
     const words = card.querySelector('h2')!.parentElement!.className;
 
-    expect(words).toContain('px-3 pt-3 pb-3');
+    expect(words).toContain('px-2 pt-3 pb-3');
     expect(card.querySelector('.card-price')!.className).toContain('px-3');
   });
 

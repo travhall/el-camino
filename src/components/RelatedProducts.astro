@@ -37,7 +37,7 @@ const stock = await cardStock(displayProducts);
 const viewportId = `${id}-viewport`;
 ---
 
-<section class="related-products mt-0.5" data-filmstrip>
+<section class="related-products mx-1 mt-1" data-filmstrip>
   <RowHeader title={title} id={`${id}-title`}>
     {
       seeAll && (
@@ -60,7 +60,7 @@ const viewportId = `${id}-viewport`;
     role="region"
     aria-label={title}
   >
-    <div class="flex gap-0.5">
+    <div class="flex gap-1">
       {
         displayProducts.map((product) => (
           <div class="w-[min(280px,78vw)] flex-none snap-start">

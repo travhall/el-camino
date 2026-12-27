@@ -111,9 +111,9 @@ const categoryNames = Object.fromEntries(
   /* ── Chips ─────────────────────────────────────────────────────────── */
   #applied-filters-row {
     display: flex;
-    gap: 2px;
+    gap: 0.25rem;
     overflow-x: auto;
-    padding-bottom: 2px;
+    padding-bottom: 0.25rem;
     scrollbar-width: none;
   }
   .lf-chip {
@@ -215,7 +215,7 @@ const categoryNames = Object.fromEntries(
   }
   @media (hover: hover) {
     .lf-opt:hover {
-      background: var(--surface-primary);
+      background: var(--surface-tertiary);
     }
   }
   .lf-list,
@@ -223,7 +223,7 @@ const categoryNames = Object.fromEntries(
   [data-children-of]:not([hidden]) {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.25rem;
   }
   .lf-list [data-children-of] {
     flex: none;
@@ -244,7 +244,6 @@ const categoryNames = Object.fromEntries(
   }
   .lf-toggles {
     flex: none;
-    margin-top: 0.5rem;
   }
   /* They belong to no group, so they sit bare; the hover fill stands in for
      the one the grouped rows rest on */
@@ -254,7 +253,7 @@ const categoryNames = Object.fromEntries(
   }
   @media (hover: hover) {
     .lf-toggles .lf-opt:hover {
-      background: var(--ui-card-surface);
+      background: var(--surface-tertiary);
     }
   }
   /* No solid fill: a ticked box carries its color in the line and the mark.
@@ -313,8 +312,8 @@ const categoryNames = Object.fromEntries(
       display: grid;
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);
-      gap: 2px;
-      padding: 2px 2px calc(2px + env(safe-area-inset-bottom));
+      gap: 0.25rem;
+      padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
       background: var(--surface-primary);
     }
     .lf-dock button {
@@ -379,7 +378,7 @@ const categoryNames = Object.fromEntries(
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 2px;
+      gap: 0.25rem;
       min-height: 0;
     }
     .lf-sheet-top {
@@ -455,7 +454,7 @@ const categoryNames = Object.fromEntries(
       flex: none;
       width: 100%;
       height: 2.75rem;
-      margin-bottom: 2px;
+      margin-bottom: 0.25rem;
       padding: 0 0.75rem;
       border: 1px solid var(--border-tertiary);
       background: var(--ui-input-surface);
@@ -466,7 +465,7 @@ const categoryNames = Object.fromEntries(
       display: grid;
       flex: none;
       grid-template-columns: 1fr 1fr;
-      gap: 2px;
+      gap: 0.25rem;
       padding-bottom: env(safe-area-inset-bottom);
     }
     .lf-sheet-foot button {
@@ -484,9 +483,21 @@ const categoryNames = Object.fromEntries(
 
   /* ── Desktop: chips row on top, column on the left ─────────────────── */
   @media (min-width: 1024px) {
+    /* One column more than the card grid has, so the filters are a card wide.
+       Keep in step with ProductGrid's columns. */
     .lf-page {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: start;
+    }
+    @media (min-width: 1280px) {
+      .lf-page {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1536px) {
+      .lf-page {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
     }
     .lf-toolbar {
       position: sticky;
@@ -561,8 +572,15 @@ const categoryNames = Object.fromEntries(
     #filter-form {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      /* Each section is its own block */
+      gap: 0.25rem;
       min-height: 0;
+    }
+    /* A drawn line, not a gap, so rows scrolling under an open heading are cut
+       by it, as the page is under the site header */
+    .lf-head[aria-expanded='true'] {
+      min-height: calc(2.375rem + 0.25rem);
+      border-bottom: 0.25rem solid var(--border-secondary);
     }
     .lf-section {
       display: flex;
@@ -593,8 +611,6 @@ const categoryNames = Object.fromEntries(
     }
     .lf-list {
       min-height: 0;
-      /* Groups are the same 2px apart as rows: the form's gap does it */
-      padding: 0.125rem 0 0;
       overflow-y: auto;
       scrollbar-width: thin;
     }
