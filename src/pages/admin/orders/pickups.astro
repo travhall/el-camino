@@ -72,6 +72,7 @@ const count = orders.length;
           kind="pickup"
           emailFailed={failedEmails.has(order.orderId)}
           readySentAt={readySent.get(order.orderId)}
+          open={order.orderId === params.get("open")}
         />
       ))}
     </div>

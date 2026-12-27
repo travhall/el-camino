@@ -151,10 +151,14 @@ transformation must be added to that list too.
   see it, start the stub with `SQUARE_STUB_ORDERS_FAIL=1` or
   `SQUARE_STUB_ORDERS_DELAY_MS=3000`. `src/middleware.ts` marks `/admin/*` and
   `/api/admin/*` `Cache-Control: private, no-store`; do not add a CDN header there.
-  The "Needs attention" row is three columns wide unless an Email issues card is
-  showing (it hides itself at zero), so the cards fill the row either way; every
-  card links to its list even when calm. "Recent activity" is a band like the others
-  (`loadActivity`, never rejects, sign-ins left out).
+  "To do" (`TodayToDo.astro`, `loadToDo`) lists failed customer emails, orders to
+  ship, pick ups, then sizes people wait on that are in stock; it says "Nothing
+  waiting" only when all three sources loaded. A failed email is sent again or
+  marked handled in its own row (`src/scripts/adminEmailIssues.ts`); there is no
+  Email issues page. "Open" links to the order's list with `?open=<orderId>`,
+  which arrives with that row open. "Tell them" posts to `send-back-in-stock` with
+  `from=/admin` so the answer comes back to Today. "Recent activity" is a band like
+  the others (`loadActivity`, never rejects, sign-ins left out).
 - A spec that reaches a `data-confirm` form by a redirect or a link must wait for
   `page.waitForLoadState('load')` before clicking: the URL changes before the
   page's scripts run, and a click before `adminConfirm` is wired posts without
@@ -162,7 +166,8 @@ transformation must be added to that list too.
 - The old admin URLs under `/admin/settings/*` and `/admin/notifications/*` (and
   `/admin/back-in-stock`) are 301 stubs to `/admin/storefront/*` and
   `/admin/orders/back-in-stock`: an email already sent links to the old
-  back-in-stock address, so do not delete them. Open/closed lives on one page
+  back-in-stock address, so do not delete them (`/admin/orders/email-issues`
+  redirects to `/admin` the same way). Open/closed lives on one page
   (`/admin/storefront/hours`). Holiday, hours and banner rules are pure functions
   in `src/lib/admin/storefront.ts`, shared by the page, its script and the server
   route; change a rule there, not in one place. The shop-status blob is saved

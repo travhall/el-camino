@@ -159,3 +159,39 @@ describe('POST /api/admin/send-back-in-stock', () => {
     expect(res.headers.get('Location')).toContain('sent=2');
   });
 });
+
+describe('sending from Today', () => {
+  const fields = { productId: 'prod-1', variationId: 'var-1', from: '/admin' };
+  const location = async () =>
+    (await POST(makeContext(fields))).headers.get('Location');
+
+  beforeEach(() => {
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue(subscribers);
+    vi.mocked(sendBackInStockNotification).mockResolvedValue(
+      undefined as never
+    );
+  });
+
+  it('comes back to Today with what happened', async () => {
+    expect(await location()).toBe('/admin?sent=2');
+  });
+
+  it('comes back to Today when there is no stock after all', async () => {
+    vi.mocked(checkBulkInventory).mockResolvedValue({ 'var-1': 0 });
+    expect(await location()).toBe('/admin?error=stock');
+  });
+
+  it('comes back to Today when nobody is waiting any more', async () => {
+    vi.mocked(getSubscriptionsForVariation).mockResolvedValue([]);
+    expect(await location()).toBe('/admin?error=none');
+  });
+
+  it('goes to the Waiting list for any other from', async () => {
+    const res = await POST(
+      makeContext({ ...fields, from: 'https://evil.example' })
+    );
+    expect(res.headers.get('Location')).toBe(
+      '/admin/orders/back-in-stock?sent=2'
+    );
+  });
+});

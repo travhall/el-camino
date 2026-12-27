@@ -1,18 +1,19 @@
 /**
- * Data for the Today page (plan 247): what needs Tyler, and what customers see
- * right now. Each band loads on its own and never throws, so a Square outage
- * takes down the orders bands and nothing else; the page shows the others.
+ * Data for the Today page (plans 247, 264): what needs Tyler, and what customers
+ * see right now. Each band loads on its own and never throws, so a Square outage
+ * takes down the orders and nothing else; the page shows the others.
  *
  * The describing functions are pure (they take `now` and the stored config), so
  * "open now, until 7pm" and the banner states are unit tested without a clock.
  */
 import { squareClient } from '@/lib/square/client';
+import { checkBulkInventoryWithUnknown } from '@/lib/square/inventory';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
-import { isPaid } from '@/lib/admin/orders';
-
-export { ageLabel } from '@/lib/admin/orders';
+import { isPaid, orderSummary } from '@/lib/admin/orders';
+import { loadOpenOrders } from '@/lib/admin/orderLists';
+import { readyEmailTimes } from '@/lib/admin/readyEmails';
 import { getAllProductSummaries } from '@/lib/backInStock';
-import { countFailedEmails, listFailedEmails } from '@/lib/email/failedEmails';
+import { listFailedEmails } from '@/lib/email/failedEmails';
 import { getShopStatusConfig, resolveShopStatus } from '@/lib/shopStatus';
 import type { ShopStatusConfig } from '@/lib/shopStatus';
 import { formatMonthDay } from '@/lib/shopStatus';
@@ -59,7 +60,7 @@ export function loadActivity(): Promise<Band<Activity[]>> {
   return settle(async () => recentActions(await listActivity(40)));
 }
 
-// ── Needs attention ───────────────────────────────────────────────────────────
+// ── The number on Orders ──────────────────────────────────────────────────────
 
 export interface Queue {
   count: number;
@@ -107,52 +108,126 @@ export async function loadOrderQueue(kind: OrderQueueKind): Promise<Queue> {
   };
 }
 
-export async function loadBackInStock(): Promise<Queue & { products: number }> {
-  const summaries = await getAllProductSummaries();
-  const subscribers = summaries.flatMap((p) => p.subscribers);
-  const oldest = subscribers
-    .map((s) => s.submittedAt)
-    .filter(Boolean)
-    .sort()[0];
-  return {
-    count: subscribers.length,
-    oldestIso: oldest ?? null,
-    // A summary is one size; count each product once.
-    products: new Set(summaries.map((s) => s.productId)).size,
-  };
+// ── To do ─────────────────────────────────────────────────────────────────────
+
+export interface EmailToDo {
+  kind: 'email';
+  orderId: string;
+  name: string;
+  emailType: 'order-confirmation' | 'shipping-confirmation';
+  /** ISO time it failed. */
+  since: string;
+  email: string;
+  /** As the email service said it; `explainEmailError` puts it in words. */
+  error: string;
+  /** Carrier and number on a shipping email, else empty. */
+  tracking: string;
 }
 
-// Reading every record only to find the oldest is wasteful; the count is exact
-// and the oldest is taken from the first page.
-const EMAIL_PAGE = 100;
-
-export async function loadEmailIssues(): Promise<Queue> {
-  const count = await countFailedEmails();
-  if (count === 0) return { count: 0, oldestIso: null };
-  const records = await listFailedEmails({ limit: EMAIL_PAGE });
-  const oldest = records
-    .map((r) => r.failedAt)
-    .filter(Boolean)
-    .sort()[0];
-  return { count, oldestIso: oldest ?? null };
+export interface OrderToDo {
+  kind: 'ship' | 'pickup';
+  orderId: string;
+  name: string;
+  summary: string;
+  /** ISO time it was ordered. */
+  since: string;
+  /** ISO time a pick up is due; empty when the customer set none. */
+  readyBy: string;
+  /** The "ready" email has been sent. */
+  told: boolean;
 }
 
-export interface Attention {
-  shipping: Band<Queue>;
-  pickups: Band<Queue>;
-  backInStock: Band<Queue & { products: number }>;
-  emailIssues: Band<Queue>;
+export interface RestockToDo {
+  kind: 'restock';
+  productId: string;
+  variationId: string;
+  title: string;
+  waiting: number;
+  inStock: number;
 }
 
-/** All four at once; never rejects. */
-export async function loadAttention(): Promise<Attention> {
-  const [shipping, pickups, backInStock, emailIssues] = await Promise.all([
-    settle(() => loadOrderQueue('shipping')),
-    settle(() => loadOrderQueue('pickup')),
-    settle(loadBackInStock),
-    settle(loadEmailIssues),
+export type ToDo = EmailToDo | OrderToDo | RestockToDo;
+
+/** Each record is a separate Blobs read, so Today shows a bounded number. */
+export const EMAIL_TODO_LIMIT = 100;
+
+/** Newest failure first. */
+async function emailToDo(): Promise<EmailToDo[]> {
+  const records = await listFailedEmails({ limit: EMAIL_TODO_LIMIT });
+  return records
+    .map((r): EmailToDo => ({
+      kind: 'email',
+      orderId: r.orderId,
+      name: r.contact?.name || 'Unknown customer',
+      emailType: r.emailType ?? 'order-confirmation',
+      since: r.failedAt ?? '',
+      email: r.contact?.email ?? '',
+      error: r.error,
+      tracking:
+        r.emailType === 'shipping-confirmation'
+          ? [r.carrier, r.trackingNumber].filter(Boolean).join(' ')
+          : '',
+    }))
+    .sort((a, b) => b.since.localeCompare(a.since));
+}
+
+/** The same orders the two lists show: to ship, oldest first, then pick ups. */
+async function orderToDo(): Promise<OrderToDo[]> {
+  const [shipping, pickups] = await Promise.all([
+    loadOpenOrders('shipping'),
+    loadOpenOrders('pickup'),
   ]);
-  return { shipping, pickups, backInStock, emailIssues };
+  const told = await readyEmailTimes(pickups.map((o) => o.orderId));
+  return [...shipping, ...pickups].map((o) => ({
+    kind: o.type === 'PICKUP' ? 'pickup' : 'ship',
+    orderId: o.orderId,
+    name: o.customerName,
+    summary: orderSummary(o),
+    since: o.createdAtIso,
+    readyBy: o.pickupAtIso,
+    told: told.has(o.orderId),
+  }));
+}
+
+/** Sizes people are waiting on that can be bought right now. */
+async function restockToDo(): Promise<RestockToDo[]> {
+  const waiting = (await getAllProductSummaries()).filter((s) => s.variationId);
+  if (waiting.length === 0) return [];
+  const ids = waiting.map((s) => s.variationId);
+  const { inventory, unknown } = await checkBulkInventoryWithUnknown(ids);
+  const unsure = new Set(unknown);
+  // Nothing checked is not the same as nothing back.
+  if (ids.every((id) => unsure.has(id))) {
+    throw new Error('Could not check stock for any size people wait on');
+  }
+  return waiting.flatMap((s) => {
+    const inStock = inventory[s.variationId] ?? 0;
+    if (inStock <= 0 || unsure.has(s.variationId)) return [];
+    return [
+      {
+        kind: 'restock' as const,
+        productId: s.productId,
+        variationId: s.variationId,
+        title: s.productTitle,
+        waiting: s.count,
+        inStock,
+      },
+    ];
+  });
+}
+
+/** All three at once; never rejects. */
+export async function loadToDo(): Promise<{
+  emails: Band<EmailToDo[]>;
+  orders: Band<OrderToDo[]>;
+  restock: Band<RestockToDo[]>;
+}> {
+  const [emails, orders, restock] = await Promise.all([
+    settle(emailToDo),
+    settle(orderToDo),
+    settle(restockToDo),
+  ]);
+  return { emails, orders, restock };
 }
 
 // ── Storefront right now ──────────────────────────────────────────────────────

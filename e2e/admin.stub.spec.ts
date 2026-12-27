@@ -37,7 +37,6 @@ const ADMIN_PAGES = [
   '/admin/orders/pickups',
   '/admin/orders/archive',
   '/admin/orders/search',
-  '/admin/orders/email-issues',
   '/admin/orders/back-in-stock',
   '/admin/storefront/hours',
   '/admin/storefront/banner',
@@ -311,35 +310,18 @@ test.describe('admin: signed in', () => {
       await clearEmailIssues(page, baseURL!);
     });
 
-    test('with nothing wrong it says so, and the tab has no badge', async ({
-      page,
-    }) => {
-      await page.goto('/admin/orders/email-issues');
-      await expect(page.getByText('No email problems.')).toBeVisible();
-      await expect(page.locator('#email-issues-badge')).toHaveCount(0);
-    });
+    /** The failed-email rows on Today (order rows are not <details>). */
+    const failedRow = (page: Page) =>
+      page.locator('details[data-todo-row]').filter({ hasText: 'Ada Shipper' });
 
-    test('Today has no Email issues card when nothing failed, and one when something did', async ({
+    const openFailed = (row: Locator) => row.locator('summary').first().click();
+
+    test('a shipping email that fails is first on Today; Send again sends it and clears it', async ({
       page,
     }) => {
       await page.goto('/admin');
-      const card = page
-        .locator('main')
-        .getByRole('link', { name: /Email issues/ });
-      await expect(card).toHaveCount(0);
+      await expect(failedRow(page)).toHaveCount(0);
 
-      await shipAda(page, `FAILALWAYS-${Date.now()}`);
-      await page.goto('/admin');
-      await expect(card).toContainText('1');
-      await expect(card).toContainText('customer email did not send');
-      await expect(card).toContainText('Oldest: today');
-      await card.click();
-      await expect(page).toHaveURL(/\/admin\/orders\/email-issues$/);
-    });
-
-    test('a shipping email that fails appears in Email issues; Try again sends it and clears it', async ({
-      page,
-    }) => {
       const token = `FAILONCE-${Date.now()}`;
       await shipAda(page, token);
 
@@ -348,7 +330,7 @@ test.describe('admin: signed in', () => {
       const toast = page.locator('#admin-toast');
       await expect(toast).toContainText('Marked shipped: Ada Shipper');
       await expect(toast).toContainText("customer's email did not send");
-      await expect(toast).toContainText('Email issues');
+      await expect(toast).toContainText('from Today');
       await expect(toast).not.toContainText('Resend');
       await expect(toast).not.toContainText('validation_error');
       await expect(
@@ -356,75 +338,135 @@ test.describe('admin: signed in', () => {
       ).toHaveCount(0);
       await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
 
-      await page.goto('/admin/orders/email-issues');
-      const card = page
-        .locator('.issue-card')
-        .filter({ hasText: 'Ada Shipper' });
-      await expect(card).toContainText('Shipping confirmation');
-      await expect(card).toContainText('ada.shipper@example.com');
-      await expect(card).toContainText("email address isn't valid");
-      await expect(card).toContainText(token);
-      await expect(page.locator('#email-issues-badge')).toBeVisible();
+      await page.goto('/admin');
+      await page.waitForLoadState('load');
+      const row = failedRow(page);
+      await expect(page.locator('[data-todo-row]').first()).toContainText(
+        'Ada Shipper, shipping confirmation'
+      );
+      await expect(row).not.toHaveAttribute('open');
+      await openFailed(row);
+      await expect(row).toContainText("email address isn't valid");
+      await expect(row).toContainText(token);
+      await expect(
+        row.getByRole('button', {
+          name: 'Copy email address for Ada Shipper',
+        })
+      ).toContainText('ada.shipper@example.com');
       // The raw error is behind a disclosure, not the default view
-      await expect(card.locator('pre')).toBeHidden();
-      await card.getByText('Details').click();
-      await expect(card.locator('pre')).toContainText('validation_error');
+      await expect(row.locator('pre')).toBeHidden();
+      await row.getByText('Show error details').click();
+      await expect(row.locator('pre')).toContainText('validation_error');
 
-      await card.getByRole('button', { name: 'Try again' }).click();
-      await expect(card).toHaveCount(0);
-      await expect(page.getByText('No email problems.')).toBeVisible();
-      await expect(page.locator('#email-issues-badge')).toHaveCount(0);
+      await row.getByRole('button', { name: 'Send again' }).click();
+      await expect(row).toHaveCount(0);
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Email sent to Ada Shipper.'
+      );
 
       // Gone for good, not just hidden
       await page.reload();
-      await expect(page.locator('.issue-card')).toHaveCount(0);
+      await expect(failedRow(page)).toHaveCount(0);
     });
 
-    test('the Email issues badge does not make the page scroll sideways on a phone', async ({
+    test('a retry that fails again keeps the row open and says why; Mark as handled clears it without sending', async ({
       page,
     }) => {
       await shipAda(page, `FAILALWAYS-${Date.now()}`);
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/admin/orders/email-issues');
-      await expect(page.locator('#email-issues-badge')).toBeVisible();
+      await page.goto('/admin');
+      await page.waitForLoadState('load');
+      const row = failedRow(page);
+      await openFailed(row);
       await expectNoSidewaysScroll(page);
-    });
 
-    test('a retry that fails again keeps the card and says why; Mark as handled clears it without sending', async ({
-      page,
-    }) => {
-      await shipAda(page, `FAILALWAYS-${Date.now()}`);
-      await page.goto('/admin/orders/email-issues');
-      const card = page
-        .locator('.issue-card')
-        .filter({ hasText: 'Ada Shipper' });
-      await expect(card).toBeVisible();
-
-      await card.getByRole('button', { name: 'Try again' }).click();
-      await expect(card.getByRole('alert')).toContainText(
+      await row.getByRole('button', { name: 'Send again' }).click();
+      await expect(row.getByRole('alert')).toContainText(
         "email address isn't valid"
       );
-      await expect(card).toBeVisible();
+      await expect(row).toHaveAttribute('open', '');
       await expect(
-        card.getByRole('button', { name: 'Try again' })
+        row.getByRole('button', { name: 'Send again' })
       ).toBeEnabled();
 
       // It asks first: Cancel keeps the record, confirming clears it
-      await card.getByRole('button', { name: 'Mark as handled' }).click();
+      await row.getByRole('button', { name: 'Mark as handled' }).click();
       await expect(page.locator('#admin-confirm')).toContainText(
         'removed from this list without being sent'
       );
       await page.locator('#admin-confirm-cancel').click();
-      await expect(card).toBeVisible();
+      await expect(row).toBeVisible();
 
-      await card.getByRole('button', { name: 'Mark as handled' }).click();
+      await row.getByRole('button', { name: 'Mark as handled' }).click();
       await page.locator('#admin-confirm-ok').click();
-      await expect(card).toHaveCount(0);
-      await expect(page.getByText('No email problems.')).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Marked as handled for Ada Shipper.'
+      );
+    });
+
+    test('the order on its list says its email did not send and points to Today', async ({
+      page,
+    }) => {
+      await shipAda(page, `FAILALWAYS-${Date.now()}`);
+      await page.goto('/admin/orders/shipping');
+      const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+      await expect(ada.locator('summary')).toContainText('Email didn’t send');
+      await openRow(ada);
+      await ada.getByRole('link', { name: /Send it again on Today/ }).click();
+      await expect(page).toHaveURL(/\/admin$/);
+      await expect(failedRow(page)).toHaveCount(1);
     });
   });
 
   test.describe('back in stock, by size', () => {
+    // Sending mails everyone waiting on a size, so these must not overlap.
+    test.describe.configure({ mode: 'serial' });
+
+    test('a size that is back can be announced from Today, which asks first', async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      const stamp = Date.now();
+      const response = await request.post('/api/back-in-stock', {
+        form: {
+          email: `today-${stamp}@example.com`,
+          product_id: 'TESTTEE0000000000000000AA',
+          variation_id: 'VAR_TEE_BLACK_S',
+          product_title: 'Test Tee — Black, S',
+        },
+        headers: {
+          Origin: baseURL!,
+          'x-nf-client-connection-ip': `today-${stamp}`,
+        },
+      });
+      expect(response.ok()).toBe(true);
+
+      await page.goto('/admin');
+      await page.waitForLoadState('load');
+      const row = page
+        .locator('[data-todo-row]')
+        .filter({ hasText: 'Test Tee — Black, S is back' });
+      await expect(row).toContainText('5 in stock');
+
+      const tell = row.getByRole('button', { name: 'Tell them' });
+      await tell.click();
+      await expect(page.locator('#admin-confirm')).toContainText(
+        'is back in stock?'
+      );
+      await page.locator('#admin-confirm-cancel').click();
+      await expect(row).toBeVisible();
+
+      await tell.click();
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page).toHaveURL(/\/admin\?sent=\d+$/);
+      await expect(
+        page.getByRole('status').filter({ hasText: 'back in stock' })
+      ).toBeVisible();
+      await expect(row).toHaveCount(0);
+    });
+
     test('only an in-stock size can be announced, and only to its own people', async ({
       page,
       request,
@@ -605,6 +647,7 @@ test.describe('admin: signed in', () => {
         '/admin/performance/core-vitals': '/admin',
         '/admin/help/orders': '/admin',
         '/admin/help/notifications': '/admin',
+        '/admin/orders/email-issues': '/admin',
         '/admin/help/settings': '/admin',
       };
       for (const [from, to] of Object.entries(moved)) {
@@ -843,7 +886,7 @@ test.describe('admin: signed in', () => {
   });
 
   test.describe('Today (plan 247)', () => {
-    test('answers what needs attention, and shows no developer tooling', async ({
+    test('lists what needs doing, and shows no developer tooling', async ({
       page,
     }) => {
       const response = await page.goto('/admin');
@@ -854,16 +897,18 @@ test.describe('admin: signed in', () => {
       await expect(
         page.getByRole('heading', { level: 1, name: 'Today' })
       ).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: 'Needs attention' })
-      ).toBeVisible();
-      const main = page.locator('main');
-      await expect(main).toContainText('To ship');
-      await expect(main).toContainText('waiting to ship');
-      await expect(main).toContainText('ready to pick up');
-      await expect(main).toContainText('Back in stock');
+      for (const name of ['To do', 'On the site', 'Recent activity']) {
+        await expect(page.getByRole('heading', { name })).toBeVisible();
+      }
+      // Orders to ship come before pick ups
+      const titles = await page.locator('[data-todo-row] h3').allTextContents();
+      const at = (who: string) => titles.findIndex((t) => t.includes(who));
+      expect(at('Ada Shipper')).toBeGreaterThanOrEqual(0);
+      expect(at('Pat Pickup')).toBeGreaterThan(at('Ada Shipper'));
+      await expect(page.getByText('Nothing waiting.')).toBeHidden();
 
       // Gone from this page: field data and the tool grid
+      const main = page.locator('main');
       await expect(
         page.getByRole('heading', { name: 'Core Web Vitals' })
       ).toHaveCount(0);
@@ -872,44 +917,21 @@ test.describe('admin: signed in', () => {
       await expect(page.locator('#cwv-metrics')).toHaveCount(0);
     });
 
-    test('an order card says how long the oldest has waited and opens its list', async ({
+    test('Open goes to the order on its list, already open', async ({
       page,
     }) => {
-      await page.goto('/admin');
-      const card = page.getByRole('link', { name: /To ship/ });
-      await expect(card).toContainText('Oldest:');
-      await card.click();
-      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
-    });
-
-    test('a card with nothing waiting still says where it goes', async ({
-      page,
-    }) => {
-      await page.goto('/admin');
-      // No back-in-stock sign-ups in the stub: calm, but still a link
-      const calm = page.getByRole('link', { name: /Back in stock/ });
-      await expect(calm).toContainText('All caught up');
-      await expect(calm).toContainText('View subscribers');
-      await calm.click();
-      await expect(page).toHaveURL(/\/admin\/orders\/back-in-stock$/);
-    });
-
-    test('the cards fill the row, with or without an Email issues card', async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1400, height: 900 });
-      await page.goto('/admin');
-      const grid = page.locator('[data-attention-grid]');
-      const cards = grid.getByRole('link');
-      // Three, or four when another spec has a failed email on file right now
-      const count = await cards.count();
-      expect([3, 4]).toContain(count);
-      const box = (await grid.boundingBox())!;
-      const last = (await cards.last().boundingBox())!;
-      // The last card reaches the row's right edge: no empty column
-      expect(Math.abs(last.x + last.width - (box.x + box.width))).toBeLessThan(
-        2
-      );
+      for (const [who, list, id] of [
+        ['Ada Shipper', 'shipping', 'ORDERSHIPAAAA1111'],
+        ['Pat Pickup', 'pickups', 'ORDERPICKBBBB2222'],
+      ]) {
+        await page.goto('/admin');
+        await page.getByRole('link', { name: `Open ${who}'s order` }).click();
+        await expect(page).toHaveURL(
+          new RegExp(`/admin/orders/${list}\\?open=${id}#order-${id}$`)
+        );
+        await expect(page.locator(`#order-${id}`)).toHaveAttribute('open', '');
+        await expect(page.locator('.order-row[open]')).toHaveCount(1);
+      }
     });
 
     test('Recent activity shows the latest few actions, never sign-ins, and links to the rest', async ({
@@ -969,13 +991,15 @@ test.describe('admin: signed in', () => {
         const status = page.locator('#today-shop-status');
         await expect(status).toContainText('(regular hours)');
         await expect(status).toContainText(/Open now|Closed/);
-        await expect(page.locator('#today-banner-status')).toHaveText('Off');
+        await expect(page.locator('#today-banner-status')).toHaveText(
+          'Banner is off'
+        );
         await expect(
           page.getByRole('link', { name: 'Set a banner' })
         ).toBeVisible();
       });
 
-      test('Close shop for today asks first, then closes and comes back to Today; Back to regular hours undoes it', async ({
+      test('Close for today asks first, then closes and comes back to Today; Back to regular hours undoes it', async ({
         page,
         baseURL,
       }) => {
@@ -991,7 +1015,7 @@ test.describe('admin: signed in', () => {
 
         // It asks first; Cancel changes nothing
         const close = page.getByRole('button', {
-          name: 'Close shop for today',
+          name: 'Close for today',
         });
         await close.click();
         await expect(page.locator('#admin-confirm')).toContainText(
@@ -1013,7 +1037,7 @@ test.describe('admin: signed in', () => {
         // Closing for today is not an open-ended closure
         await expect(status).not.toContainText('no end date');
         await expect(
-          page.getByRole('button', { name: 'Close shop for today' })
+          page.getByRole('button', { name: 'Close for today' })
         ).toHaveCount(0);
 
         await page
@@ -1227,7 +1251,6 @@ test.describe('admin: signed in', () => {
         '/admin/orders/shipping': 'To ship - Orders - El Camino Admin',
         '/admin/orders/pickups': 'Pick up - Orders - El Camino Admin',
         '/admin/orders/archive': 'Done - Orders - El Camino Admin',
-        '/admin/orders/email-issues': 'Email issues - Orders - El Camino Admin',
         '/admin/storefront/hours': 'Hours and status - Shop - El Camino Admin',
         '/admin/shop': 'Shop - El Camino Admin',
         '/admin/content/posts': 'Posts - El Camino Admin',
@@ -1256,9 +1279,12 @@ test.describe('admin: signed in', () => {
         'aria-current',
         'page'
       );
-      for (const name of ['To ship', 'Waiting', 'Done', 'Email issues']) {
+      for (const name of ['To ship', 'Waiting', 'Done']) {
         await expect(tabs.getByRole('link', { name })).toBeVisible();
       }
+      await expect(
+        tabs.getByRole('link', { name: 'Email issues' })
+      ).toHaveCount(0);
 
       // Waiting keeps its back-in-stock URL and belongs to Orders
       await tabs.getByRole('link', { name: 'Waiting' }).click();
@@ -1743,14 +1769,11 @@ test.describe('admin: signed in', () => {
       await showAgain(page, baseURL!);
     });
 
-    test('Hide asks first, then the order leaves Shipping and the dashboard count; Show again brings it back', async ({
+    test('Hide asks first, then the order leaves Shipping and Today; Show again brings it back', async ({
       page,
     }) => {
-      // Two pending shipments to start (Ada and Hana)
       await page.goto('/admin');
-      await expect(page.locator('main')).toContainText(
-        /2\s*orders waiting to ship/
-      );
+      await expect(page.locator('main')).toContainText('Ship to Hana Hideable');
 
       await page.goto('/admin/orders/shipping');
       const hana = page
@@ -1784,11 +1807,10 @@ test.describe('admin: signed in', () => {
         page.locator('.order-row').filter({ hasText: 'Ada Shipper' })
       ).toBeVisible();
 
-      // The dashboard now agrees with the list
+      // Today now agrees with the list
       await page.goto('/admin');
-      await expect(page.locator('main')).toContainText(
-        /1\s*order waiting to ship/
-      );
+      await expect(page.locator('main')).toContainText('Ship to Ada Shipper');
+      await expect(page.locator('main')).not.toContainText('Hana Hideable');
 
       // Archive keeps it, with a way back
       await page.goto('/admin/orders/archive');
@@ -1812,9 +1834,7 @@ test.describe('admin: signed in', () => {
       await page.goto('/admin/orders/shipping');
       await expect(hana).toBeVisible();
       await page.goto('/admin');
-      await expect(page.locator('main')).toContainText(
-        /2\s*orders waiting to ship/
-      );
+      await expect(page.locator('main')).toContainText('Ship to Hana Hideable');
     });
 
     test('Hide on Pick Ups is offered too, and its Cancel leaves the order listed', async ({

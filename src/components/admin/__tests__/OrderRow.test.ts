@@ -142,4 +142,22 @@ describe('OrderRow', () => {
       )!.textContent
     ).toContain('Email didn’t send');
   });
+
+  it('can arrive open, at its own anchor, for a link from Today', async () => {
+    const closed = (await render('shipping')).querySelector('.order-row')!;
+    expect(closed.id).toBe('order-ORDERSHIPAAAA1111');
+    expect(closed.hasAttribute('open')).toBe(false);
+    const open = (await render('shipping', {}, { open: true })).querySelector(
+      '.order-row'
+    )!;
+    expect(open.hasAttribute('open')).toBe(true);
+  });
+
+  it('points an unsent email at Today, outside the tappable line', async () => {
+    const link = (
+      await render('shipping', {}, { emailFailed: true })
+    ).querySelector('a[href="/admin"]')!;
+    expect(link.textContent).toContain('Send it again on Today');
+    expect(link.closest('summary')).toBeNull();
+  });
 });

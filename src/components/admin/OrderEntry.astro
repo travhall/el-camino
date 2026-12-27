@@ -17,9 +17,10 @@ interface Props {
   emailFailed?: boolean;
   /** When the "your order is ready" email last went. */
   readySentAt?: string;
+  open?: boolean;
 }
 
-const { order, kind, emailFailed, readySentAt } = Astro.props;
+const { order, kind, emailFailed, readySentAt, open: arriveOpen } = Astro.props;
 const sentOn = formatPickupAt(readySentAt);
 
 const control = inputClasses({ size: 'sm', block: false });
@@ -34,6 +35,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
   kind={kind}
   emailFailed={emailFailed}
   readySentAt={readySentAt}
+  open={arriveOpen}
 >
   {
     kind === 'shipping' && (

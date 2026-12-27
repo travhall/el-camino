@@ -1,6 +1,6 @@
 ---
 /**
- * Today: the first screen Tyler sees (plan 247). What needs him and what
+ * Today: the first screen Tyler sees (plans 247, 264). A to-do list, then what
  * customers see right now. No developer tooling here.
  *
  * Every band's data is started here, before anything renders, and runs at the
@@ -11,17 +11,22 @@
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
-import TodayAttention from '@/components/admin/TodayAttention.astro';
+import TodayToDo from '@/components/admin/TodayToDo.astro';
 import TodayActivity from '@/components/admin/TodayActivity.astro';
-import TodayStorefront from '@/components/admin/TodayStorefront.astro';
+import TodayOnSite from '@/components/admin/TodayOnSite.astro';
 import { adminSections, sectionHref } from '@/lib/admin/navigation';
-import { loadActivity, loadAttention, loadStorefront } from '@/lib/admin/today';
+import { loadActivity, loadStorefront, loadToDo } from '@/lib/admin/today';
 
-const attention = loadAttention();
+const toDo = loadToDo();
 const storefront = loadStorefront();
 const activity = loadActivity();
 
-const statusSaved = Astro.url.searchParams.get('saved') === 'override';
+const params = Astro.url.searchParams;
+const statusSaved = params.get('saved') === 'override';
+// "Tell them" on a restock row posts to the Waiting route and comes back here.
+const sent = params.get('sent');
+const failed = params.get('failed');
+const sendError = params.get('error');
 
 const dev = adminSections.find((s) => s.quiet);
 ---
@@ -31,13 +36,40 @@ const dev = adminSections.find((s) => s.quiet);
   description="What needs you, and what customers see right now."
 >
   {statusSaved && <Flash tone="success">Shop status updated.</Flash>}
+  {
+    sent && !failed && (
+      <Flash tone="success">
+        Sent {sent} back in stock {sent === '1' ? 'email' : 'emails'}.
+      </Flash>
+    )
+  }
+  {
+    sent && failed && (
+      <Flash tone="danger">
+        Sent {sent} back in stock emails. {failed} did not send; those people
+        are still waiting.
+      </Flash>
+    )
+  }
+  {
+    sendError === 'stock' && (
+      <Flash tone="warning">
+        Nothing sent. Square shows no stock for that size.
+      </Flash>
+    )
+  }
+  {
+    sendError === 'none' && (
+      <Flash tone="info">Nobody is waiting on that size any more.</Flash>
+    )
+  }
 
   <div class="mb-4 px-1">
     <NewPostButton />
   </div>
 
-  <TodayAttention data={attention} />
-  <TodayStorefront data={storefront} />
+  <TodayToDo data={toDo} />
+  <TodayOnSite data={storefront} />
   <TodayActivity data={activity} />
 
   {

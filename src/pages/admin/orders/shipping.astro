@@ -55,7 +55,7 @@ const count = orders.length;
   {errorType === "email" && (
     <Flash tone="danger">
       <strong>The order was marked shipped, but the customer's email did not send.</strong>
-      Try it again from <a href="/admin/orders/email-issues" class="underline font-semibold">Email issues</a>.
+      Send it again from <a href="/admin" class="underline font-semibold">Today</a>.
     </Flash>
   )}
   {errorType === "fetch" && <Flash tone="danger">Could not retrieve that order from Square. Try again.</Flash>}
@@ -72,7 +72,7 @@ const count = orders.length;
 
     <div id="orders-list" class="flex flex-col gap-0.5">
       {orders.map((order) => (
-        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} />
+        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} open={order.orderId === params.get("open")} />
       ))}
     </div>
 

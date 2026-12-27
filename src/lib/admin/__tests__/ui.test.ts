@@ -26,6 +26,14 @@ describe('buttonClasses', () => {
     }
   });
 
+  it('has a filled button that shows on a filled row', () => {
+    // --border-primary is the row colour, so an outline button vanishes there.
+    const c = buttonClasses({ variant: 'filled' });
+    expect(c).toContain('bg-(--surface-tertiary)');
+    expect(c).not.toContain('border-(--border-primary)');
+    expect(c).toContain('min-h-11 lg:min-h-0');
+  });
+
   it('gives each variant a different look', () => {
     const all = (['primary', 'secondary', 'quiet-danger'] as const).map((v) =>
       buttonClasses({ variant: v })

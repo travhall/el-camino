@@ -36,19 +36,23 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   // Empty for signups that recorded no size.
   const variationId = (body.get('variationId') as string | null)?.trim() ?? '';
 
+  // Today sends the same form and wants its answer on Today.
+  const back =
+    body.get('from') === '/admin' ? '/admin' : '/admin/orders/back-in-stock';
+
   const subscribers = await getSubscriptionsForVariation(
     productId,
     variationId
   );
   if (subscribers.length === 0) {
-    return redirect('/admin/orders/back-in-stock?error=none');
+    return redirect(`${back}?error=none`);
   }
 
   // The email says it is back, so it must be buyable. Unknown stock counts as 0.
   if (variationId) {
     const stock = await checkBulkInventory([variationId]);
     if (!((stock[variationId] ?? 0) > 0)) {
-      return redirect('/admin/orders/back-in-stock?error=stock');
+      return redirect(`${back}?error=stock`);
     }
   }
 
@@ -84,5 +88,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   });
   const params = new URLSearchParams({ sent: String(sent) });
   if (failed > 0) params.set('failed', String(failed));
-  return redirect(`/admin/orders/back-in-stock?${params}`);
+  return redirect(`${back}?${params}`);
 };

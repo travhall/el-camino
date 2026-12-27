@@ -110,7 +110,7 @@ describe('mark-shipped as JSON', () => {
     expect(body.ok).toBe(true);
     expect(body.emailSent).toBe(false);
     expect(body.error).toBe('email');
-    expect(body.message).toMatch(/Email issues/);
+    expect(body.message).toMatch(/Today/);
     expect(body.message).not.toMatch(/resend/i);
   });
 

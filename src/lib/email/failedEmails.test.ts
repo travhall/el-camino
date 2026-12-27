@@ -20,7 +20,6 @@ import {
   storeFailedEmail,
   getFailedEmail,
   listFailedEmails,
-  countFailedEmails,
   deleteFailedEmail,
 } from './failedEmails';
 
@@ -230,22 +229,6 @@ describe('failedEmails', () => {
 
       expect(result).toHaveLength(2);
       expect(mockBlobStore.get).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe('countFailedEmails', () => {
-    it('counts keys without reading any record', async () => {
-      mockBlobStore.list.mockResolvedValue({
-        blobs: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
-      });
-
-      expect(await countFailedEmails()).toBe(3);
-      expect(mockBlobStore.get).not.toHaveBeenCalled();
-    });
-
-    it('is 0 for an empty store', async () => {
-      mockBlobStore.list.mockResolvedValue({ blobs: [] });
-      expect(await countFailedEmails()).toBe(0);
     });
   });
 

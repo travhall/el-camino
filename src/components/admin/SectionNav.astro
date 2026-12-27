@@ -4,14 +4,11 @@
 // OrdersSubNav: AdminLayout renders it from the section tree, so a page does not
 // choose its own tab. aria-current="page" (not role="tab") because these are
 // page-level links, not in-page tab panels. On a narrow screen the row scrolls
-// sideways rather than wrapping. Each <li> is `relative` so the badge's
-// absolutely positioned sr-only text stays inside the scrolling row; without it
-// that text sat past the right edge and made the whole page scroll sideways.
+// sideways rather than wrapping.
 // src/scripts/adminSectionNav.ts scrolls the current tab into view and fades
 // the edge that has more tabs behind it.
 import type { NavSection } from '@/lib/admin/navigation';
 import { activeItem, tabs } from '@/lib/admin/navigation';
-import { countFailedEmails } from '@/lib/email/failedEmails';
 
 interface Props {
   section: NavSection;
@@ -19,18 +16,6 @@ interface Props {
 
 const { section } = Astro.props;
 const current = activeItem(Astro.url.pathname);
-
-// One Blobs list call (no per-record reads), and only for a section that has
-// the badge. When Blobs is unavailable (local dev, an outage) the tab just
-// shows no badge rather than failing the page.
-let emailIssueCount = 0;
-if (section.items.some((item) => item.badge === 'email-issues')) {
-  try {
-    emailIssueCount = await countFailedEmails();
-  } catch {
-    emailIssueCount = 0;
-  }
-}
 ---
 
 <nav
@@ -40,7 +25,7 @@ if (section.items.some((item) => item.badge === 'email-issues')) {
   <ul class="flex gap-1 overflow-x-auto" data-section-tabs>
     {
       tabs(section).map((item) => (
-        <li class="relative shrink-0">
+        <li class="shrink-0">
           <a
             href={item.href}
             aria-current={current?.href === item.href ? 'page' : undefined}
@@ -52,15 +37,6 @@ if (section.items.some((item) => item.badge === 'email-issues')) {
             ]}
           >
             {item.label}
-            {item.badge === 'email-issues' && emailIssueCount > 0 && (
-              <span
-                id="email-issues-badge"
-                class="ml-1.5 inline-block min-w-5 px-1.5 rounded-full text-xs font-bold text-center bg-(--status-danger-bg) text-(--status-danger-text) border border-(--status-danger-border)"
-              >
-                <span class="badge-count">{emailIssueCount}</span>
-                <span class="sr-only"> waiting</span>
-              </span>
-            )}
           </a>
         </li>
       ))

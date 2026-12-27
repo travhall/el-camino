@@ -7,10 +7,11 @@ vi.mock('@/lib/admin/dismissedOrders', () => ({
   filterDismissed: vi.fn(async (items: unknown[]) => items),
 }));
 vi.mock('@/lib/backInStock', () => ({ getAllProductSummaries: vi.fn() }));
-vi.mock('@/lib/email/failedEmails', () => ({
-  countFailedEmails: vi.fn(),
-  listFailedEmails: vi.fn(),
+vi.mock('@/lib/email/failedEmails', () => ({ listFailedEmails: vi.fn() }));
+vi.mock('@/lib/square/inventory', () => ({
+  checkBulkInventoryWithUnknown: vi.fn(),
 }));
+vi.mock('@/lib/admin/readyEmails', () => ({ readyEmailTimes: vi.fn() }));
 vi.mock('@/lib/shopStatus', async (orig) => ({
   ...(await orig<typeof import('@/lib/shopStatus')>()),
   getShopStatusConfig: vi.fn(),
@@ -26,15 +27,12 @@ vi.mock('@/lib/announcementBanner', async (orig) => ({
 }));
 
 import {
-  ageLabel,
   storeClock,
   describeStorefront,
   describeBanner,
   settle,
   loadOrderQueue,
-  loadBackInStock,
-  loadEmailIssues,
-  loadAttention,
+  loadToDo,
   loadStorefront,
   loadActivity,
   recentActions,
@@ -45,7 +43,9 @@ import type { Activity } from '@/lib/admin/activityLog';
 import { squareClient } from '@/lib/square/client';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
 import { getAllProductSummaries } from '@/lib/backInStock';
-import { countFailedEmails, listFailedEmails } from '@/lib/email/failedEmails';
+import { listFailedEmails } from '@/lib/email/failedEmails';
+import { checkBulkInventoryWithUnknown } from '@/lib/square/inventory';
+import { readyEmailTimes } from '@/lib/admin/readyEmails';
 import { getShopStatusConfig } from '@/lib/shopStatus';
 import type { ShopStatusConfig } from '@/lib/shopStatus';
 import { getShopHoursRaw } from '@/lib/shopHours';
@@ -78,20 +78,6 @@ const auto = (over: Partial<ShopStatusConfig> = {}): ShopStatusConfig => ({
   mode: 'auto',
   holidays: [],
   ...over,
-});
-
-describe('ageLabel', () => {
-  const now = new Date('2026-11-23T12:00:00Z');
-  it('says today, yesterday, days, then a date', () => {
-    expect(ageLabel('2026-11-23T01:00:00Z', now)).toBe('today');
-    expect(ageLabel('2026-11-22T11:00:00Z', now)).toBe('yesterday');
-    expect(ageLabel('2026-11-20T12:00:00Z', now)).toBe('3d ago');
-    expect(ageLabel('2026-11-10T12:00:00Z', now)).toBe('Nov 10');
-  });
-  it('is empty with no date, and never negative', () => {
-    expect(ageLabel(null, now)).toBe('');
-    expect(ageLabel('2026-11-24T12:00:00Z', now)).toBe('today');
-  });
 });
 
 describe('storeClock', () => {
@@ -391,102 +377,200 @@ describe('loadOrderQueue', () => {
   });
 });
 
-describe('loadBackInStock / loadEmailIssues', () => {
-  it('counts a product once however many sizes are waiting', async () => {
-    const size = (variationId: string) => ({
-      productId: 'p1',
-      variationId,
-      productTitle: `A — ${variationId}`,
-      productUrl: '/a',
-      count: 1,
-      subscribers: [{ email: 'a@x.test', submittedAt: '2026-11-05T10:00:00Z' }],
-    });
-    vi.mocked(getAllProductSummaries).mockResolvedValue([size('M'), size('L')]);
-
-    expect(await loadBackInStock()).toMatchObject({ count: 2, products: 1 });
-  });
-
-  it('totals subscribers and finds the oldest request', async () => {
-    vi.mocked(getAllProductSummaries).mockResolvedValue([
-      {
-        productId: 'p1',
-        variationId: 'v1',
-        productTitle: 'A',
-        productUrl: '/a',
-        count: 2,
-        subscribers: [
-          { email: 'a@x.test', submittedAt: '2026-11-05T10:00:00Z' },
-          { email: 'b@x.test', submittedAt: '2026-11-02T10:00:00Z' },
-        ],
-      },
-      {
-        productId: 'p2',
-        variationId: 'v2',
-        productTitle: 'B',
-        productUrl: '/b',
-        count: 1,
-        subscribers: [
-          { email: 'c@x.test', submittedAt: '2026-11-08T10:00:00Z' },
-        ],
-      },
-    ]);
-    expect(await loadBackInStock()).toEqual({
-      count: 3,
-      products: 2,
-      oldestIso: '2026-11-02T10:00:00Z',
-    });
-  });
-
-  it('does not list records when there are no failed emails', async () => {
-    vi.mocked(countFailedEmails).mockResolvedValue(0);
-    expect(await loadEmailIssues()).toEqual({ count: 0, oldestIso: null });
-    expect(listFailedEmails).not.toHaveBeenCalled();
-  });
-
-  it('counts exactly and dates the oldest from a capped page', async () => {
-    vi.mocked(countFailedEmails).mockResolvedValue(130);
-    vi.mocked(listFailedEmails).mockResolvedValue([
-      { failedAt: '2026-11-22T10:00:00Z' },
-      { failedAt: '2026-11-18T10:00:00Z' },
-    ] as never);
-    expect(await loadEmailIssues()).toEqual({
-      count: 130,
-      oldestIso: '2026-11-18T10:00:00Z',
-    });
-    expect(listFailedEmails).toHaveBeenCalledWith({ limit: 100 });
-  });
+const fulfilled = (
+  id: string,
+  type: 'SHIPMENT' | 'PICKUP',
+  name: string,
+  paid = true
+) => ({
+  id,
+  createdAt: '2026-11-20T15:00:00Z',
+  tenders: paid ? [{ id: 't' }] : [],
+  lineItems: [{ name: 'Test Deck', quantity: '1', catalogObjectId: 'v' }],
+  fulfillments: [
+    type === 'SHIPMENT'
+      ? { type, shipmentDetails: { recipient: { displayName: name } } }
+      : {
+          type,
+          pickupDetails: {
+            recipient: { displayName: name },
+            pickupAt: '2026-11-23T20:00:00Z',
+          },
+        },
+  ],
 });
 
-describe('loadAttention', () => {
-  it('keeps the bands that worked when Square is down', async () => {
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(squareClient.orders.search).mockRejectedValue(
-      new Error('Square is down')
-    );
-    vi.mocked(getAllProductSummaries).mockResolvedValue([]);
-    vi.mocked(countFailedEmails).mockResolvedValue(0);
+const size = (variationId: string, count = 1) => ({
+  productId: 'p1',
+  variationId,
+  productTitle: `Test Tee ${variationId}`,
+  productUrl: '/a',
+  count,
+  subscribers: [],
+});
 
-    const result = await loadAttention();
-    expect(result.shipping).toEqual({ ok: false });
-    expect(result.pickups).toEqual({ ok: false });
-    expect(result.backInStock).toEqual({
-      ok: true,
-      value: { count: 0, oldestIso: null, products: 0 },
+const failedEmail = (id: string, failedAt: string, over = {}) => ({
+  orderId: id,
+  order: { id },
+  contact: { name: 'Ada Shipper', email: 'ada@x.test' },
+  failedAt,
+  error: 'Resend failed',
+  ...over,
+});
+
+describe('loadToDo', () => {
+  /** Shipping and pick up are two searches; answer each with its own orders. */
+  const ordersAre = (shipping: unknown[], pickup: unknown[]) =>
+    vi.mocked(squareClient.orders.search).mockImplementation((async (arg: {
+      query: { filter: { fulfillmentFilter: { fulfillmentTypes: string[] } } };
+    }) => ({
+      orders:
+        arg.query.filter.fulfillmentFilter.fulfillmentTypes[0] === 'SHIPMENT'
+          ? shipping
+          : pickup,
+    })) as never);
+
+  const stockIs = (inventory: Record<string, number>, unknown: string[] = []) =>
+    vi
+      .mocked(checkBulkInventoryWithUnknown)
+      .mockResolvedValue({ inventory, unknown });
+
+  beforeEach(() => {
+    ordersAre([], []);
+    stockIs({});
+    vi.mocked(getAllProductSummaries).mockResolvedValue([]);
+    vi.mocked(listFailedEmails).mockResolvedValue([]);
+    vi.mocked(readyEmailTimes).mockResolvedValue(new Map());
+  });
+
+  const value = <T>(band: { ok: boolean; value?: T }) => band.value as T;
+
+  it('is three empty bands with nothing waiting', async () => {
+    expect(await loadToDo()).toEqual({
+      emails: { ok: true, value: [] },
+      orders: { ok: true, value: [] },
+      restock: { ok: true, value: [] },
     });
-    expect(result.emailIssues).toEqual({
-      ok: true,
-      value: { count: 0, oldestIso: null },
-    });
+  });
+
+  it('lists shipping before pick ups, without unpaid or hidden orders', async () => {
+    ordersAre(
+      [
+        fulfilled('SHIP0001', 'SHIPMENT', 'Ada'),
+        fulfilled('SHIP0002', 'SHIPMENT', 'Unpaid', false),
+        fulfilled('SHIP0003', 'SHIPMENT', 'Hidden'),
+      ],
+      [fulfilled('PICK0001', 'PICKUP', 'Pat')]
+    );
+    vi.mocked(filterDismissed).mockImplementation((async (
+      items: { orderId: string }[]
+    ) => items.filter((i) => i.orderId !== 'SHIP0003')) as never);
+    vi.mocked(readyEmailTimes).mockResolvedValue(
+      new Map([['PICK0001', '2026-11-22T10:00:00Z']])
+    );
+
+    expect(value((await loadToDo()).orders)).toEqual([
+      {
+        kind: 'ship',
+        orderId: 'SHIP0001',
+        name: 'Ada',
+        summary: 'Test Deck',
+        since: '2026-11-20T15:00:00Z',
+        readyBy: '',
+        told: false,
+      },
+      {
+        kind: 'pickup',
+        orderId: 'PICK0001',
+        name: 'Pat',
+        summary: 'Test Deck',
+        since: '2026-11-20T15:00:00Z',
+        readyBy: '2026-11-23T20:00:00Z',
+        told: true,
+      },
+    ]);
+  });
+
+  it('lists failed emails, newest first, with what is needed to fix them', async () => {
+    vi.mocked(listFailedEmails).mockResolvedValue([
+      failedEmail('ORDER0000000OLD', '2026-11-18T10:00:00Z'),
+      failedEmail('ORDER0000000NEW', '2026-11-22T10:00:00Z', {
+        emailType: 'shipping-confirmation',
+        carrier: 'USPS',
+        trackingNumber: '9400',
+        contact: {},
+      }),
+    ] as never);
+    expect(value((await loadToDo()).emails)).toEqual([
+      {
+        kind: 'email',
+        orderId: 'ORDER0000000NEW',
+        name: 'Unknown customer',
+        emailType: 'shipping-confirmation',
+        since: '2026-11-22T10:00:00Z',
+        email: '',
+        error: 'Resend failed',
+        tracking: 'USPS 9400',
+      },
+      expect.objectContaining({
+        orderId: 'ORDER0000000OLD',
+        name: 'Ada Shipper',
+        emailType: 'order-confirmation',
+        email: 'ada@x.test',
+        tracking: '',
+      }),
+    ]);
+    expect(listFailedEmails).toHaveBeenCalledWith({ limit: 100 });
+  });
+
+  it('lists only the sizes that are in stock right now', async () => {
+    vi.mocked(getAllProductSummaries).mockResolvedValue([
+      size('BACK', 2),
+      size('OUT'),
+      size('UNSURE'),
+      size(''),
+    ]);
+    stockIs({ BACK: 5, OUT: 0, UNSURE: 3 }, ['UNSURE']);
+    expect(value((await loadToDo()).restock)).toEqual([
+      {
+        kind: 'restock',
+        productId: 'p1',
+        variationId: 'BACK',
+        title: 'Test Tee BACK',
+        waiting: 2,
+        inStock: 5,
+      },
+    ]);
+    expect(checkBulkInventoryWithUnknown).toHaveBeenCalledWith([
+      'BACK',
+      'OUT',
+      'UNSURE',
+    ]);
+  });
+
+  it('does not call it quiet when no stock could be checked', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(getAllProductSummaries).mockResolvedValue([size('M')]);
+    stockIs({ M: 0 }, ['M']);
+    expect((await loadToDo()).restock).toEqual({ ok: false });
     quiet.mockRestore();
   });
 
-  it('never rejects, even when every source does', async () => {
+  it('lets each band fail on its own, and never rejects', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(squareClient.orders.search).mockRejectedValue(new Error('x'));
+    const squareDown = await loadToDo();
+    expect(squareDown.orders).toEqual({ ok: false });
+    expect(squareDown.emails.ok).toBe(true);
+    expect(squareDown.restock.ok).toBe(true);
+
+    ordersAre([], []);
+    vi.mocked(listFailedEmails).mockRejectedValue(new Error('x'));
     vi.mocked(getAllProductSummaries).mockRejectedValue(new Error('x'));
-    vi.mocked(countFailedEmails).mockRejectedValue(new Error('x'));
-    const result = await loadAttention();
-    expect(Object.values(result).every((b) => b.ok === false)).toBe(true);
+    const blobsDown = await loadToDo();
+    expect(blobsDown.emails).toEqual({ ok: false });
+    expect(blobsDown.restock).toEqual({ ok: false });
+    expect(blobsDown.orders.ok).toBe(true);
     quiet.mockRestore();
   });
 });

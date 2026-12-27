@@ -1,0 +1,255 @@
+---
+/**
+ * Today's to-do list (plan 264): failed emails first, then orders to ship, pick
+ * ups, and sizes people are waiting on that are back. A failed email is fixed in
+ * its own row (src/scripts/adminEmailIssues.ts); an order opens on its list.
+ */
+import { Icon } from 'astro-icon/components';
+import Button from './Button.astro';
+import { ageLabel, readyLabel, shortId } from '@/lib/admin/orders';
+import {
+  EMAIL_TODO_LIMIT,
+  type loadToDo,
+  type OrderToDo,
+} from '@/lib/admin/today';
+import {
+  emailTypeLabel,
+  explainEmailError,
+} from '@/lib/email/failedEmailDisplay';
+
+interface Props {
+  data: ReturnType<typeof loadToDo>;
+}
+
+const { emails, orders, restock } = await Astro.props.data;
+
+const allLoaded = emails.ok && orders.ok && restock.ok;
+const total =
+  (emails.ok ? emails.value.length : 0) +
+  (orders.ok ? orders.value.length : 0) +
+  (restock.ok ? restock.value.length : 0);
+
+const failures = [
+  !emails.ok && 'Could not load failed emails.',
+  !orders.ok && 'Could not load orders.',
+  !restock.ok && 'Could not check who is waiting.',
+].filter(Boolean);
+
+const listPage = {
+  ship: '/admin/orders/shipping',
+  pickup: '/admin/orders/pickups',
+};
+const orderHref = (o: OrderToDo) =>
+  `${listPage[o.kind]}?open=${o.orderId}#order-${o.orderId}`;
+const orderLine = (o: OrderToDo) =>
+  [
+    o.readyBy ? `Ready by ${readyLabel(o.readyBy)}` : '',
+    o.summary,
+    o.readyBy ? '' : ageLabel(o.since),
+    o.told ? 'Ready email sent' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+const people = (n: number) => `${n} ${n === 1 ? 'subscriber' : 'subscribers'}`;
+
+const CELL = 'bg-(--surface-secondary) text-(--content-body)';
+const ROW = `grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 ${CELL}`;
+const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
+---
+
+<section aria-labelledby="today-todo">
+  <h2
+    id="today-todo"
+    class="px-1 pb-2 text-sm font-semibold text-(--content-meta)"
+  >
+    To do
+  </h2>
+
+  <div
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+    id="copy-status"
+  >
+  </div>
+
+  <div id="todo-list" class="flex flex-col gap-0.5">
+    {
+      emails.ok &&
+        emails.value.map((e) => (
+          <details
+            class="group"
+            data-todo-row
+            data-order-id={e.orderId}
+            data-customer={e.name}
+          >
+            <summary class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden">
+              <span class="min-w-0 wrap-anywhere">
+                <span class="mb-1 inline-block bg-(--status-danger-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-danger-text)">
+                  Email didn’t send
+                </span>
+                <h3 class="text-base font-semibold leading-tight">
+                  {e.name}, {emailTypeLabel(e.emailType).toLowerCase()}
+                </h3>
+              </span>
+              <span class="text-sm font-semibold whitespace-nowrap">
+                {ageLabel(e.since)}
+              </span>
+              <Icon
+                name="uil:angle-down"
+                class="h-5 w-5 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <div class="mt-0.5 flex flex-col gap-0.5">
+              <div class:list={[CELL, 'px-3 py-3 text-sm wrap-anywhere']}>
+                <p>{explainEmailError(e.error)}</p>
+                <p class="mt-1 text-(--content-meta)">
+                  Order #{shortId(e.orderId)}
+                </p>
+                {e.tracking && (
+                  <p class="text-(--content-meta)">Tracking: {e.tracking}</p>
+                )}
+              </div>
+              {e.email && (
+                <button
+                  type="button"
+                  class={`copy-btn flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) ${CELL}`}
+                  data-copy={e.email}
+                  aria-label={`Copy email address for ${e.name}`}
+                >
+                  <span data-copy-label class="min-w-0 break-all">
+                    {e.email}
+                  </span>
+                  <span class="shrink-0 font-semibold" aria-hidden="true">
+                    Copy
+                  </span>
+                </button>
+              )}
+              <p
+                data-email-error
+                role="alert"
+                class="hidden bg-(--status-danger-bg) px-3 py-3 text-sm text-(--status-danger-text)"
+              />
+              <div class="grid grid-cols-2 gap-0.5 bg-(--surface-secondary) p-3">
+                <Button data-email-action="retry">Send again</Button>
+                <Button
+                  variant="filled"
+                  data-email-action="discard"
+                  data-confirm={`Mark ${e.name}'s ${emailTypeLabel(e.emailType).toLowerCase()} email as handled? It is removed from this list without being sent, so they will not get it unless you contact them yourself.`}
+                  data-confirm-action="Mark as handled"
+                >
+                  Mark as handled
+                </Button>
+              </div>
+              <details class:list={[CELL, 'px-3']}>
+                <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-(--content-meta)">
+                  Show error details
+                </summary>
+                <pre class="pb-3 font-mono text-xs whitespace-pre-wrap break-all text-(--content-meta)">
+                  {e.error}
+                </pre>
+              </details>
+            </div>
+          </details>
+        ))
+    }
+
+    {
+      orders.ok &&
+        orders.value.map((o) => (
+          <div data-todo-row class={ROW}>
+            <div class="min-w-0 wrap-anywhere">
+              <h3 class={TITLE}>
+                {o.kind === 'ship' ? 'Ship to ' : 'Pick up: '}
+                {o.name}
+              </h3>
+              <p class="text-sm text-(--content-meta)">{orderLine(o)}</p>
+            </div>
+            <Button
+              href={orderHref(o)}
+              variant="filled"
+              aria-label={`Open ${o.name}'s order`}
+            >
+              Open
+            </Button>
+          </div>
+        ))
+    }
+
+    {
+      restock.ok &&
+        restock.value.map((r) => (
+          <div data-todo-row class={ROW}>
+            <div class="min-w-0 wrap-anywhere">
+              <h3 class={TITLE}>{r.title} is back</h3>
+              <p class="text-sm text-(--content-meta)">
+                {r.waiting} waiting · {r.inStock} in stock
+              </p>
+            </div>
+            <form
+              method="POST"
+              action="/api/admin/send-back-in-stock"
+              data-confirm={`Email ${people(r.waiting)} that ${r.title} is back in stock? ${r.waiting === 1 ? 'The subscriber is' : 'They are all'} removed from the list after sending.`}
+              data-confirm-action={`Send ${r.waiting} ${r.waiting === 1 ? 'email' : 'emails'}`}
+            >
+              <input type="hidden" name="productId" value={r.productId} />
+              <input type="hidden" name="variationId" value={r.variationId} />
+              <input type="hidden" name="from" value="/admin" />
+              <Button type="submit">Tell them</Button>
+            </form>
+          </div>
+        ))
+    }
+  </div>
+
+  {
+    emails.ok && emails.value.length === EMAIL_TODO_LIMIT && (
+      <p class="px-1 pt-2 text-sm text-(--content-meta)">
+        Showing the first {EMAIL_TODO_LIMIT} failed emails.
+      </p>
+    )
+  }
+
+  {
+    allLoaded && (
+      <div id="todo-empty" hidden={total > 0} class:list={[CELL, 'px-3 py-4']}>
+        <p class={TITLE}>Nothing waiting.</p>
+        <p class="text-sm text-(--content-meta)">
+          No orders to ship or pick up, no failed emails.
+        </p>
+      </div>
+    )
+  }
+
+  {
+    failures.length > 0 && (
+      <div class="mt-0.5 flex flex-col gap-0.5">
+        {failures.map((message) => (
+          <p
+            data-todo-failed
+            class="flex min-h-12 flex-wrap items-center justify-between gap-x-3 bg-(--status-danger-bg) px-3 text-sm text-(--status-danger-text)"
+          >
+            {message}
+            <a
+              href="/admin"
+              class="inline-flex min-h-11 items-center font-semibold underline underline-offset-2"
+            >
+              Reload
+            </a>
+          </p>
+        ))}
+      </div>
+    )
+  }
+</section>
+
+<script>
+  import { init } from '@/scripts/adminEmailIssues';
+  import { init as initCopy } from '@/scripts/adminCopy';
+  init();
+  initCopy();
+</script>

@@ -283,8 +283,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       target: shortId(orderId),
       summary: `Marked order #${shortId(orderId)} shipped; the customer email failed`,
     });
-    // No raw error in the URL: the retry record holds it, and the Email issues
-    // page shows it in plain words.
+    // No raw error in the URL: the retry record holds it, and Today
+    // shows it in plain words.
     // The order IS shipped here, so this is a success with a warning (ok: true,
     // emailSent: false): the list removes the card and says where to retry.
     return actionResult(request, redirect, `${from}?error=email`, 200, {
@@ -293,7 +293,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       emailSent: false,
       error: 'email',
       message:
-        "The order was marked shipped, but the customer's email did not send. Try it again from Email issues.",
+        "The order was marked shipped, but the customer's email did not send. Send it again from Today.",
     });
   }
 

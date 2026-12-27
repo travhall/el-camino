@@ -23,42 +23,32 @@ const when = (iso: string) =>
   });
 ---
 
-<section class="mb-10" aria-labelledby="today-activity">
-  <div class="flex items-baseline justify-between gap-3 mb-3">
-    <h2
-      id="today-activity"
-      class="text-sm font-semibold uppercase tracking-widest text-(--content-meta)"
-    >
-      Recent activity
-    </h2>
-    <a
-      href="/admin/activity"
-      class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 max-lg:-my-3 text-sm font-semibold text-(--content-heading) underline underline-offset-2 hover:opacity-80"
-    >
-      See all activity
-    </a>
-  </div>
-
-  <div
-    class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm"
+<section class="mt-4" aria-labelledby="today-activity">
+  <h2
+    id="today-activity"
+    class="px-1 pb-2 text-sm font-semibold text-(--content-meta)"
   >
+    Recent activity
+  </h2>
+
+  <div class="flex flex-col gap-0.5">
     {
       !band.ok ? (
-        <p class="px-4 py-4 text-sm text-(--status-danger-text)">
+        <p class="bg-(--status-danger-bg) px-3 py-3 text-sm text-(--status-danger-text)">
           Could not load recent activity. Reload to try again.
         </p>
       ) : band.value.length === 0 ? (
-        <p class="px-4 py-4 text-sm text-(--content-meta)">
+        <p class="bg-(--surface-secondary) px-3 py-3 text-sm text-(--content-meta)">
           Nothing yet. Changes to orders and settings will show here.
         </p>
       ) : (
-        <ul class="divide-y divide-(--border-primary)" data-today-activity>
+        <ul class="flex flex-col gap-0.5" data-today-activity>
           {band.value.map((entry) => (
-            <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5">
-              <span class="text-xs text-(--content-meta) shrink-0 w-36">
+            <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-(--surface-secondary) px-3 py-2.5">
+              <span class="shrink-0 text-xs text-(--content-meta) sm:w-36">
                 {when(entry.at)}
               </span>
-              <span class="text-sm font-semibold text-(--content-heading) shrink-0">
+              <span class="shrink-0 text-sm font-semibold text-(--content-heading)">
                 {entry.who}
               </span>
               <span class="text-sm text-(--content-body)">{entry.summary}</span>
@@ -67,5 +57,11 @@ const when = (iso: string) =>
         </ul>
       )
     }
+    <a
+      href="/admin/activity"
+      class="flex min-h-11 items-center justify-center rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-heading) outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+    >
+      See all activity
+    </a>
   </div>
 </section>

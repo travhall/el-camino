@@ -198,21 +198,25 @@ export function loadToDo(): Promise<{
 No band ever rejects. Order: emails, shipping oldest first, pick ups, restock.
 Restock lists only sizes in stock now; unknown stock is left out.
 
-- [ ] Tests first for that order, each band failing alone, hidden and unpaid
+- [x] Tests first for that order, each band failing alone, hidden and unpaid
       orders left out, and restock filtering.
-- [ ] Today: New post, To do, "On the site" (shop status with Close for today or
+- [x] Today: New post, To do, "On the site" (shop status with Close for today or
       Back to regular hours, banner), Recent activity. "Open" goes to the order's
       list with `?open=<orderId>`, which opens that row. "Tell them" on a restock
       row asks first, then posts to `send-back-in-stock`. Nothing waiting says so.
-- [ ] A failed-email row opens in place: the explanation
+- [x] A failed-email row opens in place: the explanation
       (`explainEmailError`), tracking, raw error, Send again, Mark as handled,
       using `/api/admin/retry-failed-emails` as `email-issues.astro` does now.
       Move that page's script to `src/scripts/adminEmailIssues.ts`.
-- [ ] Delete the Email issues page and its tab; 301 to `/admin`. Delete
+- [x] Delete the Email issues page and its tab; 301 to `/admin`. Delete
       `TodayAttention`, `AttentionCard` and the "Jump to" cards if unused.
-- [ ] The order mark from phase 3 links to `/admin`.
-- [ ] Rewrite the Today and email-issues tests in `e2e/admin.stub.spec.ts`
+- [x] The order mark from phase 3 links to `/admin`.
+- [x] Rewrite the Today and email-issues tests in `e2e/admin.stub.spec.ts`
       (`FAILONCE-` and `FAILALWAYS-` still drive the failures).
+
+Built 2026-12-26. The to-do types carry a little more than above (the email
+address, error and tracking on an email; when a pick up is due and whether its
+ready email went on an order). The "Jump to" cards were already gone.
 
 ## Phase 5: "It's ready" for pick ups
 

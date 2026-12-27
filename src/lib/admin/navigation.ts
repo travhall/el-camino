@@ -12,8 +12,6 @@
 export interface NavItem {
   label: string;
   href: string;
-  /** Names a live count shown on the tab. Resolved by SectionNav. */
-  badge?: 'email-issues';
   /** A page with no tab. It still belongs to the section. */
   hidden?: boolean;
 }
@@ -45,11 +43,6 @@ export const adminSections: NavSection[] = [
       { label: 'Pick up', href: '/admin/orders/pickups' },
       { label: 'Waiting', href: '/admin/orders/back-in-stock' },
       { label: 'Done', href: '/admin/orders/archive' },
-      {
-        label: 'Email issues',
-        href: '/admin/orders/email-issues',
-        badge: 'email-issues',
-      },
       // Reached by pressing Enter in an order list's search box.
       { label: 'Search', href: '/admin/orders/search', hidden: true },
     ],

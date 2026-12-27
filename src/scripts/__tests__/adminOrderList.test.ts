@@ -26,13 +26,13 @@ describe('describeSuccess', () => {
     const outcome = describeSuccess('shipped', ctx, {
       ok: true,
       emailSent: false,
-      message: 'The email did not send. Try it again from Email issues.',
+      message: 'The email did not send. Send it again from Today.',
     });
     expect(outcome.removeCard).toBe(true);
     expect(outcome.message).toContain(
       'Marked shipped: Ada Shipper, #AB12CD34.'
     );
-    expect(outcome.message).toContain('Email issues');
+    expect(outcome.message).toContain('Today');
     expect(outcome.durationMs).toBeGreaterThan(6000);
   });
 

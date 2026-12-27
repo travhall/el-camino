@@ -16,8 +16,10 @@ const HELP: Record<string, Help> = {
     title: 'Today',
     lines: [
       'What needs you first, then what customers see right now.',
-      'Each card counts what is waiting. Tap it to open the list.',
-      'Close shop for today closes it on the site. Back to regular hours undoes that.',
+      'To do lists failed emails, orders to ship or hand over, and sizes that are back.',
+      'Open goes to the order. A failed email opens here: Send again, or Mark as handled to clear it without sending.',
+      'Tell them emails everyone waiting on that size.',
+      'Close for today closes the shop on the site. Back to regular hours undoes that.',
     ],
   },
   '/admin/orders/shipping': {
@@ -52,14 +54,6 @@ const HELP: Record<string, Help> = {
       'The last 50 finished orders, shipped and picked up.',
       'Open a shipped order to fix its tracking number. No email is sent.',
       'Hidden orders are at the bottom, with Show again.',
-    ],
-  },
-  '/admin/orders/email-issues': {
-    title: 'Email issues',
-    lines: [
-      'Customer emails that did not send.',
-      'Try again sends it. Mark as handled clears it without sending.',
-      'If the address is wrong, contact the customer yourself.',
     ],
   },
   '/admin/orders/back-in-stock': {

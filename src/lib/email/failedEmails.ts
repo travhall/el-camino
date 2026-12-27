@@ -74,7 +74,7 @@ export async function getFailedEmail(
 /**
  * All failed-email records, or the first `limit` of them. Each record is a
  * separate Blobs read, so callers that only need to show a page of them pass a
- * limit; callers that only need the number use `countFailedEmails`.
+ * limit.
  */
 export async function listFailedEmails(options?: {
   limit?: number;
@@ -90,13 +90,6 @@ export async function listFailedEmails(options?: {
     )
   );
   return records.filter(Boolean);
-}
-
-/** How many records are waiting. One list call, no per-record reads. */
-export async function countFailedEmails(): Promise<number> {
-  const store = getFailedEmailsStore();
-  const { blobs } = await store.list();
-  return blobs.length;
 }
 
 export async function deleteFailedEmail(orderId: string): Promise<void> {

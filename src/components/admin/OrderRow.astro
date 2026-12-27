@@ -19,10 +19,12 @@ import { itemLabel } from '@/lib/square/lineItemLabel';
 interface Props {
   order: AdminOrder;
   kind: OrderKind;
-  /** A customer email for this order is waiting under Email issues. */
+  /** A customer email for this order did not send; Today can send it again. */
   emailFailed?: boolean;
   /** When the "your order is ready" email last went. */
   readySentAt?: string;
+  /** Arrive open: the link from Today names one order. */
+  open?: boolean;
   now?: Date;
 }
 
@@ -31,6 +33,7 @@ const {
   kind,
   emailFailed = false,
   readySentAt,
+  open = false,
   now = new Date(),
 } = Astro.props;
 
@@ -74,7 +77,12 @@ const copies = [
 ].filter((c) => !!c);
 ---
 
-<details class="order-row group" {...rowData}>
+<details
+  id={`order-${order.orderId}`}
+  open={open}
+  class="order-row group"
+  {...rowData}
+>
   <summary
     class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
   >
@@ -114,6 +122,16 @@ const copies = [
     class="mt-0.5 flex flex-col gap-0.5 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
   >
     <div class="flex min-w-0 flex-col gap-0.5">
+      {
+        emailFailed && (
+          <a
+            href="/admin"
+            class="flex min-h-12 items-center bg-(--status-danger-bg) px-3 text-sm font-semibold text-(--status-danger-text) underline underline-offset-2"
+          >
+            Email didn’t send. Send it again on Today.
+          </a>
+        )
+      }
       {
         order.items.length === 0 && (
           <p class:list={[CELL, 'px-3 py-3 text-sm italic']}>No items</p>

@@ -6,7 +6,7 @@
  * `--ui-button-*` tokens are used, so light and dark come for free.
  */
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet-danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'filled' | 'quiet-danger';
 export type ButtonSize = 'sm' | 'md';
 
 // 44 px minimum touch target below `lg` (phone and tablet); desktop keeps the
@@ -19,6 +19,10 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
     'font-semibold border-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring)',
   secondary:
     'font-semibold border-2 text-(--content-body) bg-transparent border-(--border-primary) hover:bg-(--surface-secondary) focus-visible:ring-(--content-body)',
+  // The second button on a filled row (Today). `secondary` is an outline in
+  // --border-primary, which is the row's own colour there.
+  filled:
+    'font-semibold border-2 border-transparent text-(--content-body) bg-(--surface-tertiary) hover:bg-(--surface-primary) focus-visible:ring-(--content-body)',
   // A deliberately quiet, dashed control for an action that removes something
   // but is not the point of the page (Hide, Remove).
   'quiet-danger':
