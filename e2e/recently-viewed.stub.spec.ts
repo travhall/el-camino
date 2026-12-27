@@ -144,7 +144,8 @@ test.describe('PDP recently-viewed row', () => {
     await expect(row).not.toContainText('Your history');
     const tile = row.locator('.product-tile').first();
     await expect(tile).toBeVisible();
-    expect((await tile.boundingBox())!.x).toBe(4);
+    // The row redraws once, so the tile can be replaced under a single read
+    await expect.poll(async () => (await tile.boundingBox())?.x).toBe(4);
   });
 
   test('has arrows that scroll a row too long to fit', async ({ page }) => {

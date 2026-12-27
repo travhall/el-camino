@@ -254,9 +254,13 @@ transformation must be added to that list too.
 - A listing's filter column is exactly one product card wide: the page has one
   column more than the card grid (`ListingLayout.astro` and `ProductGrid.astro`,
   change both). A card holds its photo in a 4px frame of its own colour that
-  turns page colour on hover, and the brand list ends on a whole row
-  (`endOnWholeRow`). Every gap in the filters is 4px, rows included: 2px read
-  as too faint there.
+  turns page colour on hover. On desktop an open Category or Brand group is at
+  most 15rem (five rows and a half, so a cut row says there is more) and scrolls
+  inside itself; the column scrolls too when the window is too short. No group's
+  height depends on what else is open: a Brand group that took the leftover room
+  shrank to two rows. Group headings have no fill; a 2px line in the card colour
+  ends each group, open or shut. Every gap in the filters is 4px, rows included:
+  2px read as too faint there.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer

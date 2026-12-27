@@ -152,7 +152,6 @@ const categoryNames = Object.fromEntries(
     flex: none;
     min-height: 2.375rem;
     padding: 0 0.875rem;
-    background: var(--ui-card-surface);
     color: var(--content-heading);
     font-family: var(--font-display);
     font-size: 1.375rem;
@@ -407,7 +406,6 @@ const categoryNames = Object.fromEntries(
       display: none;
     }
     .lf-brand > .lf-head {
-      background: none;
       pointer-events: none;
     }
     .lf-brand > .lf-head::after {
@@ -574,25 +572,13 @@ const categoryNames = Object.fromEntries(
       flex-direction: column;
       /* Each section is its own block */
       gap: 0.25rem;
-      min-height: 0;
     }
-    /* A drawn line, not a gap, so rows scrolling under an open heading are cut
-       by it, as the page is under the site header */
-    .lf-head[aria-expanded='true'] {
-      min-height: calc(2.375rem + 0.25rem);
-      border-bottom: 0.25rem solid var(--border-secondary);
-    }
+    /* A line ends each group, so a shut one still reads as its own block */
     .lf-section {
       display: flex;
       flex: none;
       flex-direction: column;
-    }
-    /* The long list gives way, and scrolls, so the column fits the window */
-    .lf-brand {
-      flex: 0 1 auto;
-    }
-    .lf-brand:has(> [aria-expanded='true']) {
-      min-height: 10rem;
+      border-bottom: 2px solid var(--border-primary);
     }
     .lf-body {
       display: grid;
@@ -609,8 +595,12 @@ const categoryNames = Object.fromEntries(
       min-height: 0;
       overflow: hidden;
     }
+    /* A long group keeps one height and scrolls inside it, whatever else is
+       open. Five rows and a half: the cut row says there is more. The column
+       scrolls too when the window is too short for every group. */
     .lf-list {
-      min-height: 0;
+      max-height: 15rem;
+      margin-block: 0.25rem;
       overflow-y: auto;
       scrollbar-width: thin;
     }

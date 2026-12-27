@@ -31,27 +31,36 @@ const css = (locator: Locator, property: string) =>
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 test.describe('Listing filters', () => {
-  test('sections are 4px apart and an open heading keeps a 4px line', async ({
+  test('a line ends each section, open or shut; headings have no fill', async ({
     page,
   }) => {
     await page.goto('/shop/all');
     const sections = page.locator('#filter-form > .lf-section');
-    const heads = page.locator('#filter-form .lf-head');
-    const open = page.locator('#filter-form .lf-head[aria-expanded="true"]');
-    const shut = page.locator('#filter-form .lf-head[aria-expanded="false"]');
-    await expect(heads.first()).toBeVisible();
+    await expect(sections.first()).toBeVisible();
 
     const first = await box(sections.nth(0));
     const second = await box(sections.nth(1));
     expect(Math.round(second.y - (first.y + first.height))).toBe(4);
 
-    // The line is drawn, so rows scrolling under the heading are cut by it
-    await expect(open.first()).toHaveCSS('border-bottom-width', '4px');
-    await expect(open.first()).toHaveCSS(
-      'border-bottom-color',
-      await token(page, '--border-secondary')
-    );
-    await expect(shut.first()).toHaveCSS('border-bottom-width', '0px');
+    const line = await token(page, '--border-primary');
+    for (const section of await sections.all()) {
+      await expect(section).toHaveCSS('border-bottom-width', '2px');
+      await expect(section).toHaveCSS('border-bottom-color', line);
+    }
+    for (const head of await page.locator('#filter-form .lf-head').all()) {
+      await expect(head).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(head).toHaveCSS('border-bottom-width', '0px');
+    }
+
+    // An open group keeps 4px between its heading, its rows and the line
+    const open = sections.nth(0);
+    const head = await box(open.locator('.lf-head'));
+    const rows = open.locator('.lf-list .lf-opt');
+    const top = await box(rows.first());
+    expect(Math.round(top.y - (head.y + head.height))).toBe(4);
+    const end = await box(open.locator('.lf-list'));
+    const outer = await box(open);
+    expect(Math.round(outer.y + outer.height - (end.y + end.height))).toBe(6);
   });
 
   test('rows are 4px apart and hover like the product page', async ({
@@ -134,29 +143,94 @@ test.describe('Listing grid', () => {
       await token(page, '--surface-primary')
     );
   });
+});
 
-  test('a long brand list ends on a whole row', async ({ page }) => {
-    await page.goto('/shop/all');
-    const list = page.locator('#filter-form .lf-brand .lf-list');
-    await expect(list).toBeVisible();
-    await list.evaluate((el) => {
-      const row = el.querySelector('.lf-opt')!;
-      for (let i = 0; i < 30; i++) el.append(row.cloneNode(true));
+/** Makes the Brand group long enough to overrun the window. */
+async function manyBrands(page: Page) {
+  await page.goto('/shop/all');
+  const list = page.locator('#filter-form .lf-brand .lf-list');
+  await expect(list).toBeVisible();
+  await list.evaluate((el) => {
+    const row = el.querySelector('.lf-opt')!;
+    for (let i = 0; i < 30; i++) el.append(row.cloneNode(true));
+  });
+  return list;
+}
+
+/** How much of a box's content is out of sight inside it. */
+const hidden = (locator: Locator) =>
+  locator.evaluate((el) => el.scrollHeight - el.clientHeight);
+
+test.describe('A long filter column', () => {
+  test.use({ viewport: { width: 1280, height: 640 } });
+
+  /** Scrolls the page past the title, where the column sticks under the header. */
+  async function scrollPastTitle(page: Page) {
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect
+      .poll(async () => (await box(page.locator('[data-rail]'))).y)
+      .toBeLessThan(160);
+  }
+
+  test('a long group keeps a fixed height and cuts a row in half', async ({
+    page,
+  }) => {
+    const list = await manyBrands(page);
+    expect((await box(list)).height).toBe(240);
+    expect(await hidden(list)).toBeGreaterThan(500);
+    // Half a row at the bottom says there is more: not a sliver, not a whole row
+    const showing = await list.evaluate((el) => {
+      const end = el.getBoundingClientRect().bottom;
+      return Array.from(el.querySelectorAll('.lf-opt'))
+        .map((row) => row.getBoundingClientRect())
+        .filter((r) => r.top < end && r.bottom > end)
+        .map((r) => end - r.top);
     });
-    for (const height of [860, 871, 889]) {
-      await page.setViewportSize({ width: 1280, height });
-      await expect
-        .poll(() =>
-          list.evaluate((el) => {
-            const end = el.getBoundingClientRect().bottom;
-            const gaps = [...el.querySelectorAll('.lf-opt')].map((row) =>
-              Math.abs(row.getBoundingClientRect().bottom - end)
-            );
-            return el.scrollHeight > el.clientHeight && Math.min(...gaps) < 1;
-          })
-        )
-        .toBe(true);
-    }
+    expect(showing).toEqual([20]);
+  });
+
+  test('opening one group never resizes another', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await manyBrands(page);
+    const brand = page.locator('#filter-form .lf-brand');
+    const before = (await box(brand)).height;
+    await page.locator('[data-section-toggle="sort"]').click();
+    await expect(page.locator('#filter-section-sort')).not.toHaveClass(
+      /is-closed/
+    );
+    await page
+      .locator('#filter-form .lf-list')
+      .first()
+      .evaluate((el) => {
+        const row = el.querySelector('.lf-opt')!;
+        for (let i = 0; i < 10; i++) el.append(row.cloneNode(true));
+      });
+    await expect.poll(async () => (await box(brand)).height).toBe(before);
+  });
+
+  test('a laptop window holds both groups, Sort and the stock boxes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 870 });
+    await manyBrands(page);
+    await scrollPastTitle(page);
+    const last = await box(
+      page.locator('#filter-form .lf-toggles .lf-opt').last()
+    );
+    expect(last.y + last.height).toBeLessThanOrEqual(870);
+  });
+
+  test('a short window scrolls the column to reach the stock boxes', async ({
+    page,
+  }) => {
+    await manyBrands(page);
+    await scrollPastTitle(page);
+    const rail = page.locator('[data-rail]');
+    await rail.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const last = await box(
+      page.locator('#filter-form .lf-toggles .lf-opt').last()
+    );
+    expect(last.y + last.height).toBeLessThanOrEqual(640);
   });
 });
 
