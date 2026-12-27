@@ -14,7 +14,6 @@ class NewsFiltersManager {
   private abortController = new AbortController();
 
   // Simple state
-  private pendingTags: Set<string> = new Set();
   private isMobile: boolean = false;
 
   // Simple debouncing
@@ -32,8 +31,6 @@ class NewsFiltersManager {
     this.setupAccordions();
     this.setupDesktopFiltering();
     this.setupClearButtons();
-    this.setupTagChips();
-    this.setupMobileApply();
   }
 
   private checkMobileState(): void {
@@ -42,10 +39,6 @@ class NewsFiltersManager {
       'resize',
       () => {
         this.isMobile = window.innerWidth < 1024;
-        if (!this.isMobile) {
-          this.pendingTags.clear();
-          this.updateApplyButton();
-        }
       },
       { signal: this.abortController.signal }
     );
@@ -157,9 +150,6 @@ class NewsFiltersManager {
         const contentEl = document.getElementById(contentId);
         if (!contentEl) return;
 
-        const chevron = btn
-          .closest('.filter-section')
-          ?.querySelector<SVGElement>('.filter-chevron');
         const storageKey = SECTION_KEYS[section];
         const savedState = storageKey
           ? sessionStorage.getItem(storageKey)
@@ -170,7 +160,6 @@ class NewsFiltersManager {
           contentEl.style.transition = 'none';
           contentEl.classList.add('is-closed');
           btn.setAttribute('aria-expanded', 'false');
-          chevron?.classList.add('is-collapsed');
           // Re-enable after two frames (browser has committed the layout)
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
@@ -186,12 +175,10 @@ class NewsFiltersManager {
             if (isClosed) {
               contentEl.classList.remove('is-closed');
               btn.setAttribute('aria-expanded', 'true');
-              chevron?.classList.remove('is-collapsed');
               if (storageKey) sessionStorage.setItem(storageKey, 'open');
             } else {
               contentEl.classList.add('is-closed');
               btn.setAttribute('aria-expanded', 'false');
-              chevron?.classList.add('is-collapsed');
               if (storageKey) sessionStorage.setItem(storageKey, 'closed');
             }
           },
@@ -242,217 +229,23 @@ class NewsFiltersManager {
     );
   }
 
-  private setupTagChips(): void {
-    document
-      .querySelectorAll<HTMLButtonElement>('.tag-filter-button')
-      .forEach((button) => {
-        button.addEventListener(
-          'click',
-          () => {
-            const tagSlug = button.dataset.tagChip!;
-            if (this.isMobile) {
-              this.handleMobileTagClick(tagSlug, button);
-            } else {
-              this.handleDesktopTagClick(tagSlug, button);
-            }
-          },
-          { signal: this.abortController.signal }
-        );
-      });
-  }
-
-  private handleMobileTagClick(
-    tagSlug: string,
-    button: HTMLButtonElement
-  ): void {
-    const isApplied = button.dataset.applied === 'true';
-    const isPending = button.dataset.pending === 'true';
-
-    if (isApplied) {
-      if (isPending) {
-        this.pendingTags.delete(`remove-${tagSlug}`);
-        this.updateTagButton(button, 'applied');
-      } else {
-        this.pendingTags.add(`remove-${tagSlug}`);
-        this.updateTagButton(button, 'pending-remove');
-      }
-    } else {
-      if (isPending) {
-        this.pendingTags.delete(`add-${tagSlug}`);
-        this.updateTagButton(button, 'unselected');
-      } else {
-        this.pendingTags.add(`add-${tagSlug}`);
-        this.updateTagButton(button, 'pending-add');
-      }
-    }
-
-    this.updateApplyButton();
-  }
-
-  private handleDesktopTagClick(
-    tagSlug: string,
-    button: HTMLButtonElement
-  ): void {
-    const isApplied = button.dataset.applied === 'true';
-
-    if (isApplied) {
-      this.removeTag(tagSlug);
-      this.updateTagButton(button, 'unselected');
-    } else {
-      this.addTag(tagSlug);
-      this.updateTagButton(button, 'applied');
-    }
-
-    this.debouncedSubmit();
-  }
-
-  private updateTagButton(button: HTMLButtonElement, state: string): void {
-    switch (state) {
-      case 'unselected':
-        button.dataset.pending = 'false';
-        button.dataset.applied = 'false';
-        break;
-      case 'pending-add':
-      case 'pending-remove':
-        button.dataset.pending = 'true';
-        break;
-      case 'applied':
-        button.dataset.pending = 'false';
-        button.dataset.applied = 'true';
-        break;
-    }
-
-    const tagComponent = button.querySelector<HTMLElement>(
-      '[class*="inline-flex"]'
-    );
-    if (!tagComponent) return;
-
-    tagComponent.className = tagComponent.className
-      .replace(/tag-(unselected|pending|applied)/g, '')
-      .trim();
-
-    switch (state) {
-      case 'unselected':
-        tagComponent.classList.add(
-          'bg-(--surface-tertiary)',
-          'text-(--content-body)',
-          'hover:bg-(--ui-button-surface)',
-          'hover:text-(--ui-button-text)'
-        );
-        tagComponent.classList.remove(
-          'bg-(--ui-button-surface)',
-          'bg-(--ui-accent)',
-          'text-white'
-        );
-        break;
-      case 'pending-add':
-      case 'pending-remove':
-        tagComponent.classList.add('bg-(--ui-accent)', 'text-white');
-        tagComponent.classList.remove(
-          'bg-(--surface-tertiary)',
-          'bg-(--ui-button-surface)'
-        );
-        break;
-      case 'applied':
-        tagComponent.classList.add(
-          'bg-(--ui-button-surface)',
-          'text-(--ui-button-text)'
-        );
-        tagComponent.classList.remove(
-          'bg-(--surface-tertiary)',
-          'bg-(--ui-accent)',
-          'text-white'
-        );
-        break;
-    }
-  }
-
-  private updateApplyButton(): void {
-    const applyButton = document.getElementById(
-      'mobile-apply-filters'
-    ) as HTMLButtonElement | null;
-    if (!applyButton) return;
-
-    const pendingCount = this.pendingTags.size;
-    const defaultText = applyButton.dataset.defaultText || 'Apply Filters';
-
-    if (pendingCount > 0) {
-      applyButton.textContent = `Apply Filters (${pendingCount})`;
-      applyButton.classList.add('bg-(--ui-accent)', 'text-white');
-      applyButton.classList.remove('bg-(--ui-button-surface)');
-    } else {
-      applyButton.textContent = defaultText;
-      applyButton.classList.remove('bg-(--ui-accent)', 'text-white');
-      applyButton.classList.add('bg-(--ui-button-surface)');
-    }
-  }
-
-  private addTag(tagSlug: string): void {
-    const hiddenInput = document.createElement('input');
-    hiddenInput.type = 'hidden';
-    hiddenInput.name = 'tags';
-    hiddenInput.value = tagSlug;
-    hiddenInput.setAttribute('data-tag-input', tagSlug);
-    this.form?.querySelector('.hidden')?.appendChild(hiddenInput);
-  }
-
-  private removeTag(tagSlug: string): void {
-    // Compare the attribute value instead of building a selector from the slug:
-    // a quote or backslash in a slug would make the selector invalid.
-    document
-      .querySelectorAll<HTMLElement>('[data-tag-input]')
-      .forEach((input) => {
-        if (input.dataset.tagInput === tagSlug) input.remove();
-      });
-  }
-
-  private applyPendingChanges(): void {
-    this.pendingTags.forEach((change) => {
-      if (change.startsWith('add-')) {
-        this.addTag(change.replace('add-', ''));
-      } else if (change.startsWith('remove-')) {
-        this.removeTag(change.replace('remove-', ''));
-      }
-    });
-    this.pendingTags.clear();
-    this.submitForm();
-  }
-
   private setupClearButtons(): void {
     const { signal } = this.abortController;
 
-    document.querySelector('[data-clear-categories]')?.addEventListener(
-      'click',
-      () => {
-        this.form
-          ?.querySelectorAll<HTMLInputElement>(
-            'input[name="categories"]:checked'
-          )
-          .forEach((cb) => {
-            cb.checked = false;
-          });
-        if (!this.isMobile) this.debouncedSubmit();
-      },
-      { signal }
-    );
-
-    document.querySelector('[data-clear-tags]')?.addEventListener(
-      'click',
-      () => {
-        this.form
-          ?.querySelectorAll('[data-tag-input]')
-          .forEach((el) => el.remove());
-        this.pendingTags.clear();
-        this.updateApplyButton();
-        document
-          .querySelectorAll<HTMLButtonElement>('.tag-filter-button')
-          .forEach((btn) => {
-            this.updateTagButton(btn, 'unselected');
-          });
-        if (!this.isMobile) this.debouncedSubmit();
-      },
-      { signal }
-    );
+    for (const name of ['categories', 'tags']) {
+      document.querySelector(`[data-clear-${name}]`)?.addEventListener(
+        'click',
+        () => {
+          this.form
+            ?.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)
+            .forEach((box) => {
+              box.checked = false;
+            });
+          if (!this.isMobile) this.debouncedSubmit();
+        },
+        { signal }
+      );
+    }
 
     document.querySelector('[data-clear-all-news-filters]')?.addEventListener(
       'click',
@@ -466,20 +259,6 @@ class NewsFiltersManager {
         );
       },
       { signal }
-    );
-  }
-
-  private setupMobileApply(): void {
-    const applyButton = document.getElementById('mobile-apply-filters');
-    applyButton?.addEventListener(
-      'click',
-      (e) => {
-        if (this.isMobile && this.pendingTags.size > 0) {
-          e.preventDefault();
-          this.applyPendingChanges();
-        }
-      },
-      { signal: this.abortController.signal }
     );
   }
 

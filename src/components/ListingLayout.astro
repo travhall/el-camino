@@ -95,6 +95,9 @@ const categoryNames = Object.fromEntries(
 </div>
 
 <style is:global>
+  /* Rows, headings and boxes are shared with News: change them there */
+  @import '../styles/filters.css';
+
   .lf-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -141,157 +144,6 @@ const categoryNames = Object.fromEntries(
   }
   .lf-chip[data-clear-all-filters]:hover {
     color: var(--content-emphasis);
-  }
-
-  /* ── Rows, headers, boxes ───────────────────────────────────────── */
-  .lf-head {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    flex: none;
-    min-height: 2.375rem;
-    padding: 0 0.875rem;
-    color: var(--content-heading);
-    font-family: var(--font-display);
-    font-size: 1.375rem;
-    font-weight: 700;
-    line-height: 1;
-    text-align: left;
-    cursor: pointer;
-  }
-  .lf-head::after {
-    content: '';
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: auto;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg) translate(-2px, -2px);
-  }
-  .lf-head[aria-expanded='true']::after {
-    transform: rotate(-135deg) translate(-2px, -2px);
-  }
-  /* In the header row, just inside the arrow. Same place and look as the
-     Clear link the old accordion headers had; keep it there. */
-  .lf-section {
-    position: relative;
-  }
-  .lf-clear {
-    position: absolute;
-    top: 0;
-    right: 1.625rem;
-    height: 2.375rem;
-    padding: 0 0.5rem;
-    color: var(--content-meta);
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-  .lf-clear:hover {
-    color: var(--content-emphasis);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-  .lf-badge {
-    min-width: 1.25rem;
-    padding: 0.125rem 0.375rem;
-    background: var(--ui-button-surface);
-    color: var(--ui-button-text);
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    text-align: center;
-  }
-  .lf-opt {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.375rem 0.875rem;
-    background: var(--ui-card-surface);
-    color: var(--content-body);
-    cursor: pointer;
-    transition: background-color 0.15s;
-  }
-  @media (hover: hover) {
-    .lf-opt:hover {
-      background: var(--surface-tertiary);
-    }
-  }
-  .lf-list,
-  .lf-toggles,
-  [data-children-of]:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .lf-list [data-children-of] {
-    flex: none;
-  }
-  .lf-opt[hidden] {
-    display: none;
-  }
-  .lf-opt:has(:checked) {
-    font-weight: 600;
-  }
-  .lf-child {
-    padding-left: 2.75rem;
-  }
-  .lf-n {
-    margin-left: auto;
-    color: var(--content-meta);
-    font-size: 0.75rem;
-  }
-  .lf-toggles {
-    flex: none;
-  }
-  /* They belong to no group, so they sit bare; the hover fill stands in for
-     the one the grouped rows rest on */
-  .lf-toggles .lf-opt,
-  .lf-toggles .lf-opt:has(:checked) {
-    background: transparent;
-  }
-  @media (hover: hover) {
-    .lf-toggles .lf-opt:hover {
-      background: var(--surface-tertiary);
-    }
-  }
-  /* No solid fill: a ticked box carries its color in the line and the mark.
-     Both lines stay at 3:1 or better. */
-  .lf-opt input:is(.elco-checkbox, .elco-radio) {
-    --lf-line: color-mix(
-      in oklch,
-      var(--content-body) 45%,
-      var(--ui-card-surface)
-    );
-    --lf-on: color-mix(
-      in oklch,
-      var(--ui-button-surface) 80%,
-      var(--ui-card-surface)
-    );
-    flex: none;
-    width: 1.125rem;
-    height: 1.125rem;
-    border: 1px solid var(--lf-line);
-    background-color: transparent;
-    /* Not "all": a closing section must hide its boxes with its labels */
-    transition-property: background-color, border-color;
-  }
-  .lf-opt input:is(.elco-checkbox, .elco-radio):checked {
-    border: 1.5px solid var(--lf-on);
-  }
-  .lf-opt input.elco-checkbox:checked::before {
-    width: 0.3125rem;
-    height: 0.625rem;
-    border-color: var(--lf-on);
-  }
-  .lf-opt input.elco-radio:checked::before {
-    width: 0.5rem;
-    height: 0.5rem;
-    background-color: var(--lf-on);
-  }
-  .lf-opt input:focus-visible {
-    outline: 2px solid var(--content-heading);
-    outline-offset: 2px;
   }
 
   /* ── Phone and tablet: three buttons at the bottom, and sheets ─────── */
@@ -572,45 +424,6 @@ const categoryNames = Object.fromEntries(
       flex-direction: column;
       /* Each section is its own block */
       gap: 0.25rem;
-    }
-    /* A line ends each group, so a shut one still reads as its own block */
-    .lf-section {
-      display: flex;
-      flex: none;
-      flex-direction: column;
-      border-bottom: 2px solid var(--border-primary);
-    }
-    .lf-body {
-      display: grid;
-      grid-template-rows: minmax(0, 1fr);
-      min-height: 0;
-      transition: grid-template-rows 0.25s ease;
-    }
-    .lf-body.is-closed {
-      grid-template-rows: minmax(0, 0fr);
-    }
-    .lf-inner {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
-    }
-    /* A long group keeps one height and scrolls inside it, whatever else is
-       open. Five rows and a half: the cut row says there is more. The column
-       scrolls too when the window is too short for every group. */
-    .lf-list {
-      max-height: 15rem;
-      margin-block: 0.25rem;
-      overflow-y: auto;
-      scrollbar-width: thin;
-    }
-    .lf-body.is-closed .lf-list {
-      padding: 0;
-      visibility: hidden;
-    }
-    .lf-opt {
-      min-height: 2.5rem;
-      font-size: 0.9375rem;
     }
   }
 

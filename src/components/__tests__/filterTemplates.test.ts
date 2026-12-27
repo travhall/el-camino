@@ -183,6 +183,32 @@ describe('NewsFilters: no unused options blob', () => {
     });
 
     expect(html).toContain('Shop News');
-    expect(html).toContain('data-tag-chip="skate"');
+    expect(input(html, 'tags', 'skate')).toContain('type="checkbox"');
+  });
+});
+
+describe('NewsFilters: the shop filter look', () => {
+  const props = {
+    filterOptions: {
+      categories: [{ name: 'Shop News', slug: 'shop-news', count: 3 }],
+      tags: [
+        { name: 'Event', slug: 'event', count: 2 },
+        { name: 'Skate', slug: 'skate', count: 1 },
+      ],
+    },
+    totalPosts: 3,
+    filteredCount: 3,
+  };
+
+  it('lists tags as check boxes, ticked from the address', async () => {
+    const html = await render(
+      NewsFilters,
+      props,
+      'http://localhost/news?tags=skate'
+    );
+    expect(input(html, 'tags', 'skate')).toContain('checked');
+    expect(input(html, 'tags', 'event')).not.toContain('checked');
+    expect(input(html, 'tags', 'event')).toContain('type="checkbox"');
+    expect(html).not.toContain('tag-filter-button');
   });
 });

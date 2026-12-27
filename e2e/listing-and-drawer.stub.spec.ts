@@ -365,3 +365,51 @@ test.describe('Quick view drawer', () => {
     });
   }
 });
+
+test.describe('News', () => {
+  test('filters look like the shop filters', async ({ page }) => {
+    await page.goto('/news');
+    const section = page.locator('#news-filter-form .lf-section').first();
+    await expect(section).toHaveCSS('border-bottom-width', '2px');
+    await expect(section.locator('.lf-head')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    );
+    const rows = page.locator('#news-filter-form .lf-opt');
+    const first = await box(rows.nth(0));
+    expect(first.height).toBeGreaterThanOrEqual(40);
+    await expect(rows.first()).toHaveCSS(
+      'background-color',
+      await token(page, '--ui-card-surface')
+    );
+  });
+
+  for (const width of [1280, 1600]) {
+    test(`at ${width}px a card is as wide as the filter column, framed 4px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/news?view=grid');
+      const card = page.locator('#filterable-article-grid a.news-card').first();
+      await expect(card).toBeVisible();
+      const column = await box(page.locator('#news-filter-container'));
+      const outer = await box(card);
+      expect(Math.abs(outer.width - column.width)).toBeLessThanOrEqual(1);
+
+      const photo = await box(card.locator('.news-photo'));
+      expect(Math.round(photo.x - outer.x)).toBe(4);
+      expect(Math.round(photo.y - outer.y)).toBe(4);
+
+      await page.mouse.move(0, 0);
+      await expect(card).toHaveCSS(
+        'background-color',
+        await token(page, '--ui-card-surface')
+      );
+      await card.hover();
+      await expect(card).toHaveCSS(
+        'background-color',
+        await token(page, '--surface-primary')
+      );
+    });
+  }
+});

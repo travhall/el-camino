@@ -1,7 +1,6 @@
 ---
 // src/components/NewsFilters.astro
 import type { NewsFilterOptions } from "@/lib/wordpress/types";
-import Tag from "./Tag.astro";
 
 interface Props {
   filterOptions: NewsFilterOptions;
@@ -30,57 +29,59 @@ const activeFilterCount =
   (currentDateRange ? 1 : 0);
 
 const hasActiveFilters = activeFilterCount > 0;
-
-const nonce = Astro.locals.nonce;
 ---
 
-<style is:inline nonce={nonce}>
-  /* Accordion animation using CSS grid-template-rows */
+<style is:global>
+  @import '../styles/filters.css';
+
+  #news-filter-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  #news-filter-form .lf-section {
+    border-bottom: 2px solid var(--border-primary);
+  }
+  /* "Published" is four fixed choices: it has no fold */
+  #news-filter-form .lf-head.is-static {
+    cursor: default;
+  }
+  #news-filter-form .lf-head.is-static::after {
+    content: none;
+  }
+  .news-count {
+    display: flex;
+    align-items: center;
+    min-height: 2.375rem;
+    padding: 0 0.875rem;
+    color: var(--content-meta);
+    font-size: 0.875rem;
+  }
+
   .filter-section-content {
     display: grid;
     grid-template-rows: 1fr;
     transition: grid-template-rows 0.25s ease;
   }
-
   .filter-section-content.is-closed {
     grid-template-rows: 0fr;
   }
-
-  /* Inner wrapper must have overflow:hidden and min-height:0 for grid trick to work */
+  .filter-section-content.is-closed .lf-list {
+    visibility: hidden;
+  }
   .filter-section-inner {
     overflow: hidden;
     min-height: 0;
   }
 
-  /* Chevron: animated via .is-collapsed class set by JS */
-  .filter-chevron {
-    transition: transform 0.25s ease;
-    flex-shrink: 0;
-  }
-
-  .filter-chevron.is-collapsed {
-    transform: rotate(-90deg);
-  }
-
-  /* Thin scrollbar for tag/category lists on desktop */
-  .news-scroll-list::-webkit-scrollbar {
-    width: 3px;
-  }
-
-  .news-scroll-list::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .news-scroll-list::-webkit-scrollbar-thumb {
-    background-color: var(--border-tertiary);
-    border-radius: 3px;
+  @media (max-width: 1023.98px) {
+    #news-filter-form .lf-opt {
+      min-height: 2.75rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .filter-section-content {
-      transition: none;
-    }
-    .filter-chevron {
       transition: none;
     }
   }
@@ -91,7 +92,7 @@ const nonce = Astro.locals.nonce;
   <!-- Mobile Filter Button -->
   <button
     id="mobile-news-filter-toggle"
-    class="lg:hidden fixed bottom-4 right-4 bg-(--surface-tertiary) text-(--content-body) border border-(--border-tertiary) rounded-md flex flex-row gap-2 p-4 shadow-lg z-250"
+    class="lg:hidden fixed bottom-4 right-4 bg-(--surface-tertiary) text-(--content-body) border border-(--border-primary) rounded-sm flex flex-row gap-2 p-4 z-250"
     aria-label="Open Filters"
   >
     Filter
@@ -105,7 +106,7 @@ const nonce = Astro.locals.nonce;
     </svg>
     <span
       data-mobile-news-badge
-      class="absolute -top-1 -right-1 bg-(--ui-button-surface) text-(--ui-button-text) font-bold text-sm rounded-full min-w-5 h-5 flex items-center justify-center px-1"
+      class="lf-badge absolute -top-1 -right-1"
       style={activeFilterCount === 0 ? "display: none;" : ""}
     >
       {activeFilterCount || ""}
@@ -121,17 +122,17 @@ const nonce = Astro.locals.nonce;
   <!-- Single Form - Desktop Static, Tablet right panel, Mobile bottom drawer -->
   <div
     id="news-filter-container"
-    class="lg:static lg:transform-none lg:h-auto lg:max-h-none lg:w-auto lg:opacity-100 lg:pointer-events-auto lg:bg-(--surface-secondary)/0 lg:transition-none md:top-0 md:right-0 md:left-auto md:bottom-auto md:h-screen md:max-h-none md:w-md fixed bottom-0 left-0 right-0 max-h-[80vh] bg-(--surface-secondary) border-4 border-(--border-secondary) z-500 overflow-y-auto opacity-0 pointer-events-none transition-all duration-300"
+    class="lg:static lg:transform-none lg:h-auto lg:max-h-none lg:w-auto lg:opacity-100 lg:pointer-events-auto lg:bg-transparent lg:border-0 lg:transition-none md:top-0 md:right-0 md:left-auto md:bottom-auto md:h-screen md:max-h-none md:w-md fixed bottom-0 left-0 right-0 max-h-[80vh] bg-(--surface-primary) border-4 border-(--border-secondary) z-500 overflow-y-auto opacity-0 pointer-events-none transition-all duration-300"
   >
     <form
       method="GET"
       action={newsPath}
-      class="px-4 lg:p-2"
+      class="px-4 lg:p-0"
       id="news-filter-form"
     >
       <!-- Mobile Header -->
       <div
-        class="flex items-center justify-between mb-4 p-6 -mx-4 bg-(--surface-secondary) border-b-4 border-(--border-tertiary) sticky top-0 z-50 lg:hidden"
+        class="flex items-center justify-between mb-4 p-6 -mx-4 bg-(--surface-primary) border-b-4 border-(--border-secondary) sticky top-0 z-50 lg:hidden"
       >
         <p class="text-lg font-semibold text-(--content-heading)">Filter Articles</p>
         <button
@@ -146,68 +147,33 @@ const nonce = Astro.locals.nonce;
         </button>
       </div>
 
-      <!-- Results Count -->
-      <div class="min-w-fit mt-2 mb-3">
-        <div class="lg:hidden p-3 bg-(--surface-tertiary) rounded-sm">
-          <p class="text-sm text-(--content-meta)">
-            {filteredCount === totalPosts
-              ? `${totalPosts} articles`
-              : `${filteredCount} of ${totalPosts} articles`}
-          </p>
-        </div>
-        <div class="hidden lg:flex justify-between items-baseline h-8">
-          <p class="text-sm lg:text-base text-(--content-meta)">
-            {filteredCount === totalPosts
-              ? `${totalPosts} articles`
-              : `${filteredCount} of ${totalPosts} articles`}
-          </p>
-        </div>
-      </div>
+      <p class="news-count">
+        {filteredCount === totalPosts
+          ? `${totalPosts} articles`
+          : `${filteredCount} of ${totalPosts} articles`}
+      </p>
 
-      <!-- Categories Filter Section -->
+      <!-- Categories -->
       {
         filterOptions.categories.length > 0 && (
-          <div class="filter-section border-t-2 border-(--border-primary)">
-            <!-- Full-row accordion trigger -->
-            <div class="relative">
-              <button
-                type="button"
-                class="w-full flex items-center gap-2 text-left py-2.5 pr-16 group"
-                data-section-toggle="news-categories"
-                aria-expanded="true"
-                aria-controls="filter-section-news-categories"
-              >
-                <span class="text-xl font-medium font-display text-(--content-heading) group-hover:text-(--content-emphasis) transition-colors">
-                  Categories
-                </span>
-                {currentCategories.length > 0 && (
-                  <span class="text-xs bg-(--ui-button-surface) text-(--ui-button-text) rounded-full px-1.5 py-0.5 font-medium leading-none tabular-nums">
-                    {currentCategories.length}
-                  </span>
-                )}
-              </button>
-              <!-- Chevron: pointer-events-none so clicks fall through to button -->
-              <svg
-                class="filter-chevron absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 text-(--content-meta) pointer-events-none"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-              <!-- Clear: absolutely positioned, sibling to toggle -->
+          <div class="filter-section lf-section">
+            <button
+              type="button"
+              class="lf-head"
+              data-section-toggle="news-categories"
+              aria-expanded="true"
+              aria-controls="filter-section-news-categories"
+            >
+              Categories
               {currentCategories.length > 0 && (
-                <button
-                  type="button"
-                  data-clear-categories
-                  class="absolute right-6 top-1/2 -translate-y-1/2 text-sm text-(--content-meta) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all z-10"
-                >
-                  Clear
-                </button>
+                <span class="lf-badge">{currentCategories.length}</span>
               )}
-            </div>
-
+            </button>
+            {currentCategories.length > 0 && (
+              <button type="button" data-clear-categories class="lf-clear" aria-label="Clear category filters">
+                Clear
+              </button>
+            )}
             <div
               id="filter-section-news-categories"
               class="filter-section-content"
@@ -215,22 +181,18 @@ const nonce = Astro.locals.nonce;
               aria-label="Category filters"
             >
               <div class="filter-section-inner">
-                <div class="news-scroll-list lg:max-h-48 lg:overflow-y-auto space-y-3 lg:space-y-0 pb-4 lg:pr-0.5">
+                <div class="lf-list">
                   {filterOptions.categories.map((category) => (
-                    <label class="flex items-center justify-between group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors">
-                      <div class="flex items-center">
-                        <input
-                          type="checkbox"
-                          name="categories"
-                          value={category.slug}
-                          checked={currentCategories.includes(category.slug)}
-                          class="elco-checkbox mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 rounded-sm border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
-                        />
-                        <span class="text-(--content-body) group-hover:text-(--content-emphasis)">
-                          {category.name}
-                        </span>
-                      </div>
-                      <span class="text-sm text-(--content-meta) lg:mr-2">({category.count})</span>
+                    <label class="lf-opt">
+                      <input
+                        type="checkbox"
+                        class="elco-checkbox"
+                        name="categories"
+                        value={category.slug}
+                        checked={currentCategories.includes(category.slug)}
+                      />
+                      <span>{category.name}</span>
+                      <span class="lf-n">{category.count}</span>
                     </label>
                   ))}
                 </div>
@@ -240,50 +202,27 @@ const nonce = Astro.locals.nonce;
         )
       }
 
-      <!-- Tags Filter Section -->
+      <!-- Tags -->
       {
         filterOptions.tags.length > 0 && (
-          <div class="filter-section border-t-2 border-(--border-primary)">
-            <!-- Full-row accordion trigger -->
-            <div class="relative">
-              <button
-                type="button"
-                class="w-full flex items-center gap-2 text-left py-2.5 pr-16 group"
-                data-section-toggle="news-tags"
-                aria-expanded="true"
-                aria-controls="filter-section-news-tags"
-              >
-                <span class="text-xl font-medium font-display text-(--content-heading) group-hover:text-(--content-emphasis) transition-colors">
-                  Tags
-                </span>
-                {currentTags.length > 0 && (
-                  <span class="text-xs bg-(--ui-button-surface) text-(--ui-button-text) rounded-full px-1.5 py-0.5 font-medium leading-none tabular-nums">
-                    {currentTags.length}
-                  </span>
-                )}
-              </button>
-              <!-- Chevron: pointer-events-none so clicks fall through to button -->
-              <svg
-                class="filter-chevron absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 text-(--content-meta) pointer-events-none"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-              <!-- Clear: absolutely positioned, sibling to toggle -->
+          <div class="filter-section lf-section">
+            <button
+              type="button"
+              class="lf-head"
+              data-section-toggle="news-tags"
+              aria-expanded="true"
+              aria-controls="filter-section-news-tags"
+            >
+              Tags
               {currentTags.length > 0 && (
-                <button
-                  type="button"
-                  data-clear-tags
-                  class="absolute right-6 top-1/2 -translate-y-1/2 text-sm text-(--content-meta) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all z-10"
-                >
-                  Clear
-                </button>
+                <span class="lf-badge">{currentTags.length}</span>
               )}
-            </div>
-
+            </button>
+            {currentTags.length > 0 && (
+              <button type="button" data-clear-tags class="lf-clear" aria-label="Clear tag filters">
+                Clear
+              </button>
+            )}
             <div
               id="filter-section-news-tags"
               class="filter-section-content"
@@ -291,60 +230,31 @@ const nonce = Astro.locals.nonce;
               aria-label="Tag filters"
             >
               <div class="filter-section-inner">
-                <div class="news-scroll-list lg:max-h-48 lg:overflow-y-auto pb-4 lg:pr-0.5">
-                  <div class="flex flex-wrap gap-2">
-                    {filterOptions.tags.map((tag) => {
-                      const isApplied = currentTags.includes(tag.slug);
-                      return (
-                        <button
-                          type="button"
-                          class="tag-filter-button"
-                          data-tag-chip={tag.slug}
-                          data-applied={isApplied}
-                          data-pending="false"
-                        >
-                          <Tag
-                            tag={tag}
-                            variant={isApplied ? "applied" : "filter"}
-                            size="sm"
-                            showCount={!isApplied}
-                          >
-                            {isApplied && (
-                              <svg
-                                class="w-3 h-3 font-bold"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                stroke-width="3"
-                              >
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            )}
-                          </Tag>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div class="lf-list">
+                  {filterOptions.tags.map((tag) => (
+                    <label class="lf-opt">
+                      <input
+                        type="checkbox"
+                        class="elco-checkbox"
+                        name="tags"
+                        value={tag.slug}
+                        checked={currentTags.includes(tag.slug)}
+                      />
+                      <span>{tag.name}</span>
+                      <span class="lf-n">{tag.count}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
-            </div>
-
-            <!-- Hidden inputs for applied tags (form submission) -->
-            <div class="hidden">
-              {currentTags.map((tagSlug) => (
-                <input type="hidden" name="tags" value={tagSlug} data-tag-input={tagSlug} />
-              ))}
             </div>
           </div>
         )
       }
 
-      <!-- Published / Date Range Section — no accordion (fixed 4-item set) -->
-      <div class="filter-section border-t-2 border-(--border-primary)">
-        <div class="py-2.5">
-          <p class="text-xl font-medium font-display text-(--content-heading)">Published</p>
-        </div>
-        <div class="space-y-3 lg:space-y-0 pb-4">
+      <!-- Published: four fixed choices -->
+      <div class="filter-section lf-section">
+        <p class="lf-head is-static">Published</p>
+        <div class="lf-list">
           {
             [
               { value: "", label: "Any time" },
@@ -352,17 +262,15 @@ const nonce = Astro.locals.nonce;
               { value: "month", label: "Past month" },
               { value: "year", label: "Past year" },
             ].map(({ value, label }) => (
-              <label class="flex items-center group cursor-pointer p-3 lg:p-1 rounded-sm hover:bg-(--surface-tertiary) lg:hover:bg-(--surface-secondary) transition-colors">
+              <label class="lf-opt">
                 <input
                   type="radio"
+                  class="elco-radio"
                   name="dateRange"
                   value={value}
                   checked={currentDateRange === value}
-                  class="elco-radio mr-3 lg:mr-2 w-5 h-5 lg:w-4 lg:h-4 border-2 border-(--ui-input-border) text-ui-accent focus:ring-2 focus:ring-ui-accent focus:ring-offset-0"
                 />
-                <span class="text-(--content-body) group-hover:text-(--content-emphasis)">
-                  {label}
-                </span>
+                <span>{label}</span>
               </label>
             ))
           }
@@ -371,7 +279,7 @@ const nonce = Astro.locals.nonce;
 
       <!-- Mobile Actions -->
       <div
-        class="flex gap-3 p-6 -mx-4 bg-(--surface-secondary) border-t-4 border-(--border-tertiary) sticky bottom-0 lg:hidden"
+        class="flex gap-3 p-6 -mx-4 bg-(--surface-primary) border-t-4 border-(--border-secondary) sticky bottom-0 lg:hidden"
       >
         <button
           type="button"

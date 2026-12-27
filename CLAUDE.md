@@ -260,7 +260,10 @@ transformation must be added to that list too.
   height depends on what else is open: a Brand group that took the leftover room
   shrank to two rows. Group headings have no fill; a 2px line in the card colour
   ends each group, open or shut. Every gap in the filters is 4px, rows included:
-  2px read as too faint there.
+  2px read as too faint there. That filter
+  look lives in `src/styles/filters.css`, shared with News (`NewsFilters.astro`).
+  News grid and list cards follow the product card; the home page's masonry
+  article cards are separate and stay as they are.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer

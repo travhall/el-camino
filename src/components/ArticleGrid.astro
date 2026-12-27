@@ -66,7 +66,7 @@ const getContainerClasses = () => {
       return 'flex flex-col gap-1';
     } else {
       // Grid view for news page - matches product category grid pattern
-      return 'grid xs:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-1';
+      return 'grid xs:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-1';
     }
   }
   // Original masonry layout for home page
@@ -398,16 +398,6 @@ const nonce = Astro.locals.nonce;
 </style>
 
 <style>
-  /* List view specific styles */
-  .flex.flex-col.gap-1 .group:hover {
-    transform: translateX(4px);
-  }
-
-  /* Grid view specific styles */
-  .grid.gap-1 .group:hover {
-    transform: translateY(-4px);
-  }
-
   /* Masonry layout styles (preserved from original) */
   .article-grid .group:hover {
     z-index: 10;
