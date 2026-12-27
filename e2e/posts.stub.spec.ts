@@ -1244,6 +1244,10 @@ test('sells a Product from an article, through Quick view', async ({
   await page.goBack();
   await expect(page).toHaveURL(/\/news$/);
   await page.setViewportSize({ width: 640, height: 640 });
+  // A card's Quick view label slides out when the pointer is on the card. A tap
+  // on a button that is still moving makes Playwright retry, scrolling the page
+  // differently each time, and this half checks that the page has not moved.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await open();
   await button.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
