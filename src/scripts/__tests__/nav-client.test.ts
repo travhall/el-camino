@@ -74,26 +74,6 @@ async function freshInit() {
 }
 
 const wait = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * happy-dom (20.10.1) holds a MutationObserver's delivery callback only through
- * a WeakRef, so a garbage collection in the middle of a test silently stops the
- * observer, as happened now and then under coverage. Browsers keep observers
- * alive, so this gives happy-dom a strong reference instead. Call it before
- * `init()`, which is when the observer is made; `unstubAllGlobals` undoes it.
- */
-function keepObserversAlive(): void {
-  vi.stubGlobal(
-    'WeakRef',
-    class {
-      constructor(private readonly target: object) {}
-      deref() {
-        return this.target;
-      }
-    }
-  );
-}
-
 const liveRegions = () => document.querySelectorAll('#nav-announcements');
 const expandBtn = (n: number) =>
   document.querySelectorAll<HTMLElement>('.mobile-expand-btn')[n];
@@ -285,7 +265,6 @@ describe('nav-client', () => {
 
   describe('overlay', () => {
     it('shows when the nav opens on a narrow screen and hides when it closes', async () => {
-      keepObserversAlive();
       await freshInit();
       const nav = document.getElementById('main-nav') as HTMLElement;
       const overlay = document.getElementById('nav-overlay') as HTMLElement;
