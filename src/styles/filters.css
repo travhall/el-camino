@@ -39,6 +39,8 @@
   position: absolute;
   top: 0;
   right: 1.625rem;
+  display: flex;
+  align-items: center;
   height: 2.375rem;
   padding: 0 0.5rem;
   color: var(--content-meta);
@@ -150,6 +152,65 @@
 .lf-opt input:focus-visible {
   outline: 2px solid var(--content-heading);
   outline-offset: 2px;
+}
+
+/* ── Sort, over the grid ────────────────────────────────────────── */
+.sort-menu {
+  position: relative;
+  flex: none;
+}
+.sort-menu-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.375rem;
+  padding: 0 0.875rem;
+  border-radius: 0.25rem;
+  background: var(--ui-card-surface);
+  color: var(--content-body);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sort-menu-button b {
+  color: var(--content-heading);
+}
+.sort-menu-button:hover {
+  background: var(--surface-tertiary);
+}
+.sort-menu-list {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 100%;
+  padding: 0.25rem;
+  border: 2px solid var(--surface-tertiary);
+  background: var(--surface-primary);
+}
+.sort-menu-list[hidden] {
+  display: none;
+}
+.sort-menu-list button {
+  min-height: 2.375rem;
+  padding: 0 0.875rem;
+  background: var(--ui-card-surface);
+  color: var(--content-body);
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sort-menu-list button:hover {
+  background: var(--surface-tertiary);
+}
+.sort-menu-list button[aria-pressed='true'] {
+  background: var(--ui-variant-selected-surface);
+  color: var(--ui-variant-selected-text);
+  font-weight: 600;
 }
 
 @media (min-width: 1024px) {

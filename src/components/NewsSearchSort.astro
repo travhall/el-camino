@@ -1,11 +1,14 @@
 ---
-// src/components/NewsSearchSort.astro - Fixed grid/list view toggle
+// src/components/NewsSearchSort.astro
+// The bar over the News grid: search, Sort and the grid/list switch, each as
+// tall as a listing's filter chip.
+import SortMenu from './SortMenu.astro';
+import { NEWS_SORTS } from '@/lib/news/filterLinks';
+
 interface Props {
   currentSearch?: string;
   currentSort?: string;
   currentView?: string;
-  totalPosts: number;
-  filteredCount: number;
 }
 
 const {
@@ -13,147 +16,164 @@ const {
   currentSort = 'newest',
   currentView = 'grid',
 } = Astro.props;
+
+const views = [
+  { view: 'grid', label: 'Grid view' },
+  { view: 'list', label: 'List view' },
+];
 ---
 
-<div class="w-full max-w-4xl">
-  <div class="flex flex-row gap-2 lg:gap-3 lg:mb-2 mt-2 lg:mt-0">
-    <!-- Search Field -->
-    <form method="GET" class="w-full">
-      <div class="relative flex">
-        <input
-          type="text"
-          name="search"
-          placeholder="Search El Camino News"
-          value={currentSearch}
-          class="flex-1 grow px-4 py-2 text-sm border border-(--ui-input-border) rounded-l-xs bg-(--ui-input-surface) text-(--ui-input-text) focus:ring-2 focus:ring-ui-accent focus:border-ui-accent focus:outline-none"
-        />
-        <button
-          type="submit"
-          class="font-sans font-semibold text-sm px-4 py-2 border rounded-r-xs text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 transition-all border-l-0"
-          aria-label="Search"
-        >
-          <svg
-            class="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+<div class="lf-tools news-bar">
+  <form method="GET" class="news-search">
+    <div class="news-search-field">
+      <input
+        id="news-search"
+        type="text"
+        name="search"
+        placeholder="Search El Camino News"
+        aria-label="Search El Camino News"
+        value={currentSearch}
+      />
+      {
+        currentSearch && (
+          <button
+            type="button"
+            class="news-search-clear clear-search-btn"
+            aria-label="Clear search"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-          </svg>
-        </button>
-        {
-          currentSearch && (
-            <button
-              type="button"
-              class="absolute right-16 top-1/2 transform -translate-y-1/2 p-1 clear-search-btn"
-              aria-label="Clear search"
-            >
-              <svg
-                class="h-4 w-4 text-(--content-meta) hover:text-(--content-emphasis)"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          )
-        }
-      </div>
-    </form>
-
-    <!-- Controls: Sort + View Toggle -->
-    <div class="flex gap-2 lg:gap-3 min-w-fit">
-      <!-- Sort Dropdown -->
-      <form method="GET" class="hidden md:flex items-center">
-        <label for="news-sort" class="sr-only">Sort articles by</label>
-        <select
-          id="news-sort"
-          name="sort"
-          class="px-3 py-2 text-sm border border-(--ui-input-border) rounded-xs bg-(--ui-input-surface) text-(--ui-input-text) focus:ring-2 focus:ring-ui-accent focus:border-ui-accent"
-        >
-          <option value="newest" selected={currentSort === 'newest'}
-            >Most Recent</option
-          >
-          <option value="oldest" selected={currentSort === 'oldest'}
-            >Oldest First</option
-          >
-          <option value="alphabetical" selected={currentSort === 'alphabetical'}
-            >A-Z</option
-          >
-          <option
-            value="alphabetical-desc"
-            selected={currentSort === 'alphabetical-desc'}>Z-A</option
-          >
-        </select>
-      </form>
-
-      <!-- View Toggle Buttons -->
-      <div
-        class="hidden md:flex border border-(--ui-input-border) rounded-xs overflow-hidden bg-(--ui-input-surface)"
-      >
-        <button
-          type="button"
-          class={`px-3 py-2 text-sm transition-all view-toggle ${
-            currentView === 'grid'
-              ? 'bg-(--ui-button-surface) text-(--ui-button-text)'
-              : 'text-(--content-meta) hover:text-(--content-body)'
-          }`}
-          data-view="grid"
-          aria-label="Grid view"
-          title="Grid view"
-        >
-          <svg
-            class="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-            ></path>
-          </svg>
-        </button>
-        <button
-          type="button"
-          class={`px-3 py-2 text-sm transition-all view-toggle ${
-            currentView === 'list'
-              ? 'bg-(--ui-button-surface) text-(--ui-button-text)'
-              : 'text-(--content-meta) hover:text-(--content-body)'
-          }`}
-          data-view="list"
-          aria-label="List view"
-          title="List view"
-        >
-          <svg
-            class="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
-          </svg>
-        </button>
-      </div>
+            <span aria-hidden="true">×</span>
+          </button>
+        )
+      }
     </div>
+    <button type="submit" class="news-go" aria-label="Search">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+        <path d="m20 20-4.8-4.8"></path>
+      </svg>
+    </button>
+  </form>
+
+  <SortMenu id="news-sort" options={NEWS_SORTS} value={currentSort} />
+
+  <div class="news-views">
+    {
+      views.map(({ view, label }) => (
+        <button
+          type="button"
+          class="view-toggle"
+          data-view={view}
+          aria-label={label}
+          title={label}
+          aria-pressed={currentView === view ? 'true' : 'false'}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            {view === 'grid' ? (
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+            ) : (
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            )}
+          </svg>
+        </button>
+      ))
+    }
   </div>
 </div>
+
+<style is:global>
+  .news-bar {
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .news-search {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+  }
+  .news-search-field {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+  .news-search input {
+    flex: 1;
+    min-width: 0;
+    height: 2.75rem;
+    padding: 0 2.5rem 0 0.875rem;
+    border: 0;
+    background: var(--ui-card-surface);
+    color: var(--content-body);
+    font-size: 1rem;
+  }
+  .news-search input::placeholder {
+    color: var(--content-meta);
+  }
+  .news-search input:focus-visible {
+    outline: 2px solid var(--content-heading);
+    outline-offset: -2px;
+  }
+  .news-search-clear {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 2.5rem;
+    height: 100%;
+    color: var(--content-meta);
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+  .news-go,
+  .news-views button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.25rem;
+    background: var(--ui-card-surface);
+    color: var(--content-body);
+    cursor: pointer;
+  }
+  .news-bar svg:not(.sort-menu svg) {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .news-views {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .news-views button:hover {
+    background: var(--surface-tertiary);
+  }
+  /* Search, and the view that is showing, are the pressed-button colours */
+  .news-go,
+  .news-views button[aria-pressed='true'],
+  .news-views button[aria-pressed='true']:hover {
+    background: var(--ui-button-surface);
+    color: var(--ui-button-text);
+  }
+
+  @media (min-width: 1024px) {
+    .news-search input,
+    .news-go,
+    .news-views button {
+      height: 2.375rem;
+      font-size: 0.875rem;
+    }
+    .news-go,
+    .news-views button {
+      width: 2.375rem;
+    }
+  }
+</style>
 
 <script>
   import {
@@ -204,29 +224,6 @@ const {
         e.preventDefault();
         const currentParams = new URLSearchParams(window.location.search);
         currentParams.delete('search');
-        currentParams.delete('page');
-        const newUrl = createNewsAwareURL(
-          window.location.pathname,
-          currentParams
-        );
-        await navigateToUrl(newUrl);
-      });
-    });
-
-    // Handle sort dropdown changes
-    const sortSelects = document.querySelectorAll('select[name="sort"]');
-    sortSelects.forEach((select) => {
-      select.addEventListener('change', async (e) => {
-        e.preventDefault();
-        const currentParams = new URLSearchParams(window.location.search);
-        const sortValue = (e.target as HTMLSelectElement).value;
-
-        if (sortValue !== 'newest') {
-          currentParams.set('sort', sortValue);
-        } else {
-          currentParams.delete('sort');
-        }
-
         currentParams.delete('page');
         const newUrl = createNewsAwareURL(
           window.location.pathname,

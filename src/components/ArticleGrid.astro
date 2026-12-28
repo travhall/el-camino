@@ -63,7 +63,8 @@ const shouldPrioritize = (index: number) => {
 const getContainerClasses = () => {
   if (filterable) {
     if (view === 'list') {
-      return 'flex flex-col gap-1';
+      // Two across only where each row keeps a readable line length
+      return 'grid grid-cols-1 min-[1440px]:grid-cols-2 gap-1';
     } else {
       // Grid view for news page - matches product category grid pattern
       return 'grid xs:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-1';

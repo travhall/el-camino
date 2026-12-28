@@ -3,7 +3,9 @@ import {
   collapseCategories,
   type ListingState,
 } from '@/lib/filters/listingState';
+import { fitRail } from './fitRail';
 import { commitListing, currentState } from './listingNav';
+import { showSort, type SortPick } from './sortMenu';
 
 type Sheet = 'category' | 'filter' | 'sort';
 
@@ -116,6 +118,7 @@ function drawState(state: ListingState): void {
   boxes('availability').forEach((b) => (b.checked = state.availability));
   boxes('onSale').forEach((b) => (b.checked = state.onSale));
   boxes('sort').forEach((b) => (b.checked = b.value === state.sort));
+  showSort('shop-sort', state.sort);
   showSubcategories();
   showSummary(state);
 }
@@ -137,27 +140,6 @@ function updateCount(count: number, total: number): void {
           : `Filtered to ${count} of ${total} products`;
     }, 100);
   }
-}
-
-/**
- * The desktop column ends at the bottom of the window, both before the page is
- * scrolled and once it is stuck under the chips row.
- */
-function fitRail(): void {
-  const rail = document.querySelector<HTMLElement>('[data-rail]');
-  if (!rail) return;
-  if (!window.matchMedia('(min-width: 1024px)').matches) {
-    rail.style.top = '';
-    rail.style.maxHeight = '';
-    return;
-  }
-  const header =
-    document.getElementById('site-header')?.getBoundingClientRect().height ?? 0;
-  const toolbar =
-    document.querySelector<HTMLElement>('[data-toolbar]')?.offsetHeight ?? 0;
-  const top = header + toolbar;
-  rail.style.top = `${top}px`;
-  rail.style.maxHeight = `${window.innerHeight - Math.max(top, rail.getBoundingClientRect().top) - 4}px`;
 }
 
 // ── One page's controls ──────────────────────────────────────────────────────
@@ -379,6 +361,16 @@ export function init(): void {
       e as CustomEvent<{ count: number; total: number }>
     ).detail;
     updateCount(count, total);
+  });
+
+  // The menu over the grid; the phone's sheet has radios of its own
+  document.addEventListener('sortpick', (e: Event) => {
+    const { id, value } = (e as CustomEvent<SortPick>).detail;
+    if (id !== 'shop-sort') return;
+    commitListing({
+      ...currentState(),
+      sort: value as ListingState['sort'],
+    });
   });
 
   window.addEventListener('filterchange', (e: Event) => {

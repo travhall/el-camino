@@ -78,8 +78,13 @@ test.describe('Listing filters', () => {
       'row-gap',
       '4px'
     );
-    // Sort, then the switches: the same 4px as between any two blocks
-    const last = await box(page.locator('#filter-form > .lf-section').last());
+    // The last group, then the switches: the same 4px as between any two blocks
+    // (Sort is over the grid here)
+    const last = await box(
+      page
+        .locator('#filter-form > .lf-section:not([data-filter-part="sort"])')
+        .last()
+    );
     const toggles = await box(page.locator('#filter-form .lf-toggles'));
     expect(Math.round(toggles.y - (last.y + last.height))).toBe(4);
 
@@ -194,10 +199,11 @@ test.describe('A long filter column', () => {
     await manyBrands(page);
     const brand = page.locator('#filter-form .lf-brand');
     const before = (await box(brand)).height;
-    await page.locator('[data-section-toggle="sort"]').click();
-    await expect(page.locator('#filter-section-sort')).not.toHaveClass(
+    await page.locator('[data-section-toggle="category"]').click();
+    await expect(page.locator('#filter-section-category')).toHaveClass(
       /is-closed/
     );
+    await page.locator('[data-section-toggle="category"]').click();
     await page
       .locator('#filter-form .lf-list')
       .first()
@@ -208,7 +214,7 @@ test.describe('A long filter column', () => {
     await expect.poll(async () => (await box(brand)).height).toBe(before);
   });
 
-  test('a laptop window holds both groups, Sort and the stock boxes', async ({
+  test('a laptop window holds both groups and the stock boxes', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 870 });
@@ -366,50 +372,235 @@ test.describe('Quick view drawer', () => {
   }
 });
 
+test.describe('Sort menu', () => {
+  const button = (page: Page) =>
+    page.locator('[data-sort-menu="shop-sort"] .sort-menu-button');
+
+  test('sits over the grid at chip height, not in the column', async ({
+    page,
+  }) => {
+    await page.goto('/shop/all');
+    await expect(
+      page.locator('#filter-form [data-filter-part="sort"]')
+    ).toBeHidden();
+    const sort = await box(button(page));
+    expect(Math.round(sort.height)).toBe(38);
+    const grid = await box(page.locator('#filterable-product-grid'));
+    expect(Math.round(sort.x + sort.width - (grid.x + grid.width))).toBe(0);
+  });
+
+  test('orders the listing, says which order, and closes', async ({ page }) => {
+    await page.goto('/shop/all');
+    await page.waitForLoadState('load');
+    await button(page).click();
+    await page.getByRole('button', { name: 'Price: high to low' }).click();
+    await expect(page).toHaveURL(/sort=price-desc/);
+    await expect(button(page)).toContainText('Price: high to low');
+    await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
+
+    await button(page).click();
+    await page.keyboard.press('Escape');
+    await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(button(page)).toBeFocused();
+  });
+
+  test('is the same menu on a category page', async ({ page }) => {
+    await page.goto('/category/tees');
+    await expect(button(page)).toContainText('Brand: A to Z');
+  });
+
+  test('on a phone, Sort stays in the bottom bar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/shop/all');
+    await page.waitForLoadState('load');
+    await expect(button(page)).toBeHidden();
+    await page.locator('.lf-dock [data-open-sheet="sort"]').click();
+    await expect(
+      page.locator('#filter-form [data-filter-part="sort"]')
+    ).toBeVisible();
+  });
+});
+
 test.describe('News', () => {
-  test('filters look like the shop filters', async ({ page }) => {
-    await page.goto('/news');
-    const section = page.locator('#news-filter-form .lf-section').first();
-    await expect(section).toHaveCSS('border-bottom-width', '2px');
-    await expect(section.locator('.lf-head')).toHaveCSS(
-      'background-color',
-      'rgba(0, 0, 0, 0)'
+  const card = (page: Page) =>
+    page.locator('#filterable-article-grid a.news-card').first();
+  const open = async (page: Page, path = '/news?view=grid') => {
+    await page.goto(path);
+    await page.waitForLoadState('load');
+    await expect(card(page)).toBeVisible();
+  };
+
+  test('is laid out like a listing: count over filters, controls over cards', async ({
+    page,
+  }) => {
+    await open(page);
+    const count = await box(page.locator('.lf-count'));
+    const column = await box(page.locator('[data-rail]'));
+    const search = await box(page.locator('#news-search'));
+    const sort = await box(
+      page.locator('[data-sort-menu="news-sort"] .sort-menu-button')
     );
-    const rows = page.locator('#news-filter-form .lf-opt');
-    const first = await box(rows.nth(0));
-    expect(first.height).toBeGreaterThanOrEqual(40);
-    await expect(rows.first()).toHaveCSS(
-      'background-color',
-      await token(page, '--ui-card-surface')
+    const list = await box(page.locator('[data-view="list"]'));
+    const first = await box(card(page));
+    const title = await box(page.locator('h1'));
+
+    expect(title.y + title.height).toBeLessThanOrEqual(search.y);
+    expect(Math.abs(count.width - column.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.width - column.width)).toBeLessThanOrEqual(1);
+    for (const control of [search, sort, list]) {
+      expect(Math.round(control.height)).toBe(38);
+    }
+    const form = await box(page.locator('.news-search'));
+    expect(Math.round(form.x - first.x)).toBe(0);
+  });
+
+  test('a line ends each group; every group folds and rows are 40px', async ({
+    page,
+  }) => {
+    await open(page);
+    const sections = page.locator(
+      '#news-filter-form .lf-section:not([data-filter-part="sort"])'
+    );
+    await expect(sections).toHaveCount(3);
+    for (const section of await sections.all()) {
+      await expect(section).toHaveCSS('border-bottom-width', '2px');
+      await expect(section.locator('[data-section-toggle]')).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+    }
+    const row = await box(page.locator('#news-filter-form .lf-opt').first());
+    expect(row.height).toBeGreaterThanOrEqual(40);
+  });
+
+  test('Published is radios; a choice can be cleared from its heading', async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.locator('input[name="dateRange"]')).toHaveCount(4);
+    await expect(
+      page.locator('input[name="dateRange"]').first()
+    ).toHaveAttribute('type', 'radio');
+    await open(page, '/news?view=grid&categories=shop-news');
+    await page.getByRole('link', { name: 'Clear category filters' }).click();
+    await expect(page).not.toHaveURL(/categories=/);
+  });
+
+  test('tags are searched, then picked onto a row below the bar', async ({
+    page,
+  }) => {
+    await open(page);
+    const tag = page.locator('.news-tag', { hasText: 'Block Party' });
+    // A local store left on our own posts has none; CI starts on the stub blog
+    test.skip((await tag.count()) === 0, 'no tagged post in the local store');
+    await expect(tag).toBeHidden();
+    await page.getByPlaceholder('Search articles by tag').fill('block');
+    await expect(tag).toBeVisible();
+    await tag.click();
+    await expect(page).toHaveURL(/tags=block-party/);
+
+    const chip = page.locator('.news-chips .lf-chip', {
+      hasText: 'Block Party',
+    });
+    await expect(chip).toBeVisible();
+    const bar = await box(page.locator('.news-search'));
+    expect((await box(chip)).y).toBeGreaterThan(bar.y + bar.height);
+    await chip.click();
+    await expect(page).not.toHaveURL(/tags=/);
+  });
+
+  test('Sort is the listing menu, and keeps the other choices', async ({
+    page,
+  }) => {
+    await open(page, '/news?view=grid&categories=shop-news');
+    const sort = page.locator('[data-sort-menu="news-sort"] .sort-menu-button');
+    await sort.click();
+    await page.getByRole('button', { name: 'Oldest first' }).click();
+    await expect(page).toHaveURL(/sort=oldest/);
+    await expect(page).toHaveURL(/categories=shop-news/);
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`labels, search and the chosen view use button colours in ${scheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      const colour = await token(page, '--ui-button-surface');
+      for (const part of [
+        page.locator('.news-label').first(),
+        page.locator('.news-search button'),
+        page.locator('[data-view="grid"]'),
+      ]) {
+        await expect(part).toHaveCSS('background-color', colour);
+      }
+    });
+  }
+
+  test('a grid card is blocks: photo, label and date, then words', async ({
+    page,
+  }) => {
+    await open(page);
+    const outer = await box(card(page));
+    const photo = await box(card(page).locator('.news-photo'));
+    expect(Math.round(photo.x - outer.x)).toBe(0);
+    const label = await box(card(page).locator('.news-label'));
+    const date = card(page).locator('time');
+    await expect(date).toHaveText(/^\d\d\.\d\d\.\d\d$/);
+    expect(Math.round(label.y - (photo.y + photo.height))).toBe(2);
+    expect((await box(date)).x).toBeGreaterThan(label.x + label.width);
+    await expect(card(page).locator('.news-excerpt')).toHaveCSS(
+      '-webkit-line-clamp',
+      '2'
     );
   });
 
-  for (const width of [1280, 1600]) {
-    test(`at ${width}px a card is as wide as the filter column, framed 4px`, async ({
-      page,
-    }) => {
+  test('a list row puts the label under the date', async ({ page }) => {
+    await open(page, '/news?view=list');
+    const date = card(page).locator('time');
+    await expect(date).toContainText(/[A-Z][a-z]{2} 20\d\d/);
+    const label = await box(card(page).locator('.news-label'));
+    expect(label.y).toBeGreaterThan((await box(date)).y);
+    await expect(card(page).locator('.news-excerpt')).toHaveCSS(
+      '-webkit-line-clamp',
+      '2'
+    );
+  });
+
+  for (const [width, columns] of [
+    [1366, 1],
+    [1512, 2],
+  ]) {
+    test(`at ${width}px the list is ${columns} across`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/news?view=grid');
-      const card = page.locator('#filterable-article-grid a.news-card').first();
-      await expect(card).toBeVisible();
-      const column = await box(page.locator('#news-filter-container'));
-      const outer = await box(card);
-      expect(Math.abs(outer.width - column.width)).toBeLessThanOrEqual(1);
-
-      const photo = await box(card.locator('.news-photo'));
-      expect(Math.round(photo.x - outer.x)).toBe(4);
-      expect(Math.round(photo.y - outer.y)).toBe(4);
-
-      await page.mouse.move(0, 0);
-      await expect(card).toHaveCSS(
-        'background-color',
-        await token(page, '--ui-card-surface')
+      await open(page, '/news?view=list');
+      const tracks = await css(
+        page.locator('#filterable-article-grid'),
+        'grid-template-columns'
       );
-      await card.hover();
-      await expect(card).toHaveCSS(
-        'background-color',
-        await token(page, '--surface-primary')
-      );
+      expect(tracks.split(' ')).toHaveLength(columns);
     });
   }
+
+  test('on a phone, three bottom buttons open sheets', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await expect(page.locator('.lf-dock button')).toHaveText([
+      /Category/,
+      /Filter/,
+      /Sort/,
+    ]);
+    await page.locator('.lf-dock [data-open-sheet="category"]').click();
+    await page.getByRole('checkbox', { name: /Shop News/ }).check();
+    await expect(page).not.toHaveURL(/categories=/);
+    await page.locator('#news-filter-form [data-sheet-done]').click();
+    await expect(page).toHaveURL(/categories=shop-news/);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth
+      )
+    ).toBe(0);
+  });
 });

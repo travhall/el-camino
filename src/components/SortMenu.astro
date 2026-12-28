@@ -1,0 +1,60 @@
+---
+// The Sort menu over a grid, the same on News and every listing. Styles are in
+// styles/filters.css; the menu works through scripts/sortMenu.ts.
+interface Props {
+  id: string;
+  options: ReadonlyArray<{ key: string; label: string }>;
+  value: string;
+}
+
+const { id, options, value } = Astro.props;
+const current = options.find((o) => o.key === value) ?? options[0];
+---
+
+<div class="sort-menu" data-sort-menu={id}>
+  <button
+    type="button"
+    class="sort-menu-button"
+    aria-expanded="false"
+    aria-controls={`${id}-list`}
+  >
+    <span>Sort</span>
+    <b data-sort-current>{current.label}</b>
+    <svg
+      aria-hidden="true"
+      width="12"
+      height="8"
+      viewBox="0 0 12 8"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+    >
+      <path d="M1 1.5l5 5 5-5"></path>
+    </svg>
+  </button>
+  <div
+    id={`${id}-list`}
+    class="sort-menu-list"
+    role="group"
+    aria-label="Sort order"
+    hidden
+  >
+    {
+      options.map((option) => (
+        <button
+          type="button"
+          data-sort-value={option.key}
+          aria-pressed={option.key === current.key ? 'true' : 'false'}
+        >
+          {option.label}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { init } from '@/scripts/sortMenu';
+
+  init();
+</script>

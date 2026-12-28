@@ -252,8 +252,10 @@ transformation must be added to that list too.
   button. Product page cells and Quick view cells differ (Quick view's are denser):
   `attributeChipClass`'s `withMarker`.
 - A listing's filter column is exactly one product card wide: the page has one
-  column more than the card grid (`ListingLayout.astro` and `ProductGrid.astro`,
-  change both). A card holds its photo in a 4px frame of its own colour that
+  column more than the card grid (`styles/listing.css` and `ProductGrid.astro`,
+  change both). `listing.css` is the whole listing frame (toolbar over the grid,
+  filter column, phone bottom bar and sheets) and News uses it too, so a change
+  there changes both. A card holds its photo in a 4px frame of its own colour that
   turns page colour on hover. On desktop an open Category or Brand group is at
   most 15rem (five rows and a half, so a cut row says there is more) and scrolls
   inside itself; the column scrolls too when the window is too short. No group's
@@ -261,9 +263,15 @@ transformation must be added to that list too.
   shrank to two rows. Group headings have no fill; a 2px line in the card colour
   ends each group, open or shut. Every gap in the filters is 4px, rows included:
   2px read as too faint there. That filter
-  look lives in `src/styles/filters.css`, shared with News (`NewsFilters.astro`).
-  News grid and list cards follow the product card; the home page's masonry
-  article cards are separate and stay as they are.
+  look lives in `src/styles/filters.css`.
+  Sort is one menu (`SortMenu.astro`, `scripts/sortMenu.ts`) over the grid on
+  News and every listing; it only sends a `sortpick` event, which each page's
+  filter script acts on. A phone has Sort radios in the bottom bar's sheet
+  instead. News filters on the server, so its chips and "Clear" are links, and
+  its tags are found by typing, never listed. News grid and list cards are blocks
+  2px apart (label and date in their own cells); the list is two across only from
+  1440px, to keep lines readable. The home page's masonry article cards are
+  separate and stay as they are.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer

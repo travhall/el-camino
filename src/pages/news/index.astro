@@ -6,6 +6,7 @@ import EmptyState from "@/components/EmptyState.astro";
 import NewsSearchSort from "@/components/NewsSearchSort.astro";
 import NewsFilters from "@/components/NewsFilters.astro";
 import NewsPaginationControls from "@/components/NewsPaginationControls.astro";
+import { newsChips } from "@/lib/news/filterLinks";
 import {
   getNewsPagePosts,
   getAllCategories,
@@ -159,6 +160,16 @@ if (hasFilters) {
 const totalPosts = allPosts.length;
 const filteredCount = displayPosts.length;
 
+const countText =
+  filteredCount === totalPosts
+    ? `${totalPosts} articles`
+    : `${filteredCount} of ${totalPosts} articles`;
+const chips = newsChips(currentParams, filterOptions);
+// Clearing keeps what was searched for, the order and the view
+const clearedParams = new URLSearchParams(currentParams);
+["categories", "tags", "dateRange", "page"].forEach((name) => clearedParams.delete(name));
+const clearedHref = clearedParams.size ? `/news?${clearedParams}` : "/news";
+
 // Pagination calculations
 const totalPages = Math.ceil(displayPosts.length / POSTS_PER_PAGE);
 const paginatedPosts = displayPosts.slice(
@@ -185,8 +196,8 @@ const firstPost = paginatedPosts[0];
 const firstPostData = firstPost ? extractEmbeddedData(firstPost) : null;
 const lcpImage = firstPostData?.featuredMedia?.source_url
   ? EnhancedImageOptimizer.generateOptimizedSources(firstPostData.featuredMedia.source_url, {
-      width: currentView === "list" ? 160 : 600,
-      height: currentView === "list" ? 120 : 400,
+      width: currentView === "list" ? 480 : 600,
+      height: currentView === "list" ? 320 : 400,
       quality: 85,
       priority: true,
     })
@@ -277,44 +288,49 @@ const lcpImage = firstPostData?.featuredMedia?.source_url
     />
   </Fragment>
 
-  <!-- Enhanced layout with filterable grid/list support -->
   <div class="min-h-screen bg-(--surface-primary)">
-    <!-- News Header -->
-    <div class="p-4 pb-0">
-      <div
-        class="flex flex-col md:flex-row md:justify-between gap-1 md:gap-4 lg:items-baseline"
+    <div class="flex flex-wrap items-baseline justify-between gap-x-4 p-4 pb-2">
+      <h1
+        class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading)"
       >
-        <h1
-          class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading)"
-        >
-          News
-        </h1>
+        News
+      </h1>
+      <p class="lg:hidden text-sm text-(--content-meta)">{countText}</p>
+    </div>
 
-        <!-- Enhanced Search and Sort Bar with View Toggle -->
+    <!-- The frame of a listing: see styles/listing.css -->
+    <div class="lf-page">
+      <div class="lf-toolbar" data-toolbar>
+        <div class="lf-count">
+          <p>{countText}</p>
+        </div>
         <NewsSearchSort
           currentSearch={searchQuery}
           currentSort={sortOrder}
           currentView={currentView}
-          totalPosts={totalPosts}
-          filteredCount={filteredCount}
         />
       </div>
-    </div>
 
-    <!-- Grid Layout -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-1 p-1 pb-0">
-      <!-- Filter Sidebar -->
-      <aside class="lg:col-span-1">
+      <aside class="lf-rail" data-rail>
         <NewsFilters
           filterOptions={filterOptions}
-          totalPosts={totalPosts}
           filteredCount={filteredCount}
           newsPath="/news"
         />
       </aside>
 
-      <!-- Main Content with Enhanced ArticleGrid -->
-      <div class="lg:col-span-3 xl:col-span-4 2xl:col-span-5">
+      <div class="lf-main">
+        {chips.length > 0 && (
+          <div class="news-chips">
+            {chips.map((chip) => (
+              <a class="lf-chip" href={chip.href} aria-label={`Remove ${chip.label} filter`}>
+                <span>{chip.label}</span>
+                <span aria-hidden="true">×</span>
+              </a>
+            ))}
+            <a class="lf-chip lf-chip-clear" href={clearedHref}>Clear all</a>
+          </div>
+        )}
         {
           unavailable ? (
             <EmptyState emoji="📰" heading="News is unavailable right now." />
@@ -354,6 +370,15 @@ const lcpImage = firstPostData?.featuredMedia?.source_url
     </div>
   </div>
 </Layout>
+
+<style>
+  .news-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+</style>
 
 <script>
   import type { TransitionBeforeSwapEvent } from "astro:transitions/client";

@@ -1,207 +1,129 @@
+// The News filter column and, on a phone, its bottom bar and sheets. The look
+// and sheet behaviour follow the shop listing (product-filters-client); the
+// difference is that News is filtered on the server, so a choice navigates.
 import { FilterCoordinator, GRID_CONFIGS } from '@/lib/filterCoordinator';
 import { navigate } from 'astro:transitions/client';
+import { fitRail } from './fitRail';
+import type { SortPick } from './sortMenu';
+
+type Sheet = 'category' | 'filter' | 'sort';
+
+const SHEET_TITLES: Record<Sheet, string> = {
+  category: 'Category',
+  filter: 'Filter',
+  sort: 'Sort',
+};
 
 // Section state keys in sessionStorage
 const SECTION_KEYS: Record<string, string> = {
   'news-categories': 'news-filter-section-categories',
   'news-tags': 'news-filter-section-tags',
+  'news-published': 'news-filter-section-published',
 };
 
+/** Choices that are what a bare /news shows, so the address leaves them out. */
+const DEFAULTS: Record<string, string> = { sort: 'newest', view: 'grid' };
+
+const isPhone = () => window.innerWidth < 1024;
+
 class NewsFiltersManager {
-  private form!: HTMLFormElement | null;
-  private container!: HTMLElement | null;
-  private overlay!: HTMLElement | null;
+  private form = document.getElementById(
+    'news-filter-form'
+  ) as HTMLFormElement | null;
+  private container = document.getElementById('news-filter-container');
+  private overlay = document.getElementById('news-filter-overlay');
   private abortController = new AbortController();
-
-  // Simple state
-  private isMobile: boolean = false;
-
-  // Simple debouncing
+  private opener: HTMLElement | null = null;
   private submitTimeout: number | null = null;
+  private frame = 0;
 
   constructor() {
-    this.form = document.getElementById('news-filter-form') as HTMLFormElement;
-    this.container = document.getElementById('news-filter-container');
-    this.overlay = document.getElementById('mobile-news-filter-overlay');
-
     if (!this.form) return;
-
-    this.checkMobileState();
-    this.setupMobileDrawer();
-    this.setupAccordions();
-    this.setupDesktopFiltering();
-    this.setupClearButtons();
-  }
-
-  private checkMobileState(): void {
-    this.isMobile = window.innerWidth < 1024;
-    window.addEventListener(
-      'resize',
-      () => {
-        this.isMobile = window.innerWidth < 1024;
-      },
-      { signal: this.abortController.signal }
-    );
-  }
-
-  // Mobile (< 768px): bottom drawer / Tablet (768–1023px): right panel
-  private initClosedState(): void {
-    if (!this.container) return;
-    if (window.innerWidth >= 1024) {
-      // Desktop: lg: CSS handles visibility; clear any translate classes
-      this.container.classList.remove('translate-x-full', 'translate-y-full');
-      return;
-    }
-    if (window.innerWidth < 768) {
-      this.container.classList.remove('translate-x-full');
-      this.container.classList.add('translate-y-full');
-    } else {
-      this.container.classList.remove('translate-y-full');
-      this.container.classList.add('translate-x-full');
-    }
-  }
-
-  private setupMobileDrawer(): void {
-    const toggle = document.getElementById('mobile-news-filter-toggle');
-    const close = document.getElementById('mobile-news-filter-close');
     const { signal } = this.abortController;
 
-    this.initClosedState();
-
-    toggle?.addEventListener('click', () => this.openMobileDrawer(), {
-      signal,
-    });
-    close?.addEventListener('click', () => this.closeMobileDrawer(), {
-      signal,
-    });
-    this.overlay?.addEventListener('click', () => this.closeMobileDrawer(), {
-      signal,
-    });
-
-    // When crossing the mobile/tablet boundary while drawer is closed, update
-    // the hidden transform so it re-enters from the correct edge.
-    window.addEventListener(
-      'resize',
-      () => {
-        if (this.container?.classList.contains('opacity-0')) {
-          this.initClosedState();
+    this.form.addEventListener('change', (e) => this.changed(e), { signal });
+    this.form.addEventListener('input', (e) => this.searchTags(e), { signal });
+    this.form.addEventListener(
+      'keydown',
+      (e) => {
+        // Enter in the tag search would apply the whole form
+        const field = e.target as HTMLElement;
+        if (e.key === 'Enter' && field.hasAttribute('data-tag-search')) {
+          e.preventDefault();
         }
       },
       { signal }
     );
-  }
-
-  private openMobileDrawer(): void {
-    // Lower the header below <main>'s stacking context (z-10) so the filter
-    // panel and overlay — which live inside <main> — can paint above it,
-    // matching MiniCart's behavior. Body overflow:hidden prevents any scroll
-    // that would expose the header being temporarily behind main content.
-    const header = document.getElementById('site-header');
-    if (header) header.style.zIndex = '9';
-
-    this.overlay?.classList.remove('pointer-events-none', 'opacity-0');
-    if (window.innerWidth < 768) {
-      this.container?.classList.remove(
-        'translate-y-full',
-        'opacity-0',
-        'pointer-events-none'
-      );
-    } else {
-      this.container?.classList.remove(
-        'translate-x-full',
-        'opacity-0',
-        'pointer-events-none'
-      );
-    }
-    document.body.style.overflow = 'hidden';
-  }
-
-  private closeMobileDrawer(): void {
-    this.overlay?.classList.add('opacity-0');
-    if (window.innerWidth < 768) {
-      this.container?.classList.add('translate-y-full', 'opacity-0');
-    } else {
-      this.container?.classList.add('translate-x-full', 'opacity-0');
-    }
-
-    let hasCompleted = false;
-    const handleTransitionEnd = () => {
-      if (hasCompleted) return;
-      hasCompleted = true;
-      this.overlay?.classList.add('pointer-events-none');
-      this.container?.classList.add('pointer-events-none');
-      const header = document.getElementById('site-header');
-      if (header) header.style.zIndex = '';
-    };
-
-    this.container?.addEventListener('transitionend', handleTransitionEnd, {
-      once: true,
-    });
-    setTimeout(handleTransitionEnd, 350);
-    document.body.style.overflow = '';
-  }
-
-  private setupAccordions(): void {
-    document
-      .querySelectorAll<HTMLButtonElement>('[data-section-toggle]')
-      .forEach((btn) => {
-        const section = btn.dataset.sectionToggle!;
-        const contentId = btn.getAttribute('aria-controls')!;
-        const contentEl = document.getElementById(contentId);
-        if (!contentEl) return;
-
-        const storageKey = SECTION_KEYS[section];
-        const savedState = storageKey
-          ? sessionStorage.getItem(storageKey)
-          : null;
-
-        if (savedState === 'closed') {
-          // Suppress transition so state restoration doesn't animate on page load
-          contentEl.style.transition = 'none';
-          contentEl.classList.add('is-closed');
-          btn.setAttribute('aria-expanded', 'false');
-          // Re-enable after two frames (browser has committed the layout)
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              contentEl.style.transition = '';
-            })
-          );
-        }
-
-        btn.addEventListener(
-          'click',
-          () => {
-            const isClosed = contentEl.classList.contains('is-closed');
-            if (isClosed) {
-              contentEl.classList.remove('is-closed');
-              btn.setAttribute('aria-expanded', 'true');
-              if (storageKey) sessionStorage.setItem(storageKey, 'open');
-            } else {
-              contentEl.classList.add('is-closed');
-              btn.setAttribute('aria-expanded', 'false');
-              if (storageKey) sessionStorage.setItem(storageKey, 'closed');
-            }
-          },
-          { signal: this.abortController.signal }
-        );
-      });
-  }
-
-  private setupDesktopFiltering(): void {
-    if (!this.form) return;
-
-    const inputs = this.form.querySelectorAll(
-      'input[type="checkbox"], input[type="radio"]'
+    this.form.addEventListener(
+      'submit',
+      (e) => {
+        e.preventDefault();
+        this.closeSheet();
+        this.submitForm();
+      },
+      { signal }
     );
-    inputs.forEach((input) => {
-      input.addEventListener(
-        'change',
-        () => {
-          if (!this.isMobile) this.debouncedSubmit();
-        },
-        { signal: this.abortController.signal }
-      );
+
+    this.setupSheets();
+    this.setupAccordions();
+
+    document.addEventListener('sortpick', (e) => this.sortPicked(e), {
+      signal,
     });
+
+    const fit = () => {
+      cancelAnimationFrame(this.frame);
+      this.frame = requestAnimationFrame(fitRail);
+    };
+    window.addEventListener('scroll', fit, { signal, passive: true });
+    window.addEventListener('resize', fit, { signal });
+    fit();
+  }
+
+  private boxes(name: string): HTMLInputElement[] {
+    return Array.from(
+      this.form?.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`) ??
+        []
+    );
+  }
+
+  private changed(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!box.name) return;
+    if (!isPhone()) {
+      this.debouncedSubmit();
+      return;
+    }
+    // A phone applies from the sheet's button; a Sort choice needs none
+    if (box.name === 'sort') {
+      this.closeSheet();
+      this.submitForm();
+    }
+  }
+
+  private sortPicked(event: Event): void {
+    const { id, value } = (event as CustomEvent<SortPick>).detail;
+    if (id !== 'news-sort') return;
+    this.boxes('sort').forEach((b) => (b.checked = b.value === value));
+    this.submitForm();
+  }
+
+  private searchTags(event: Event): void {
+    const search = event.target as HTMLInputElement;
+    if (!search.hasAttribute('data-tag-search')) return;
+    const query = search.value.trim().toLowerCase();
+    let hits = 0;
+    this.form?.querySelectorAll<HTMLElement>('.news-tag').forEach((tag) => {
+      // A picked tag is already on the row above the grid
+      const hit =
+        !!query &&
+        (tag.dataset.name ?? '').includes(query) &&
+        !tag.querySelector('input')?.checked;
+      tag.classList.toggle('is-hit', hit);
+      hits += Number(hit);
+    });
+    const none = this.form?.querySelector<HTMLElement>('[data-tag-none]');
+    if (none) none.hidden = !query || hits > 0;
   }
 
   private debouncedSubmit(): void {
@@ -212,9 +134,19 @@ class NewsFiltersManager {
   private submitForm(): void {
     if (!this.form) return;
 
-    const formData = new FormData(this.form);
     const params = new URLSearchParams();
-    formData.forEach((value, key) => params.append(key, value.toString()));
+    new FormData(this.form).forEach((value, key) => {
+      const text = value.toString();
+      if (text && DEFAULTS[key] !== text) params.append(key, text);
+    });
+
+    // Nothing changed: stay where we are, page number and all
+    const now = new URLSearchParams(window.location.search);
+    now.delete('page');
+    now.sort();
+    const next = new URLSearchParams(params);
+    next.sort();
+    if (now.toString() === next.toString()) return;
 
     const targetUrl = params.toString()
       ? `${this.form.action}?${params.toString()}`
@@ -229,47 +161,130 @@ class NewsFiltersManager {
     );
   }
 
-  private setupClearButtons(): void {
+  private setupSheets(): void {
     const { signal } = this.abortController;
 
-    for (const name of ['categories', 'tags']) {
-      document.querySelector(`[data-clear-${name}]`)?.addEventListener(
-        'click',
-        () => {
-          this.form
-            ?.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)
-            .forEach((box) => {
-              box.checked = false;
-            });
-          if (!this.isMobile) this.debouncedSubmit();
-        },
-        { signal }
+    document
+      .querySelectorAll<HTMLElement>('[data-open-sheet]')
+      .forEach((button) =>
+        button.addEventListener(
+          'click',
+          () => this.openSheet(button.dataset.openSheet as Sheet, button),
+          { signal }
+        )
       );
-    }
-
-    document.querySelector('[data-clear-all-news-filters]')?.addEventListener(
-      'click',
-      () => {
-        FilterCoordinator.coordinateExit(
-          () => {
-            navigate('/news');
-          },
-          '/news',
-          GRID_CONFIGS.article
-        );
+    document
+      .querySelector('[data-sheet-close]')
+      ?.addEventListener('click', () => this.closeSheet(), { signal });
+    this.overlay?.addEventListener('click', () => this.closeSheet(), {
+      signal,
+    });
+    document
+      .querySelector('[data-sheet-clear]')
+      ?.addEventListener('click', () => this.clearSheet(), { signal });
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.openName()) this.closeSheet();
       },
       { signal }
     );
   }
 
+  private openName(): string {
+    return this.container?.dataset.sheet ?? '';
+  }
+
+  private openSheet(sheet: Sheet, opener: HTMLElement): void {
+    const element = this.container;
+    if (!element) return;
+    this.opener = opener;
+    element.dataset.sheet = sheet;
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-modal', 'true');
+    element.setAttribute('aria-label', SHEET_TITLES[sheet]);
+    const title = element.querySelector('[data-sheet-title]');
+    if (title) title.textContent = SHEET_TITLES[sheet];
+    this.overlay?.classList.add('is-open');
+    // Lower the header below <main> (z-10) so the sheet paints above it
+    const header = document.getElementById('site-header');
+    if (header) header.style.zIndex = '9';
+    document.body.style.overflow = 'hidden';
+    element.querySelector<HTMLElement>('[data-sheet-close]')?.focus();
+  }
+
+  private closeSheet(): void {
+    const element = this.container;
+    if (!element || !this.openName()) return;
+    element.dataset.sheet = '';
+    element.removeAttribute('role');
+    element.removeAttribute('aria-modal');
+    element.removeAttribute('aria-label');
+    this.release();
+    this.opener?.focus();
+    this.opener = null;
+  }
+
+  private release(): void {
+    this.overlay?.classList.remove('is-open');
+    const header = document.getElementById('site-header');
+    if (header) header.style.zIndex = '';
+    document.body.style.overflow = '';
+  }
+
+  private clearSheet(): void {
+    if (this.openName() === 'category') {
+      this.boxes('categories').forEach((b) => (b.checked = false));
+    } else if (this.openName() === 'filter') {
+      this.boxes('tags').forEach((b) => (b.checked = false));
+      this.boxes('dateRange').forEach((b) => (b.checked = b.value === ''));
+    }
+  }
+
+  private setupAccordions(): void {
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-section-toggle]')
+      .forEach((button) => {
+        const content = document.getElementById(
+          button.getAttribute('aria-controls')!
+        );
+        if (!content) return;
+        const key = SECTION_KEYS[button.dataset.sectionToggle!];
+
+        if (key && sessionStorage.getItem(key) === 'closed') {
+          // Restoring what was shut must not animate on page load
+          content.style.transition = 'none';
+          content.classList.add('is-closed');
+          button.setAttribute('aria-expanded', 'false');
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              content.style.transition = '';
+            })
+          );
+        }
+
+        button.addEventListener(
+          'click',
+          () => {
+            const open = content.classList.contains('is-closed');
+            content.classList.toggle('is-closed', !open);
+            button.setAttribute('aria-expanded', String(open));
+            if (key) sessionStorage.setItem(key, open ? 'open' : 'closed');
+            fitRail();
+          },
+          { signal: this.abortController.signal }
+        );
+      });
+  }
+
   public destroy(): void {
     this.abortController.abort();
+    cancelAnimationFrame(this.frame);
     // A change still inside its 150 ms debounce must not navigate after the
     // router has started leaving the page.
     if (this.submitTimeout) clearTimeout(this.submitTimeout);
-    document.body.style.overflow = '';
-    const header = document.getElementById('site-header');
-    if (header) header.style.zIndex = '';
+    if (this.container) this.container.dataset.sheet = '';
+    this.release();
   }
 }
 

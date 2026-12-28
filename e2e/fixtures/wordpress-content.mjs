@@ -16,13 +16,20 @@ const item = (ID, slug, title, text) => ({
   tags: {},
 });
 
+/** A category and a tag, so the News filters have something to draw. */
+const term = (ID, name, slug) => ({ [name]: { ID, name, slug } });
+
 export const POSTS = [
-  item(
-    990001,
-    'e2e-imported-post',
-    'E2E imported post',
-    'Imported from the stubbed WordPress.'
-  ),
+  {
+    ...item(
+      990001,
+      'e2e-imported-post',
+      'E2E imported post',
+      'Imported from the stubbed WordPress.'
+    ),
+    categories: term(990101, 'Shop News', 'shop-news'),
+    tags: term(990201, 'Block Party', 'block-party'),
+  },
 ];
 
 export const PAGES = [

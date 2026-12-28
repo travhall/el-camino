@@ -1,306 +1,336 @@
 ---
 // src/components/NewsFilters.astro
-import type { NewsFilterOptions } from "@/lib/wordpress/types";
+// The News filter column, built like the shop's (ProductFilters): one form that
+// is a column of groups on desktop and, on a phone, three bottom buttons that
+// each show their part of it as a sheet.
+import type { NewsFilterOptions } from '@/lib/wordpress/types';
+import { NEWS_SORTS, PUBLISHED, newsHref } from '@/lib/news/filterLinks';
 
 interface Props {
   filterOptions: NewsFilterOptions;
-  totalPosts: number;
   filteredCount: number;
   newsPath?: string;
 }
 
-const {
-  filterOptions,
-  totalPosts,
-  filteredCount,
-  newsPath = "/news",
-} = Astro.props;
+const { filterOptions, filteredCount, newsPath = '/news' } = Astro.props;
 
-// Parse current filters from URL for server-side rendering
-const currentParams = new URLSearchParams(Astro.url.search);
-const currentCategories = currentParams.getAll("categories") || [];
-const currentTags = currentParams.getAll("tags") || [];
-const currentDateRange = currentParams.get("dateRange") || "";
+const params = new URLSearchParams(Astro.url.search);
+const categories = params.getAll('categories');
+const tags = params.getAll('tags');
+const dateRange = params.get('dateRange') || '';
+const sort = params.get('sort') || 'newest';
+const search = params.get('search') || '';
+const view = params.get('view') === 'list' ? 'list' : '';
 
-// Calculate active filter count for mobile badge
-const activeFilterCount =
-  currentCategories.length +
-  currentTags.length +
-  (currentDateRange ? 1 : 0);
-
-const hasActiveFilters = activeFilterCount > 0;
+const filterCount = tags.length + Number(Boolean(dateRange));
 ---
 
+<div class="lf-dock">
+  {
+    filterOptions.categories.length > 0 && (
+      <button type="button" data-open-sheet="category" aria-haspopup="dialog">
+        Category{categories.length ? ` (${categories.length})` : ''}
+      </button>
+    )
+  }
+  <button type="button" data-open-sheet="filter" aria-haspopup="dialog">
+    Filter{filterCount ? ` (${filterCount})` : ''}
+  </button>
+  <button type="button" data-open-sheet="sort" aria-haspopup="dialog">
+    Sort
+  </button>
+</div>
+
+<div id="news-filter-overlay" class="lf-overlay"></div>
+
+<div id="news-filter-container" class="lf-sheet" data-sheet="">
+  <form method="GET" action={newsPath} id="news-filter-form" class="lf-form">
+    <div class="lf-sheet-top">
+      <h2 data-sheet-title>Filter</h2>
+      <button type="button" data-sheet-close>Close</button>
+    </div>
+
+    {/* What the rest of the page chose, kept when a filter is applied */}
+    {search && <input type="hidden" name="search" value={search} />}
+    {view && <input type="hidden" name="view" value={view} />}
+
+    {
+      filterOptions.categories.length > 0 && (
+        <section class="lf-section" data-filter-part="category">
+          <button
+            type="button"
+            class="lf-head"
+            data-section-toggle="news-categories"
+            aria-expanded="true"
+            aria-controls="filter-section-news-categories"
+          >
+            Categories
+            {categories.length > 0 && (
+              <span class="lf-badge">{categories.length}</span>
+            )}
+          </button>
+          {categories.length > 0 && (
+            <a
+              class="lf-clear"
+              href={newsHref(params, [{ name: 'categories' }])}
+              aria-label="Clear category filters"
+            >
+              Clear
+            </a>
+          )}
+          <div id="filter-section-news-categories" class="lf-body">
+            <div class="lf-inner">
+              <div class="lf-list">
+                {filterOptions.categories.map((category) => (
+                  <label class="lf-opt">
+                    <input
+                      type="checkbox"
+                      class="elco-checkbox"
+                      name="categories"
+                      value={category.slug}
+                      checked={categories.includes(category.slug)}
+                    />
+                    <span>{category.name}</span>
+                    <span class="lf-n">{category.count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    {
+      filterOptions.tags.length > 0 && (
+        <section class="lf-section lf-titled" data-filter-part="filter">
+          <button
+            type="button"
+            class="lf-head"
+            data-section-toggle="news-tags"
+            aria-expanded="true"
+            aria-controls="filter-section-news-tags"
+          >
+            Tags
+            {tags.length > 0 && <span class="lf-badge">{tags.length}</span>}
+          </button>
+          {tags.length > 0 && (
+            <a
+              class="lf-clear"
+              href={newsHref(params, [{ name: 'tags' }])}
+              aria-label="Clear tag filters"
+            >
+              Clear
+            </a>
+          )}
+          <div id="filter-section-news-tags" class="lf-body">
+            <div class="lf-inner">
+              <div class="news-tagfield">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                  <path d="m20 20-4.8-4.8" />
+                </svg>
+                <input
+                  type="search"
+                  data-tag-search
+                  placeholder="Search articles by tag"
+                  aria-label="Search articles by tag"
+                  autocomplete="off"
+                />
+              </div>
+              <p class="news-tags-none" data-tag-none hidden>
+                No tag matches
+              </p>
+              <div class="lf-list news-tags">
+                {filterOptions.tags.map((tag) => (
+                  <label class="news-tag" data-name={tag.name.toLowerCase()}>
+                    <input
+                      type="checkbox"
+                      class="sr-only"
+                      name="tags"
+                      value={tag.slug}
+                      checked={tags.includes(tag.slug)}
+                    />
+                    <span>{tag.name}</span>
+                    <span class="lf-n">{tag.count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <section class="lf-section lf-titled" data-filter-part="filter">
+      <button
+        type="button"
+        class="lf-head"
+        data-section-toggle="news-published"
+        aria-expanded="true"
+        aria-controls="filter-section-news-published"
+      >
+        Published
+      </button>
+      {
+        dateRange && (
+          <a
+            class="lf-clear"
+            href={newsHref(params, [{ name: 'dateRange' }])}
+            aria-label="Clear published filter"
+          >
+            Clear
+          </a>
+        )
+      }
+      <div id="filter-section-news-published" class="lf-body">
+        <div class="lf-inner">
+          <div class="lf-list" role="radiogroup" aria-label="Published">
+            {
+              PUBLISHED.map(({ value, label }) => (
+                <label class="lf-opt">
+                  <input
+                    type="radio"
+                    class="elco-radio"
+                    name="dateRange"
+                    value={value}
+                    checked={dateRange === value}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* A phone's Sort sheet. Desktop uses the menu over the grid. */}
+    <section class="lf-section" data-filter-part="sort">
+      <div class="lf-list" role="radiogroup" aria-label="Sort order">
+        {
+          NEWS_SORTS.map((option) => (
+            <label class="lf-opt">
+              <input
+                type="radio"
+                class="elco-radio"
+                name="sort"
+                value={option.key}
+                checked={sort === option.key}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))
+        }
+      </div>
+    </section>
+
+    <div class="lf-sheet-foot">
+      <button type="button" data-sheet-clear>Clear</button>
+      <button type="submit" data-sheet-done>
+        Show {filteredCount === 1 ? 'article' : 'articles'}
+      </button>
+    </div>
+  </form>
+</div>
+
 <style is:global>
-  @import '../styles/filters.css';
+  /* The column, rows and sheets are the shop's: change them there */
+  @import '../styles/listing.css';
 
-  #news-filter-form {
+  .news-tagfield {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  #news-filter-form .lf-section {
-    border-bottom: 2px solid var(--border-primary);
-  }
-  /* "Published" is four fixed choices: it has no fold */
-  #news-filter-form .lf-head.is-static {
-    cursor: default;
-  }
-  #news-filter-form .lf-head.is-static::after {
-    content: none;
-  }
-  .news-count {
-    display: flex;
+    flex: none;
     align-items: center;
-    min-height: 2.375rem;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    margin-block: 0.25rem 0;
     padding: 0 0.875rem;
+    background: var(--ui-card-surface);
     color: var(--content-meta);
-    font-size: 0.875rem;
   }
-
-  .filter-section-content {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows 0.25s ease;
+  .news-tagfield:focus-within {
+    outline: 2px solid var(--content-heading);
+    outline-offset: -2px;
   }
-  .filter-section-content.is-closed {
-    grid-template-rows: 0fr;
+  .news-tagfield svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
   }
-  .filter-section-content.is-closed .lf-list {
-    visibility: hidden;
+  .news-tagfield input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--content-body);
+    font-size: 1rem;
+    outline: 0;
   }
-  .filter-section-inner {
-    overflow: hidden;
-    min-height: 0;
+  .news-tagfield input::placeholder {
+    color: var(--content-meta);
+  }
+  .news-tags-none {
+    padding: 0.25rem 0.875rem;
+    color: var(--content-meta);
+    font-size: 0.8125rem;
+  }
+  .news-tags {
+    margin-top: 0.25rem;
+    flex-flow: row wrap;
+    align-content: flex-start;
+  }
+  /* Tags are found by typing: none is listed until it matches */
+  .news-tag {
+    display: none;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border-radius: 0.25rem;
+    background: var(--ui-card-surface);
+    color: var(--content-body);
+    cursor: pointer;
+  }
+  .news-tag.is-hit {
+    display: flex;
+  }
+  .news-tag:hover {
+    background: var(--surface-tertiary);
+  }
+  .news-tag:has(:focus-visible) {
+    outline: 2px solid var(--content-heading);
+    outline-offset: -2px;
+  }
+  .news-tag .lf-n {
+    margin-left: 0;
   }
 
   @media (max-width: 1023.98px) {
-    #news-filter-form .lf-opt {
-      min-height: 2.75rem;
+    /* The row of chips is behind the sheet, so picked tags show in it too */
+    .news-tag:has(:checked) {
+      display: flex;
+      background: var(--surface-tertiary);
+    }
+    .news-tag:has(:checked)::after {
+      content: '×';
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .filter-section-content {
-      transition: none;
+  @media (min-width: 1024px) {
+    .news-tagfield,
+    .news-tag {
+      min-height: 2.375rem;
+      font-size: 0.9375rem;
     }
   }
 </style>
-
-<!-- SIDEBAR PATTERN: Single Responsive Form Container -->
-<div class="relative lg:block bg-(--surface-primary)">
-  <!-- Mobile Filter Button -->
-  <button
-    id="mobile-news-filter-toggle"
-    class="lg:hidden fixed bottom-4 right-4 bg-(--surface-tertiary) text-(--content-body) border border-(--border-primary) rounded-sm flex flex-row gap-2 p-4 z-250"
-    aria-label="Open Filters"
-  >
-    Filter
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"
-      ></path>
-    </svg>
-    <span
-      data-mobile-news-badge
-      class="lf-badge absolute -top-1 -right-1"
-      style={activeFilterCount === 0 ? "display: none;" : ""}
-    >
-      {activeFilterCount || ""}
-    </span>
-  </button>
-
-  <!-- Mobile Overlay -->
-  <div
-    id="mobile-news-filter-overlay"
-    class="lg:hidden fixed inset-0 bg-(--ui-modal-overlay)/90 z-40 opacity-0 pointer-events-none transition-opacity duration-300"
-  />
-
-  <!-- Single Form - Desktop Static, Tablet right panel, Mobile bottom drawer -->
-  <div
-    id="news-filter-container"
-    class="lg:static lg:transform-none lg:h-auto lg:max-h-none lg:w-auto lg:opacity-100 lg:pointer-events-auto lg:bg-transparent lg:border-0 lg:transition-none md:top-0 md:right-0 md:left-auto md:bottom-auto md:h-screen md:max-h-none md:w-md fixed bottom-0 left-0 right-0 max-h-[80vh] bg-(--surface-primary) border-4 border-(--border-secondary) z-500 overflow-y-auto opacity-0 pointer-events-none transition-all duration-300"
-  >
-    <form
-      method="GET"
-      action={newsPath}
-      class="px-4 lg:p-0"
-      id="news-filter-form"
-    >
-      <!-- Mobile Header -->
-      <div
-        class="flex items-center justify-between mb-4 p-6 -mx-4 bg-(--surface-primary) border-b-4 border-(--border-secondary) sticky top-0 z-50 lg:hidden"
-      >
-        <p class="text-lg font-semibold text-(--content-heading)">Filter Articles</p>
-        <button
-          type="button"
-          id="mobile-news-filter-close"
-          class="p-1 text-(--content-meta) hover:text-(--content-emphasis)"
-          aria-label="Close Filters"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <p class="news-count">
-        {filteredCount === totalPosts
-          ? `${totalPosts} articles`
-          : `${filteredCount} of ${totalPosts} articles`}
-      </p>
-
-      <!-- Categories -->
-      {
-        filterOptions.categories.length > 0 && (
-          <div class="filter-section lf-section">
-            <button
-              type="button"
-              class="lf-head"
-              data-section-toggle="news-categories"
-              aria-expanded="true"
-              aria-controls="filter-section-news-categories"
-            >
-              Categories
-              {currentCategories.length > 0 && (
-                <span class="lf-badge">{currentCategories.length}</span>
-              )}
-            </button>
-            {currentCategories.length > 0 && (
-              <button type="button" data-clear-categories class="lf-clear" aria-label="Clear category filters">
-                Clear
-              </button>
-            )}
-            <div
-              id="filter-section-news-categories"
-              class="filter-section-content"
-              role="region"
-              aria-label="Category filters"
-            >
-              <div class="filter-section-inner">
-                <div class="lf-list">
-                  {filterOptions.categories.map((category) => (
-                    <label class="lf-opt">
-                      <input
-                        type="checkbox"
-                        class="elco-checkbox"
-                        name="categories"
-                        value={category.slug}
-                        checked={currentCategories.includes(category.slug)}
-                      />
-                      <span>{category.name}</span>
-                      <span class="lf-n">{category.count}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      }
-
-      <!-- Tags -->
-      {
-        filterOptions.tags.length > 0 && (
-          <div class="filter-section lf-section">
-            <button
-              type="button"
-              class="lf-head"
-              data-section-toggle="news-tags"
-              aria-expanded="true"
-              aria-controls="filter-section-news-tags"
-            >
-              Tags
-              {currentTags.length > 0 && (
-                <span class="lf-badge">{currentTags.length}</span>
-              )}
-            </button>
-            {currentTags.length > 0 && (
-              <button type="button" data-clear-tags class="lf-clear" aria-label="Clear tag filters">
-                Clear
-              </button>
-            )}
-            <div
-              id="filter-section-news-tags"
-              class="filter-section-content"
-              role="region"
-              aria-label="Tag filters"
-            >
-              <div class="filter-section-inner">
-                <div class="lf-list">
-                  {filterOptions.tags.map((tag) => (
-                    <label class="lf-opt">
-                      <input
-                        type="checkbox"
-                        class="elco-checkbox"
-                        name="tags"
-                        value={tag.slug}
-                        checked={currentTags.includes(tag.slug)}
-                      />
-                      <span>{tag.name}</span>
-                      <span class="lf-n">{tag.count}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      }
-
-      <!-- Published: four fixed choices -->
-      <div class="filter-section lf-section">
-        <p class="lf-head is-static">Published</p>
-        <div class="lf-list">
-          {
-            [
-              { value: "", label: "Any time" },
-              { value: "week", label: "Past week" },
-              { value: "month", label: "Past month" },
-              { value: "year", label: "Past year" },
-            ].map(({ value, label }) => (
-              <label class="lf-opt">
-                <input
-                  type="radio"
-                  class="elco-radio"
-                  name="dateRange"
-                  value={value}
-                  checked={currentDateRange === value}
-                />
-                <span>{label}</span>
-              </label>
-            ))
-          }
-        </div>
-      </div>
-
-      <!-- Mobile Actions -->
-      <div
-        class="flex gap-3 p-6 -mx-4 bg-(--surface-primary) border-t-4 border-(--border-secondary) sticky bottom-0 lg:hidden"
-      >
-        <button
-          type="button"
-          data-clear-all-news-filters
-          class="flex-1 py-3 px-4 border border-(--ui-button-border) text-ui-button-border rounded-sm hover:bg-ui-button-hover transition-colors text-center"
-          style={!hasActiveFilters ? "display: none;" : ""}
-        >
-          Clear Filters
-        </button>
-        <button
-          type="submit"
-          id="mobile-apply-filters"
-          class="flex-1 py-3 px-4 bg-(--ui-button-surface) text-(--ui-button-text) rounded-sm hover:bg-ui-button-primary-hover transition-colors font-medium"
-          data-default-text="Apply Filters"
-        >
-          Apply Filters
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
 
 <script>
   import { init } from '@/scripts/news-filters-client';
