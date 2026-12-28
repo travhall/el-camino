@@ -284,6 +284,10 @@ transformation must be added to that list too.
   for which photo is up, so do not remove it. It shares `PDPUIManager`, so any
   element the manager finds by id needs a Quick view id or `null`, or Quick view
   on a product page changes the page behind it.
+- Cart drawer (`MiniCart.astro` + `scripts/mini-cart-client.ts`, desktop only):
+  a sold-out line stays as an unavailable card, outside the subtotal. A quantity
+  above stock is lowered with a toast, and only while the drawer is open. No
+  "Last one" or "N left" labels: most stock is one of each.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
   inline script only if that exact script already ran in this document;

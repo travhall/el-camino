@@ -11,6 +11,7 @@ export interface CartItem {
   quantity: number;
   image?: string;
   variationName?: string;
+  brand?: string;
   unit?: string; // Add unit property
   catalogVersion?: number; // Add for test compatibility
   saleInfo?: SaleInfo; // Sale pricing information

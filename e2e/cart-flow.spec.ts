@@ -92,7 +92,7 @@ test.describe('Cart Operations @needs-catalog', () => {
     );
 
     // Verify subtotal displayed
-    await expect(page.locator('#mini-cart-panel')).toContainText('Subtotal:');
+    await expect(page.locator('#mini-cart-panel')).toContainText('Subtotal');
   });
 
   test('should persist cart across page reload', async ({ page }) => {

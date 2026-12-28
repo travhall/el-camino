@@ -524,6 +524,7 @@ export class QuickViewController {
       catalogObjectId: this.currentProduct.catalogObjectId,
       variationId: variation.variationId,
       title: this.currentProduct.title,
+      brand: this.currentProduct.brand,
       price: variation.price,
       image: this.currentProduct.image,
       unit: variation.unit || this.currentProduct.unit || '',

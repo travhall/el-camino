@@ -12,7 +12,7 @@ export type NotificationActionDetail =
 
 export interface ShowNotificationDetail {
   message: string;
-  type?: 'success' | 'error';
+  type?: 'success' | 'error' | 'warning';
   duration?: number;
   action?: NotificationActionDetail;
 }

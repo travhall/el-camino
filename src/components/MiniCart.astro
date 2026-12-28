@@ -3,7 +3,6 @@
 import { Icon } from 'astro-icon/components';
 import Button from '@/components/Button.astro';
 import DrawerHeader from '@/components/DrawerHeader.astro';
-import EmptyState from '@/components/EmptyState.astro';
 ---
 
 <!-- Overlay -->
@@ -31,41 +30,10 @@ import EmptyState from '@/components/EmptyState.astro';
     </DrawerHeader>
 
     <!-- Content Area -->
-    <div id="mini-cart-content" class="min-h-0 flex-1 overflow-y-auto">
-      <!-- Inline undo bar — shown after item removal, dismissed after 6s -->
-      <div
-        id="mini-cart-undo-bar"
-        role="status"
-        class="hidden opacity-0 sticky top-0 z-10 bg-(--surface-secondary) border-b-2 border-(--border-secondary) px-4 py-2.5 items-center gap-3 text-sm overflow-hidden transition-opacity duration-200"
-      >
-        <span
-          id="mini-cart-undo-message"
-          class="flex-1 text-(--content-body) font-light truncate min-w-0"
-          >Item removed</span
-        >
-        <div class="flex items-center gap-3 shrink-0">
-          <button
-            id="mini-cart-undo-btn"
-            type="button"
-            class="font-semibold underline underline-offset-2 text-(--content-emphasis) hover:opacity-75 transition-opacity cursor-pointer"
-            >Undo</button
-          >
-          <button
-            id="mini-cart-undo-dismiss"
-            type="button"
-            class="text-(--content-meta) hover:text-(--content-body) transition-colors leading-none"
-            aria-label="Dismiss">✕</button
-          >
-        </div>
-        <!-- Timer progress bar -->
-        <div
-          id="mini-cart-undo-progress"
-          class="absolute bottom-0 left-0 h-0.5 bg-(--content-emphasis) opacity-40"
-          style="width: 100%"
-        >
-        </div>
-      </div>
-
+    <div
+      id="mini-cart-content"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+    >
       <div
         id="mini-cart-loading"
         class="text-center py-8 h-full place-content-center"
@@ -77,88 +45,86 @@ import EmptyState from '@/components/EmptyState.astro';
         <p class="mt-2 text-(--content-meta)">Loading cart...</p>
       </div>
 
-      <div
-        id="mini-cart-empty"
-        class="text-center py-8 px-4 h-full place-content-center hidden bg-(--surface-secondary)"
-      >
-        <EmptyState
-          compact
-          icon="uil:shopping-cart"
-          heading="Your cart is empty"
-          headingLevel="h3"
-          ctaLabel="Continue Shopping"
-          ctaId="continue-shopping"
-          ctaVariant="ghost"
-        />
-      </div>
-
-      <div id="mini-cart-items" class="hidden">
+      <div id="mini-cart-items" class="hidden shrink-0">
         <div class="space-y-1" id="items-list">
           <!-- Items with controls populated here -->
         </div>
       </div>
-    </div>
 
-    <!-- Footer -->
-    <div
-      id="mini-cart-footer"
-      class="shrink-0 border-t-4 border-(--border-secondary) bg-(--surface-secondary) p-4 hidden"
-    >
-      <div class="flex justify-between items-start">
-        <span class="font-medium text-(--content-heading)">Subtotal:</span>
-        <span
-          id="mini-cart-total"
-          class="font-display text-3xl text-(--content-heading)">$0.00</span
-        >
-      </div>
-      <!-- Free shipping tracker -->
-      <div
-        id="mini-cart-shipping-tracker"
-        class="mb-3 px-3 py-2.5 text-sm font-medium text-(--content-body)"
-        style="background-color: var(--free-shipping-bar-bg);"
-      >
-        Add <span
-          id="mini-cart-shipping-remaining"
-          class="font-bold text-(--content-heading)">$75.00</span
-        > more for free shipping!
-        <div
-          class="mt-2 h-2 w-full rounded-full"
-          style="background-color: var(--free-shipping-bar-track);"
-        >
+      <!-- Fills what is left, so it also sits under the last item's undo row.
+      The button is where Proceed to Cart is when there are items -->
+      <div id="mini-cart-empty" class="hidden flex-1">
+        <div class="flex h-full flex-col gap-0.5">
           <div
-            id="mini-cart-shipping-progress"
-            class="h-2 rounded-full transition-all duration-500"
-            style="width: 0%; background-color: var(--free-shipping-bar);"
+            class="flex flex-1 flex-col items-center justify-center gap-3 bg-(--surface-secondary) px-4 py-8 text-center"
           >
+            <Icon
+              name="uil:shopping-cart"
+              class="h-10 w-10 text-(--content-meta)"
+              aria-hidden="true"
+            />
+            <h3
+              class="font-display text-3xl font-extrabold text-(--content-heading)"
+            >
+              Your cart is empty
+            </h3>
           </div>
+          <Button id="continue-shopping" variant="primary" classes="w-full">
+            Continue Shopping
+          </Button>
         </div>
       </div>
-      <div
-        id="mini-cart-shipping-earned"
-        class="hidden mb-4 px-3 py-2.5 text-sm font-medium text-(--content-heading)"
-        style="background-color: var(--free-shipping-bar-bg);"
-      >
-        <span class="flex items-center gap-1">
-          <Icon
-            name="uil:check-circle"
-            class="w-5 h-5 shrink-0 text-state-success-surface"
-          /> You've earned free shipping!
-        </span>
-      </div>
-      <small class="italic mb-3 block text-(--content-meta)">
-        Shipping &amp; taxes are calculated at checkout
-      </small>
+    </div>
 
-      <div class="space-y-2">
+    <!-- Footer: blocks 2px apart -->
+    <div id="mini-cart-footer" class="hidden shrink-0">
+      <div class="flex flex-col gap-0.5">
+        <div
+          id="mini-cart-shipping-tracker"
+          class="bg-(--surface-secondary) px-3 py-2 text-[13px] text-(--content-body)"
+        >
+          Add <span
+            id="mini-cart-shipping-remaining"
+            class="font-bold text-(--content-heading)">$75.00</span
+          > more for free shipping!
+          <div
+            class="mt-1.5 h-1 w-full"
+            style="background-color: var(--free-shipping-bar-track);"
+          >
+            <div
+              id="mini-cart-shipping-progress"
+              class="h-1 transition-all duration-500"
+              style="width: 0%; background-color: var(--free-shipping-bar);"
+            >
+            </div>
+          </div>
+        </div>
+        <div
+          id="mini-cart-shipping-earned"
+          class="hidden bg-(--surface-secondary) px-3 py-2 text-[13px] text-(--content-heading)"
+        >
+          <span class="flex items-center gap-1">
+            <Icon
+              name="uil:check-circle"
+              class="h-5 w-5 shrink-0 text-state-success-surface"
+            /> You've earned free shipping!
+          </span>
+        </div>
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-x-2.5 bg-(--surface-secondary) px-3 py-2"
+        >
+          <span class="text-(--content-heading)">Subtotal</span>
+          <span
+            id="mini-cart-total"
+            class="font-display text-3xl font-extrabold text-(--content-heading)"
+            >$0.00</span
+          >
+          <small class="w-full text-xs text-(--content-meta)">
+            Shipping and taxes are calculated at checkout
+          </small>
+        </div>
         <Button id="mini-cart-checkout" variant="primary" classes="w-full">
           Proceed to Cart
-        </Button>
-        <Button
-          id="continue-shopping-footer"
-          variant="outline"
-          classes="w-full"
-        >
-          Continue Shopping
         </Button>
       </div>
     </div>

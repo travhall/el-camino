@@ -1975,4 +1975,42 @@ describe('CartManager Real Implementation Tests', () => {
       expect(line?.saleInfo?.salePrice).toBe(2000);
     });
   });
+
+  describe('moveItem', () => {
+    const line = (id: string) =>
+      ({
+        id,
+        variationId: `var-${id}`,
+        catalogObjectId: id,
+        title: id,
+        price: 1,
+        quantity: 1,
+      }) as CartItem;
+    const seed = () => {
+      const internals = cart as unknown as CartInternals;
+      internals.items = new Map(
+        ['a', 'b', 'c'].map((id) => [`${id}:var-${id}`, line(id)])
+      );
+    };
+    const order = () => cart.getItems().map((i) => i.id);
+    const saved = () =>
+      (JSON.parse(mockLocalStorage.cart) as CartItem[]).map((i) => i.id);
+
+    it('puts a line at the given place and saves the order', () => {
+      seed();
+
+      cart.moveItem('c:var-c', 0);
+
+      expect(order()).toEqual(['c', 'a', 'b']);
+      expect(saved()).toEqual(['c', 'a', 'b']);
+    });
+
+    it('does nothing for a line that is not in the cart', () => {
+      seed();
+
+      cart.moveItem('z:var-z', 0);
+
+      expect(order()).toEqual(['a', 'b', 'c']);
+    });
+  });
 });

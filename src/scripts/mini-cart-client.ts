@@ -20,22 +20,24 @@ function stockOf(item: CartItem): number | null {
 }
 
 const maxQuantity = (item: CartItem) => Math.min(stockOf(item) ?? 99, 99);
+const isSoldOut = (item: CartItem) => stockOf(item) === 0;
+const keyOf = (item: CartItem) => `${item.id}:${item.variationId}`;
 
-/** What a line needs saying about its stock, if anything. */
-function stockNote(item: CartItem): string {
-  const stock = stockOf(item);
-  if (stock === 0) {
-    return `<span data-stock-note class="mt-1 inline-block bg-elco-sweet-tea-700 text-elco-beeswax-100 px-1.5 py-0.5 text-xs font-bold leading-tight">Out of Stock</span>`;
-  }
-  if (stock !== null && item.quantity > stock) {
-    return `<p data-stock-note class="mt-1 text-xs font-semibold text-(--content-heading)">Only ${stock} left</p>`;
-  }
-  return '';
+/** What can actually be bought: a sold-out line stays in the cart, uncounted. */
+function buyableTotal(items: CartItem[]): number {
+  return items
+    .filter((item) => !isSoldOut(item))
+    .reduce(
+      (sum, item) =>
+        sum + (item.saleInfo?.salePrice || item.price) * item.quantity,
+      0
+    );
 }
 
-// Undo bar state
-let undoBarTimeout: ReturnType<typeof setTimeout> | null = null;
-let pendingUndoItem: CartItem | null = null;
+// The line just removed, offered back from the place it was
+let undoTimeout: ReturnType<typeof setTimeout> | null = null;
+let pendingUndo: { item: CartItem; index: number; since: number } | null = null;
+const UNDO_MS = 6000;
 
 // Element to restore focus to on close. Module-level (not initMiniCart-local)
 // because astro:page-load can re-fire and rebuild that closure while the
@@ -50,65 +52,32 @@ let miniCartTriggerElement: HTMLElement | null = null;
 // the loading placeholder never got removed.
 let itemsListAbortController: AbortController | null = null;
 
-function showUndoBar(item: CartItem): void {
-  const bar = document.getElementById('mini-cart-undo-bar');
-  const messageEl = document.getElementById('mini-cart-undo-message');
-  const progressEl = document.getElementById(
-    'mini-cart-undo-progress'
-  ) as HTMLElement | null;
-
-  if (!bar || !messageEl) return;
-
-  // Cancel any running undo timer
-  if (undoBarTimeout) {
-    clearTimeout(undoBarTimeout);
-    undoBarTimeout = null;
-  }
-
-  pendingUndoItem = item;
-  messageEl.textContent = `"${item.title}" removed`;
-
-  // Show with fade-in
-  bar.classList.remove('hidden');
-  bar.classList.add('flex');
-  requestAnimationFrame(() => {
-    bar.classList.remove('opacity-0');
-  });
-
-  // Animate the timer progress bar over 6s
-  if (progressEl) {
-    progressEl.style.transition = 'none';
-    progressEl.style.width = '100%';
-    progressEl.offsetWidth; // force reflow so the reset paints before transition starts
-    progressEl.style.transition = 'width 6000ms linear';
-    progressEl.style.width = '0%';
-  }
-
-  undoBarTimeout = setTimeout(dismissUndoBar, 6000);
+function offerUndo(item: CartItem, index: number): void {
+  if (undoTimeout) clearTimeout(undoTimeout);
+  pendingUndo = { item, index, since: Date.now() };
+  undoTimeout = setTimeout(dismissUndo, UNDO_MS);
 }
 
-function dismissUndoBar(): void {
-  const bar = document.getElementById('mini-cart-undo-bar');
-  if (!bar) return;
+function dismissUndo(): void {
+  if (undoTimeout) clearTimeout(undoTimeout);
+  undoTimeout = null;
+  if (!pendingUndo) return;
+  pendingUndo = null;
 
-  bar.classList.add('opacity-0');
-  setTimeout(() => {
-    bar.classList.add('hidden');
-    bar.classList.remove('flex');
-  }, 200);
-
-  pendingUndoItem = null;
-  if (undoBarTimeout) {
-    clearTimeout(undoBarTimeout);
-    undoBarTimeout = null;
+  // Take the row out where it stands: a redraw would reload every photo
+  document.querySelector('#items-list [data-undo-row]')?.remove();
+  const list = document.getElementById('items-list');
+  if (list && !list.children.length) {
+    document.getElementById('mini-cart-items')?.classList.add('hidden');
   }
 }
 
 async function handleUndoRemove(): Promise<void> {
-  if (!pendingUndoItem) return;
+  if (!pendingUndo) return;
 
-  const itemToRestore = { ...pendingUndoItem };
-  dismissUndoBar();
+  const itemToRestore = { ...pendingUndo.item };
+  const { index } = pendingUndo;
+  dismissUndo();
 
   try {
     const cartInstance = await loadCart();
@@ -126,6 +95,7 @@ async function handleUndoRemove(): Promise<void> {
     }
 
     if (result.success) {
+      cartInstance.moveItem(key, index);
       await updateMiniCartDisplay();
       showNotification(`"${itemToRestore.title}" restored`, 'success');
     } else {
@@ -150,10 +120,10 @@ async function loadCart() {
   return cartInstance;
 }
 
-// Cart thumbnails: 100x100 is sufficient; the CDN handles retina via format
-// negotiation. Non-remote sources (local paths, data URIs) pass through.
+// The photo fills a 136px cell, so twice that for retina screens. Non-remote
+// sources (local paths, data URIs) pass through.
 function optimizeCartImage(src: string): string {
-  return toNetlifyImageCDN(src, 100, { height: 100 });
+  return toNetlifyImageCDN(src, 280, { height: 280 });
 }
 
 function formatPrice(price: number): string {
@@ -189,163 +159,129 @@ function updateShippingTracker(total: number): void {
   }
 }
 
+const CELL = 'bg-(--surface-secondary)';
+const FOCUS =
+  'outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring)';
+const STEP = `size-9 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
+const FLAG =
+  'absolute top-0 left-0 z-10 border-r-2 border-b-2 border-(--surface-primary) px-1.5 py-0.5 text-[11px] font-bold leading-snug text-elco-beeswax-100';
+
+function renderPhoto(item: CartItem, safeKey: string): string {
+  const alt = sanitize(item.title);
+  if (!item.image) {
+    return `<img src="${EL_CAMINO_LOGO_DATA_URI}" alt="${alt}" class="absolute inset-0 h-full w-full object-contain p-6" />`;
+  }
+  return `
+    <div class="loading-skeleton absolute inset-0 transition-opacity duration-300" id="mini-cart-placeholder-${safeKey}">
+      <div class="absolute inset-0 opacity-70" style="background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 20px 18px; background-position: center; background-repeat: no-repeat;"></div>
+    </div>
+    <img
+      src="${sanitize(optimizeCartImage(item.image))}"
+      alt="${alt}"
+      class="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300"
+      loading="eager"
+      data-cart-image
+      data-item-key="${safeKey}"
+    />`;
+}
+
+/** The line total, with a unit price only when it says something the total
+ *  does not: "pair" or "set of 2" as on the site, or each of several. */
+function renderPrice(item: CartItem): string {
+  const sale = item.saleInfo;
+  const price = sale?.salePrice || item.price;
+  const unit = item.unit ? sanitize(item.unit) : '';
+  const per =
+    item.quantity > 1 ? `${formatPrice(price)} ${unit || 'each'}` : unit;
+
+  return `
+    <span class="font-display text-2xl font-extrabold leading-none ${sale ? 'text-(--content-emphasis)' : 'text-(--content-heading)'}">${formatPrice(price * item.quantity)}</span>
+    ${sale ? `<span class="text-xs text-(--content-meta) line-through">${formatPrice(sale.originalPrice * item.quantity)}</span>` : ''}
+    ${per ? `<span class="text-xs text-(--content-meta)">${per}</span>` : ''}`;
+}
+
 function renderCartItem(item: CartItem): string {
-  const itemKey = `${item.id}:${item.variationId}`;
-  const max = maxQuantity(item);
-
   // Sanitize all user-controlled strings before inserting into innerHTML
-  const safeItemKey = sanitize(itemKey);
-  const safeTitle = sanitize(item.title);
-  const safeVariationName = item.variationName
-    ? sanitize(item.variationName)
-    : '';
+  const key = sanitize(keyOf(item));
+  const title = sanitize(item.title);
+  const gone = isSoldOut(item);
 
-  // Generate proper slug from product title
-  const productSlug = createSlug(item.title);
   // With the choice that is in the cart, not the product's first one
   const variant = item.variationName
     ? `?variant=${createVariantSlug(item.variationName)}`
     : '';
-  const productUrl = `/product/${productSlug}${variant}`;
-  const safeProductUrl = sanitize(productUrl);
+  const url = sanitize(`/product/${createSlug(item.title)}${variant}`);
 
-  // Optimize cart image using client-side optimization
-  const optimizedImageSrc = item.image ? optimizeCartImage(item.image) : null;
-  const safeImageSrc = optimizedImageSrc ? sanitize(optimizedImageSrc) : null;
+  // A gift card's "choice" is its amount, which the price already says
+  const choice =
+    item.variationName &&
+    !(item.isGiftCard && item.variationName.startsWith('$'))
+      ? sanitize(item.variationName)
+      : '';
 
-  // Hoist saleInfo so both the image badge and pricing block can reference it
-  const saleInfo = item.saleInfo;
-  const saleLabel = saleInfo
-    ? `${saleInfo.discountPercent ?? Math.round((1 - saleInfo.salePrice / saleInfo.originalPrice) * 100)}% Off`
-    : null;
+  const sale = item.saleInfo;
+  const flag = gone
+    ? `<span class="${FLAG} bg-elco-sweet-tea-700">Out of Stock</span>`
+    : sale
+      ? `<span class="${FLAG} bg-elco-fig-leaf-600">${sale.discountPercent ?? Math.round((1 - sale.salePrice / sale.originalPrice) * 100)}% Off</span>`
+      : '';
+
+  // Unavailable is outlined, not filled, and drained of colour
+  const dim = gone ? ' opacity-75' : '';
+  const info = `
+    <div class="flex min-w-0 flex-1 flex-col px-3 py-2.5 ${gone ? 'ring-2 ring-inset ring-(--surface-secondary)' : CELL}">
+      ${item.brand ? `<p class="mb-0.5 text-[11px] leading-tight uppercase text-(--content-meta)${dim}">${sanitize(item.brand)}</p>` : ''}
+      <h3 class="line-clamp-2 text-sm leading-tight ${gone ? 'text-(--content-meta)' : 'text-(--content-heading)'}${dim}">
+        <a href="${url}" class="product-link transition-colors hover:text-(--content-emphasis)" data-product-url="${url}">${title}</a>
+      </h3>
+      ${choice ? `<p class="mt-px text-[12.5px] text-(--content-meta)${dim}">${choice}</p>` : ''}
+      ${
+        gone
+          ? '<p class="mt-auto pt-1.5 text-[12.5px] text-(--content-meta)">Not included in subtotal</p>'
+          : `<div data-price class="mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-1.5">${renderPrice(item)}</div>`
+      }
+    </div>`;
+
+  const remove = `<button type="button" class="flex-1 rounded-sm ${CELL} text-[13.5px] text-(--content-body) cursor-pointer hover:bg-(--surface-tertiary) ${FOCUS}" data-action="remove" data-item-key="${key}" aria-label="Remove ${title}">Remove</button>`;
+
+  const stepper = gone
+    ? ''
+    : `<button type="button" class="${STEP}" data-action="decrease" data-item-key="${key}" aria-label="Decrease quantity" ${item.quantity <= 1 ? 'disabled' : ''}><span aria-hidden="true">&minus;</span></button>
+      <span data-qty class="flex size-9 items-center justify-center ${CELL}">${item.quantity}</span>
+      <button type="button" class="${STEP}" data-action="increase" data-item-key="${key}" aria-label="Increase quantity" ${item.quantity >= maxQuantity(item) ? 'disabled' : ''}><span aria-hidden="true">+</span></button>`;
 
   return `
-    <div class="flex gap-3 p-3 bg-(--surface-secondary)" data-item-key="${safeItemKey}">
-      <div class="relative w-16 h-16">
-        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-1 py-px text-[9px] font-bold leading-tight">${saleLabel}</div>` : ''}
-        ${
-          safeImageSrc
-            ? `
-          <!-- Loading placeholder - absolutely positioned -->
-          <div
-            class="loading-skeleton absolute inset-0 rounded-sm transition-opacity duration-300"
-            id="mini-cart-placeholder-${safeItemKey}"
-          >
-            <!-- El Camino logo as loading indicator -->
-            <div
-              class="absolute inset-0 flex items-center justify-center rounded-sm opacity-70"
-              style="background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 20px 18px; background-position: center; background-repeat: no-repeat;"
-            ></div>
-          </div>
-
-          <!-- Optimized product image - absolutely positioned -->
-          <img
-            src="${safeImageSrc}"
-            alt="${safeTitle}"
-            class="absolute inset-0 w-full h-full object-cover rounded-sm bg-(--surface-secondary) opacity-0 transition-opacity duration-300"
-            loading="eager"
-            data-cart-image
-            data-item-key="${safeItemKey}"
-          />
-        `
-            : `
-          <!-- No image fallback with El Camino logo -->
-          <div class="w-16 h-16 bg-(--surface-secondary) rounded-sm flex items-center justify-center">
-            <svg class="w-8 h-8 text-(--content-meta)" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd"></path>
-            </svg>
-          </div>
-        `
-        }
+    <div class="grid min-h-[8.875rem] grid-cols-[8.5rem_minmax(0,1fr)] gap-0.5" data-cart-row data-item-key="${key}" ${gone ? 'data-unavailable' : ''}>
+      <div class="relative overflow-hidden ${gone ? '' : CELL}">
+        <div class="absolute inset-0 ${gone ? 'opacity-35 grayscale' : ''}">${renderPhoto(item, key)}</div>
+        ${flag}
       </div>
-
-      <div class="flex-1 min-w-0">
-        <h3 class="font-medium text-(--content-heading) text-sm leading-tight line-clamp-2">
-          <a
-            href="${safeProductUrl}"
-            class="hover:text-(--content-emphasis) transition-colors product-link"
-            data-product-url="${safeProductUrl}"
-          >
-          ${safeTitle}
-          </a>
-        </h3>
-
-        ${
-          safeVariationName
-            ? `
-          <p class="text-xs text-(--content-meta) mt-1">${safeVariationName}</p>
-        `
-            : ''
-        }
-
-        ${stockNote(item)}
-
-        ${(() => {
-          // "pair" or "set of 2" where the shop sells it so, as on the site
-          const per = item.unit ? sanitize(item.unit) : 'each';
-          const displayPrice = saleInfo?.salePrice || item.price;
-          const itemTotal = displayPrice * item.quantity;
-
-          if (saleInfo) {
-            return `
-              <div class="mt-2 text-xs text-(--content-meta) line-through">${formatPrice(saleInfo.originalPrice)} ${per}</div>
-              <div class="font-display text-xl font-semibold text-(--content-emphasis)">${formatPrice(itemTotal)}</div>
-            `;
-          } else {
-            return `
-              <div class="mt-2 text-xs text-(--content-meta)">${formatPrice(item.price)} ${per}</div>
-              <div class="font-display text-xl font-semibold text-(--content-emphasis)">${formatPrice(itemTotal)}</div>
-            `;
-          }
-        })()}
-
-        <div class="flex items-center justify-between mt-2">
-          <!-- Remove button on the left -->
-          <button
-            class="font-sans font-semibold focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) inline-flex items-center justify-center text-xs py-1 px-2 text-(--content-body) bg-none border-none focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-body)/0 hover:decoration-(--content-body)/80 hover:underline-offset-4 transition-all ease-in-out duration-300"
-            data-action="remove"
-            data-item-key="${safeItemKey}"
-            data-item-title="${safeTitle}"
-          >
-            Remove
-          </button>
-
-          <!-- Quantity Controls on the right -->
-          <div class="flex items-center">
-            <button
-              class="w-7 h-7 flex items-center justify-center border-2 rounded-sm transition-all ease-in-out duration-300 focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) text-(--content-body) bg-(--surface-secondary) border-(--border-primary) hover:bg-(--surface-primary) ${
-                item.quantity <= 1 ? 'opacity-50 cursor-not-allowed' : ''
-              }"
-              data-action="decrease"
-              data-item-key="${safeItemKey}"
-              ${item.quantity <= 1 ? 'disabled' : ''}
-              aria-label="Decrease quantity"
-            >
-              <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"></path>
-              </svg>
-            </button>
-
-            <span class="w-10 text-center text-base font-medium bg-(--surface-primary)">${item.quantity}</span>
-
-            <button
-              class="w-7 h-7 flex items-center justify-center border-2 rounded-sm transition-all ease-in-out duration-300 focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) text-(--content-body) bg-(--surface-secondary) border-(--border-primary) hover:bg-(--surface-primary) ${
-                item.quantity >= max ? 'opacity-50 cursor-not-allowed' : ''
-              }"
-              data-action="increase"
-              data-item-key="${safeItemKey}"
-              ${item.quantity >= max ? 'disabled' : ''}
-              aria-label="Increase quantity"
-            >
-              <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
+      <div class="flex min-w-0 flex-col gap-0.5">
+        ${info}
+        <div class="flex h-9 shrink-0 gap-0.5">${remove}${stepper}</div>
       </div>
-    </div>
-  `;
+    </div>`;
+}
+
+/** The strip under the undo row runs down the time left. A redraw makes a new
+ *  one, so it is set to where the old one had got to. */
+function runUndoTimer(list: HTMLElement): void {
+  if (!pendingUndo) return;
+  const strip = list.querySelector<HTMLElement>('[data-undo-timer]');
+  const run = strip?.animate?.([{ width: '100%' }, { width: '0%' }], {
+    duration: UNDO_MS,
+    fill: 'forwards',
+  });
+  if (run) run.currentTime = Date.now() - pendingUndo.since;
+}
+
+function renderUndoRow(item: CartItem): string {
+  return `
+    <div data-undo-row role="status" class="relative flex h-11 gap-0.5">
+      <span data-undo-timer aria-hidden="true" class="pointer-events-none absolute bottom-0 left-0 z-10 h-1 w-full bg-(--content-emphasis)"></span>
+      <span class="flex min-w-0 flex-1 items-center px-3 text-sm text-(--content-meta) ${CELL}"><span class="truncate">Removed ${sanitize(item.title)}</span></span>
+      <button type="button" class="w-21 rounded-sm ${CELL} font-bold text-(--content-body) cursor-pointer hover:bg-(--surface-tertiary) ${FOCUS}" data-action="undo">Undo</button>
+    </div>`;
 }
 
 // CSP's script-src has no 'unsafe-inline', which silently blocks inline
@@ -364,7 +300,7 @@ function attachCartImageHandlers(container: HTMLElement): void {
       };
 
       if (img.complete && img.naturalWidth > 0) {
-        img.style.opacity = '0.9';
+        img.style.opacity = '1';
         removePlaceholder();
         return;
       }
@@ -372,7 +308,7 @@ function attachCartImageHandlers(container: HTMLElement): void {
       img.addEventListener(
         'load',
         () => {
-          img.style.opacity = '0.9';
+          img.style.opacity = '1';
           removePlaceholder();
         },
         { once: true }
@@ -423,7 +359,7 @@ async function updateMiniCartItemQuantity(itemKey: string): Promise<void> {
     return;
   }
 
-  const total = cartInstance.getTotal();
+  const total = buyableTotal(items);
   const count = cartInstance.getItemCount();
 
   // Update cart count
@@ -432,39 +368,25 @@ async function updateMiniCartItemQuantity(itemKey: string): Promise<void> {
     countEl.textContent = count.toString();
   }
 
-  // Update item quantity display
-  const itemContainer = document
-    .querySelector(`[data-item-key="${itemKey}"]`)
-    ?.closest('.p-3') as HTMLElement;
-  if (itemContainer) {
-    const quantitySpan = itemContainer.querySelector('.w-10.text-center');
-    if (quantitySpan) {
-      quantitySpan.textContent = item.quantity.toString();
-    }
+  const row = document.querySelector<HTMLElement>(
+    `[data-cart-row][data-item-key="${itemKey}"]`
+  );
+  if (row) {
+    const qty = row.querySelector('[data-qty]');
+    if (qty) qty.textContent = item.quantity.toString();
 
-    // Update button states
-    const decreaseBtn = itemContainer.querySelector(
+    const price = row.querySelector('[data-price]');
+    if (price) price.innerHTML = renderPrice(item);
+
+    const decrease = row.querySelector<HTMLButtonElement>(
       '[data-action="decrease"]'
-    ) as HTMLButtonElement;
-    const increaseBtn = itemContainer.querySelector(
+    );
+    if (decrease) decrease.disabled = item.quantity <= 1;
+
+    const increase = row.querySelector<HTMLButtonElement>(
       '[data-action="increase"]'
-    ) as HTMLButtonElement;
-
-    if (decreaseBtn) {
-      decreaseBtn.disabled = item.quantity <= 1;
-      decreaseBtn.classList.toggle('opacity-50', item.quantity <= 1);
-    }
-
-    if (increaseBtn) {
-      const canIncrement = item.quantity < maxQuantity(item);
-      increaseBtn.disabled = !canIncrement;
-      increaseBtn.classList.toggle('opacity-50', !canIncrement);
-    }
-
-    // The note goes once the quantity is back within stock
-    if (!stockNote(item)) {
-      itemContainer.querySelector('[data-stock-note]')?.remove();
-    }
+    );
+    if (increase) increase.disabled = item.quantity >= maxQuantity(item);
   }
 
   // Update cart total
@@ -473,6 +395,38 @@ async function updateMiniCartItemQuantity(itemKey: string): Promise<void> {
     totalEl.textContent = formatPrice(total);
   }
   updateShippingTracker(total);
+}
+
+/** Bring down any quantity the shop can no longer fill, and say so. Only while
+ *  the drawer is open: it also redraws unseen, where a toast would puzzle. */
+async function fitToStock(items: CartItem[]): Promise<void> {
+  const overlay = document.getElementById('mini-cart-overlay');
+  if (!overlay || overlay.classList.contains('hidden')) return;
+
+  for (const item of items) {
+    const stock = stockOf(item);
+    if (stock === null || stock === 0 || item.quantity <= stock) continue;
+    await cartInstance.updateQuantity(keyOf(item), stock);
+    showNotification(
+      `Only ${stock} of ${item.title} left, so we updated your cart.`,
+      'warning',
+      6000
+    );
+  }
+}
+
+/** A redraw replaces every button, so note which one had the keyboard and
+ *  give it back. */
+function focusedControl(list: HTMLElement): (() => void) | null {
+  const held = document.activeElement as HTMLElement | null;
+  const action = held?.dataset.action;
+  if (!action || !list.contains(held)) return null;
+
+  const key = held.dataset.itemKey;
+  return () =>
+    Array.from(list.querySelectorAll<HTMLElement>(`[data-action="${action}"]`))
+      .find((el) => el.dataset.itemKey === key)
+      ?.focus();
 }
 
 async function updateMiniCartDisplay(): Promise<void> {
@@ -499,36 +453,65 @@ async function updateMiniCartDisplay(): Promise<void> {
 
   try {
     const cartInstance = await loadCart();
-    const items = cartInstance.getItems();
-    const total = cartInstance.getTotal();
-    const count = cartInstance.getItemCount();
+    await loadInventoryData(cartInstance.getItems());
+    await fitToStock(cartInstance.getItems());
 
-    await loadInventoryData(items);
+    // Read after the waits: either may have changed what is in the cart
+    const items = cartInstance.getItems();
+    const total = buyableTotal(items);
+    const count = cartInstance.getItemCount();
 
     countEl.textContent = count.toString();
     loadingEl.classList.add('hidden');
 
-    if (items.length === 0) {
-      emptyEl.classList.remove('hidden');
-      itemsEl.classList.add('hidden');
-      footerEl.classList.add('hidden');
-    } else {
-      emptyEl.classList.add('hidden');
-      itemsEl.classList.remove('hidden');
-      footerEl.classList.remove('hidden');
-
-      itemsListEl.innerHTML = items.map(renderCartItem).join('');
-      totalEl.textContent = formatPrice(total);
-      updateShippingTracker(total);
-
-      attachCartImageHandlers(itemsListEl);
-      setupQuantityControls();
+    const rows = items.map(renderCartItem);
+    if (pendingUndo) {
+      rows.splice(pendingUndo.index, 0, renderUndoRow(pendingUndo.item));
     }
+
+    // Under the undo row too: the cart is empty as soon as the last item goes
+    emptyEl.classList.toggle('hidden', items.length > 0);
+    itemsEl.classList.toggle('hidden', rows.length === 0);
+    footerEl.classList.toggle('hidden', items.length === 0);
+
+    const focused = focusedControl(itemsListEl);
+    itemsListEl.innerHTML = rows.join('');
+    focused?.();
+    runUndoTimer(itemsListEl);
+    totalEl.textContent = formatPrice(total);
+    updateShippingTracker(total);
+
+    const checkout = document.getElementById(
+      'mini-cart-checkout'
+    ) as HTMLButtonElement | null;
+    if (checkout) checkout.disabled = items.every(isSoldOut);
+
+    attachCartImageHandlers(itemsListEl);
+    setupQuantityControls();
   } catch (error) {
     console.error('Error updating mini cart display:', error);
     loadingEl.classList.add('hidden');
+    itemsEl.classList.add('hidden');
     emptyEl.classList.remove('hidden');
   }
+}
+
+/** Remove a line, leaving Undo in its place. */
+async function removeLine(itemKey: string): Promise<void> {
+  const items = cartInstance.getItems();
+  const index = items.findIndex((i: CartItem) => keyOf(i) === itemKey);
+  if (index < 0) return;
+
+  // Set first: removing announces a change, which redraws the list. A sold-out
+  // line could not be added back, so it gets no Undo
+  if (isSoldOut(items[index])) dismissUndo();
+  else offerUndo(items[index], index);
+  cartInstance.removeItem(itemKey);
+  await updateMiniCartDisplay();
+  // The button that was pressed is gone, so keep the keyboard here
+  document
+    .querySelector<HTMLElement>('#items-list [data-action="undo"]')
+    ?.focus();
 }
 
 function setupQuantityControls(): void {
@@ -568,6 +551,10 @@ function setupQuantityControls(): void {
       const action = button.dataset.action;
       const itemKey = button.dataset.itemKey;
 
+      if (action === 'undo') {
+        await handleUndoRemove();
+        return;
+      }
       if (!itemKey) return;
 
       try {
@@ -602,9 +589,7 @@ function setupQuantityControls(): void {
             );
             if (currentItem) {
               if (currentItem.quantity === 1) {
-                cartInstance.removeItem(itemKey);
-                await updateMiniCartDisplay();
-                showUndoBar(currentItem);
+                await removeLine(itemKey);
               } else {
                 await cartInstance.updateQuantity(
                   itemKey,
@@ -616,18 +601,9 @@ function setupQuantityControls(): void {
             break;
           }
 
-          case 'remove': {
-            const allItems = cartInstance.getItems();
-            const itemToRemove = allItems.find(
-              (i: CartItem) => `${i.id}:${i.variationId}` === itemKey
-            );
-            if (itemToRemove) {
-              cartInstance.removeItem(itemKey);
-              await updateMiniCartDisplay();
-              showUndoBar(itemToRemove);
-            }
+          case 'remove':
+            await removeLine(itemKey);
             break;
-          }
         }
       } catch (error) {
         console.error('Error handling quantity action:', error);
@@ -647,7 +623,7 @@ function setupQuantityControls(): void {
       overlay.classList.add('opacity-0');
       panel.classList.add('translate-x-full');
       document.body.style.overflow = 'unset';
-      dismissUndoBar();
+      dismissUndo();
 
       setTimeout(() => {
         overlay.classList.add('hidden');
@@ -662,12 +638,7 @@ function initMiniCart(signal: AbortSignal) {
   const panel = document.getElementById('mini-cart-panel');
   const closeButton = document.getElementById('close-mini-cart');
   const continueShoppingButton = document.getElementById('continue-shopping');
-  const continueShoppingFooterButton = document.getElementById(
-    'continue-shopping-footer'
-  );
   const checkoutButton = document.getElementById('mini-cart-checkout');
-  const undoBtn = document.getElementById('mini-cart-undo-btn');
-  const undoDismissBtn = document.getElementById('mini-cart-undo-dismiss');
 
   // Early return if essential elements missing
   if (!overlay || !panel || !closeButton) {
@@ -702,7 +673,7 @@ function initMiniCart(signal: AbortSignal) {
 
       // Restore page scrolling when MiniCart is closed
       document.body.style.overflow = 'unset';
-      dismissUndoBar();
+      dismissUndo();
 
       // Restoring focus in the same tick as setting `inert` can be overridden
       // by the browser's own async blur-to-body handling for the now-inert
@@ -716,19 +687,12 @@ function initMiniCart(signal: AbortSignal) {
     }
   }
 
-  if (undoBtn) undoBtn.addEventListener('click', handleUndoRemove);
-  if (undoDismissBtn) undoDismissBtn.addEventListener('click', dismissUndoBar);
-
   closeButton.addEventListener('click', closeMiniCart);
   overlay.addEventListener('click', closeMiniCart);
 
-  // Continue shopping buttons close the mini cart
+  // The empty cart's "Continue Shopping" closes the drawer
   if (continueShoppingButton) {
     continueShoppingButton.addEventListener('click', closeMiniCart);
-  }
-
-  if (continueShoppingFooterButton) {
-    continueShoppingFooterButton.addEventListener('click', closeMiniCart);
   }
 
   // Checkout button navigates to cart page

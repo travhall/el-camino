@@ -41,6 +41,12 @@ const { fakeCart, showNotification } = vi.hoisted(() => {
     removeItem: vi.fn((k: string) => {
       state.items = state.items.filter((i) => key(i) !== k);
     }),
+    moveItem: vi.fn((k: string, index: number) => {
+      const from = state.items.findIndex((i) => key(i) === k);
+      if (from >= 0) {
+        state.items.splice(index, 0, ...state.items.splice(from, 1));
+      }
+    }),
     addItem: vi.fn(async (item: Item) => {
       state.items.push(item);
       return { success: true } as { success: boolean; message?: string };
@@ -93,7 +99,6 @@ function mountDom(): void {
       <div id="mini-cart-items" class="hidden"><div id="items-list"></div></div>
       <div id="mini-cart-footer" class="hidden">
         <span id="mini-cart-total"></span>
-        <button id="continue-shopping-footer">keep</button>
         <button id="mini-cart-checkout">checkout</button>
       </div>
       <button id="continue-shopping">keep</button>
@@ -103,12 +108,6 @@ function mountDom(): void {
         <div id="mini-cart-shipping-progress"></div>
       </div>
       <div id="mini-cart-shipping-earned" class="hidden"></div>
-      <div id="mini-cart-undo-bar" class="hidden opacity-0">
-        <span id="mini-cart-undo-message"></span>
-        <div id="mini-cart-undo-progress"></div>
-        <button id="mini-cart-undo-btn">undo</button>
-        <button id="mini-cart-undo-dismiss">x</button>
-      </div>
     </aside>`;
 }
 
@@ -151,6 +150,14 @@ const rowButton = (action: string, itemKey: string) =>
   document.querySelector<HTMLButtonElement>(
     `button[data-action="${action}"][data-item-key="${itemKey}"]`
   )!;
+
+const row = (itemKey: string) =>
+  document.querySelector<HTMLElement>(
+    `#items-list [data-cart-row][data-item-key="${itemKey}"]`
+  )!;
+const undoRow = () =>
+  document.querySelector<HTMLElement>('#items-list [data-undo-row]');
+const undo = () => click(undoRow()!.querySelector('button')!);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -208,8 +215,10 @@ describe('rendering', () => {
     ).toBeGreaterThan(0);
     expect(list.textContent).toContain('Cool Deck');
     expect(list.textContent).toContain('8.25');
-    expect(list.textContent).toContain('$60.00 each');
+    // One of something needs no unit price beside its total
+    expect(list.textContent).not.toContain('$60.00 each');
     // 2 x $25
+    expect(list.textContent).toContain('$25.00 each');
     expect(list.textContent).toContain('$50.00');
     expect(hidden('mini-cart-footer')).toBe(false);
     expect(hidden('mini-cart-empty')).toBe(true);
@@ -245,7 +254,9 @@ describe('rendering', () => {
 
     const text = $('items-list').textContent!;
     expect(text).toContain('33% Off');
-    expect(text).toContain('$60.00 each');
+    expect($('items-list').querySelector('.line-through')!.textContent).toBe(
+      '$60.00'
+    );
     expect(text).toContain('$40.00');
     expect($('mini-cart-total').textContent).toBe('$40.00');
   });
@@ -267,7 +278,9 @@ describe('rendering', () => {
     await openCart();
 
     expect($('items-list').querySelector('img[data-cart-image]')).toBeNull();
-    expect($('items-list').querySelector('svg')).not.toBeNull();
+    expect($('items-list').querySelector('img')!.getAttribute('src')).toMatch(
+      /^data:/
+    );
   });
 });
 
@@ -305,7 +318,7 @@ describe('free-shipping tracker', () => {
 });
 
 describe('images', () => {
-  it('routes external images through the image CDN at 100x100 and leaves local ones alone', async () => {
+  it('routes external images through the image CDN at 280x280 and leaves local ones alone', async () => {
     setItems({ ...deck }, { ...tee });
     await boot();
     await openCart();
@@ -317,8 +330,8 @@ describe('images', () => {
     const cdn = srcs.find((s) => s.startsWith('/.netlify/images'))!;
     const params = new URLSearchParams(cdn.split('?')[1]);
     expect(params.get('url')).toBe(deck.image);
-    expect(params.get('w')).toBe('100');
-    expect(params.get('h')).toBe('100');
+    expect(params.get('w')).toBe('280');
+    expect(params.get('h')).toBe('280');
     expect(params.get('fit')).toBe('cover');
     expect(srcs).toContain('/local/tee.png');
   });
@@ -336,7 +349,7 @@ describe('images', () => {
     ).not.toBe(null);
     img.dispatchEvent(new Event('load'));
 
-    expect(img.style.opacity).toBe('0.9');
+    expect(img.style.opacity).toBe('1');
     expect(document.getElementById('mini-cart-placeholder-deck:v-deck')).toBe(
       null
     );
@@ -405,62 +418,104 @@ describe('inventory limits', () => {
 });
 
 describe('what the drawer says about a line', () => {
-  const row = (itemKey: string) =>
-    document.querySelector<HTMLElement>(
-      `#items-list [data-item-key="${itemKey}"]`
-    )!;
-  const note = () => row('deck:v-deck').querySelector('[data-stock-note]');
   const open = async (...items: CartItem[]) => {
     setItems(...items);
     await boot();
     await openCart();
   };
 
-  it('flags a sold-out item and does not let its quantity go up', async () => {
+  it('keeps a sold-out item as an unavailable card that can only be removed', async () => {
+    stubInventory({ 'v-deck': 0 });
+    await open({ ...deck }, { ...tee });
+
+    const card = row('deck:v-deck');
+    expect(card.hasAttribute('data-unavailable')).toBe(true);
+    expect(card.textContent).toContain('Out of Stock');
+    expect(card.textContent).toContain('Not included in subtotal');
+    expect(card.textContent).not.toContain('$60.00');
+    expect(
+      Array.from(card.querySelectorAll('button'), (b) => b.dataset.action)
+    ).toEqual(['remove']);
+    // Only the tees are counted, towards the total and free shipping
+    expect($('mini-cart-total').textContent).toBe('$50.00');
+    expect($('mini-cart-shipping-remaining').textContent).toBe('$25.00');
+    expect($<HTMLButtonElement>('mini-cart-checkout').disabled).toBe(false);
+  });
+
+  it('does not offer checkout when nothing in the cart can be bought', async () => {
     stubInventory({ 'v-deck': 0 });
     await open({ ...deck });
 
-    expect(note()?.textContent?.trim()).toBe('Out of Stock');
-    const inc = rowButton('increase', 'deck:v-deck');
-    expect(inc.disabled).toBe(true);
-    inc.disabled = false;
-    await click(inc);
-    expect(fakeCart.updateQuantity).not.toHaveBeenCalled();
+    expect($<HTMLButtonElement>('mini-cart-checkout').disabled).toBe(true);
   });
 
   it('does not call an item sold out when its stock could not be checked', async () => {
     stubInventory({ 'v-deck': 0 }, ['v-deck']);
     await open({ ...deck });
 
-    expect(note()).toBeNull();
+    expect(row('deck:v-deck').hasAttribute('data-unavailable')).toBe(false);
     expect(rowButton('increase', 'deck:v-deck').disabled).toBe(false);
   });
 
-  it('never counts a gift card as sold out', async () => {
+  it('never counts a gift card as sold out, or repeats its amount as a choice', async () => {
     stubInventory({ 'v-deck': 0 });
-    await open({ ...deck, isGiftCard: true });
+    await open({ ...deck, isGiftCard: true, variationName: '$60' });
 
-    expect(note()).toBeNull();
+    expect(row('deck:v-deck').hasAttribute('data-unavailable')).toBe(false);
     expect(rowButton('increase', 'deck:v-deck').disabled).toBe(false);
+    expect(row('deck:v-deck').textContent).not.toMatch(/\$60(?!\.00)/);
   });
 
-  it('says how many are left when the cart holds more, until it does not', async () => {
+  it('lowers a quantity the shop can no longer fill, and says so once', async () => {
     stubInventory({ 'v-deck': 1 });
     await open({ ...deck, quantity: 2 });
 
-    expect(note()?.textContent?.trim()).toBe('Only 1 left');
-    await click(rowButton('decrease', 'deck:v-deck'));
-    expect(note()).toBeNull();
+    expect(fakeCart.updateQuantity).toHaveBeenCalledWith('deck:v-deck', 1);
+    expect(row('deck:v-deck').querySelector('[data-qty]')!.textContent).toBe(
+      '1'
+    );
+    expect($('mini-cart-total').textContent).toBe('$60.00');
+    expect(showNotification).toHaveBeenCalledTimes(1);
+    expect(showNotification).toHaveBeenCalledWith(
+      'Only 1 of Cool Deck left, so we updated your cart.',
+      'warning',
+      6000
+    );
+  });
+
+  it('leaves the cart alone while the drawer is shut', async () => {
+    stubInventory({ 'v-deck': 1 });
+    setItems({ ...deck, quantity: 2 });
+    await boot();
+
+    window.dispatchEvent(new Event('cartUpdated'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fakeCart.updateQuantity).not.toHaveBeenCalled();
+    expect(showNotification).not.toHaveBeenCalled();
+  });
+
+  it('adds no stock labels to a line that is merely running low', async () => {
+    stubInventory({ 'v-deck': 1 });
+    await open({ ...deck });
+
+    expect(row('deck:v-deck').textContent).not.toMatch(/left|Last one/);
   });
 
   it.each([
-    ['pair', '$60.00 pair'],
-    ['set of 2', '$60.00 set of 2'],
-    ['', '$60.00 each'],
-  ])('prices a "%s" item by its unit', async (unit, price) => {
-    await open({ ...deck, unit });
+    ['pair', 1, 'pair'],
+    ['pair', 2, '$60.00 pair'],
+    ['', 2, '$60.00 each'],
+  ])('prices %s x %i by its unit', async (unit, quantity, text) => {
+    await open({ ...deck, unit, quantity });
 
-    expect(row('deck:v-deck').textContent).toContain(price);
+    expect(row('deck:v-deck').textContent).toContain(text);
+  });
+
+  it('shows the brand when the cart knows it', async () => {
+    await open({ ...deck, brand: 'Baker' }, { ...tee });
+
+    expect(row('deck:v-deck').textContent).toContain('Baker');
   });
 
   it('links to the choice that is in the cart', async () => {
@@ -486,9 +541,7 @@ describe('quantity controls', () => {
     expect(fakeCart.updateQuantity).toHaveBeenCalledWith('deck:v-deck', 2);
     expect($('mini-cart-count').textContent).toBe('2');
     expect($('mini-cart-total').textContent).toBe('$120.00');
-    expect(
-      $('items-list').querySelector('.w-10.text-center')!.textContent
-    ).toBe('2');
+    expect($('items-list').querySelector('[data-qty]')!.textContent).toBe('2');
     expect(rowButton('decrease', 'deck:v-deck').disabled).toBe(false);
   });
 
@@ -519,7 +572,7 @@ describe('quantity controls', () => {
     expect($('mini-cart-count').textContent).toBe('1');
   });
 
-  it('"remove" removes the item, redraws the list and offers undo', async () => {
+  it('"remove" puts an undo row where the item was, and focuses its button', async () => {
     setItems({ ...deck }, { ...tee });
     await boot();
     await openCart();
@@ -527,20 +580,41 @@ describe('quantity controls', () => {
     await click(rowButton('remove', 'deck:v-deck'));
 
     expect(fakeCart.removeItem).toHaveBeenCalledWith('deck:v-deck');
-    expect($('items-list').textContent).not.toContain('Cool Deck');
-    expect(hidden('mini-cart-undo-bar')).toBe(false);
-    expect($('mini-cart-undo-message').textContent).toBe('"Cool Deck" removed');
+    expect(row('deck:v-deck')).toBeNull();
+    expect($('items-list').firstElementChild).toBe(undoRow());
+    expect(undoRow()!.textContent).toContain('Removed Cool Deck');
+    expect(document.activeElement).toBe(undoRow()!.querySelector('button'));
   });
 
-  it('removing the last item shows the empty state', async () => {
+  it('keeps the keyboard where it was when the cart redraws itself', async () => {
+    setItems({ ...deck }, { ...tee });
+    await boot();
+    await openCart();
+    await click(rowButton('remove', 'deck:v-deck'));
+
+    // The cart announces its own change a moment later, which redraws
+    window.dispatchEvent(new Event('cartUpdated'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(document.activeElement).toBe(undoRow()!.querySelector('button'));
+  });
+
+  it('removing the last item shows the empty cart under the undo row', async () => {
     setItems({ ...deck });
     await boot();
     await openCart();
 
     await click(rowButton('remove', 'deck:v-deck'));
 
+    // The empty cart shows under the offer, not only once it runs out
+    expect(undoRow()).not.toBeNull();
     expect(hidden('mini-cart-empty')).toBe(false);
     expect(hidden('mini-cart-footer')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(6000);
+
+    expect(undoRow()).toBeNull();
+    expect(hidden('mini-cart-empty')).toBe(false);
   });
 
   it('a click that is not on a control does nothing', async () => {
@@ -598,7 +672,7 @@ describe('undo', () => {
   it('restores the removed item and says so', async () => {
     await removeDeck();
 
-    await click($('mini-cart-undo-btn'));
+    await undo();
 
     expect(fakeCart.addItem).toHaveBeenCalledTimes(1);
     expect(fakeCart.addItem.mock.calls[0][0]).toMatchObject({
@@ -609,7 +683,17 @@ describe('undo', () => {
       '"Cool Deck" restored',
       'success'
     );
-    expect($('items-list').textContent).toContain('Cool Deck');
+    // Back where it was, not at the end
+    expect($('items-list').firstElementChild).toBe(row('deck:v-deck'));
+    expect(undoRow()).toBeNull();
+  });
+
+  it('is not offered for a sold-out item, which could not be added back', async () => {
+    stubInventory({ 'v-deck': 0 });
+    await removeDeck();
+
+    expect(row('deck:v-deck')).toBeNull();
+    expect(undoRow()).toBeNull();
   });
 
   it('restores the exact snapshot quantity when the item was re-added meanwhile', async () => {
@@ -619,7 +703,7 @@ describe('undo', () => {
     await click(rowButton('remove', 'deck:v-deck'));
     fakeCart.state.items.push({ ...deck, quantity: 1 } as never);
 
-    await click($('mini-cart-undo-btn'));
+    await undo();
 
     expect(fakeCart.addItem).not.toHaveBeenCalled();
     expect(fakeCart.updateQuantity).toHaveBeenCalledWith('deck:v-deck', 3);
@@ -632,7 +716,7 @@ describe('undo', () => {
       message: 'Out of stock',
     });
 
-    await click($('mini-cart-undo-btn'));
+    await undo();
 
     expect(showNotification).toHaveBeenCalledWith('Out of stock', 'error');
   });
@@ -641,7 +725,7 @@ describe('undo', () => {
     await removeDeck();
     fakeCart.addItem.mockRejectedValueOnce(new Error('boom'));
 
-    await click($('mini-cart-undo-btn'));
+    await undo();
 
     expect(showNotification).toHaveBeenCalledWith(
       'Could not restore item',
@@ -649,26 +733,36 @@ describe('undo', () => {
     );
   });
 
-  it('expires after 6 seconds: the bar hides and undo no longer does anything', async () => {
+  it('shows the time left on a strip that does not restart on a redraw', async () => {
+    const strip = { currentTime: 0 };
+    const animate = vi.fn(() => strip);
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    await removeDeck();
+
+    expect(undoRow()!.querySelector('[data-undo-timer]')).not.toBeNull();
+    expect(animate).toHaveBeenLastCalledWith(
+      [{ width: '100%' }, { width: '0%' }],
+      { duration: 6000, fill: 'forwards' }
+    );
+    expect(strip.currentTime).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    window.dispatchEvent(new Event('cartUpdated'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(strip.currentTime).toBe(2000);
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  });
+
+  it('expires after 6 seconds', async () => {
     await removeDeck();
 
     await vi.advanceTimersByTimeAsync(6000);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(hidden('mini-cart-undo-bar')).toBe(true);
 
-    await click($('mini-cart-undo-btn'));
-    expect(fakeCart.addItem).not.toHaveBeenCalled();
-  });
-
-  it('the dismiss button hides the bar and forgets the item', async () => {
-    await removeDeck();
-
-    await click($('mini-cart-undo-dismiss'));
-    await vi.advanceTimersByTimeAsync(200);
-
-    expect(hidden('mini-cart-undo-bar')).toBe(true);
-    await click($('mini-cart-undo-btn'));
-    expect(fakeCart.addItem).not.toHaveBeenCalled();
+    expect(undoRow()).toBeNull();
   });
 
   it('a second removal replaces the first undo target and restarts the timer', async () => {
@@ -677,8 +771,7 @@ describe('undo', () => {
     await click(rowButton('remove', 'tee:v-tee'));
     await vi.advanceTimersByTimeAsync(4000); // 8s since first, 4s since second
 
-    expect($('mini-cart-undo-message').textContent).toBe('"Plain Tee" removed');
-    expect(hidden('mini-cart-undo-bar')).toBe(false);
+    expect(undoRow()!.textContent).toContain('Removed Plain Tee');
   });
 });
 
@@ -722,7 +815,6 @@ describe('opening and closing', () => {
   it.each([
     ['the overlay', 'mini-cart-overlay'],
     ['"continue shopping"', 'continue-shopping'],
-    ['the footer "continue shopping"', 'continue-shopping-footer'],
   ])('%s closes the cart', async (_name, id) => {
     setItems({ ...deck });
     await boot();
@@ -735,7 +827,7 @@ describe('opening and closing', () => {
     expect($('mini-cart-overlay').classList.contains('opacity-0')).toBe(true);
   });
 
-  it('closing dismisses a pending undo bar', async () => {
+  it('closing dismisses a pending undo row', async () => {
     setItems({ ...deck }, { ...tee });
     await boot();
     await openCart();
@@ -745,7 +837,7 @@ describe('opening and closing', () => {
     await click($('close-mini-cart'));
     await vi.advanceTimersByTimeAsync(300);
 
-    expect(hidden('mini-cart-undo-bar')).toBe(true);
+    expect(undoRow()).toBeNull();
   });
 
   it('Escape closes an open cart', async () => {

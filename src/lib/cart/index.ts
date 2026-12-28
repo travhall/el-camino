@@ -606,6 +606,20 @@ class CartManager {
     }
   }
 
+  /** Put a line at a place in the list, as when a removal is undone. */
+  public moveItem(id: string, index: number): void {
+    const item = this.items.get(id);
+    if (!item) return;
+
+    const entries = Array.from(this.items).filter(([key]) => key !== id);
+    entries.splice(index, 0, [id, item]);
+    this.items = new Map(entries);
+    this.saveCart();
+    this.queueUpdate(() => {
+      this.dispatchCartEvent('cartUpdated', { cartState: this.getState() });
+    });
+  }
+
   public async updateQuantity(
     id: string,
     quantity: number
