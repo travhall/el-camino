@@ -15,6 +15,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { CartItem } from '@/lib/cart/types';
+import { createVariantSlug } from '@/lib/square/slugUtils';
 
 const { fakeCart, showNotification } = vi.hoisted(() => {
   type Item = {
@@ -62,7 +63,7 @@ const deck = {
   quantity: 1,
   variationName: '8.25',
   image: 'https://items-images-sandbox.s3.amazonaws.com/deck.jpg',
-  unit: 'UNIT',
+  unit: '',
 } as CartItem;
 
 const tee = {
@@ -74,7 +75,7 @@ const tee = {
   quantity: 2,
   variationName: 'Black, M',
   image: '/local/tee.png',
-  unit: 'UNIT',
+  unit: '',
 } as CartItem;
 
 const setItems = (...items: CartItem[]) => {
@@ -115,10 +116,13 @@ type Listener = [EventTarget, string, EventListenerOrEventListenerObject];
 let registered: Listener[] = [];
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function stubInventory(inventory: Record<string, number> | 'fail' = {}) {
+function stubInventory(
+  inventory: Record<string, number> | 'fail' = {},
+  unknown: string[] = []
+) {
   fetchMock = vi.fn(async () => {
     if (inventory === 'fail') throw new Error('network down');
-    return { ok: true, json: async () => ({ inventory }) };
+    return { ok: true, json: async () => ({ inventory, unknown }) };
   });
   vi.stubGlobal('fetch', fetchMock);
 }
@@ -400,6 +404,77 @@ describe('inventory limits', () => {
   });
 });
 
+describe('what the drawer says about a line', () => {
+  const row = (itemKey: string) =>
+    document.querySelector<HTMLElement>(
+      `#items-list [data-item-key="${itemKey}"]`
+    )!;
+  const note = () => row('deck:v-deck').querySelector('[data-stock-note]');
+  const open = async (...items: CartItem[]) => {
+    setItems(...items);
+    await boot();
+    await openCart();
+  };
+
+  it('flags a sold-out item and does not let its quantity go up', async () => {
+    stubInventory({ 'v-deck': 0 });
+    await open({ ...deck });
+
+    expect(note()?.textContent?.trim()).toBe('Out of Stock');
+    const inc = rowButton('increase', 'deck:v-deck');
+    expect(inc.disabled).toBe(true);
+    inc.disabled = false;
+    await click(inc);
+    expect(fakeCart.updateQuantity).not.toHaveBeenCalled();
+  });
+
+  it('does not call an item sold out when its stock could not be checked', async () => {
+    stubInventory({ 'v-deck': 0 }, ['v-deck']);
+    await open({ ...deck });
+
+    expect(note()).toBeNull();
+    expect(rowButton('increase', 'deck:v-deck').disabled).toBe(false);
+  });
+
+  it('never counts a gift card as sold out', async () => {
+    stubInventory({ 'v-deck': 0 });
+    await open({ ...deck, isGiftCard: true });
+
+    expect(note()).toBeNull();
+    expect(rowButton('increase', 'deck:v-deck').disabled).toBe(false);
+  });
+
+  it('says how many are left when the cart holds more, until it does not', async () => {
+    stubInventory({ 'v-deck': 1 });
+    await open({ ...deck, quantity: 2 });
+
+    expect(note()?.textContent?.trim()).toBe('Only 1 left');
+    await click(rowButton('decrease', 'deck:v-deck'));
+    expect(note()).toBeNull();
+  });
+
+  it.each([
+    ['pair', '$60.00 pair'],
+    ['set of 2', '$60.00 set of 2'],
+    ['', '$60.00 each'],
+  ])('prices a "%s" item by its unit', async (unit, price) => {
+    await open({ ...deck, unit });
+
+    expect(row('deck:v-deck').textContent).toContain(price);
+  });
+
+  it('links to the choice that is in the cart', async () => {
+    await open({ ...tee }, { ...deck, variationName: '' });
+
+    const href = (key: string) =>
+      row(key).querySelector('a.product-link')!.getAttribute('href');
+    expect(href('tee:v-tee')).toBe(
+      `/product/plain-tee?variant=${createVariantSlug('Black, M')}`
+    );
+    expect(href('deck:v-deck')).toBe('/product/cool-deck');
+  });
+});
+
 describe('quantity controls', () => {
   it('"increase" updates the cart and the displayed quantity, count and total in place', async () => {
     setItems({ ...deck });
@@ -501,7 +576,7 @@ describe('quantity controls', () => {
     $('mini-cart-panel').classList.remove('translate-x-full');
     const link =
       $('items-list').querySelector<HTMLAnchorElement>('a.product-link')!;
-    expect(link.getAttribute('href')).toBe('/product/cool-deck');
+    expect(link.getAttribute('href')).toBe('/product/cool-deck?variant=825');
 
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(ev);

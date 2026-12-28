@@ -1,6 +1,6 @@
 import type { CartItem } from '@/lib/cart/types';
 import { showNotification } from '@/lib/events';
-import { createSlug } from '@/lib/square/slugUtils';
+import { createSlug, createVariantSlug } from '@/lib/square/slugUtils';
 import {
   EL_CAMINO_LOGO_DATA_URI,
   EL_CAMINO_LOADER_DATA_URI,
@@ -9,6 +9,29 @@ import { cart as cartInstance } from '@/lib/cart';
 import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 
 let inventoryData: Record<string, number> = {};
+// Variations whose stock could not be checked. The endpoint counts them as 0,
+// which must not read as sold out
+let unknownStock = new Set<string>();
+
+/** How many the shop has, or null when there is no limit to go by. */
+function stockOf(item: CartItem): number | null {
+  if (item.isGiftCard || unknownStock.has(item.variationId)) return null;
+  return inventoryData[item.variationId] ?? null;
+}
+
+const maxQuantity = (item: CartItem) => Math.min(stockOf(item) ?? 99, 99);
+
+/** What a line needs saying about its stock, if anything. */
+function stockNote(item: CartItem): string {
+  const stock = stockOf(item);
+  if (stock === 0) {
+    return `<span data-stock-note class="mt-1 inline-block bg-elco-sweet-tea-700 text-elco-beeswax-100 px-1.5 py-0.5 text-xs font-bold leading-tight">Out of Stock</span>`;
+  }
+  if (stock !== null && item.quantity > stock) {
+    return `<p data-stock-note class="mt-1 text-xs font-semibold text-(--content-heading)">Only ${stock} left</p>`;
+  }
+  return '';
+}
 
 // Undo bar state
 let undoBarTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -168,8 +191,7 @@ function updateShippingTracker(total: number): void {
 
 function renderCartItem(item: CartItem): string {
   const itemKey = `${item.id}:${item.variationId}`;
-  const inventory = inventoryData[item.variationId] || 999;
-  const maxQuantity = Math.min(inventory, 99);
+  const max = maxQuantity(item);
 
   // Sanitize all user-controlled strings before inserting into innerHTML
   const safeItemKey = sanitize(itemKey);
@@ -180,7 +202,11 @@ function renderCartItem(item: CartItem): string {
 
   // Generate proper slug from product title
   const productSlug = createSlug(item.title);
-  const productUrl = `/product/${productSlug}`;
+  // With the choice that is in the cart, not the product's first one
+  const variant = item.variationName
+    ? `?variant=${createVariantSlug(item.variationName)}`
+    : '';
+  const productUrl = `/product/${productSlug}${variant}`;
   const safeProductUrl = sanitize(productUrl);
 
   // Optimize cart image using client-side optimization
@@ -252,18 +278,22 @@ function renderCartItem(item: CartItem): string {
             : ''
         }
 
+        ${stockNote(item)}
+
         ${(() => {
+          // "pair" or "set of 2" where the shop sells it so, as on the site
+          const per = item.unit ? sanitize(item.unit) : 'each';
           const displayPrice = saleInfo?.salePrice || item.price;
           const itemTotal = displayPrice * item.quantity;
 
           if (saleInfo) {
             return `
-              <div class="mt-2 text-xs text-(--content-meta) line-through">${formatPrice(saleInfo.originalPrice)} each</div>
+              <div class="mt-2 text-xs text-(--content-meta) line-through">${formatPrice(saleInfo.originalPrice)} ${per}</div>
               <div class="font-display text-xl font-semibold text-(--content-emphasis)">${formatPrice(itemTotal)}</div>
             `;
           } else {
             return `
-              <div class="mt-2 text-xs text-(--content-meta)">${formatPrice(item.price)} each</div>
+              <div class="mt-2 text-xs text-(--content-meta)">${formatPrice(item.price)} ${per}</div>
               <div class="font-display text-xl font-semibold text-(--content-emphasis)">${formatPrice(itemTotal)}</div>
             `;
           }
@@ -300,13 +330,11 @@ function renderCartItem(item: CartItem): string {
 
             <button
               class="w-7 h-7 flex items-center justify-center border-2 rounded-sm transition-all ease-in-out duration-300 focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-(--ui-button-ring) text-(--content-body) bg-(--surface-secondary) border-(--border-primary) hover:bg-(--surface-primary) ${
-                item.quantity >= maxQuantity
-                  ? 'opacity-50 cursor-not-allowed'
-                  : ''
+                item.quantity >= max ? 'opacity-50 cursor-not-allowed' : ''
               }"
               data-action="increase"
               data-item-key="${safeItemKey}"
-              ${item.quantity >= maxQuantity ? 'disabled' : ''}
+              ${item.quantity >= max ? 'disabled' : ''}
               aria-label="Increase quantity"
             >
               <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
@@ -375,6 +403,7 @@ async function loadInventoryData(items: CartItem[]): Promise<void> {
     if (response.ok) {
       const data = await response.json();
       inventoryData = data.inventory || {};
+      unknownStock = new Set(data.unknown ?? []);
     }
   } catch (error) {
     console.warn('Failed to load inventory data:', error);
@@ -394,7 +423,6 @@ async function updateMiniCartItemQuantity(itemKey: string): Promise<void> {
     return;
   }
 
-  const inventory = inventoryData[item.variationId] || 999;
   const total = cartInstance.getTotal();
   const count = cartInstance.getItemCount();
 
@@ -428,10 +456,14 @@ async function updateMiniCartItemQuantity(itemKey: string): Promise<void> {
     }
 
     if (increaseBtn) {
-      const maxQuantity = Math.min(inventory, 99);
-      const canIncrement = item.quantity < maxQuantity;
+      const canIncrement = item.quantity < maxQuantity(item);
       increaseBtn.disabled = !canIncrement;
       increaseBtn.classList.toggle('opacity-50', !canIncrement);
+    }
+
+    // The note goes once the quantity is back within stock
+    if (!stockNote(item)) {
+      itemContainer.querySelector('[data-stock-note]')?.remove();
     }
   }
 
@@ -549,13 +581,16 @@ function setupQuantityControls(): void {
             );
             if (item) {
               const newQty = item.quantity + 1;
-              const inventory = inventoryData[item.variationId] || 999;
+              const stock = stockOf(item);
 
-              if (newQty <= inventory) {
+              if (stock === null || newQty <= stock) {
                 await cartInstance.updateQuantity(itemKey, newQty);
                 await updateMiniCartItemQuantity(itemKey);
               } else {
-                showNotification(`Only ${inventory} available`, 'error');
+                showNotification(
+                  stock === 0 ? 'Out of stock' : `Only ${stock} available`,
+                  'error'
+                );
               }
             }
             break;
