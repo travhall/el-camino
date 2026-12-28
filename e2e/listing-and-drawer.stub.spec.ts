@@ -584,21 +584,47 @@ test.describe('News', () => {
     expect(Math.abs(photo.width - photo.height)).toBeLessThanOrEqual(1);
   });
 
-  test('the first grid photo is asked for once, as preloaded', async ({
-    page,
-  }) => {
+  // What the first card shows, and every size of that photo the page asked for
+  const firstPhoto = async (page: Page) => {
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
     await open(page);
-    const preload = page.locator('link[rel="preload"][as="image"]');
-    // A first post with no photo preloads nothing
-    test.skip((await preload.count()) === 0, 'no photo on the first post');
-    const wanted = new URL((await preload.getAttribute('href'))!, page.url());
+    const img = card(page).locator('img');
+    // A first post with no photo has no source to pick from
+    test.skip(
+      (await card(page).locator('source').count()) === 0,
+      'no photo on the first post'
+    );
     await expect
-      .poll(() =>
-        card(page)
-          .locator('img')
-          .evaluate((img) => (img as HTMLImageElement).currentSrc)
-      )
-      .toBe(wanted.href);
+      .poll(() => img.evaluate((el) => (el as HTMLImageElement).currentSrc))
+      .toContain('/.netlify/images');
+    const shown = new URL(
+      await img.evaluate((el) => (el as HTMLImageElement).currentSrc)
+    );
+    const path = encodeURIComponent(shown.searchParams.get('url')!);
+    return {
+      width: Number(shown.searchParams.get('w')),
+      quality: Number(shown.searchParams.get('q')),
+      card: (await box(img)).width,
+      sizesAsked: new Set(asked.filter((url) => url.includes(path))).size,
+    };
+  };
+
+  test('a normal screen gets the small grid photo, once', async ({ page }) => {
+    const photo = await firstPhoto(page);
+    expect(photo).toMatchObject({ width: 320, quality: 85, sizesAsked: 1 });
+  });
+
+  test.describe('on a retina screen', () => {
+    test.use({ deviceScaleFactor: 2 });
+
+    test('a grid photo has a pixel for each screen pixel, asked for once', async ({
+      page,
+    }) => {
+      const photo = await firstPhoto(page);
+      expect(photo.width).toBeGreaterThanOrEqual(photo.card * 2);
+      expect(photo.sizesAsked).toBe(1);
+    });
   });
 
   test('a grid card leaves room under its words', async ({ page }) => {

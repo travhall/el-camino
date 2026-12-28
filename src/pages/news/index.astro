@@ -190,14 +190,17 @@ if (!unavailable) Astro.response.headers.set('Netlify-Cache-Tag', POSTS_TAG);
 
 // === LCP OPTIMIZATION: Preload first article image ===
 import { EnhancedImageOptimizer } from "@/lib/image/enhanced-optimizer";
+import { newsGridSources, NEWS_GRID_IMAGE_SIZES } from "@/lib/image/newsGrid";
 import { extractEmbeddedData } from "@/lib/wordpress/types";
 
 const firstPost = paginatedPosts[0];
 const firstPostData = firstPost ? extractEmbeddedData(firstPost) : null;
-const lcpImage = firstPostData?.featuredMedia?.source_url
-  ? EnhancedImageOptimizer.generateOptimizedSources(firstPostData.featuredMedia.source_url, {
-      // The candidate the first card picks (ArticleCard), or it loads twice
-      width: currentView === "list" ? 480 : 320,
+const lcpUrl = firstPostData?.featuredMedia?.source_url;
+// A grid card picks a photo by screen, so its preload must offer the same set
+const lcpGrid = lcpUrl && currentView !== "list" ? newsGridSources(lcpUrl) : null;
+const lcpImage = lcpUrl && currentView === "list"
+  ? EnhancedImageOptimizer.generateOptimizedSources(lcpUrl, {
+      width: 480,
       height: 320,
       quality: 85,
       priority: true,
@@ -236,6 +239,16 @@ const lcpImage = firstPostData?.featuredMedia?.source_url
     />
     
     {/* LCP PRELOAD: Load first article image with format negotiation */}
+    {lcpGrid && (
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        imagesrcset={lcpGrid.avif}
+        imagesizes={NEWS_GRID_IMAGE_SIZES}
+        fetchpriority="high"
+      />
+    )}
     {lcpImage && (
       <>
         {/* Preload AVIF (best compression) if available */}

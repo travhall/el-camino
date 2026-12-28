@@ -18,6 +18,7 @@ import {
 } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { FEATURED_CARD_IMAGE_SIZES } from '@/lib/image/sizes';
+import { newsGridSources, NEWS_GRID_IMAGE_SIZES } from '@/lib/image/newsGrid';
 import Tag from './Tag.astro';
 
 interface Props {
@@ -79,11 +80,19 @@ let jpegSrcSet: string | undefined;
 let imageSizes =
   variant === 'list'
     ? '(max-width: 639px) 96px, 240px'
-    : featured
-      ? FEATURED_CARD_IMAGE_SIZES
-      : '(max-width: 767px) 100vw, 33vw';
+    : variant === 'grid'
+      ? NEWS_GRID_IMAGE_SIZES
+      : featured
+        ? FEATURED_CARD_IMAGE_SIZES
+        : '(max-width: 767px) 100vw, 33vw';
 
-if (imageUrl) {
+if (imageUrl && variant === 'grid') {
+  const grid = newsGridSources(imageUrl);
+  optimizedImageUrl = grid.src;
+  avifSrcSet = grid.avif;
+  webpSrcSet = grid.webp;
+  jpegSrcSet = grid.jpeg;
+} else if (imageUrl) {
   const imageSet = EnhancedImageOptimizer.generateOptimizedSources(imageUrl, {
     width: imageWidth,
     height: imageHeight,

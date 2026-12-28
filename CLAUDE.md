@@ -270,11 +270,13 @@ transformation must be added to that list too.
   instead. News filters on the server, so its chips and "Clear" are links, and
   its tags are found by typing, never listed. News grid and list cards are blocks
   2px apart (label and date in their own cells); the list is two across only from
-  1440px, to keep lines readable. A grid photo is square, like a product card's,
-  and the News page preloads the first one at the size the card asks for (change
-  both or it downloads twice). News folds Category into the phone's Filter sheet
-  (two bottom buttons, where a shop listing has three). The home page's masonry
-  article cards are separate and stay as they are.
+  1440px, to keep lines readable. A grid photo is square, like a product card's.
+  Its two sizes live in `src/lib/image/newsGrid.ts` (the retina one is
+  compressed harder so it weighs no more), read by both the card and the News
+  page's preload: they must match or the first photo downloads twice. News folds
+  Category into the phone's Filter sheet (two bottom buttons, where a shop
+  listing has three). The home page's masonry article cards are separate and
+  stay as they are.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer
