@@ -36,6 +36,12 @@ describe('describeSuccess', () => {
     expect(outcome.durationMs).toBeGreaterThan(6000);
   });
 
+  it('says which pick up email went', () => {
+    expect(
+      describeSuccess('email', ctx, { ok: true, kind: 'reminder' }).message
+    ).toBe('Reminder sent to Ada Shipper, #AB12CD34.');
+  });
+
   it('describes the other actions, and keeps the card for a reminder', () => {
     expect(describeSuccess('pickedup', ctx, null).message).toBe(
       'Marked picked up: Ada Shipper, #AB12CD34.'
@@ -46,7 +52,7 @@ describe('describeSuccess', () => {
     expect(describeSuccess('hide', ctx, null).message).toContain(
       'Done → Hidden orders'
     );
-    const reminder = describeSuccess('reminder', ctx, null);
+    const reminder = describeSuccess('email', ctx, null);
     expect(reminder.message).toBe(
       'Ready email sent to Ada Shipper, #AB12CD34.'
     );
@@ -389,29 +395,79 @@ describe('adminOrderList in the page', () => {
     );
   });
 
-  it('marks the row as told, and warns before a second send', async () => {
-    const button = $('[data-order-reminder]') as HTMLButtonElement;
-    for (const when of [
-      'Sat, Dec 26, 3:05 PM CST',
-      'Sun, Dec 27, 9:00 AM CST',
-    ]) {
-      reply(200, { ok: true, saved: true, sentOn: when });
-      button.click();
-      await flush();
-    }
-
-    expect(($('[data-ready-tag]') as HTMLElement).hidden).toBe(false);
-    expect($('[data-ready-sent]').textContent).toBe(
-      'Sent Sun, Dec 27, 9:00 AM CST'
+  const posted = (call: number, field: string) =>
+    ((fetchMock.mock.calls[call][1] as RequestInit).body as FormData).get(
+      field
     );
-    // The latest time only, not one sentence per send
+
+  it('marks the row as told, then sends reminders from the same button', async () => {
+    const button = $('[data-order-reminder]') as HTMLButtonElement;
+    reply(200, {
+      ok: true,
+      saved: true,
+      kind: 'ready',
+      readyOn: 'Sat, Dec 26, 3:05 PM CST',
+      tag: 'Told Sat',
+    });
+    button.click();
+    await flush();
+
+    expect($('[data-ready-tag]').hidden).toBe(false);
+    expect($('[data-ready-tag]').textContent).toBe('Told Sat');
+    expect($('[data-ready-sent]').textContent).toBe(
+      'Sent Sat, Dec 26, 3:05 PM CST'
+    );
+    expect(button.textContent).toBe('Send reminder');
+    expect(button.dataset.confirmAction).toBe('Send reminder');
+    expect(button.getAttribute('aria-label')).toBe(
+      'Email Pat a reminder about their order'
+    );
+    expect(button.disabled).toBe(false);
+
+    reply(200, {
+      ok: true,
+      saved: true,
+      kind: 'reminder',
+      readyOn: 'Sat, Dec 26, 3:05 PM CST',
+      remindedOn: 'Sun, Dec 27, 9:00 AM CST',
+      tag: 'Reminded Sun',
+    });
+    button.click();
+    await flush();
+
+    expect(posted(1, 'kind')).toBe('reminder');
+    expect($('[data-ready-tag]').textContent).toBe('Reminded Sun');
     expect(button.dataset.confirm).toBe(
-      'Email Pat that order #PPPP2222 is ready for pickup? It was already sent on Sun, Dec 27, 9:00 AM CST.'
+      'Email Pat a reminder that order #PPPP2222 is waiting for pickup? The ready email went on Sat, Dec 26, 3:05 PM CST. The last reminder went on Sun, Dec 27, 9:00 AM CST.'
+    );
+    expect($('#admin-toast-message').textContent).toBe(
+      'Reminder sent to Pat, #PPPP2222.'
     );
   });
 
+  // Sent from another phone since this page was opened
+  it('catches the row up when they were already told', async () => {
+    reply(409, {
+      ok: false,
+      error: 'already_told',
+      message: 'Already told them. Nothing was sent.',
+      readyOn: 'Sat, Dec 26, 3:05 PM CST',
+      tag: 'Told Sat',
+    });
+    const button = $('[data-order-reminder]') as HTMLButtonElement;
+    button.click();
+    await flush();
+
+    expect($('.order-row:last-child [data-order-error]').textContent).toBe(
+      'Already told them. Nothing was sent.'
+    );
+    expect($('[data-ready-tag]').textContent).toBe('Told Sat');
+    expect(button.textContent).toBe('Send reminder');
+    expect(button.disabled).toBe(false);
+  });
+
   it('says so when the send could not be remembered', async () => {
-    reply(200, { ok: true, saved: false, sentOn: 'Sat, Dec 26, 3:05 PM CST' });
+    reply(200, { ok: true, saved: false, readyOn: 'Sat, Dec 26, 3:05 PM CST' });
     ($('[data-order-reminder]') as HTMLButtonElement).click();
     await flush();
 

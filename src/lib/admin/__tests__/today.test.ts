@@ -11,7 +11,7 @@ vi.mock('@/lib/email/failedEmails', () => ({ listFailedEmails: vi.fn() }));
 vi.mock('@/lib/square/inventory', () => ({
   checkBulkInventoryWithUnknown: vi.fn(),
 }));
-vi.mock('@/lib/admin/readyEmails', () => ({ readyEmailTimes: vi.fn() }));
+vi.mock('@/lib/admin/readyEmails', () => ({ readyEmails: vi.fn() }));
 vi.mock('@/lib/shopStatus', async (orig) => ({
   ...(await orig<typeof import('@/lib/shopStatus')>()),
   getShopStatusConfig: vi.fn(),
@@ -45,7 +45,7 @@ import { filterDismissed } from '@/lib/admin/dismissedOrders';
 import { getAllProductSummaries } from '@/lib/backInStock';
 import { listFailedEmails } from '@/lib/email/failedEmails';
 import { checkBulkInventoryWithUnknown } from '@/lib/square/inventory';
-import { readyEmailTimes } from '@/lib/admin/readyEmails';
+import { readyEmails } from '@/lib/admin/readyEmails';
 import { getShopStatusConfig } from '@/lib/shopStatus';
 import type { ShopStatusConfig } from '@/lib/shopStatus';
 import { getShopHoursRaw } from '@/lib/shopHours';
@@ -440,7 +440,7 @@ describe('loadToDo', () => {
     stockIs({});
     vi.mocked(getAllProductSummaries).mockResolvedValue([]);
     vi.mocked(listFailedEmails).mockResolvedValue([]);
-    vi.mocked(readyEmailTimes).mockResolvedValue(new Map());
+    vi.mocked(readyEmails).mockResolvedValue(new Map());
   });
 
   const value = <T>(band: { ok: boolean; value?: T }) => band.value as T;
@@ -465,8 +465,10 @@ describe('loadToDo', () => {
     vi.mocked(filterDismissed).mockImplementation((async (
       items: { orderId: string }[]
     ) => items.filter((i) => i.orderId !== 'SHIP0003')) as never);
-    vi.mocked(readyEmailTimes).mockResolvedValue(
-      new Map([['PICK0001', '2026-11-22T10:00:00Z']])
+    vi.mocked(readyEmails).mockResolvedValue(
+      new Map([
+        ['PICK0001', { orderId: 'PICK0001', sentAt: '2020-11-22T18:00:00Z' }],
+      ])
     );
 
     expect(value((await loadToDo()).orders)).toEqual([
@@ -477,7 +479,7 @@ describe('loadToDo', () => {
         summary: 'Test Deck',
         since: '2026-11-20T15:00:00Z',
         readyBy: '',
-        told: false,
+        told: '',
       },
       {
         kind: 'pickup',
@@ -486,7 +488,7 @@ describe('loadToDo', () => {
         summary: 'Test Deck',
         since: '2026-11-20T15:00:00Z',
         readyBy: '2026-11-23T20:00:00Z',
-        told: true,
+        told: 'Told Nov 22',
       },
     ]);
   });

@@ -367,6 +367,23 @@ describe('sendPickupReminderEmail', () => {
     );
   });
 
+  it('marks a reminder as one in the subject and the body', async () => {
+    await sendPickupReminderEmail({
+      to: 'customer@example.com',
+      customerName: 'Alex Smith',
+      orderId: 'REMINDORDER123456789',
+      items: [{ name: 'Deck', qty: '1' }],
+      variant: 'reminder',
+    });
+
+    expect(mockSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Reminder: Your El Camino pickup order is ready',
+        html: expect.stringContaining('just a reminder'),
+      })
+    );
+  });
+
   it('throws when Resend returns an error', async () => {
     mockSend.mockResolvedValue({ data: null, error: { message: 'API down' } });
 

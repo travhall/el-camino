@@ -46,7 +46,7 @@ const orderLine = (o: OrderToDo) =>
     o.readyBy ? `Ready by ${readyLabel(o.readyBy)}` : '',
     o.summary,
     o.readyBy ? '' : ageLabel(o.since),
-    o.told ? 'Ready email sent' : '',
+    o.told,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -37,6 +37,7 @@ const HELP: Record<string, Help> = {
     lines: [
       'Every paid order waiting to be picked up.',
       'Send ready email tells the customer it is ready: press it once bagged. Nothing sends it by itself. The order stays on the list.',
+      'After that the same button is Send reminder, for an order still waiting.',
       'Mark as picked up takes it off the list. No email is sent.',
       HIDE,
     ],

@@ -177,11 +177,13 @@ export async function sendPickupReminderEmail({
   customerName,
   orderId,
   items,
+  variant = 'ready',
 }: {
   to: string;
   customerName: string;
   orderId: string;
   items: { name: string; variation?: string; qty: string }[];
+  variant?: 'ready' | 'reminder';
 }): Promise<void> {
   const hoursLine = await formatHoursForEmail();
   const html = buildPickupReminderHtml({
@@ -189,12 +191,14 @@ export async function sendPickupReminderEmail({
     orderId,
     items,
     hoursLine,
+    variant,
   });
 
+  const subject = 'Your El Camino pickup order is ready';
   const { error } = await getResend().emails.send({
     from: process.env.EMAIL_FROM!,
     to,
-    subject: 'Your El Camino pickup order is ready',
+    subject: variant === 'reminder' ? `Reminder: ${subject}` : subject,
     html,
   });
 

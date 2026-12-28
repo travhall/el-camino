@@ -12,6 +12,7 @@ import {
   formatShortDate,
   orderSummary,
   readyLabel,
+  toldLabel,
 } from '@/lib/admin/orders';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
 import { itemLabel } from '@/lib/square/lineItemLabel';
@@ -23,6 +24,8 @@ interface Props {
   emailFailed?: boolean;
   /** When the "your order is ready" email last went. */
   readySentAt?: string;
+  /** When the latest reminder after it went. */
+  remindedAt?: string;
   /** Arrive open: the link from Today names one order. */
   open?: boolean;
   now?: Date;
@@ -33,9 +36,12 @@ const {
   kind,
   emailFailed = false,
   readySentAt,
+  remindedAt,
   open = false,
   now = new Date(),
 } = Astro.props;
+
+const told = toldLabel(readySentAt, remindedAt, now);
 
 const rowData = {
   'data-customer': order.customerName.toLowerCase(),
@@ -102,10 +108,10 @@ const copies = [
         kind === 'pickup' && (
           <span
             data-ready-tag
-            hidden={!readySentAt}
+            hidden={!told}
             class="mt-1 inline-block bg-(--status-success-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-success-text)"
           >
-            Ready email sent
+            {told}
           </span>
         )
       }

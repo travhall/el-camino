@@ -19,7 +19,8 @@ vi.mock('@netlify/blobs', () => ({ getStore: vi.fn(() => mockStore) }));
 
 import {
   clearReadyEmail,
-  readyEmailTimes,
+  getReadyEmail,
+  readyEmails,
   recordReadyEmail,
 } from '../readyEmails';
 
@@ -28,30 +29,49 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+const READY = '2026-12-26T21:05:00.000Z';
+const LATER = '2026-12-27T15:00:00.000Z';
+const LAST = '2026-12-28T16:00:00.000Z';
+
 describe('ready emails', () => {
   it('remembers when each order was told it is ready', async () => {
-    await recordReadyEmail('A', '2026-12-26T21:05:00.000Z');
+    await recordReadyEmail('A', READY);
 
-    const times = await readyEmailTimes(['A', 'B']);
+    const told = await readyEmails(['A', 'B']);
 
-    expect([...times]).toEqual([['A', '2026-12-26T21:05:00.000Z']]);
+    expect([...told]).toEqual([['A', { orderId: 'A', sentAt: READY }]]);
     expect(mockStore.get).toHaveBeenCalledTimes(1); // nothing read for B
   });
 
-  it('keeps the latest send', async () => {
-    await recordReadyEmail('A', '2026-12-26T21:05:00.000Z');
-    await recordReadyEmail('A', '2026-12-27T15:00:00.000Z');
+  it('keeps when it was ready beside the latest reminder', async () => {
+    await recordReadyEmail('A', READY);
+    await recordReadyEmail('A', LATER, 'reminder');
+    await recordReadyEmail('A', LAST, 'reminder');
 
-    expect((await readyEmailTimes(['A'])).get('A')).toBe(
-      '2026-12-27T15:00:00.000Z'
-    );
+    expect(await getReadyEmail('A')).toEqual({
+      orderId: 'A',
+      sentAt: READY,
+      remindedAt: LAST,
+    });
+  });
+
+  // The ready mark can be missing if its save failed
+  it('marks a reminder for an order with no ready mark', async () => {
+    await recordReadyEmail('A', LATER, 'reminder');
+
+    expect(await getReadyEmail('A')).toEqual({
+      orderId: 'A',
+      sentAt: LATER,
+      remindedAt: LATER,
+    });
   });
 
   it('forgets an order', async () => {
-    await recordReadyEmail('A', '2026-12-26T21:05:00.000Z');
+    await recordReadyEmail('A', READY);
     await clearReadyEmail('A');
 
-    expect((await readyEmailTimes(['A'])).size).toBe(0);
+    expect(await getReadyEmail('A')).toBeNull();
+    expect((await readyEmails(['A'])).size).toBe(0);
   });
 
   // The list matters more than the mark on it
@@ -59,12 +79,12 @@ describe('ready emails', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockStore.list.mockRejectedValueOnce(new Error('down'));
 
-    expect((await readyEmailTimes(['A'])).size).toBe(0);
+    expect((await readyEmails(['A'])).size).toBe(0);
     error.mockRestore();
   });
 
   it('asks the store nothing for an empty list', async () => {
-    await readyEmailTimes([]);
+    await readyEmails([]);
     expect(mockStore.list).not.toHaveBeenCalled();
   });
 });

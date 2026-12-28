@@ -239,6 +239,31 @@ export function readyLabel(iso: string, now: Date = new Date()): string {
     : `${formatShortDate(iso)}, ${time}`;
 }
 
+/**
+ * When a pick up customer last heard from us, for a closed row: "Told Mon",
+ * "Reminded Dec 14". The weekday only while it can mean just one day.
+ */
+export function toldLabel(
+  sentAt: string | undefined,
+  remindedAt: string | undefined,
+  now: Date = new Date()
+): string {
+  const at = remindedAt ?? sentAt;
+  if (!at) return '';
+  const recent = now.getTime() - new Date(at).getTime() < 6 * 86_400_000;
+  const day = recent
+    ? new Date(at).toLocaleDateString('en-US', {
+        weekday: 'short',
+        timeZone: STORE_TIMEZONE,
+      })
+    : new Date(at).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: STORE_TIMEZONE,
+      });
+  return `${remindedAt ? 'Reminded' : 'Told'} ${day}`;
+}
+
 /** What is on an order, in one line for its closed row. */
 export function orderSummary(order: AdminOrder): string {
   if (order.items.length === 0) return 'No items';

@@ -726,6 +726,19 @@ describe('buildPickupReminderHtml', () => {
     expect(result).not.toMatch(/reminder|still here|approximately/i);
   });
 
+  it('nudges, for a reminder', () => {
+    const result = buildPickupReminderHtml({
+      customerName: 'Sam Rivera',
+      orderId: 'REMINDORDER12345678',
+      items: [{ name: 'Deck', qty: '1' }],
+      variant: 'reminder',
+    });
+    expect(result).toContain('Your order is waiting for you');
+    expect(result).toContain(
+      'just a reminder — your pickup order is still here and ready to collect'
+    );
+  });
+
   it('uses the default hoursLine when not provided', () => {
     const result = buildPickupReminderHtml({
       customerName: 'Sam Rivera',

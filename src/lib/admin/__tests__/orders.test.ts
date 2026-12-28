@@ -14,7 +14,34 @@ import {
   searchOrders,
   ageLabel,
   readyLabel,
+  toldLabel,
 } from '../orders';
+
+describe('toldLabel', () => {
+  const now = new Date('2026-12-28T18:00:00.000Z'); // Monday
+
+  it('says nothing before an email has gone', () => {
+    expect(toldLabel(undefined, undefined, now)).toBe('');
+  });
+
+  it('names the day in the last week', () => {
+    expect(toldLabel('2026-12-26T21:05:00.000Z', undefined, now)).toBe(
+      'Told Sat'
+    );
+  });
+
+  it('gives the date once a weekday would be ambiguous', () => {
+    expect(toldLabel('2026-12-14T21:05:00.000Z', undefined, now)).toBe(
+      'Told Dec 14'
+    );
+  });
+
+  it('shows the reminder over the ready email', () => {
+    expect(
+      toldLabel('2026-12-14T21:05:00.000Z', '2026-12-27T21:05:00.000Z', now)
+    ).toBe('Reminded Sun');
+  });
+});
 
 const asOrder = (o: unknown) => o as Order;
 

@@ -751,6 +751,7 @@ export interface PickupReminderPayload {
   orderId: string; // raw Square ID — short form derived internally
   items: { name: string; variation?: string; qty: string }[];
   hoursLine?: string; // formatted hours string, e.g. "Wed–Fri 11am–7pm · Sat 11am–7pm"
+  variant?: 'ready' | 'reminder'; // the news, or a nudge after it
 }
 
 export function buildPickupReminderHtml({
@@ -758,8 +759,16 @@ export function buildPickupReminderHtml({
   orderId,
   items,
   hoursLine = 'See website for hours',
+  variant = 'ready',
 }: PickupReminderPayload): string {
   const firstName = escHtml(customerName.split(' ')[0]);
+  const reminder = variant === 'reminder';
+  const heading = reminder
+    ? 'Your order is waiting for you'
+    : 'Your order is ready';
+  const lead = reminder
+    ? 'just a reminder — your pickup order is still here and ready to collect.'
+    : 'your pickup order is ready to collect.';
   const shortId = orderId.slice(-8).toUpperCase();
 
   const itemRows = items
@@ -781,10 +790,10 @@ export function buildPickupReminderHtml({
   <tr>
     <td style="background-color:#ffffff;padding:32px 32px 0;">
       <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#2b2215;">
-        Your order is ready
+        ${heading}
       </h1>
       <p style="margin:0 0 20px;font-size:15px;color:#4f3d22;">
-        Hey ${firstName}, your pickup order is ready to collect.
+        Hey ${firstName}, ${lead}
       </p>
       <p style="margin:0 0 24px;font-size:13px;color:#6b6256;">
         Order reference: <strong style="color:#2b2215;">#${shortId}</strong>

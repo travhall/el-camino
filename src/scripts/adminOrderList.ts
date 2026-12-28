@@ -5,8 +5,8 @@
  * order actions in place, so Tyler keeps his search, sort and scroll position
  * and the list shrinks as he works through it.
  *
- * Actions are plain forms (`form[data-order-action]`) or, for the reminder, a
- * button (`[data-order-reminder]`). With JavaScript they are sent with `fetch`
+ * Actions are plain forms (`form[data-order-action]`) or, for the pick up
+ * email, a button (`[data-order-reminder]`). With JavaScript they are sent with `fetch`
  * asking for JSON; without it a form still posts and redirects to a banner. The
  * plan 243 confirm dialog (adminConfirm) sits in front of each: it holds the
  * action back and replays it once confirmed, and this script only ever sees the
@@ -15,12 +15,14 @@
  * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
  */
 import { detectCarrier } from '@/lib/admin/carrier';
+import { pickupButton, type PickupEmailKind } from '@/lib/admin/pickupEmail';
 import { ORDERS_CHANGED } from './adminBadge';
 import { showToast } from './adminToast';
 import { unlockForm } from './adminConfirm';
 import { init as initCopy } from './adminCopy';
 
-export type OrderAction = 'shipped' | 'pickedup' | 'hide' | 'reminder';
+/** `email` is the pick up email, ready or reminder. */
+export type OrderAction = 'shipped' | 'pickedup' | 'hide' | 'email';
 
 export interface ActionContext {
   name: string;
@@ -33,8 +35,15 @@ export interface ActionBody {
   message?: string;
   error?: string;
   emailSent?: boolean;
-  /** Ready email: when it went, in words, and whether that was remembered. */
-  sentOn?: string;
+  /**
+   * Pick up email: which one went, when each went in words, the mark for the
+   * closed row, and whether that was remembered. An "already told" refusal
+   * carries the times too.
+   */
+  kind?: PickupEmailKind;
+  readyOn?: string;
+  remindedOn?: string;
+  tag?: string;
   saved?: boolean;
 }
 
@@ -80,19 +89,17 @@ export function describeSuccess(
         removeCard: true,
         durationMs: 8000,
       };
-    case 'reminder':
+    case 'email': {
+      const sent = `${body?.kind === 'reminder' ? 'Reminder' : 'Ready email'} sent to ${who(ctx)}.`;
       if (body?.saved === false) {
         return {
-          message: `Ready email sent to ${who(ctx)}. The mark on this row will be gone after a reload.`,
+          message: `${sent} The mark on this row will be gone after a reload.`,
           removeCard: false,
           durationMs: 12000,
         };
       }
-      return {
-        message: `Ready email sent to ${who(ctx)}.`,
-        removeCard: false,
-        durationMs: 5000,
-      };
+      return { message: sent, removeCard: false, durationMs: 5000 };
+    }
   }
 }
 
@@ -230,18 +237,30 @@ export function init(doc: Document = document): () => void {
   }
 
   /** The same marks the server draws after a send, without a reload. */
-  function markReadySent(row: HTMLElement, sentOn: string) {
+  function markTold(row: HTMLElement, body: ActionBody) {
+    const email = pickupButton({
+      name: row.dataset.name ?? 'this customer',
+      short: row.dataset.short ?? '',
+      readyOn: body.readyOn,
+      remindedOn: body.remindedOn,
+    });
     const tag = row.querySelector<HTMLElement>('[data-ready-tag]');
-    if (tag) tag.hidden = false;
+    if (tag && body.tag) {
+      tag.textContent = body.tag;
+      tag.hidden = false;
+    }
     const line = row.querySelector<HTMLElement>('[data-ready-sent]');
     if (line) {
-      line.textContent = `Sent ${sentOn}`;
-      line.hidden = false;
+      line.textContent = email.line;
+      line.hidden = !email.line;
     }
     const button = row.querySelector<HTMLElement>('[data-order-reminder]');
-    if (button?.dataset.confirm) {
-      const ask = button.dataset.confirm.replace(/ It was already sent.*$/, '');
-      button.dataset.confirm = `${ask} It was already sent on ${sentOn}.`;
+    if (button) {
+      button.dataset.kind = email.kind;
+      button.dataset.confirm = email.confirm;
+      button.dataset.confirmAction = email.label;
+      button.setAttribute('aria-label', email.ariaLabel);
+      button.textContent = email.label;
     }
   }
 
@@ -268,10 +287,9 @@ export function init(doc: Document = document): () => void {
       if (!res.ok || json?.ok === false) {
         showError(row, failureMessage(json, res.status));
         release();
+        // Sent from somewhere else since the page loaded: catch the row up
+        if (action === 'email' && row && json?.readyOn) markTold(row, json);
         return;
-      }
-      if (action === 'reminder' && row && json?.sentOn) {
-        markReadySent(row, json.sentOn);
       }
       const outcome = describeSuccess(action, ctx, json);
       showToast(
@@ -282,7 +300,11 @@ export function init(doc: Document = document): () => void {
         doc
       );
       if (outcome.removeCard && row) removeCard(row);
-      else release();
+      else {
+        release();
+        // After release, which puts the old label back
+        if (action === 'email' && row && json?.readyOn) markTold(row, json);
+      }
     } catch {
       showError(
         row,
@@ -316,11 +338,12 @@ export function init(doc: Document = document): () => void {
     if (!button || button.disabled) return;
     const payload = new FormData();
     payload.append('orderId', button.dataset.orderId ?? '');
+    payload.append('kind', button.dataset.kind ?? 'ready');
     const label = button.textContent;
     button.disabled = true;
     button.textContent = 'Sending…';
     void run(
-      'reminder',
+      'email',
       '/api/admin/send-pickup-reminder',
       payload,
       button.closest<HTMLElement>('.order-row'),

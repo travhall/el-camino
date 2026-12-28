@@ -1,7 +1,7 @@
 // src/pages/api/admin/send-pickup-reminder.ts
 //
-// Tells the customer their pickup order is ready. Nothing sends this on its own:
-// staff press "Send ready email" once the order is bagged.
+// Tells the customer their pickup order is ready, or reminds one already told
+// (`kind`). Nothing sends either on its own: staff press the button on the row.
 // Returns JSON so the calling button can show inline feedback without a page reload.
 // No Square state is mutated — this only sends an email.
 
@@ -14,8 +14,8 @@ import {
 import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
 import { recordActivity } from '@/lib/admin/activityLog';
-import { formatPickupAt, shortId } from '@/lib/admin/orders';
-import { recordReadyEmail } from '@/lib/admin/readyEmails';
+import { formatPickupAt, shortId, toldLabel } from '@/lib/admin/orders';
+import { getReadyEmail, recordReadyEmail } from '@/lib/admin/readyEmails';
 import { variationOf } from '@/lib/square/lineItemLabel';
 import type { Fulfillment, OrderLineItem } from 'square-legacy';
 
@@ -33,6 +33,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   if (!orderId) {
     return new Response(JSON.stringify({ error: 'missing_order_id' }), {
+      status: 400,
+    });
+  }
+
+  // A page from before reminders sends none: it can only mean "ready"
+  const kind = (body.get('kind') as string | null) ?? 'ready';
+  if (kind !== 'ready' && kind !== 'reminder') {
+    return new Response(JSON.stringify({ error: 'unknown_kind' }), {
       status: 400,
     });
   }
@@ -87,30 +95,67 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         };
       });
 
+    // A page left open since before the first send must not send it again. If
+    // the mark cannot be read, send: the question was already asked and answered
+    const earlier = await getReadyEmail(orderId).catch((err) => {
+      console.error(`[send-pickup-reminder] Mark unread: ${orderId}`, err);
+      return null;
+    });
+    if (kind === 'ready' && earlier) {
+      const readyOn = formatPickupAt(earlier.sentAt);
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'already_told',
+          message: `Already told them on ${readyOn}. Nothing was sent.`,
+          readyOn,
+          remindedOn: earlier.remindedAt
+            ? formatPickupAt(earlier.remindedAt)
+            : undefined,
+          tag: toldLabel(earlier.sentAt, earlier.remindedAt),
+        }),
+        { status: 409 }
+      );
+    }
+
     await sendPickupReminderEmail({
       to: email,
       customerName,
       orderId,
       items,
+      variant: kind,
     });
 
     // The email has gone, so a failed save is reported, not treated as a failure
-    const sentAt = new Date().toISOString();
+    const now = new Date().toISOString();
     let saved = true;
     try {
-      await recordReadyEmail(orderId, sentAt);
+      await recordReadyEmail(orderId, now, kind);
     } catch (err) {
       saved = false;
       console.error(`[send-pickup-reminder] Sent, not marked: ${orderId}`, err);
     }
 
+    const readyAt = kind === 'ready' ? now : (earlier?.sentAt ?? now);
+    const remindedAt = kind === 'reminder' ? now : undefined;
+
     await recordActivity(cookies, {
       action: 'order.pickup-reminder',
       target: shortId(orderId),
-      summary: `Emailed that order #${shortId(orderId)} is ready for pickup`,
+      summary:
+        kind === 'reminder'
+          ? `Emailed a pickup reminder for order #${shortId(orderId)}`
+          : `Emailed that order #${shortId(orderId)} is ready for pickup`,
     });
     return new Response(
-      JSON.stringify({ ok: true, saved, sentOn: formatPickupAt(sentAt) }),
+      JSON.stringify({
+        ok: true,
+        saved,
+        kind,
+        readyOn: formatPickupAt(readyAt),
+        remindedOn: remindedAt ? formatPickupAt(remindedAt) : undefined,
+        tag: toldLabel(readyAt, remindedAt),
+      }),
       {
         headers: { 'Content-Type': 'application/json' },
       }
@@ -123,7 +168,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         ok: false,
         error: 'send_failed',
         detail: message,
-        message: `The ready email did not send. ${message}`,
+        message: `The email did not send. ${message}`,
       }),
       { status: 500 }
     );

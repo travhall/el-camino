@@ -262,7 +262,7 @@ src/
 
 - **Order Confirmations** - Automatic email receipts for customer orders
 - **Shipping Notifications** - Tracking number delivery when orders ship
-- **Pick Up Ready Email** - Staff send it from the admin once an order is bagged
+- **Pick Up Ready Email** - Staff send it from the admin once an order is bagged, and a reminder later if it has not been collected
 - **Back-in-Stock Alerts** - Customer notifications when products restock
 - **Admin Notifications** - Real-time alerts for new orders and subscriptions
 

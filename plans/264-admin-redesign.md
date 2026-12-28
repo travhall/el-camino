@@ -5,8 +5,8 @@
 > on its own.
 
 **Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 to
-4 built 2026-12-26, phase 6 on 2026-12-27 (the home-screen icon still needs a
-check on a real iPhone).
+4 built 2026-12-26, phases 5 and 6 on 2026-12-27. One check left: read both pick
+up emails on a phone.
 
 **Goal:** an admin built around Tyler's jobs on a phone: four places (Today,
 Orders, Posts, Shop), orders as a list that opens into a packing slip, and no
@@ -232,16 +232,27 @@ export function listPickupNotices(): Promise<Record<string, PickupNotice>>;
 export function recordPickupNotice(orderId: string, kind: 'ready' | 'reminder'): Promise<void>;
 ```
 
-- [ ] Tests first: `buildPickupReminderHtml` takes `variant: 'ready' | 'reminder'`
-      (default `'reminder'`); ready uses the subject
-      `Your El Camino order is ready for pickup` and does not say "reminder".
-- [ ] `send-pickup-reminder` takes `kind` (default `reminder`), records the notice
-      after the send, and logs which was sent. If saving the notice fails, still
-      answer success and say the mark was not saved. A second `ready` for an
-      order answers `ok: false`, "Already told them", and sends nothing.
-- [ ] The open row shows **Email: it's ready** until sent, then **Send reminder**.
-      The closed row shows "Told Mon". Both ask first and name the customer.
-- [ ] Read the new email on a phone before it goes to a real customer.
+- [x] Tests first: `buildPickupReminderHtml` takes `variant: 'ready' | 'reminder'`
+      and ready does not say "reminder".
+- [x] `send-pickup-reminder` takes `kind`, records the mark after the send, and
+      logs which was sent. If saving the mark fails, still answer success and say
+      it was not saved. A second `ready` for an order answers `ok: false`,
+      "Already told them", and sends nothing.
+- [x] The open row shows **Send ready email** until sent, then **Send reminder**.
+      The closed row shows "Told Mon" or "Reminded Tue". Both ask first and name
+      the customer.
+- [ ] Read both emails on a phone before they go to a real customer.
+
+Built 2026-12-27, with these changes from the text above:
+
+- No `pickupNotices.ts`: the `admin-ready-emails` store already held records, so
+  it gained `remindedAt`. The button's words are in `pickupEmail.ts`, shared by
+  the server and the row script.
+- `kind` and `variant` default to `ready`, so a page left open from before this
+  can only send the ready email once.
+- The ready email keeps its subject, `Your El Camino pickup order is ready`; the
+  reminder puts `Reminder: ` before it and uses the old reminder wording.
+- If the mark cannot be read, the email is sent: staff have already confirmed.
 
 ## Phase 6: Shop screens and home-screen icon
 
@@ -258,8 +269,9 @@ Restyle only; the routes, rules and fields do not change.
 - [x] Home-screen icon: `public/admin.webmanifest` (`start_url: /admin`,
       `display: standalone`) and a 180px PNG `apple-touch-icon`, linked from
       `AdminLayout` only.
-- [ ] Check on a real iPhone that it opens signed in; if the installed app keeps
-      its own cookie, one sign-in there is expected.
+- [x] Check on a real iPhone that it opens signed in; if the installed app keeps
+      its own cookie, one sign-in there is expected. (Checked on staging
+      2026-12-27.)
 - [x] Existing Storefront e2e tests pass with rows opened first.
 
 ## Not in this plan

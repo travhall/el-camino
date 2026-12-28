@@ -9,9 +9,9 @@
 import { squareClient } from '@/lib/square/client';
 import { checkBulkInventoryWithUnknown } from '@/lib/square/inventory';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
-import { isPaid, orderSummary } from '@/lib/admin/orders';
+import { isPaid, orderSummary, toldLabel } from '@/lib/admin/orders';
 import { loadOpenOrders } from '@/lib/admin/orderLists';
-import { readyEmailTimes } from '@/lib/admin/readyEmails';
+import { readyEmails } from '@/lib/admin/readyEmails';
 import { getAllProductSummaries } from '@/lib/backInStock';
 import { listFailedEmails } from '@/lib/email/failedEmails';
 import { getShopStatusConfig, resolveShopStatus } from '@/lib/shopStatus';
@@ -133,8 +133,8 @@ export interface OrderToDo {
   since: string;
   /** ISO time a pick up is due; empty when the customer set none. */
   readyBy: string;
-  /** The "ready" email has been sent. */
-  told: boolean;
+  /** "Told Mon" or "Reminded Tue"; empty before the ready email. */
+  told: string;
 }
 
 export interface RestockToDo {
@@ -177,16 +177,19 @@ async function orderToDo(): Promise<OrderToDo[]> {
     loadOpenOrders('shipping'),
     loadOpenOrders('pickup'),
   ]);
-  const told = await readyEmailTimes(pickups.map((o) => o.orderId));
-  return [...shipping, ...pickups].map((o) => ({
-    kind: o.type === 'PICKUP' ? 'pickup' : 'ship',
-    orderId: o.orderId,
-    name: o.customerName,
-    summary: orderSummary(o),
-    since: o.createdAtIso,
-    readyBy: o.pickupAtIso,
-    told: told.has(o.orderId),
-  }));
+  const told = await readyEmails(pickups.map((o) => o.orderId));
+  return [...shipping, ...pickups].map((o) => {
+    const mark = told.get(o.orderId);
+    return {
+      kind: o.type === 'PICKUP' ? 'pickup' : 'ship',
+      orderId: o.orderId,
+      name: o.customerName,
+      summary: orderSummary(o),
+      since: o.createdAtIso,
+      readyBy: o.pickupAtIso,
+      told: toldLabel(mark?.sentAt, mark?.remindedAt),
+    };
+  });
 }
 
 /** Sizes people are waiting on that can be bought right now. */

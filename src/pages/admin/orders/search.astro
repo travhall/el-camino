@@ -13,7 +13,7 @@ import {
   loadCompletedOrders,
   loadOpenOrders,
 } from '@/lib/admin/orderLists';
-import { readyEmailTimes } from '@/lib/admin/readyEmails';
+import { readyEmails } from '@/lib/admin/readyEmails';
 import { settle } from '@/lib/admin/today';
 
 const query = Astro.url.searchParams.get('q')?.trim() ?? '';
@@ -47,7 +47,7 @@ const groups = searchOrders(
 );
 const broken = loaded.filter((l) => !l.band.ok).map((l) => l.label);
 const failedEmails = query ? await failedOrderIds() : new Set<string>();
-const readySent = await readyEmailTimes(
+const told = await readyEmails(
   groups.flatMap((g) => g.orders.map((o) => o.orderId))
 );
 ---
@@ -102,7 +102,8 @@ const readySent = await readyEmailTimes(
               order={order}
               kind={group.kind}
               emailFailed={failedEmails.has(order.orderId)}
-              readySentAt={readySent.get(order.orderId)}
+              readySentAt={told.get(order.orderId)?.sentAt}
+              remindedAt={told.get(order.orderId)?.remindedAt}
             />
           ))}
         </div>

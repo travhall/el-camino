@@ -26,7 +26,7 @@ const ship = {
   summary: '2× Test Tee M',
   since: new Date().toISOString(),
   readyBy: '',
-  told: false,
+  told: '',
 };
 const pickup = {
   ...ship,
@@ -34,7 +34,7 @@ const pickup = {
   orderId: 'ORDERPICKBBBB2222',
   name: 'Pat Pickup',
   readyBy: '2026-11-23T20:00:00.000Z',
-  told: true,
+  told: 'Told Sat',
 };
 const restock = {
   kind: 'restock' as const,
@@ -110,7 +110,7 @@ describe('TodayToDo', () => {
     const rows = document.querySelectorAll('[data-todo-row]');
     expect(text(rows[0])).toContain('2× Test Tee M · today');
     expect(text(rows[1])).toContain('Ready by');
-    expect(text(rows[1])).toContain('Ready email sent');
+    expect(text(rows[1])).toContain('Told Sat');
   });
 
   it('keeps everything needed to fix a failed email inside its row', async () => {

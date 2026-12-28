@@ -1820,45 +1820,70 @@ test.describe('admin: signed in', () => {
       await context.close();
     });
 
-    test('Send ready email asks first; nothing is sent until confirmed, then it is sent once', async ({
+    test('the ready email goes once, then the same button sends reminders', async ({
       page,
+      context,
     }) => {
       const posts = countPosts(page, '/api/admin/send-pickup-reminder');
+      const rowOn = (p: typeof page) =>
+        p.locator('.order-row').filter({ hasText: 'Pat Pickup' });
+      // A second phone, opened before anything was sent
+      const stale = await context.newPage();
+      await stale.goto('/admin/orders/pickups');
+      await stale.waitForLoadState('load');
+
       await page.goto('/admin/orders/pickups');
-      const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
-      const reminder = pat.getByRole('button', {
-        name: /their order is ready/,
-      });
+      await page.waitForLoadState('load');
+      const pat = rowOn(page);
+      const send = pat.locator('[data-order-reminder]');
+      const tag = pat.locator('[data-ready-tag]');
 
       await openRow(pat);
-      await reminder.click();
+      await send.click();
       await expect(dialog(page)).toContainText('Email Pat Pickup that order');
       await page.locator('#admin-confirm-cancel').click();
       expect(posts).toHaveLength(0);
-      await expect(reminder).toHaveText('Send ready email');
+      await expect(send).toHaveText('Send ready email');
 
-      await reminder.click();
+      await send.click();
       await page.locator('#admin-confirm-ok').click();
       await expect(page.locator('#admin-toast')).toContainText(
         'Ready email sent to Pat Pickup'
       );
-      await expect(reminder).toHaveText('Send ready email');
-      await expect(reminder).toBeEnabled();
-      await expect(pat).toBeVisible();
+      await expect(send).toHaveText('Send reminder');
+      await expect(send).toBeEnabled();
+      await expect(tag).toHaveText(/^Told /);
       expect(posts).toHaveLength(1);
 
-      // Marked at once, and still marked after a reload
-      await expect(
-        pat.getByText('Ready email sent', { exact: true })
-      ).toBeVisible();
+      // The stale page still offers the ready email: it is refused
+      await openRow(rowOn(stale));
+      await rowOn(stale).locator('[data-order-reminder]').click();
+      await stale.locator('#admin-confirm-ok').click();
+      await expect(rowOn(stale).locator('[data-order-error]')).toContainText(
+        'Already told them'
+      );
+      await expect(rowOn(stale).locator('[data-order-reminder]')).toHaveText(
+        'Send reminder'
+      );
+      await stale.close();
+
+      await send.click();
+      await expect(dialog(page)).toContainText('a reminder that order');
+      await expect(dialog(page)).toContainText('The ready email went on');
+      await page.locator('#admin-confirm-ok').click();
+      await expect(page.locator('#admin-toast')).toContainText(
+        'Reminder sent to Pat Pickup'
+      );
+      await expect(tag).toHaveText(/^Reminded /);
+      expect(posts).toHaveLength(2);
+
+      // Still marked after a reload
       await page.reload();
       await page.waitForLoadState('load');
-      await expect(
-        pat.getByText('Ready email sent', { exact: true })
-      ).toBeVisible();
+      await expect(tag).toHaveText(/^Reminded /);
       await openRow(pat);
-      await reminder.click();
-      await expect(dialog(page)).toContainText('It was already sent on');
+      await send.click();
+      await expect(dialog(page)).toContainText('The last reminder went on');
       await page.locator('#admin-confirm-cancel').click();
     });
 

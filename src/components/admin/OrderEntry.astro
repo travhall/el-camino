@@ -9,19 +9,34 @@ import Button from './Button.astro';
 import { CARRIERS } from '@/lib/admin/carrier';
 import { inputClasses } from '@/lib/admin/ui';
 import { formatPickupAt } from '@/lib/admin/orders';
+import { pickupButton } from '@/lib/admin/pickupEmail';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
 
 interface Props {
   order: AdminOrder;
   kind: OrderKind;
   emailFailed?: boolean;
-  /** When the "your order is ready" email last went. */
+  /** When the "your order is ready" email went, and the latest reminder. */
   readySentAt?: string;
+  remindedAt?: string;
   open?: boolean;
 }
 
-const { order, kind, emailFailed, readySentAt, open: arriveOpen } = Astro.props;
-const sentOn = formatPickupAt(readySentAt);
+const {
+  order,
+  kind,
+  emailFailed,
+  readySentAt,
+  remindedAt,
+  open: arriveOpen,
+} = Astro.props;
+const readyOn = formatPickupAt(readySentAt);
+const email = pickupButton({
+  name: order.customerName,
+  short: order.shortId,
+  readyOn,
+  remindedOn: formatPickupAt(remindedAt),
+});
 
 const control = inputClasses({ size: 'sm', block: false });
 const open = kind !== 'completed';
@@ -35,6 +50,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
   kind={kind}
   emailFailed={emailFailed}
   readySentAt={readySentAt}
+  remindedAt={remindedAt}
   open={arriveOpen}
 >
   {
@@ -96,18 +112,20 @@ const who = `${order.customerName}'s order #${order.shortId}`;
           class="w-full"
           data-order-reminder
           data-order-id={order.orderId}
-          data-confirm={`Email ${order.customerName} that order #${order.shortId} is ready for pickup?${sentOn && ` It was already sent on ${sentOn}.`}`}
-          data-confirm-action="Send ready email"
-          aria-label={`Email ${order.customerName} that their order is ready`}
+          data-kind={email.kind}
+          data-sent-on={readyOn || undefined}
+          data-confirm={email.confirm}
+          data-confirm-action={email.label}
+          aria-label={email.ariaLabel}
         >
-          Send ready email
+          {email.label}
         </Button>
         <p
           data-ready-sent
-          hidden={!sentOn}
+          hidden={!email.line}
           class="text-sm text-(--content-meta)"
         >
-          {sentOn && `Sent ${sentOn}`}
+          {email.line}
         </p>
       </div>
     )

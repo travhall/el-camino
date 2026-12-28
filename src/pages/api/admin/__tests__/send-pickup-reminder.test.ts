@@ -28,10 +28,16 @@ vi.mock('@/lib/email/sender', () => ({
   sendPickupReminderEmail: vi.fn(),
 }));
 
-vi.mock('@/lib/admin/readyEmails', () => ({ recordReadyEmail: vi.fn() }));
+vi.mock('@/lib/admin/readyEmails', () => ({
+  recordReadyEmail: vi.fn(),
+  getReadyEmail: vi.fn().mockResolvedValue(null),
+}));
+
+vi.mock('@/lib/admin/activityLog', () => ({ recordActivity: vi.fn() }));
 
 import { POST } from '../send-pickup-reminder';
-import { recordReadyEmail } from '@/lib/admin/readyEmails';
+import { getReadyEmail, recordReadyEmail } from '@/lib/admin/readyEmails';
+import { recordActivity } from '@/lib/admin/activityLog';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { squareClient } from '@/lib/square/client';
 import { sendPickupReminderEmail } from '@/lib/email/sender';
@@ -153,10 +159,96 @@ describe('POST /api/admin/send-pickup-reminder', () => {
 
     expect(recordReadyEmail).toHaveBeenCalledWith(
       'order-1',
-      expect.any(String)
+      expect.any(String),
+      'ready'
     );
     expect(body.saved).toBe(true);
-    expect(body.sentOn).toMatch(/\d{1,2}:\d{2}/);
+    expect(body.kind).toBe('ready');
+    expect(body.readyOn).toMatch(/\d{1,2}:\d{2}/);
+    expect(body.remindedOn).toBeUndefined();
+    expect(body.tag).toMatch(/^Told /);
+  });
+
+  // A page left open since before the first send must not send it again
+  it('refuses a second ready email and sends nothing', async () => {
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(getReadyEmail).mockResolvedValueOnce({
+      orderId: 'order-1',
+      sentAt: '2026-12-26T21:05:00.000Z',
+    });
+
+    const res = await POST(makeContext({ orderId: 'order-1', kind: 'ready' }));
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toMatchObject({
+      ok: false,
+      error: 'already_told',
+      readyOn: 'Sat, Dec 26, 3:05 PM CST',
+    });
+    expect(body.message).toContain('Already told them');
+    expect(sendPickupReminderEmail).not.toHaveBeenCalled();
+    expect(recordReadyEmail).not.toHaveBeenCalled();
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('sends a reminder, keeping when the order was ready', async () => {
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+    vi.mocked(getReadyEmail).mockResolvedValueOnce({
+      orderId: 'order-1',
+      sentAt: '2026-12-26T21:05:00.000Z',
+    });
+
+    const res = await POST(
+      makeContext({ orderId: 'order-1', kind: 'reminder' })
+    );
+    const body = await res.json();
+
+    expect(sendPickupReminderEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: 'reminder' })
+    );
+    expect(recordReadyEmail).toHaveBeenCalledWith(
+      'order-1',
+      expect.any(String),
+      'reminder'
+    );
+    expect(body.readyOn).toBe('Sat, Dec 26, 3:05 PM CST');
+    expect(body.remindedOn).toMatch(/\d{1,2}:\d{2}/);
+    expect(body.tag).toMatch(/^Reminded /);
+    expect(recordActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        summary: expect.stringContaining('pickup reminder'),
+      })
+    );
+  });
+
+  // The confirm dialog has already been answered; a mark we cannot read should
+  // not stop the customer hearing their order is ready
+  it('still sends when the earlier mark cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      orderWithPickup() as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+    vi.mocked(getReadyEmail).mockRejectedValueOnce(new Error('down'));
+
+    const res = await POST(makeContext({ orderId: 'order-1' }));
+
+    expect(res.status).toBe(200);
+    expect(sendPickupReminderEmail).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('rejects a kind it does not know', async () => {
+    const res = await POST(makeContext({ orderId: 'order-1', kind: 'spam' }));
+    expect(res.status).toBe(400);
+    expect(sendPickupReminderEmail).not.toHaveBeenCalled();
   });
 
   it('does not mark an order whose email failed', async () => {

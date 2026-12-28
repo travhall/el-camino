@@ -32,11 +32,12 @@ const order: AdminOrder = {
 async function render(
   kind: OrderKind,
   over: Partial<AdminOrder> = {},
-  readySentAt?: string
+  readySentAt?: string,
+  remindedAt?: string
 ) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(OrderEntry, {
-    props: { order: { ...order, ...over }, kind, readySentAt },
+    props: { order: { ...order, ...over }, kind, readySentAt, remindedAt },
   });
   const window = new Window();
   window.document.body.innerHTML = html;
@@ -74,23 +75,44 @@ describe('OrderEntry', () => {
     }
   });
 
-  it('shows that the ready email went, when, and warns before another', async () => {
+  it('shows when they were told, and offers a reminder instead', async () => {
     const document = await render(
       'pickup',
       { type: 'PICKUP', address: '' },
-      '2026-12-26T21:05:00.000Z'
+      '2020-12-26T21:05:00.000Z'
     );
     const tag = document.querySelector('summary [data-ready-tag]')!;
     const when = document.querySelector('[data-ready-sent]')!;
+    const send = document.querySelector('[data-order-reminder]')!;
 
     expect(tag.hasAttribute('hidden')).toBe(false);
-    expect(tag.textContent!.trim()).toBe('Ready email sent');
+    expect(tag.textContent!.trim()).toBe('Told Dec 26');
     expect(when.textContent).toContain('Sat, Dec 26, 3:05 PM');
+    expect(send.textContent!.trim()).toBe('Send reminder');
+    expect(send.getAttribute('data-kind')).toBe('reminder');
+    expect(send.getAttribute('data-sent-on')).toContain('Sat, Dec 26, 3:05 PM');
+    expect(send.getAttribute('data-confirm-action')).toBe('Send reminder');
+    expect(send.getAttribute('data-confirm')).toContain(
+      'The ready email went on Sat, Dec 26, 3:05 PM'
+    );
+  });
+
+  it('shows the latest reminder', async () => {
+    const document = await render(
+      'pickup',
+      { type: 'PICKUP', address: '' },
+      '2020-12-26T21:05:00.000Z',
+      '2020-12-28T16:00:00.000Z'
+    );
+
+    expect(
+      document.querySelector('summary [data-ready-tag]')!.textContent!.trim()
+    ).toBe('Reminded Dec 28');
     expect(
       document
         .querySelector('[data-order-reminder]')!
         .getAttribute('data-confirm')
-    ).toContain('It was already sent on Sat, Dec 26, 3:05 PM');
+    ).toContain('The last reminder went on Mon, Dec 28, 10:00 AM');
   });
 
   it('offers picked up, the ready email and hide for a pick up', async () => {
