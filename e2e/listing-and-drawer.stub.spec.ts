@@ -404,6 +404,22 @@ test.describe('Sort menu', () => {
     await expect(button(page)).toBeFocused();
   });
 
+  for (const [path, id] of [
+    ['/shop/all', 'shop-sort'],
+    ['/news', 'news-sort'],
+  ]) {
+    test(`keeps "Sort" 2px apart from the order on ${path}`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const menu = page.locator(`[data-sort-menu="${id}"]`);
+      const label = await box(menu.locator('.sort-menu-label'));
+      const value = await box(menu.locator('.sort-menu-value'));
+      expect(Math.round(value.x - (label.x + label.width))).toBe(2);
+      expect(Math.round(value.height)).toBe(38);
+    });
+  }
+
   test('is the same menu on a category page', async ({ page }) => {
     await page.goto('/category/tees');
     await expect(button(page)).toContainText('Brand: A to Z');
@@ -494,7 +510,7 @@ test.describe('News', () => {
     // A local store left on our own posts has none; CI starts on the stub blog
     test.skip((await tag.count()) === 0, 'no tagged post in the local store');
     await expect(tag).toBeHidden();
-    await page.getByPlaceholder('Search articles by tag').fill('block');
+    await page.getByPlaceholder('Filter by tag').fill('block');
     await expect(tag).toBeVisible();
     await tag.click();
     await expect(page).toHaveURL(/tags=block-party/);
@@ -536,6 +552,227 @@ test.describe('News', () => {
       }
     });
   }
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const view of ['grid', 'list']) {
+      test(`a hovered ${view} card turns page color in ${scheme} mode`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await open(page, `/news?view=${view}`);
+        const blocks = [
+          card(page).locator('.news-text'),
+          card(page).locator(view === 'grid' ? 'time' : '.news-day'),
+        ];
+        await page.mouse.move(0, 0);
+        const rest = await token(page, '--ui-card-surface');
+        for (const block of blocks) {
+          await expect(block).toHaveCSS('background-color', rest);
+        }
+        await card(page).hover();
+        const paper = await token(page, '--surface-primary');
+        for (const block of blocks) {
+          await expect(block).toHaveCSS('background-color', paper);
+        }
+      });
+    }
+  }
+
+  test('a grid photo is square, like a product card', async ({ page }) => {
+    await open(page);
+    const photo = await box(card(page).locator('.news-photo'));
+    expect(Math.abs(photo.width - photo.height)).toBeLessThanOrEqual(1);
+  });
+
+  test('the first grid photo is asked for once, as preloaded', async ({
+    page,
+  }) => {
+    await open(page);
+    const preload = page.locator('link[rel="preload"][as="image"]');
+    // A first post with no photo preloads nothing
+    test.skip((await preload.count()) === 0, 'no photo on the first post');
+    const wanted = new URL((await preload.getAttribute('href'))!, page.url());
+    await expect
+      .poll(() =>
+        card(page)
+          .locator('img')
+          .evaluate((img) => (img as HTMLImageElement).currentSrc)
+      )
+      .toBe(wanted.href);
+  });
+
+  test('a grid card leaves room under its words', async ({ page }) => {
+    await open(page);
+    await expect(card(page).locator('.news-text')).toHaveCSS(
+      'padding-bottom',
+      '24px'
+    );
+  });
+
+  test('search is a field and a worded button, shaped like the email row', async ({
+    page,
+  }) => {
+    await open(page);
+    const input = page.locator('#news-search');
+    const go = page.getByRole('button', { name: 'Search', exact: true });
+    await expect(go).toHaveText('Search');
+    for (const part of [input, go]) {
+      await expect(part).toHaveCSS('border-radius', '4px');
+    }
+    await expect(input).toHaveCSS('border-top-width', '1px');
+    const field = await box(input);
+    const button = await box(go);
+    expect(Math.round(button.x - (field.x + field.width))).toBe(2);
+    expect(Math.round(button.height)).toBe(38);
+
+    // The magnifier sits in the field, in the placeholder's colour
+    const icon = page.locator('.news-search-field svg');
+    const inside = await box(icon);
+    expect(inside.x).toBeGreaterThan(field.x);
+    expect(inside.x + inside.width).toBeLessThan(field.x + field.width);
+    const meta = await token(page, '--content-meta');
+    await expect(icon).toHaveCSS('color', meta);
+  });
+
+  test('a phone has an icon button, and no icon in the field', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    const go = page.getByRole('button', { name: 'Search', exact: true });
+    await expect(go.locator('svg')).toBeVisible();
+    await expect(go.locator('span')).toBeHidden();
+    await expect(page.locator('.news-search-field svg')).toBeHidden();
+    const button = await box(go);
+    expect(Math.round(button.width)).toBe(44);
+    expect(Math.round(button.height)).toBe(44);
+  });
+
+  test('a phone leaves 4px between the bar and the cards', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await expect
+      .poll(async () => {
+        const bar = await box(page.locator('.news-bar'));
+        const first = await box(card(page));
+        return Math.round(first.y - (bar.y + bar.height));
+      })
+      .toBe(4);
+  });
+
+  test('many tag matches scroll, leaving Show in reach on a phone', async ({
+    page,
+  }) => {
+    // A short phone, where there is least room
+    await page.setViewportSize({ width: 375, height: 560 });
+    await open(page);
+    // A local store left on our own posts has none; CI starts on the stub blog
+    test.skip(
+      (await page.locator('.news-tag').count()) === 0,
+      'no tagged post in the local store'
+    );
+    await page.locator('.lf-dock [data-open-sheet="filter"]').click();
+    await page.evaluate(() => {
+      const list = document.querySelector('.news-tags')!;
+      const tag = list.querySelector('.news-tag')!;
+      for (let i = 0; i < 80; i++) {
+        const copy = tag.cloneNode(true) as HTMLElement;
+        copy.classList.add('is-hit');
+        list.append(copy);
+      }
+    });
+    const show = page.locator('#news-filter-form [data-sheet-done]');
+    await expect(show).toBeInViewport({ ratio: 1 });
+    // Nothing is squeezed over its neighbour, and the last group is reachable
+    const last = await box(page.locator('.news-tag').last());
+    const published = page.locator('#news-filter-form .lf-head', {
+      hasText: 'Published',
+    });
+    expect((await box(published)).y).toBeGreaterThanOrEqual(
+      last.y + last.height
+    );
+    await page
+      .locator('input[name="dateRange"]')
+      .last()
+      .scrollIntoViewIfNeeded();
+    await expect(page.locator('input[name="dateRange"]').last()).toBeInViewport(
+      { ratio: 1 }
+    );
+    await expect(show).toBeInViewport({ ratio: 1 });
+  });
+
+  test('the search placeholder is whole on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await open(page);
+    const spare = await page.locator('#news-search').evaluate((el) => {
+      const input = el as HTMLInputElement;
+      const style = getComputedStyle(input);
+      const pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = `${style.fontSize} ${style.fontFamily}`;
+      return (
+        input.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        pen.measureText(input.placeholder).width
+      );
+    });
+    expect(spare).toBeGreaterThanOrEqual(0);
+  });
+
+  test('search, Sort and the view switch stand 12px apart', async ({
+    page,
+  }) => {
+    await open(page);
+    const search = await box(page.locator('.news-search'));
+    const sort = await box(page.locator('[data-sort-menu="news-sort"]'));
+    const views = await box(page.locator('.news-views'));
+    expect(Math.round(sort.x - (search.x + search.width))).toBe(12);
+    expect(Math.round(views.x - (sort.x + sort.width))).toBe(12);
+  });
+
+  for (const path of ['/news?view=grid', '/shop/all']) {
+    test(`the stuck bar meets the header on ${path}`, async ({ page }) => {
+      // Short enough that a local store with few posts can still scroll
+      await page.setViewportSize({ width: 1280, height: 500 });
+      await page.goto(path);
+      await page.waitForLoadState('load');
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const header = document.querySelector('header')!;
+            const bar = document.querySelector('.lf-toolbar')!;
+            return (
+              bar.getBoundingClientRect().top -
+              header.getBoundingClientRect().bottom
+            );
+          })
+        )
+        .toBeCloseTo(0, 0);
+    });
+  }
+
+  test('the tag field is marked with a hash, not a second magnifier', async ({
+    page,
+  }) => {
+    await open(page);
+    const field = page.locator('.news-tagfield');
+    await expect(field).toContainText('#');
+    await expect(field.locator('svg')).toHaveCount(0);
+    await expect(page.locator('[data-tag-search]')).toHaveAttribute(
+      'placeholder',
+      'Filter by tag'
+    );
+  });
+
+  test('a focused search field draws one ring', async ({ page }) => {
+    await open(page);
+    for (const field of ['#news-search', '[data-tag-search]']) {
+      const input = page.locator(field);
+      await input.focus();
+      await expect(input).toHaveCSS('box-shadow', 'none');
+    }
+  });
 
   test('a grid card is blocks: photo, label and date, then words', async ({
     page,
@@ -582,15 +819,19 @@ test.describe('News', () => {
     });
   }
 
-  test('on a phone, three bottom buttons open sheets', async ({ page }) => {
+  test('on a phone, two bottom buttons open sheets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);
     await expect(page.locator('.lf-dock button')).toHaveText([
-      /Category/,
       /Filter/,
       /Sort/,
     ]);
-    await page.locator('.lf-dock [data-open-sheet="category"]').click();
+    await page.locator('.lf-dock [data-open-sheet="filter"]').click();
+    for (const group of ['Categories', 'Published']) {
+      await expect(
+        page.locator('#news-filter-form .lf-head', { hasText: group })
+      ).toBeVisible();
+    }
     await page.getByRole('checkbox', { name: /Shop News/ }).check();
     await expect(page).not.toHaveURL(/categories=/);
     await page.locator('#news-filter-form [data-sheet-done]').click();

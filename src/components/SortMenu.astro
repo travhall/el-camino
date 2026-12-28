@@ -18,19 +18,21 @@ const current = options.find((o) => o.key === value) ?? options[0];
     aria-expanded="false"
     aria-controls={`${id}-list`}
   >
-    <span>Sort</span>
-    <b data-sort-current>{current.label}</b>
-    <svg
-      aria-hidden="true"
-      width="12"
-      height="8"
-      viewBox="0 0 12 8"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-    >
-      <path d="M1 1.5l5 5 5-5"></path>
-    </svg>
+    <span class="sort-menu-label">Sort</span>
+    <span class="sort-menu-value">
+      <b data-sort-current>{current.label}</b>
+      <svg
+        aria-hidden="true"
+        width="12"
+        height="8"
+        viewBox="0 0 12 8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="M1 1.5l5 5 5-5"></path>
+      </svg>
+    </span>
   </button>
   <div
     id={`${id}-list`}

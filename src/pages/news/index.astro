@@ -196,8 +196,9 @@ const firstPost = paginatedPosts[0];
 const firstPostData = firstPost ? extractEmbeddedData(firstPost) : null;
 const lcpImage = firstPostData?.featuredMedia?.source_url
   ? EnhancedImageOptimizer.generateOptimizedSources(firstPostData.featuredMedia.source_url, {
-      width: currentView === "list" ? 480 : 600,
-      height: currentView === "list" ? 320 : 400,
+      // The candidate the first card picks (ArticleCard), or it loads twice
+      width: currentView === "list" ? 480 : 320,
+      height: 320,
       quality: 85,
       priority: true,
     })

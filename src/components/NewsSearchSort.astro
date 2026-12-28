@@ -2,6 +2,7 @@
 // src/components/NewsSearchSort.astro
 // The bar over the News grid: search, Sort and the grid/list switch, each as
 // tall as a listing's filter chip.
+import Button from './Button.astro';
 import SortMenu from './SortMenu.astro';
 import { NEWS_SORTS } from '@/lib/news/filterLinks';
 
@@ -26,12 +27,16 @@ const views = [
 <div class="lf-tools news-bar">
   <form method="GET" class="news-search">
     <div class="news-search-field">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+        <path d="m20 20-4.8-4.8"></path>
+      </svg>
       <input
         id="news-search"
         type="text"
         name="search"
-        placeholder="Search El Camino News"
-        aria-label="Search El Camino News"
+        placeholder="Search news"
+        aria-label="Search news"
         value={currentSearch}
       />
       {
@@ -46,12 +51,13 @@ const views = [
         )
       }
     </div>
-    <button type="submit" class="news-go" aria-label="Search">
+    <Button type="submit" classes="news-go" aria-label="Search">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <circle cx="10.5" cy="10.5" r="6.5"></circle>
         <path d="m20 20-4.8-4.8"></path>
       </svg>
-    </button>
+      <span>Search</span>
+    </Button>
   </form>
 
   <SortMenu id="news-sort" options={NEWS_SORTS} value={currentSort} />
@@ -83,8 +89,12 @@ const views = [
 <style is:global>
   .news-bar {
     display: flex;
-    gap: 0.25rem;
     min-width: 0;
+  }
+  /* Search, Sort and the view switch are three actions, set well apart. Both
+     classes, to beat the listing frame's own gap */
+  .lf-tools.news-bar {
+    gap: 0.75rem;
   }
   .news-search {
     display: flex;
@@ -98,12 +108,24 @@ const views = [
     flex: 1;
     min-width: 0;
   }
+  /* A field and a worded button, shaped like the product page's email row. The
+     inner line is what sets the field apart from the blocks around it */
+  .news-search-field > svg {
+    position: absolute;
+    top: 50%;
+    left: 0.875rem;
+    translate: 0 -50%;
+    color: var(--content-meta);
+    pointer-events: none;
+  }
   .news-search input {
     flex: 1;
     min-width: 0;
     height: 2.75rem;
-    padding: 0 2.5rem 0 0.875rem;
-    border: 0;
+    padding: 0 2.5rem 0 2.75rem;
+    border: 1px solid
+      color-mix(in oklab, var(--ui-button-surface) 65%, transparent);
+    border-radius: 0.25rem;
     background: var(--ui-card-surface);
     color: var(--content-body);
     font-size: 1rem;
@@ -114,6 +136,7 @@ const views = [
   .news-search input:focus-visible {
     outline: 2px solid var(--content-heading);
     outline-offset: -2px;
+    box-shadow: none;
   }
   .news-search-clear {
     position: absolute;
@@ -125,7 +148,13 @@ const views = [
     font-size: 1.25rem;
     cursor: pointer;
   }
-  .news-go,
+  /* The site's own Button, at the bar's height */
+  .news-search .news-go {
+    flex: none;
+    height: 2.75rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+  }
   .news-views button {
     display: grid;
     flex: none;
@@ -153,22 +182,48 @@ const views = [
   .news-views button:hover {
     background: var(--surface-tertiary);
   }
-  /* Search, and the view that is showing, are the pressed-button colours */
-  .news-go,
+  /* The view that is showing is the pressed-button colours */
   .news-views button[aria-pressed='true'],
   .news-views button[aria-pressed='true']:hover {
     background: var(--ui-button-surface);
     color: var(--ui-button-text);
   }
 
+  .news-search .news-go svg {
+    display: none;
+  }
+  /* A phone has no room for the word: the button is the magnifier, and the
+     field drops its own */
+  @media (max-width: 639.98px) {
+    .news-search .news-go {
+      width: 2.75rem;
+      padding: 0;
+    }
+    .news-search .news-go svg {
+      display: block;
+    }
+    .news-search .news-go span,
+    .news-search-field > svg {
+      display: none;
+    }
+    .news-search input {
+      padding-left: 0.875rem;
+    }
+  }
+  /* Under the bar, as much room as blocks have between them */
+  @media (max-width: 1023.98px) {
+    .lf-tools.news-bar {
+      margin-bottom: 0.25rem;
+    }
+  }
+
   @media (min-width: 1024px) {
     .news-search input,
-    .news-go,
+    .news-search .news-go,
     .news-views button {
       height: 2.375rem;
       font-size: 0.875rem;
     }
-    .news-go,
     .news-views button {
       width: 2.375rem;
     }

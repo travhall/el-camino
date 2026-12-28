@@ -50,7 +50,6 @@ function setupDom(): void {
   document.body.innerHTML = `
     <header id="site-header"></header>
     <div class="lf-dock">
-      <button type="button" data-open-sheet="category">Category</button>
       <button type="button" data-open-sheet="filter">Filter</button>
       <button type="button" data-open-sheet="sort">Sort</button>
     </div>
@@ -220,9 +219,9 @@ describe('news-filters-client', () => {
 
     it('opens a sheet: names it, locks the page, lowers the header', async () => {
       await freshInit();
-      open('category');
-      expect(sheet()).toBe('category');
-      expect($('[data-sheet-title]').textContent).toBe('Category');
+      open('filter');
+      expect(sheet()).toBe('filter');
+      expect($('[data-sheet-title]').textContent).toBe('Filter');
       expect(document.body.style.overflow).toBe('hidden');
       expect($('#site-header').style.zIndex).toBe('9');
       expect($('#news-filter-container').getAttribute('role')).toBe('dialog');
@@ -249,7 +248,7 @@ describe('news-filters-client', () => {
 
     it('waits for Show before filtering', async () => {
       await freshInit();
-      open('category');
+      open('filter');
       tick('categories', 'news');
       vi.advanceTimersByTime(500);
       expect(navigate).not.toHaveBeenCalled();
@@ -277,18 +276,17 @@ describe('news-filters-client', () => {
       );
     });
 
-    it('Clear empties only what the sheet shows', async () => {
+    it('Clear empties categories, tags and date together', async () => {
       await freshInit();
       tick('categories', 'news');
       tick('dateRange', 'week');
+      tick('sort', 'oldest');
       open('filter');
       $('[data-sheet-clear]').click();
+      expect(input('categories', 'news').checked).toBe(false);
       expect(input('tags', 'skate-jam').checked).toBe(false);
       expect(input('dateRange', '').checked).toBe(true);
-      expect(input('categories', 'news').checked).toBe(true);
-      open('category');
-      $('[data-sheet-clear]').click();
-      expect(input('categories', 'news').checked).toBe(false);
+      expect(input('sort', 'oldest').checked).toBe(true);
     });
   });
 

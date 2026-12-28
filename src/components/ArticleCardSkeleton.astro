@@ -34,7 +34,7 @@ const getImageClasses = () => {
     case 'list':
       return `${baseClass} compact w-40 h-full flex-shrink-0`;
     case 'grid':
-      return `${baseClass} w-full h-48`;
+      return `${baseClass} w-full aspect-square`;
     case 'masonry':
     default:
       return `${baseClass} w-full h-full`;

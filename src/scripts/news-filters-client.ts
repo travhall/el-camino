@@ -6,10 +6,9 @@ import { navigate } from 'astro:transitions/client';
 import { fitRail } from './fitRail';
 import type { SortPick } from './sortMenu';
 
-type Sheet = 'category' | 'filter' | 'sort';
+type Sheet = 'filter' | 'sort';
 
 const SHEET_TITLES: Record<Sheet, string> = {
-  category: 'Category',
   filter: 'Filter',
   sort: 'Sort',
 };
@@ -233,9 +232,8 @@ class NewsFiltersManager {
   }
 
   private clearSheet(): void {
-    if (this.openName() === 'category') {
+    if (this.openName() === 'filter') {
       this.boxes('categories').forEach((b) => (b.checked = false));
-    } else if (this.openName() === 'filter') {
       this.boxes('tags').forEach((b) => (b.checked = false));
       this.boxes('dateRange').forEach((b) => (b.checked = b.value === ''));
     }

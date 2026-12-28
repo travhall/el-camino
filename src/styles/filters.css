@@ -159,23 +159,35 @@
   position: relative;
   flex: none;
 }
+/* "Sort" and the order are two blocks 2px apart: one button */
 .sort-menu-button {
+  display: flex;
+  gap: 2px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sort-menu-label,
+.sort-menu-value {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 2.375rem;
   padding: 0 0.875rem;
-  border-radius: 0.25rem;
   background: var(--ui-card-surface);
-  color: var(--content-body);
-  font-size: 0.875rem;
-  white-space: nowrap;
-  cursor: pointer;
 }
-.sort-menu-button b {
+.sort-menu-label {
+  border-radius: 0.25rem 0 0 0.25rem;
+  color: var(--content-meta);
+}
+.sort-menu-value {
+  border-radius: 0 0.25rem 0.25rem 0;
+  color: var(--content-body);
+}
+.sort-menu-value b {
   color: var(--content-heading);
 }
-.sort-menu-button:hover {
+.sort-menu-button:hover .sort-menu-value {
   background: var(--surface-tertiary);
 }
 .sort-menu-list {

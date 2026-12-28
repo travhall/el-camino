@@ -1,8 +1,9 @@
 ---
 // src/components/NewsFilters.astro
 // The News filter column, built like the shop's (ProductFilters): one form that
-// is a column of groups on desktop and, on a phone, three bottom buttons that
-// each show their part of it as a sheet.
+// is a column of groups on desktop and, on a phone, two bottom buttons that
+// each show their part of it as a sheet. Categories are part of Filter here:
+// there are few, unlike the shop's, which have a button of their own.
 import type { NewsFilterOptions } from '@/lib/wordpress/types';
 import { NEWS_SORTS, PUBLISHED, newsHref } from '@/lib/news/filterLinks';
 
@@ -22,17 +23,11 @@ const sort = params.get('sort') || 'newest';
 const search = params.get('search') || '';
 const view = params.get('view') === 'list' ? 'list' : '';
 
-const filterCount = tags.length + Number(Boolean(dateRange));
+const filterCount =
+  categories.length + tags.length + Number(Boolean(dateRange));
 ---
 
 <div class="lf-dock">
-  {
-    filterOptions.categories.length > 0 && (
-      <button type="button" data-open-sheet="category" aria-haspopup="dialog">
-        Category{categories.length ? ` (${categories.length})` : ''}
-      </button>
-    )
-  }
   <button type="button" data-open-sheet="filter" aria-haspopup="dialog">
     Filter{filterCount ? ` (${filterCount})` : ''}
   </button>
@@ -56,7 +51,7 @@ const filterCount = tags.length + Number(Boolean(dateRange));
 
     {
       filterOptions.categories.length > 0 && (
-        <section class="lf-section" data-filter-part="category">
+        <section class="lf-section lf-titled" data-filter-part="filter">
           <button
             type="button"
             class="lf-head"
@@ -126,15 +121,12 @@ const filterCount = tags.length + Number(Boolean(dateRange));
           <div id="filter-section-news-tags" class="lf-body">
             <div class="lf-inner">
               <div class="news-tagfield">
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <circle cx="10.5" cy="10.5" r="6.5" />
-                  <path d="m20 20-4.8-4.8" />
-                </svg>
+                <span class="news-tag-hash" aria-hidden="true">#</span>
                 <input
                   type="search"
                   data-tag-search
-                  placeholder="Search articles by tag"
-                  aria-label="Search articles by tag"
+                  placeholder="Filter by tag"
+                  aria-label="Filter by tag"
                   autocomplete="off"
                 />
               </div>
@@ -253,14 +245,12 @@ const filterCount = tags.length + Number(Boolean(dateRange));
     outline: 2px solid var(--content-heading);
     outline-offset: -2px;
   }
-  .news-tagfield svg {
-    width: 1.25rem;
-    height: 1.25rem;
+  .news-tag-hash {
     flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.25;
-    stroke-linecap: round;
+    width: 1.25rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    text-align: center;
   }
   .news-tagfield input {
     flex: 1;
@@ -271,8 +261,34 @@ const filterCount = tags.length + Number(Boolean(dateRange));
     font-size: 1rem;
     outline: 0;
   }
+  /* The field's own outline shows focus; the site ring would be a second one */
+  .news-tagfield input:focus-visible {
+    box-shadow: none;
+  }
   .news-tagfield input::placeholder {
     color: var(--content-meta);
+  }
+  /* Matching tags can run long, so a phone's Filter sheet scrolls as one, with
+     its title and buttons held in place */
+  @media (max-width: 1023.98px) {
+    .lf-sheet[data-sheet='filter'] > .lf-form {
+      overflow-y: auto;
+    }
+    .lf-sheet[data-sheet='filter'] > .lf-form > * {
+      flex-shrink: 0;
+    }
+    .lf-sheet[data-sheet='filter'] .lf-sheet-top,
+    .lf-sheet[data-sheet='filter'] .lf-sheet-foot {
+      position: sticky;
+      z-index: 1;
+    }
+    .lf-sheet[data-sheet='filter'] .lf-sheet-top {
+      top: 0;
+    }
+    .lf-sheet[data-sheet='filter'] .lf-sheet-foot {
+      bottom: 0;
+      background: var(--surface-primary);
+    }
   }
   .news-tags-none {
     padding: 0.25rem 0.875rem;
