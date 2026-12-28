@@ -90,6 +90,32 @@ test.describe('QuickView gallery arrows', () => {
     await expect(page.locator('#quick-view-thumbnails')).toBeHidden();
   });
 
+  test('sit small beside the count, in the corner under the photo', async ({
+    page,
+  }) => {
+    await openQuickView(page, DECK);
+    await expect(next(page)).toBeVisible();
+    const box = async (selector: string) =>
+      (await page.locator(selector).boundingBox())!;
+    // Retried: the drawer slides in, and boxes read mid-slide compare two places
+    await expect(async () => {
+      const photo = await box('#quick-view-image-container');
+      const count = await box('#quick-view-photo-count');
+      const back = await box('#quick-view-gallery-prev');
+      const on = await box('#quick-view-gallery-next');
+
+      // Count, previous, next: one row, 2px apart
+      expect(back.x - (count.x + count.width)).toBeCloseTo(2, 0);
+      expect(on.x - (back.x + back.width)).toBeCloseTo(2, 0);
+      for (const cell of [count, back, on]) {
+        expect(cell.height).toBeCloseTo(32, 0);
+        expect(cell.y + cell.height).toBeCloseTo(photo.y + photo.height, 0);
+      }
+      expect(back.width).toBeCloseTo(32, 0);
+      expect(on.x + on.width).toBeCloseTo(photo.x + photo.width, 0);
+    }).toPass();
+  });
+
   test('are hidden, with no strip, when there is one image per variant', async ({
     page,
   }) => {
@@ -100,6 +126,8 @@ test.describe('QuickView gallery arrows', () => {
     await expect(next(page)).toBeHidden();
     await expect(prev(page)).toBeHidden();
     await expect(page.locator('#quick-view-thumbnails')).toBeHidden();
+    // Nor any empty corner where they would sit
+    await expect(page.locator('#quick-view-photo-nav')).toBeHidden();
   });
 
   test('have no zoom: no zoom button, and clicking the image opens nothing', async ({

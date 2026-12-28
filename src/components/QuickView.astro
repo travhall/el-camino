@@ -79,7 +79,7 @@ without it a keyboard or screen reader would still walk through it. -->
         id="quick-view-product"
         class="hidden flex min-h-full flex-col gap-0.5 [--label:4.25rem] [--pad:0.75rem]"
       >
-        <!-- Photo: the rest are a swipe or an arrow away -->
+        <!-- Photo: the rest are a swipe or a caret away -->
         <div>
           <div
             id="quick-view-image-container"
@@ -107,55 +107,63 @@ without it a keyboard or screen reader would still walk through it. -->
               loading="lazy"
             />
 
-            <!-- Gallery controls: hidden until quickViewController's gallery
-                 reveals them (only with more than one image). -->
-            <button
-              type="button"
-              id="quick-view-gallery-prev"
-              class="hidden absolute size-11 grid place-items-center rounded-sm border border-(--ui-input-border) bg-(--surface-primary)/85 text-(--content-heading) hover:bg-(--surface-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--ui-button-ring) outline-0 top-1/2 -translate-y-1/2 left-2"
-              aria-label="Previous image"
+            {
+              /* Count, previous, next: blocks in the photo's corner, like a
+                product row's carets. The gallery reveals the buttons and the
+                controller the count, only with more than one photo */
+            }
+            <div
+              id="quick-view-photo-nav"
+              class="absolute right-0 bottom-0 flex gap-0.5 bg-(--surface-primary) pt-0.5 pl-0.5 has-[>span.hidden]:hidden"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+              <span
+                id="quick-view-photo-count"
+                class="flex h-8 items-center bg-(--surface-secondary) px-2.5 text-xs text-(--content-body) hidden"
               >
-                <path d="m15 18-6-6 6-6"></path>
-              </svg>
-            </button>
-            <button
-              type="button"
-              id="quick-view-gallery-next"
-              class="hidden absolute size-11 grid place-items-center rounded-sm border border-(--ui-input-border) bg-(--surface-primary)/85 text-(--content-heading) hover:bg-(--surface-primary) transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-(--ui-button-ring) outline-0 top-1/2 -translate-y-1/2 right-2"
-              aria-label="Next image"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+              </span>
+              <button
+                type="button"
+                id="quick-view-gallery-prev"
+                class="hidden size-8 grid place-items-center bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary) transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link)"
+                aria-label="Previous image"
               >
-                <path d="m9 18 6-6-6-6"></path>
-              </svg>
-            </button>
-            <span
-              id="quick-view-photo-count"
-              class="absolute right-0 bottom-0 bg-(--surface-primary) px-2.5 py-1 text-xs text-(--content-body) hidden"
-            >
-            </span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m15 18-6-6 6-6"></path>
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="quick-view-gallery-next"
+                class="hidden size-8 grid place-items-center bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary) transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link)"
+                aria-label="Next image"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6"></path>
+                </svg>
+              </button>
+            </div>
             <p
               id="quick-view-gallery-status"
               class="sr-only"
