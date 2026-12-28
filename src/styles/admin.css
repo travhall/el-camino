@@ -1,0 +1,20 @@
+/* Admin-wide rules, imported by AdminLayout. */
+
+/* A dialog holds the page: nothing scrolls behind it, and what is behind is
+   dark and soft enough not to read through. Only `html` is locked: locking
+   `body` too would make it a scroll box and unstick the sticky headers. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(4px);
+}
+
+/* One order open: the others step back, so its lines do not run into the next
+   row. Not when search has filtered the open one away. */
+#orders-list:has(> .order-row[open]:not([style*='display: none']))
+  > .order-row:not([open]):not(:hover, :focus-within) {
+  opacity: 0.6;
+}

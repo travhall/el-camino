@@ -2050,6 +2050,45 @@ test.describe('admin: signed in', () => {
         await expect(page.locator('#order-noun')).toHaveText('shipment');
       });
 
+      test('an open order dims the rest of the list', async ({ page }) => {
+        await page.goto('/admin/orders/shipping');
+        const ada = adaRow(page);
+        const hana = page
+          .locator('.order-row')
+          .filter({ hasText: 'Hana Hideable' });
+        await expect(hana).toHaveCSS('opacity', '1');
+
+        await openRow(ada);
+        await page.mouse.move(0, 0);
+        await expect(ada).toHaveCSS('opacity', '1');
+        await expect(hana).toHaveCSS('opacity', '0.6');
+
+        // The open order filtered away: nothing is left to step back for
+        await page.locator('#order-search').fill('Hana');
+        await page.mouse.move(0, 0);
+        await expect(hana).toHaveCSS('opacity', '1');
+      });
+
+      test('the page behind a confirm dialog does not scroll', async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 500 });
+        await page.goto('/admin/orders/shipping');
+        const ada = adaRow(page);
+        await openRow(ada);
+        await ada.getByRole('button', { name: 'Hide from list' }).click();
+        await expect(page.locator('#admin-confirm')).toBeVisible();
+
+        const before = await page.evaluate(() => window.scrollY);
+        await page.mouse.move(5, 5);
+        await page.mouse.wheel(0, 400);
+        await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
+        expect(await page.evaluate(() => window.scrollY)).toBe(before);
+
+        await page.locator('#admin-confirm-cancel').click();
+        await expect(page.locator('html')).not.toHaveCSS('overflow', 'hidden');
+      });
+
       test('items rung up by hand are listed, not dropped', async ({
         page,
       }) => {

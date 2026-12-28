@@ -4,9 +4,9 @@
 > subagent-driven-development if asked), one phase at a time. Each phase ships
 > on its own.
 
-**Status:** IN PROGRESS. Planned 2026-12-26 against `573e260`. Phases 1 to
-4 built 2026-12-26, phases 5 and 6 on 2026-12-27. One check left: read both pick
-up emails on a phone.
+**Status:** DONE (2026-12-27). Planned 2026-12-26 against `573e260`. Phases 1 to
+4 built 2026-12-26, phases 5 and 6 on 2026-12-27. Both pick up emails were read
+on staging on 2026-12-27.
 
 **Goal:** an admin built around Tyler's jobs on a phone: four places (Today,
 Orders, Posts, Shop), orders as a list that opens into a packing slip, and no
@@ -241,7 +241,7 @@ export function recordPickupNotice(orderId: string, kind: 'ready' | 'reminder'):
 - [x] The open row shows **Send ready email** until sent, then **Send reminder**.
       The closed row shows "Told Mon" or "Reminded Tue". Both ask first and name
       the customer.
-- [ ] Read both emails on a phone before they go to a real customer.
+- [x] Read both emails on a phone before they go to a real customer.
 
 Built 2026-12-27, with these changes from the text above:
 

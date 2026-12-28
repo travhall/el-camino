@@ -5,6 +5,7 @@
  */
 import AdminHeader from '@/components/admin/AdminHeader.astro';
 import '@/styles/global.css';
+import '@/styles/admin.css';
 import AdminFooter from '@/components/admin/AdminFooter.astro';
 import SectionNav from '@/components/admin/SectionNav.astro';
 import BottomNav from '@/components/admin/BottomNav.astro';
@@ -146,7 +147,7 @@ const nonce = Astro.locals.nonce;
         <dialog
           id="admin-help"
           aria-labelledby="admin-help-title"
-          class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+          class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
         >
           <div class="p-5">
             <h2
@@ -182,7 +183,7 @@ const nonce = Astro.locals.nonce;
     <dialog
       id="admin-confirm"
       aria-labelledby="admin-confirm-message"
-      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg backdrop:bg-black/50"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
     >
       <div class="p-5">
         <p
