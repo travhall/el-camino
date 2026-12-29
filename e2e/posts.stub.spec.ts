@@ -221,7 +221,9 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(panel).toContainText('after the switch');
   await expect(panel.getByRole('link', { name: 'Preview' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'View post' })).toHaveCount(0);
-  await expect(panel.locator('button')).toHaveCount(0);
+  await expect(
+    panel.getByRole('button', { name: /Share|Copy link/ })
+  ).toHaveCount(0);
   await expect(panel).not.toContainText('catch up');
 
   await setSource(page, baseURL!, 'admin');
@@ -760,7 +762,6 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   for (const button of await card.locator('button').all()) {
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await page.getByText('Post settings').click();
   await expect(page.getByLabel('Event', { exact: true })).toBeChecked();
 
   const change = async (location: string) => {
@@ -1114,6 +1115,8 @@ async function thumbSized(locator: Locator, name: string) {
 
 const picker = (page: Page) =>
   page.getByRole('dialog', { name: 'Add Products' });
+const offered = (page: Page) =>
+  picker(page).getByRole('list', { name: 'Products' });
 const quickView = (page: Page) => page.locator('#quick-view-panel');
 
 test('sells a Product from an article, through Quick view', async ({
@@ -1129,19 +1132,22 @@ test('sells a Product from an article, through Quick view', async ({
   await page.getByRole('button', { name: 'Add product' }).click();
   await expect(picker(page)).toBeVisible();
   await picker(page).getByRole('searchbox').fill('Test Tee');
-  const rows = picker(page).getByRole('listitem');
+  const rows = offered(page).getByRole('listitem');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('$25.00');
-  await picker(page)
-    .getByRole('checkbox', { name: /Test Tee/ })
-    .check();
+  const card = rows.getByRole('button', { name: /Test Tee/ });
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
     for (const control of [
       picker(page).getByRole('button', { name: 'Cancel' }),
       picker(page).getByRole('button', { name: 'Add 1' }),
       picker(page).getByRole('searchbox'),
-      rows.locator('label'),
+      picker(page).getByRole('combobox', { name: 'Brand' }),
+      picker(page).getByRole('button', { name: 'In stock only' }),
+      picker(page).getByRole('button', { name: 'Remove Test Tee' }),
+      card,
     ]) {
       await thumbSized(control, `picker at ${width}px`);
     }
@@ -1341,9 +1347,9 @@ test('flags a Product that has left the shop, and finds another', async ({
     })
     .click();
   await expect(picker(page).getByRole('searchbox')).toHaveValue('Test Deck');
-  await picker(page)
-    .getByRole('checkbox', { name: /Test Deck/ })
-    .check();
+  await offered(page)
+    .getByRole('button', { name: /Test Deck/ })
+    .click();
   await saved(page, () =>
     picker(page).getByRole('button', { name: 'Add 1' }).click()
   );
@@ -1377,7 +1383,7 @@ test('flags a Product that has left the shop, and finds another', async ({
 
 test('keeps the Product search to the admin', async ({ page, context }) => {
   await context.clearCookies();
-  const response = await page.request.get('/api/admin/product-search?q=tee', {
+  const response = await page.request.get('/api/admin/product-search', {
     headers: { Accept: 'application/json' },
   });
   expect(response.status()).toBe(401);
@@ -1387,7 +1393,6 @@ test('says where a post can be filed and what the boxes do', async ({
   page,
 }) => {
   await newPost(page);
-  await page.getByText('Post settings').click();
 
   await expect(page.getByLabel('Section').locator('option')).toHaveText([
     'Shop News',
@@ -1529,7 +1534,9 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
   await page.getByRole('button', { name: 'Add product' }).click();
   for (const name of ['Test Tee', 'Test Deck', 'Promo Tee']) {
     await picker(page).getByRole('searchbox').fill(name);
-    await picker(page).getByRole('checkbox', { name }).check();
+    await offered(page)
+      .getByRole('button', { name: new RegExp(name) })
+      .click();
   }
   await saved(page, () =>
     picker(page).getByRole('button', { name: 'Add 3' }).click()

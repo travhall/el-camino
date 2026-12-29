@@ -180,9 +180,12 @@ function deviceStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 
 /** The "Published" panel: share and copy the address. */
 function initShare(panel: HTMLElement) {
-  const url = new URL(panel.dataset.postUrl!, window.location.origin).href;
+  const url = new URL(panel.dataset.postUrl ?? '', window.location.origin).href;
   const share = panel.querySelector<HTMLButtonElement>('[data-share]');
   const copy = panel.querySelector<HTMLButtonElement>('[data-copy-link]');
+  panel
+    .querySelector('[data-published-close]')
+    ?.addEventListener('click', () => panel.remove());
   if (share) {
     share.hidden = !navigator.share;
     // Closing the share sheet rejects: nothing to say.
@@ -206,7 +209,7 @@ export function init({
   reload = () => window.location.reload(),
   openTab = (name: string) => window.open('', name),
 } = {}): () => void {
-  const panel = document.querySelector<HTMLElement>('[data-post-url]');
+  const panel = document.querySelector<HTMLElement>('[data-published]');
   if (panel) initShare(panel);
 
   const root = document.querySelector<HTMLElement>('[data-post-editor]');
@@ -267,7 +270,6 @@ export function init({
     conflict.hidden = next !== 'conflict';
     if (next === 'conflict') explainConflict(kept ? 'kept' : 'lost');
   }
-  show(state);
 
   function tell(text: string) {
     notice.textContent = text;
@@ -283,6 +285,7 @@ export function init({
       published !== null,
       published !== null && written(shown) !== written(published)
     );
+    status.toggleAttribute('data-live', published !== null);
     const copy = root!.querySelector('[data-post-status-copy]');
     if (copy) copy.textContent = status.textContent;
   }
@@ -327,6 +330,8 @@ export function init({
     const text = JSON.stringify(next);
     if (text === last) return;
     last = text;
+    // Said once: after the next change it is only in the way.
+    document.querySelector('[data-published]')?.remove();
     tell('');
     problems.hidden = true;
     drawStatus(next);

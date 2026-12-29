@@ -180,13 +180,17 @@ const when = (at: string) =>
               <a
                 data-back
                 href={LIST}
-                class="inline-flex min-h-11 min-w-6 shrink-0 items-center font-semibold"
+                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
                 <span aria-hidden="true">‹&nbsp;</span>
                 <span class="max-sm:sr-only">Posts</span>
               </a>
               <div class="post-editor-states">
-                <p data-post-status class="font-semibold max-sm:sr-only">
+                <p
+                  data-post-status
+                  data-live={live ? '' : undefined}
+                  class="post-editor-status max-sm:sr-only"
+                >
                   {statusOf(post)}
                 </p>
                 <p

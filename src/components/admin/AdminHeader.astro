@@ -118,7 +118,13 @@ const ICON_BUTTON =
           </a>
         </li>
         <li>
-          <a href="/" class:list={[UTILITY, FOCUS]}>
+          {/* A tab of its own, so what is being worked on stays put. */}
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener"
+            class:list={[UTILITY, FOCUS]}
+          >
             <Icon name="uil:estate" class="h-4 w-4" aria-hidden="true" />
             View site
           </a>

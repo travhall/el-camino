@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import type { Product } from '@/lib/square/types';
-import { missingProductIds, searchProducts } from '../productSearch';
+import type { CategoryHierarchy, Product } from '@/lib/square/types';
+import {
+  missingProductIds,
+  pickerCategories,
+  toPickerProduct,
+} from '../productSearch';
 import type { PostDoc } from '../types';
 
 const product = (id: string, title: string, brand?: string) =>
@@ -23,30 +27,55 @@ const picks = (...ids: string[]) => ({
   attrs: { items: ids.map((id) => ({ id, name: id })) },
 });
 
-describe('searchProducts', () => {
-  it('answers with what a picker shows', () => {
-    expect(searchProducts(CATALOG, 'tee')).toEqual([
-      { id: 'A', name: 'Classic Tee', price: 25, image: 'https://img/A' },
+describe('toPickerProduct', () => {
+  it('answers with what a picker shows and filters by', () => {
+    const tee = { ...CATALOG[0], categories: ['TEES'] };
+
+    expect(toPickerProduct(tee, new Set(['A']))).toEqual({
+      id: 'A',
+      name: 'Classic Tee',
+      price: 25,
+      image: 'https://img/A',
+      brand: 'Acme',
+      categories: ['TEES'],
+      soldOut: true,
+    });
+  });
+
+  it('has an empty brand and no categories where Square has none', () => {
+    expect(toPickerProduct(CATALOG[2], new Set())).toMatchObject({
+      brand: '',
+      categories: [],
+      soldOut: false,
+    });
+  });
+});
+
+describe('pickerCategories', () => {
+  const category = (id: string) => ({
+    id,
+    name: `${id} name`,
+    slug: id,
+    isTopLevel: false,
+  });
+  const hierarchy: CategoryHierarchy[] = [
+    {
+      category: category('BOARDS'),
+      subcategories: [category('DECKS'), category('EMPTY')],
+    },
+    { category: category('GIFTS'), subcategories: [] },
+  ];
+
+  it('offers subcategories, or a top one with none, that hold a Product', () => {
+    const products = [
+      { ...CATALOG[0], categories: ['BOARDS', 'DECKS'] },
+      { ...CATALOG[1], categories: ['GIFTS'] },
+    ];
+
+    expect(pickerCategories(hierarchy, products)).toEqual([
+      { id: 'DECKS', name: 'DECKS name' },
+      { id: 'GIFTS', name: 'GIFTS name' },
     ]);
-  });
-
-  it.each([
-    ['DECK', ['B']],
-    ['acme', ['A']],
-    ['  wheels  ', ['C']],
-    ['nothing like it', []],
-  ])('searches titles and brands, whatever the case: %j', (q, ids) => {
-    expect(searchProducts(CATALOG, q).map((hit) => hit.id)).toEqual(ids);
-  });
-
-  it('gives the first 20 for no words, and never more', () => {
-    const many = Array.from({ length: 30 }, (_, i) =>
-      product(`P${i}`, `Tee ${i}`)
-    );
-    const first = many.slice(0, 20).map((one) => one.id);
-
-    expect(searchProducts(many, '').map((hit) => hit.id)).toEqual(first);
-    expect(searchProducts(many, 'tee').map((hit) => hit.id)).toEqual(first);
   });
 });
 

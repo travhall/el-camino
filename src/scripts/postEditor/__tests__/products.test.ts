@@ -15,9 +15,21 @@ const PAGE = `
     <button type="button" data-picker-close>Cancel</button>
     <button type="button" data-picker-add>Add</button>
     <input type="search" data-picker-search />
+    <select data-picker-brand></select>
+    <select data-picker-sort>
+      <option value="">Shop order</option>
+      <option value="az">A to Z</option>
+      <option value="low">Price, low first</option>
+      <option value="high">Price, high first</option>
+    </select>
+    <button type="button" data-picker-stock aria-pressed="true">
+      In stock only
+    </button>
+    <div data-picker-categories></div>
     <p data-picker-status></p>
     <a data-picker-sign-in hidden>Sign in</a>
     <ul data-picker-results></ul>
+    <ul data-picker-tray></ul>
   </dialog>`;
 
 const hit = (id: string, name: string, over = {}) => ({
@@ -25,13 +37,24 @@ const hit = (id: string, name: string, over = {}) => ({
   name,
   price: 25,
   image: `https://img.test/${id}.jpg`,
+  brand: '',
+  categories: [] as string[],
   soldOut: false,
   ...over,
 });
 const CATALOG = [
-  hit('A', 'Alpha Deck'),
-  hit('B', '<b>Bravo</b> Tee', { soldOut: true }),
-  hit('C', 'Charlie Wheels'),
+  hit('A', 'Alpha Deck', { brand: 'Zeta', categories: ['DECKS'], price: 60 }),
+  hit('B', '<b>Bravo</b> Tee', {
+    brand: 'Acme',
+    categories: ['TEES'],
+    soldOut: true,
+  }),
+  hit('C', 'Charlie Wheels', { brand: 'Acme', categories: ['WHEELS'] }),
+];
+const CATEGORIES = [
+  { id: 'DECKS', name: 'Decks' },
+  { id: 'TEES', name: 'Tees' },
+  { id: 'WHEELS', name: 'Wheels' },
 ];
 
 const fetchMock = vi.fn();
@@ -51,12 +74,10 @@ const found = async (url: string) => {
       })),
     });
   }
-  const q = asked.get('q')!;
   return respond(200, {
     ok: true,
-    products: CATALOG.filter((one) =>
-      one.name.toLowerCase().includes(q.toLowerCase())
-    ),
+    products: CATALOG,
+    categories: CATEGORIES,
   });
 };
 
@@ -88,11 +109,17 @@ const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const dialog = () => $<HTMLDialogElement>('[data-product-picker]');
 const status = () => $('[data-picker-status]').textContent;
-const results = () => [
-  ...document.querySelectorAll('[data-picker-results] li'),
+const cards = () => [
+  ...document.querySelectorAll<HTMLButtonElement>(
+    '[data-picker-results] button'
+  ),
 ];
-const boxes = () =>
-  results().map((row) => row.querySelector<HTMLInputElement>('input')!);
+const card = (id: string) => $(`[data-picker-results] button[data-id="${id}"]`);
+const shown = () => cards().map((one) => one.dataset.id);
+const on = () =>
+  cards()
+    .filter((one) => one.getAttribute('aria-pressed') === 'true')
+    .map((one) => one.dataset.id);
 const wait = () => vi.advanceTimersByTimeAsync(300);
 const picked = () =>
   toDoc(editor!.getJSON()).content.flatMap((one) =>
@@ -103,19 +130,28 @@ const chip = (name: string) =>
     ...document.querySelectorAll<HTMLButtonElement>('[data-products] button'),
   ].find((button) => button.getAttribute('aria-label') === name)!;
 
-async function search(text: string) {
+function search(text: string) {
   const input = $<HTMLInputElement>('[data-picker-search]');
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  await wait();
 }
+function choose(selector: string, value: string) {
+  const select = $<HTMLSelectElement>(selector);
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+const tab = (name: string) =>
+  [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '[data-picker-categories] button'
+    ),
+  ].find((button) => button.firstChild!.textContent === name)!;
 async function start() {
   $('[data-command="product"]').click();
   await wait();
 }
-function tick(index: number) {
-  boxes()[index].click();
-}
+const showAll = () => $('[data-picker-stock]').click();
+const move = (label: string) => $(`[aria-label="${label}"]`).click();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -132,33 +168,81 @@ afterEach(() => {
 });
 
 describe('adding Products', () => {
-  it('shows photo, name, price and sold-out state', async () => {
+  it('shows photo, brand, name, price and sold-out state', async () => {
+    open();
+    await start();
+    expect(dialog().open).toBe(true);
+    // Sold out ones are left out until asked for.
+    expect(shown()).toEqual(['A', 'C']);
+    showAll();
+
+    expect(card('A').textContent).toContain('Zeta');
+    expect(card('A').textContent).toContain('Alpha Deck');
+    expect(card('A').textContent).toContain('$60.00');
+    expect(card('A').textContent).not.toContain('Out of Stock');
+    expect(card('A').querySelector('img')!.getAttribute('src')).toContain(
+      'A.jpg'
+    );
+    expect(card('B').textContent).toContain('Out of Stock');
+    // A name is text, whatever it looks like.
+    expect(card('B').querySelector('b:not(.post-picker-number)')).toBeNull();
+    expect(status()).toBe('3 of 3 Products');
+  });
+
+  it('narrows by words, brand and category, which count each other', async () => {
     open();
     await start();
 
-    expect(dialog().open).toBe(true);
-    expect(results()).toHaveLength(3);
-    const [alpha, bravo] = results();
-    expect(alpha.textContent).toContain('Alpha Deck');
-    expect(alpha.textContent).toContain('$25.00');
-    expect(alpha.textContent).not.toContain('Out of Stock');
-    expect(alpha.querySelector('img')!.getAttribute('src')).toContain('A.jpg');
-    expect(bravo.textContent).toContain('Out of Stock');
-    // A name is text, whatever it looks like.
-    expect(bravo.querySelector('b')).toBeNull();
+    search('acme');
+    expect(shown()).toEqual(['C']);
+    search('');
+
+    choose('[data-picker-brand]', 'Acme');
+    expect(shown()).toEqual(['C']);
+    expect(tab('All').textContent).toBe('All1');
+    expect(tab('Decks').disabled).toBe(true);
+    choose('[data-picker-brand]', '');
+
+    tab('Decks').click();
+    expect(shown()).toEqual(['A']);
+    expect(tab('Decks').getAttribute('aria-pressed')).toBe('true');
+    expect($('[data-picker-brand]').textContent).toBe('All brandsZeta (1)');
+
+    search('wheels');
+    expect(shown()).toEqual([]);
+    expect(status()).toContain('No Products match that.');
+    tab('All').click();
+    expect(shown()).toEqual(['C']);
   });
 
-  it('adds what is ticked, across searches, in the order ticked', async () => {
+  it.each([
+    ['az', ['A', 'C']],
+    ['low', ['C', 'A']],
+    ['high', ['A', 'C']],
+    ['', ['A', 'C']],
+  ])('sorts by %j', async (order, ids) => {
+    open();
+    await start();
+
+    choose('[data-picker-sort]', order);
+
+    expect(shown()).toEqual(ids);
+  });
+
+  it('adds what is picked, in the order picked, through any filter', async () => {
     open();
     await start();
     expect($('[data-picker-add]').disabled).toBe(true);
 
-    await search('wheels');
-    tick(0);
-    await search('alpha');
-    tick(0);
-    await search('');
-    expect(boxes().map((box) => box.checked)).toEqual([true, false, true]);
+    search('wheels');
+    card('C').click();
+    search('alpha');
+    card('A').click();
+    search('');
+    expect(on()).toEqual(['A', 'C']);
+    expect(card('C').querySelector('.post-picker-number')!.textContent).toBe(
+      '1'
+    );
     expect($('[data-picker-add]').textContent).toBe('Add 2');
     $('[data-picker-add]').click();
 
@@ -169,20 +253,40 @@ describe('adding Products', () => {
     );
   });
 
+  it('reorders and removes in the strip', async () => {
+    open();
+    await start();
+    card('A').click();
+    card('C').click();
+
+    move('Move Charlie Wheels earlier');
+    expect(card('C').querySelector('.post-picker-number')!.textContent).toBe(
+      '1'
+    );
+    expect($('[aria-label="Move Charlie Wheels earlier"]').disabled).toBe(true);
+    move('Remove Alpha Deck');
+    expect(on()).toEqual(['C']);
+    $('[data-picker-add]').click();
+
+    expect(picked()).toEqual([['C']]);
+  });
+
   it('adds nothing when cancelled, and starts afresh next time', async () => {
     open();
     await start();
-    tick(0);
+    card('A').click();
+    search('alpha');
     $('[data-picker-close]').click();
 
     expect(dialog().open).toBe(false);
     expect(picked()).toEqual([]);
 
     await start();
-    expect(boxes().some((box) => box.checked)).toBe(false);
-    tick(1);
+    expect(on()).toEqual([]);
+    expect(shown()).toEqual(['A', 'C']);
+    card('C').click();
     $('[data-picker-add]').click();
-    expect(picked()).toEqual([['B']]);
+    expect(picked()).toEqual([['C']]);
   });
 
   it.each([
@@ -200,44 +304,39 @@ describe('adding Products', () => {
       async () => {
         throw new TypeError('offline');
       },
-      'No connection. Try again.',
+      'No connection.',
     ],
     [
       'the writer is signed out',
       async () => respond(401, { ok: false }),
       'You are signed out.',
     ],
-    ['nothing matches', found, 'No Products match that.'],
   ])('says so when %s', async (_, server, message) => {
     open();
-    await start();
     fetchMock.mockImplementation(server);
+    await start();
 
-    await search('zzz');
-
-    expect(results()).toHaveLength(0);
+    expect(cards()).toHaveLength(0);
     expect(status()).toContain(message);
     expect($('[data-picker-sign-in]').hidden).toBe(
       message !== 'You are signed out.'
     );
   });
 
-  it('keeps the newest search when an older answer comes last', async () => {
+  it('ignores an older answer that comes last', async () => {
     open();
-    await start();
     let late!: (response: Response) => void;
     fetchMock.mockImplementationOnce(
       () => new Promise<Response>((resolve) => (late = resolve))
     );
-    await search('alpha');
-    await search('wheels');
+    await start();
+    $('[data-picker-close]').click();
+    await start();
 
-    late(await found('http://shop.test?q=alpha'));
+    late(respond(503, { ok: false, message: 'Old news.' }));
     await wait();
 
-    expect(results().map((row) => row.textContent)).toEqual([
-      expect.stringContaining('Charlie Wheels'),
-    ]);
+    expect(status()).toBe('2 of 3 Products');
   });
 
   it('takes no more than a block can hold', async () => {
@@ -248,12 +347,12 @@ describe('adding Products', () => {
     open([block(...many, ['GONE', 'Gone Deck'])], ['GONE']);
     chip('Gone Deck is not in the shop any more. Find it again').click();
     await wait();
-    await search('');
+    search('');
 
-    tick(0);
+    card('A').click();
 
     // One place: the one being replaced.
-    expect(boxes().map((box) => box.disabled)).toEqual([false, true, true]);
+    expect(cards().map((one) => one.disabled)).toEqual([false, true]);
   });
 });
 
@@ -270,6 +369,43 @@ describe('the Products block', () => {
     expect(document.querySelector('[data-products]')).toBeNull();
   });
 
+  it('edits what a block holds, picked and in the strip', async () => {
+    open([block(['C', 'Charlie Wheels'])]);
+    chip('Edit Products').click();
+    await wait();
+
+    expect(on()).toEqual(['C']);
+    expect($('[data-picker-tray]').querySelectorAll('li')).toHaveLength(1);
+    expect($('[data-picker-add]').textContent).toBe('Save 1');
+
+    card('A').click();
+    $('[data-picker-add]').click();
+    expect(picked()).toEqual([['C', 'A']]);
+  });
+
+  it('keeps one the shop has lost, by name, until taken off', async () => {
+    open([block(['GONE', 'Gone Deck'])], ['GONE']);
+    chip('Edit Products').click();
+    await wait();
+
+    expect($('[data-picker-tray]').textContent).toContain('Gone Deck');
+    move('Remove Gone Deck');
+    $('[data-picker-add]').click();
+
+    expect(picked()).toEqual([]);
+  });
+
+  it('drops the block when every Product is taken off', async () => {
+    open([block(['A', 'Alpha Deck'])]);
+    chip('Edit Products').click();
+    await wait();
+    card('A').click();
+    expect($('[data-picker-add]').textContent).toBe('Save');
+    $('[data-picker-add]').click();
+
+    expect(picked()).toEqual([]);
+  });
+
   it('flags one the shop no longer has, and searches for it by name', async () => {
     open([block(['A', 'Alpha Deck'], ['GONE', 'Charlie'])], ['GONE']);
     expect($('[data-products]').textContent).toContain(
@@ -280,8 +416,8 @@ describe('the Products block', () => {
     await wait();
 
     expect($<HTMLInputElement>('[data-picker-search]').value).toBe('Charlie');
-    expect(results()).toHaveLength(1);
-    tick(0);
+    expect(shown()).toEqual(['C']);
+    card('C').click();
     $('[data-picker-add]').click();
     // In the missing one's place.
     expect(picked()).toEqual([['A', 'C']]);
@@ -292,7 +428,7 @@ describe('the Products block', () => {
     open([block(['A', 'Alpha Deck'], ['GONE', 'Alpha'])], ['GONE']);
     chip('Alpha is not in the shop any more. Find it again').click();
     await wait();
-    tick(0);
+    card('A').click();
     $('[data-picker-add]').click();
 
     expect(picked()).toEqual([['A']]);
@@ -364,7 +500,7 @@ describe('choosing how Products are laid out', () => {
 });
 
 describe('a Products block', () => {
-  const cards = () => [
+  const rows = () => [
     ...document.querySelectorAll<HTMLElement>('[data-products] li'),
   ];
   const THREE = block(
@@ -377,8 +513,8 @@ describe('a Products block', () => {
     open([THREE]);
     await wait();
 
-    const [alpha, bravo, charlie] = cards();
-    expect(alpha.textContent).toContain('$25.00');
+    const [alpha, bravo, charlie] = rows();
+    expect(alpha.textContent).toContain('$60.00');
     expect(alpha.textContent).toContain('4 in stock');
     expect(alpha.querySelector('img')!.getAttribute('src')).toContain('A.jpg');
     expect(bravo.textContent).toContain('Out of Stock');
@@ -412,8 +548,8 @@ describe('a Products block', () => {
     open([THREE]);
     await wait();
 
-    expect(cards()).toHaveLength(3);
-    expect(cards()[0].textContent).toContain('Alpha Deck');
+    expect(rows()).toHaveLength(3);
+    expect(rows()[0].textContent).toContain('Alpha Deck');
     expect(chip('Remove Alpha Deck')).toBeDefined();
   });
 });

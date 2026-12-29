@@ -1,9 +1,7 @@
-/** Finding Products for a post, and noticing the ones the shop no longer has. */
-import type { Product } from '@/lib/square/types';
+/** Offering Products to a post, and noticing the ones the shop no longer has. */
+import type { CategoryHierarchy, Product } from '@/lib/square/types';
 import { productIds } from './text';
 import type { PostDoc } from './types';
-
-const LIMIT = 20;
 
 export interface ProductHit {
   id: string;
@@ -19,17 +17,43 @@ export const toHit = ({ id, title, price, image }: Product): ProductHit => ({
   image,
 });
 
-/** By title or brand, whatever the case. No words: the first of the catalog. */
-export function searchProducts(products: Product[], q: string): ProductHit[] {
-  const needle = q.trim().toLowerCase();
-  return products
-    .filter((product) =>
-      [product.title, product.brand].some((field) =>
-        field?.toLowerCase().includes(needle)
-      )
+/** What the picker is offered of each Product, to filter on the page. */
+export interface PickerProduct extends ProductHit {
+  brand: string;
+  categories: string[];
+  soldOut: boolean;
+}
+
+export interface PickerCategory {
+  id: string;
+  name: string;
+}
+
+export const toPickerProduct = (
+  product: Product,
+  soldOut: ReadonlySet<string>
+): PickerProduct => ({
+  ...toHit(product),
+  brand: product.brand ?? '',
+  categories: product.categories ?? [],
+  soldOut: soldOut.has(product.id),
+});
+
+/**
+ * The shop's categories as one row, in its own order: the subcategories, or
+ * the top one where it has none. Only those a Product is filed under.
+ */
+export function pickerCategories(
+  hierarchy: CategoryHierarchy[],
+  products: Product[]
+): PickerCategory[] {
+  const used = new Set(products.flatMap((product) => product.categories ?? []));
+  return hierarchy
+    .flatMap(({ category, subcategories }) =>
+      subcategories.length ? subcategories : [category]
     )
-    .slice(0, LIMIT)
-    .map(toHit);
+    .filter(({ id }) => used.has(id))
+    .map(({ id, name }) => ({ id, name }));
 }
 
 /**

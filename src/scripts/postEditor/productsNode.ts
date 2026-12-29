@@ -83,6 +83,13 @@ export const products = (missing: ReadonlySet<string>) =>
           });
         }
 
+        function edit() {
+          pickProducts({
+            chosen: items,
+            done: (chosen) => change(chosen),
+          });
+        }
+
         function button(text: string, label: string, act: () => void) {
           const element = document.createElement('button');
           element.type = 'button';
@@ -189,7 +196,9 @@ export const products = (missing: ReadonlySet<string>) =>
           list.append(...items.map(card));
           const title = document.createElement('strong');
           title.textContent = items.length > 1 ? 'Products' : 'Product';
-          dom.replaceChildren(title, layouts(), list);
+          const more = button('Edit Products', 'Edit Products', edit);
+          more.classList.add('post-editor-edit');
+          dom.replaceChildren(title, layouts(), more, list);
           fetchInfo();
         }
         draw();

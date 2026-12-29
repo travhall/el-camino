@@ -1,6 +1,6 @@
 // src/pages/api/admin/product-search.ts
-// Auth-gated: the Products the post editor's picker offers (`?q=`), and what
-// its cards show of the ones already picked (`?ids=`).
+// Auth-gated: every Product and category the post editor's picker offers, and
+// (`?ids=`) what its cards show of the ones already picked.
 // Not logged: see NO_ACTIVITY in auth-coverage.
 
 import type { APIRoute } from 'astro';
@@ -8,7 +8,12 @@ import { unauthenticatedResult } from '@/lib/admin/actionResponse';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { json, POSTS_LOGIN } from '@/lib/posts/adminRoute';
 import { readCatalog, soldOutIds, stockCounts } from '@/lib/posts/catalog';
-import { searchProducts, toHit } from '@/lib/posts/productSearch';
+import {
+  pickerCategories,
+  toHit,
+  toPickerProduct,
+} from '@/lib/posts/productSearch';
+import { fetchCategoryHierarchy } from '@/lib/square/categories';
 
 export const GET: APIRoute = async ({ request, cookies, redirect, url }) => {
   if (!isAdminAuthenticated(request, cookies)) {
@@ -40,10 +45,14 @@ export const GET: APIRoute = async ({ request, cookies, redirect, url }) => {
       })),
     });
   }
-  const hits = searchProducts(catalog, url.searchParams.get('q') ?? '');
-  const soldOut = await soldOutIds(hits.map((hit) => byId.get(hit.id)!));
+  const [soldOut, hierarchy] = await Promise.all([
+    soldOutIds(catalog),
+    // Without them the picker still lists and searches.
+    fetchCategoryHierarchy().catch(() => []),
+  ]);
   return json(200, {
     ok: true,
-    products: hits.map((hit) => ({ ...hit, soldOut: soldOut.has(hit.id) })),
+    products: catalog.map((product) => toPickerProduct(product, soldOut)),
+    categories: pickerCategories(hierarchy, catalog),
   });
 };

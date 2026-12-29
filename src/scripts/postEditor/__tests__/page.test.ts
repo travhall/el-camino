@@ -209,7 +209,8 @@ describe('saving', () => {
     window.dispatchEvent(new Event('online'));
     await wait(0);
 
-    expect(state()).toBe('Saved ✓');
+    // Nothing was saved, so it does not say so.
+    expect(state()).toBe('');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -902,7 +903,7 @@ describe('leaving the editor', () => {
 
 describe('the success panel', () => {
   const panel = `
-    <div data-post-url="/news/a-post">
+    <div data-published data-post-url="/news/a-post">
       <button type="button" data-share>Share</button>
       <button type="button" data-copy-link>Copy link</button>
     </div>`;
@@ -920,6 +921,18 @@ describe('the success panel', () => {
       `${window.location.origin}/news/a-post`
     );
     expect($('[data-copy-link]').textContent).toBe('Copied');
+  });
+
+  it('closes', async () => {
+    document.body.innerHTML = panel.replace(
+      '<button type="button" data-share>',
+      '<button type="button" data-published-close>×</button><button type="button" data-share>'
+    );
+    stop = init({ go, reload });
+
+    await click('[data-published-close]');
+
+    expect(document.querySelector('[data-published]')).toBeNull();
   });
 
   it('shares where the phone can', async () => {
