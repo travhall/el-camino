@@ -45,7 +45,7 @@ const {
   <header class:list={['grid gap-1', imageSet && 'md:grid-cols-2']}>
     {
       imageSet && (
-        <div class="border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative w-full aspect-4/3 md:aspect-square max-h-[80vh]">
+        <div class="border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative w-full aspect-4/3 md:aspect-square max-h-[80vh] md:min-h-full">
           {/* Loading placeholder, sibling of the picture */}
           <div
             class="loading-skeleton loading-image absolute inset-0 w-full h-full"
