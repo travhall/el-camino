@@ -221,6 +221,12 @@ class CartManager {
           // server says it is not on sale, so a saleInfo held here is stale.
           if (!(item.variationId in data.saleInfo)) continue;
           const saleInfo: SaleInfo | null = data.saleInfo[item.variationId];
+          const before = item.saleInfo?.salePrice || item.price;
+          const now = saleInfo?.salePrice || item.price;
+          // Only this refresh sees both prices, so the cart page relies on it
+          // to say a line got cheaper after it was added
+          if (now < before) item.priceDropped = true;
+          else if (now > before) delete item.priceDropped;
           if (saleInfo) {
             item.saleInfo = saleInfo;
             this.items.set(itemKey, item);
@@ -627,6 +633,12 @@ class CartManager {
     const item = this.items.get(id);
     if (!item) {
       return { success: false, message: 'Item not found in cart' };
+    }
+
+    // An emptied quantity field parses to NaN, which would be stored as null
+    // and dropped on the next load
+    if (!Number.isFinite(quantity)) {
+      return { success: false, message: 'Invalid quantity' };
     }
 
     if (quantity <= 0) {

@@ -161,8 +161,7 @@ test.describe('Cart Operations @needs-catalog', () => {
     // Verify subtotal
     await expect(page.locator('main')).toContainText('Subtotal');
 
-    // Verify checkout button (both desktop #checkout-button and the mobile
-    // sticky bar's #mobile-checkout-button share this text — scope to desktop)
+    // Verify checkout button
     await expect(page.locator('#checkout-button')).toBeVisible();
   });
 
@@ -206,8 +205,7 @@ test.describe('Cart Operations @needs-catalog', () => {
       await page.goto('/cart');
 
       // Verify quantity is 2
-      const quantityInput = page.getByRole('spinbutton').first();
-      await expect(quantityInput).toHaveValue('2');
+      await expect(page.locator('[data-qty]').first()).toHaveText('2');
     } else {
       // Product only has 1 available, add and verify
       await page.click('button:has-text("Add to Cart")');

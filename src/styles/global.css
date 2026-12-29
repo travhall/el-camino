@@ -762,10 +762,6 @@ h6 {
   box-shadow: 0 0 0 1px var(--ui-accent);
 }
 
-#mobile-checkout-bar {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .elco-checkbox {
     transition: none !important;

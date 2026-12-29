@@ -1,13 +1,19 @@
 ---
 // src/pages/cart.astro
+// The only cart below 1024px (the drawer is desktop only). Small screens fold
+// the items into one row above delivery; large ones show both side by side.
+// cart-page-client.ts fills everything in.
+import { Icon } from 'astro-icon/components';
 import CartLayout from '@/layouts/CartLayout.astro';
 import Button from '@/components/Button.astro';
-import EmptyState from '@/components/EmptyState.astro';
 import FulfillmentSelector from '@/components/FulfillmentSelector.astro';
+
+const tool =
+  'inline-flex min-h-11 cursor-pointer items-center px-4 text-sm font-bold text-(--content-body) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)';
 ---
 
 <CartLayout title="Your Shopping Cart | El Camino">
-  <section class="p-1 md:pb-0">
+  <section class="p-1">
     <!-- Loading state -->
     <div
       id="cart-loading"
@@ -20,155 +26,181 @@ import FulfillmentSelector from '@/components/FulfillmentSelector.astro';
       <p class="mt-2 text-(--content-meta)">Loading cart...</p>
     </div>
 
-    <!-- Empty Cart State -->
+    <!-- Empty state, the same as the drawer's -->
     <div id="empty-cart" class="hidden">
-      <EmptyState
-        fill
-        emoji="🛹"
-        heading="Your cart is empty"
-        body="Nothing rolling yet — grab a deck, some wheels, or a fresh tee."
-        ctaLabel="Continue Shopping"
-        ctaHref="/shop/all"
-        ctaVariant="primary"
-      />
+      <div class="flex min-h-[60dvh] flex-col gap-0.5">
+        <div
+          class="flex flex-1 flex-col items-center justify-center gap-3 bg-(--surface-secondary) p-8 text-center"
+        >
+          <Icon
+            name="uil:shopping-cart"
+            class="h-10 w-10 text-(--content-meta)"
+            aria-hidden="true"
+          />
+          <h2
+            class="font-display text-3xl font-extrabold text-(--content-heading)"
+          >
+            Your cart is empty
+          </h2>
+        </div>
+        <Button href="/shop/all" variant="primary" classes="w-full">
+          Continue Shopping
+        </Button>
+      </div>
     </div>
 
     <!-- Cart Content -->
     <div id="cart-content" class="hidden">
-      <!-- 2-column grid: step content (left) + Order Summary sidebar (right, always visible on desktop) -->
-      <div class="grid md:grid-cols-2 gap-1 items-start">
-        <!-- Left column: step panels -->
+      <div
+        class="flex flex-col gap-1 lg:grid lg:grid-cols-[minmax(0,1fr)_540px] lg:items-start"
+      >
+        <!-- Items -->
         <div class="min-w-0">
-          <!-- Shared header -->
-          <div class="px-2 pt-1 pb-3">
-            <div class="flex items-start justify-between py-4 mt-2 mb-1">
-              <h1
-                class="font-display font-black text-6xl lg:text-7xl leading-[0.8] text-(--content-heading)"
-              >
-                Cart
-              </h1>
-              <div id="clear-cart-wrapper" class="hidden">
-                <Button id="clear-cart-button" variant="ghost" size="sm">
-                  Clear Cart
-                </Button>
-              </div>
-            </div>
-            <div class="flex items-baseline justify-between gap-4">
-              <p id="cart-step-subtitle" class="text-sm text-(--content-body)">
-                <strong>Step One:</strong> Choose your fulfillment option, <strong
-                  >Ship it</strong
-                > or <strong>Pick it up</strong>, your call.
-              </p>
-              <span
-                id="cart-step-indicator"
-                class="shrink-0 text-sm font-semibold text-(--content-emphasis)"
-                >Step 1 of 2</span
-              >
-            </div>
+          <div class="px-3 pt-5 pb-4 lg:px-3.5 lg:pt-8">
+            <h1
+              class="font-display text-[3.625rem] font-black leading-[0.8] text-(--content-heading) lg:text-[4.25rem]"
+            >
+              Cart
+              <small
+                id="cart-title-count"
+                class="ml-2 hidden font-sans text-[15px] font-normal text-(--content-meta) lg:inline"
+              ></small>
+            </h1>
           </div>
 
-          <!-- Fulfillment selector -->
-          <div class="flex flex-col gap-1 lg:pb-1">
-            <div id="fulfillment-selector-wrapper" data-has-gift-card="false">
-              <FulfillmentSelector subtotal={0} />
+          <button
+            id="items-toggle"
+            type="button"
+            class="group z-20 flex min-h-17 w-full cursor-pointer gap-0.5 bg-(--surface-primary) text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading) lg:hidden"
+            aria-expanded="false"
+            aria-controls="items-panel"
+          >
+            <span
+              class="flex min-w-0 flex-1 flex-col justify-center gap-1.5 bg-(--surface-secondary) px-3.5 py-2.5"
+            >
+              <span
+                class="flex items-baseline justify-between gap-2 font-display text-[1.625rem] font-extrabold leading-none text-(--content-heading)"
+              >
+                <span id="items-count"></span>
+                <span id="items-sum"></span>
+              </span>
+              <span
+                id="items-summary"
+                class="truncate text-[13px] text-(--content-meta)"></span>
+            </span>
+            <span
+              class="grid w-14 place-items-center bg-(--surface-secondary) text-(--content-heading)"
+            >
+              <Icon
+                name="uil:angle-down"
+                class="h-6 w-6 group-aria-expanded:rotate-180"
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+
+          <div id="items-panel" class="mt-0.5 max-lg:hidden lg:mt-0">
+            <div id="cart-items-list" class="flex flex-col gap-1"></div>
+            <div class="mt-3 flex items-center gap-1">
+              <a
+                href="/shop/all"
+                class:list={[tool, 'rounded-sm bg-(--surface-secondary)']}
+              >
+                Keep shopping
+              </a>
+              <div id="clear-cart-wrapper" class="ml-auto hidden">
+                <button
+                  id="clear-cart-button"
+                  type="button"
+                  class:list={[tool, 'underline underline-offset-4']}
+                >
+                  Clear cart
+                </button>
+              </div>
             </div>
+            <button
+              id="items-done"
+              type="button"
+              class="mt-1 min-h-13 w-full cursor-pointer rounded-sm bg-(--surface-tertiary) text-[15px] font-bold text-(--content-body) lg:hidden"
+            >
+              Done, on to delivery
+            </button>
           </div>
         </div>
 
-        <!-- Right column: Order Summary + Checkout (always visible on desktop) -->
-        <div class="flex md:col-span-1 md:sticky md:top-18 flex-col self-start">
-          <!-- Cart items list: always in DOM, rendered by updateDisplay() -->
-          <div
-            id="cart-items-list"
-            class="grid gap-1 md:border-b-4 md:border-(--border-secondary) md:pr-1"
+        <!-- Delivery and summary -->
+        <div class="min-w-0 lg:sticky lg:top-18">
+          <h2
+            id="delivery-heading"
+            class="px-3.5 pt-6 pb-3 font-display text-[1.75rem] font-extrabold leading-none text-(--content-heading) lg:sr-only"
           >
+            How do you want it?
+          </h2>
+
+          <div id="fulfillment-selector-wrapper" data-has-gift-card="false">
+            <FulfillmentSelector />
           </div>
 
-          <!-- Order Summary -->
-          <div class="hidden md:block bg-(--surface-secondary) p-4">
-            <h2 class="font-display text-3xl mb-2 text-(--content-heading)">
-              Order Summary
+          <div class="mt-1 bg-(--surface-secondary) px-2 pt-3.5 pb-2">
+            <h2
+              class="px-1.5 pb-2 font-display text-[1.75rem] font-extrabold leading-none text-(--content-heading)"
+            >
+              Order summary
             </h2>
-            <div class="order-summary space-y-2">
-              <div class="flex justify-between text-(--content-body)">
-                <span>Subtotal</span>
-                <span
-                  class="font-display font-bold text-2xl text-(--content-caption)"
-                  id="subtotal">$0.00</span
+
+            <div id="free-shipping" class="hidden px-1.5 pb-3 text-[13px]">
+              <p id="free-shipping-text"></p>
+              <div class="mt-1.5 h-1 bg-(--surface-tertiary)">
+                <div
+                  id="free-shipping-progress"
+                  class="h-full bg-(--ui-button-surface)"
                 >
+                </div>
               </div>
-              <div class="flex justify-between text-(--content-body)">
-                <span>Sales Tax</span>
-                <span class="font-semibold" id="tax-amount">—</span>
+            </div>
+
+            <div class="px-1.5 text-[15px] text-(--content-body)">
+              <div class="flex min-h-7 items-center justify-between">
+                <span id="subtotal-label">Subtotal</span>
+                <span id="subtotal">$0.00</span>
+              </div>
+              <div class="flex min-h-7 items-center justify-between">
+                <span id="shipping-label">Shipping</span>
+                <span id="shipping-cost">—</span>
+              </div>
+              <div class="flex min-h-7 items-center justify-between">
+                <span>Sales tax</span>
+                <span id="tax-amount">—</span>
               </div>
               <div
-                class="flex justify-between text-(--content-body) pb-2"
-                id="shipping-row"
+                class="mt-2 flex items-center justify-between border-t-2 border-(--surface-tertiary) pt-2 text-[17px] font-bold"
               >
-                <span>Shipping</span>
-                <span class="font-semibold" id="shipping-cost">—</span>
-              </div>
-              <div
-                class="flex justify-between text-(--content-body) text-lg pt-3 border-t border-(--border-secondary)"
-              >
-                <span class="font-semibold" id="order-total-label"
-                  >Estimated Total</span
-                >
+                <span id="order-total-label">Estimated Total</span>
                 <span
-                  class="font-display font-bold text-5xl text-(--content-heading)"
-                  id="order-total">$0.00</span
+                  id="order-total"
+                  class="font-display text-[2.625rem] font-extrabold leading-none text-(--content-heading)"
+                  >$0.00</span
                 >
               </div>
             </div>
-          </div>
 
-          <!-- Checkout actions -->
-          <div class="hidden md:block bg-(--surface-secondary) p-4 space-y-2">
             <Button
               id="checkout-button"
               variant="primary"
-              classes="w-full"
+              classes="mt-2 min-h-14 w-full"
               disabled={true}
             >
               Continue to Payment
             </Button>
             <p
               id="checkout-hint"
-              class="text-xs text-center text-(--content-meta) py-1"
+              role="status"
+              class="min-h-7 pt-2 text-center text-[13px] text-(--content-meta) data-missing:font-bold data-missing:text-(--content-emphasis)"
             >
-              Select a fulfillment option to checkout
+              Payment is handled by Square.
             </p>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- Mobile Sticky Checkout Bar -->
-    <div
-      id="mobile-checkout-bar"
-      class="hidden fixed bottom-0 left-0 right-0 bg-(--surface-secondary) border-t-4 border-(--border-secondary) md:hidden z-40"
-    >
-      <div class="px-3 pt-3 pb-4 space-y-2">
-        <div class="flex justify-between items-baseline">
-          <span class="text-sm text-(--content-meta)">Cart total</span>
-          <span
-            class="font-display font-bold text-2xl text-(--content-heading)"
-            id="mobile-subtotal">$0.00</span
-          >
-        </div>
-        <p
-          id="mobile-checkout-hint"
-          class="text-xs text-center text-(--content-meta)"
-        >
-          Fill in your fulfillment details to continue.
-        </p>
-        <button
-          id="mobile-checkout-button"
-          disabled
-          class="w-full font-sans font-semibold text-base text-center py-3 px-4 border-2 rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 transition-all opacity-50 cursor-not-allowed"
-        >
-          Continue to Payment
-        </button>
       </div>
     </div>
 
@@ -191,29 +223,13 @@ import FulfillmentSelector from '@/components/FulfillmentSelector.astro';
 </CartLayout>
 
 <style is:global>
-  @keyframes fulfillment-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0
-        color-mix(in oklch, var(--content-emphasis) 0%, transparent);
-    }
-    40% {
-      box-shadow: 0 0 0 5px
-        color-mix(in oklch, var(--content-emphasis) 35%, transparent);
-    }
-  }
-
-  .fulfillment-attention {
-    border-radius: 2px;
-    animation: fulfillment-pulse 600ms ease-out 3;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fulfillment-attention {
-      animation: none;
-      outline: 2px solid var(--content-emphasis);
-      outline-offset: 3px;
-    }
+  /* The change label on a card, and its mention in the folded items row */
+  .cart-tint {
+    background: color-mix(
+      in oklab,
+      var(--color-elco-sweet-tea-400) 28%,
+      var(--surface-secondary)
+    );
   }
 </style>
 

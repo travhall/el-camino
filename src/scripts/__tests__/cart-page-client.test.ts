@@ -53,6 +53,12 @@ const { state, cart, showNotification } = vi.hoisted(() => {
       state.items = [];
     }),
     reconcileWithServerCart: vi.fn(),
+    moveItem: vi.fn((k: string, index: number) => {
+      const moved = state.items.find((i) => key(i) === k);
+      if (!moved) return;
+      state.items = state.items.filter((i) => i !== moved);
+      state.items.splice(index, 0, moved);
+    }),
   };
   return { state, cart, showNotification: vi.fn() };
 });
@@ -81,48 +87,51 @@ function item(overrides: Partial<CartItem> = {}): CartItem {
   };
 }
 
-const field = (id: string, value = '') => `<input id="${id}" value="${value}">`;
+const field = (id: string, type = 'text') =>
+  `<div data-field><input id="${id}" type="${type}" value=""></div>`;
 
 const FIXTURE = `
   <div id="cart-loading"></div>
   <div id="empty-cart" class="hidden"></div>
   <div id="cart-content" class="hidden">
-    <div id="clear-cart-wrapper" class="hidden">
-      <button id="clear-cart-button">Clear</button>
+    <span id="cart-title-count"></span>
+    <button id="items-toggle" aria-expanded="false">
+      <span id="items-count"></span><span id="items-sum"></span><span id="items-summary"></span>
+    </button>
+    <div id="items-panel" class="max-lg:hidden">
+      <div id="cart-items-list"></div>
+      <div id="clear-cart-wrapper" class="hidden">
+        <button id="clear-cart-button">Clear</button>
+      </div>
+      <button id="items-done">Done, on to delivery</button>
     </div>
-    <p id="cart-step-subtitle"></p>
-    <span id="cart-step-indicator">Step 1 of 2</span>
+    <h2 id="delivery-heading"></h2>
     <div id="fulfillment-selector-wrapper" data-has-gift-card="false">
-      <div id="fulfillment-summary-chip" class="hidden"></div>
       <input type="radio" name="fulfillment" id="fulfillment-shipping" value="shipping">
       <input type="radio" name="fulfillment" id="fulfillment-pickup" value="pickup">
+      <span data-shipping-cost-label></span>
       <div data-shipping-form>
         ${field('shipping-first-name')}${field('shipping-last-name')}
-        ${field('shipping-email')}${field('shipping-phone')}
+        ${field('shipping-email', 'email')}${field('shipping-phone', 'tel')}
         ${field('shipping-address')}${field('shipping-address2')}
         ${field('shipping-city')}
-        <select id="shipping-state"><option value=""></option><option value="TX">TX</option></select>
+        <div data-field><select id="shipping-state"><option value=""></option><option value="TX">TX</option></select></div>
         ${field('shipping-zip')}
         <textarea id="shipping-instructions"></textarea>
       </div>
       <div data-pickup-form>
-        ${field('pickup-name')}${field('pickup-email')}${field('pickup-phone')}
+        ${field('pickup-name')}${field('pickup-email', 'email')}${field('pickup-phone', 'tel')}
         <textarea id="pickup-notes"></textarea>
       </div>
     </div>
-    <div id="cart-items-list"></div>
-    <span id="subtotal">$0.00</span>
+    <div id="free-shipping"><p id="free-shipping-text"></p><div id="free-shipping-progress"></div></div>
+    <span id="subtotal-label"></span><span id="subtotal">$0.00</span>
+    <span id="shipping-label"></span><span id="shipping-cost">—</span>
     <span id="tax-amount">—</span>
-    <span id="shipping-cost">—</span>
     <span id="order-total-label">Estimated Total</span>
     <span id="order-total">$0.00</span>
-    <button id="checkout-button" disabled>Continue</button>
-    <p id="checkout-hint"></p>
-  </div>
-  <div id="mobile-checkout-bar" class="hidden">
-    <span id="mobile-subtotal">$0.00</span>
-    <p id="mobile-checkout-hint"></p>
-    <button id="mobile-checkout-button" disabled>Continue</button>
+    <button id="checkout-button">Continue</button>
+    <p id="checkout-hint">Payment is handled by Square.</p>
   </div>
   <div id="loading-overlay" class="hidden"></div>`;
 
@@ -211,20 +220,6 @@ function fillPickup(): void {
   (byId('pickup-notes') as HTMLTextAreaElement).value = 'After 5pm';
 }
 
-type FulfillmentCallback = (
-  method: string,
-  formData?: Record<string, string>,
-  formIsValid?: boolean,
-  shouldRecalculate?: boolean
-) => void;
-const fulfillmentChanged = (...args: Parameters<FulfillmentCallback>) =>
-  (
-    window as unknown as {
-      updateOrderSummaryOnFulfillmentChange: FulfillmentCallback;
-    }
-  ).updateOrderSummaryOnFulfillmentChange(...args);
-
-const expandForm = vi.fn();
 let hrefValue = '';
 
 /**
@@ -288,7 +283,6 @@ describe('cart-page-client', () => {
     for (const fn of Object.values(cart))
       (fn as ReturnType<typeof vi.fn>).mockClear();
     showNotification.mockClear();
-    expandForm.mockClear();
     sessionStorage.clear();
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -304,11 +298,7 @@ describe('cart-page-client', () => {
         },
       },
     });
-    (window as unknown as Record<string, unknown>).elco_expandFulfillmentForm =
-      expandForm;
     delete (window as unknown as Record<string, unknown>).showModal;
-    delete (window as unknown as Record<string, unknown>)
-      .updateOrderSummaryOnFulfillmentChange;
   });
 
   afterEach(() => {
@@ -356,20 +346,6 @@ describe('cart-page-client', () => {
       expect(fetchMock).not.toHaveBeenCalled();
       expect(byId('cart-items-list').innerHTML).toBe('');
     });
-
-    it('exposes the fulfillment callback only after page-load', async () => {
-      await freshInit();
-      expect(
-        (window as unknown as Record<string, unknown>)
-          .updateOrderSummaryOnFulfillmentChange
-      ).toBeUndefined();
-      document.dispatchEvent(new Event('astro:page-load'));
-      await flush();
-      expect(
-        typeof (window as unknown as Record<string, unknown>)
-          .updateOrderSummaryOnFulfillmentChange
-      ).toBe('function');
-    });
   });
 
   describe('empty cart', () => {
@@ -381,13 +357,9 @@ describe('cart-page-client', () => {
       expect(hidden('clear-cart-wrapper')).toBe(true);
     });
 
-    it('hides the mobile checkout bar and disables checkout', async () => {
+    it('disables checkout', async () => {
       await load([]);
-      expect(hidden('mobile-checkout-bar')).toBe(true);
-      expect((byId('checkout-button') as HTMLButtonElement).disabled).toBe(
-        true
-      );
-      expect(text('cart-step-indicator')).toBe('Step 1 of 2');
+      expect(byId<HTMLButtonElement>('checkout-button').disabled).toBe(true);
     });
 
     it('does not ask the server for inventory or totals', async () => {
@@ -414,7 +386,7 @@ describe('cart-page-client', () => {
       expect(rows).toHaveLength(2);
       expect((rows[0] as HTMLElement).dataset.itemContainer).toBe('ITEM1:VAR1');
       expect(rows[0].querySelector('a')?.getAttribute('href')).toBe(
-        '/product/deck-80'
+        '/product/deck-80?variant=black'
       );
       expect(rows[0].textContent).toContain('Black');
       expect(rows[1].textContent).toContain('Wheels 52mm');
@@ -436,8 +408,9 @@ describe('cart-page-client', () => {
         '<img src=x onerror=alert(1)>'
       );
       const img = list.querySelector('img[data-shimmer-placeholder]');
-      expect(img?.getAttribute('src')).toBe(
-        'https://img.example.com/a.jpg" onerror="alert(1)'
+      expect(img?.getAttribute('onerror')).toBeNull();
+      expect(decodeURIComponent(img!.getAttribute('src')!)).toContain(
+        'https://img.example.com/a.jpg'
       );
     });
 
@@ -464,7 +437,8 @@ describe('cart-page-client', () => {
       ]);
       const row = $('[data-item-container]');
       expect(row.textContent).toContain('$160.00');
-      expect(row.textContent).toContain('$100.00 each');
+      expect(row.textContent).toContain('$200.00');
+      expect(row.textContent).toContain('$80.00 each');
       expect(row.textContent).toContain('20% Off');
       expect(text('subtotal')).toBe('$160.00');
     });
@@ -480,12 +454,6 @@ describe('cart-page-client', () => {
         }),
       ]);
       expect($('[data-item-container]').textContent).toContain('25% Off');
-    });
-
-    it('shows the mobile bar with the subtotal', async () => {
-      await load([item({ quantity: 3 })]);
-      expect(hidden('mobile-checkout-bar')).toBe(false);
-      expect(text('mobile-subtotal')).toBe('$180.00');
     });
 
     it('tells the fulfillment selector whether the cart holds a gift card', async () => {
@@ -519,24 +487,21 @@ describe('cart-page-client', () => {
       expect(bodyOf(call)).toEqual({ variationIds: ['VAR1'] });
     });
 
-    it('shows "Only N left" under ten and caps the quantity input', async () => {
+    it('stops increase at the stock', async () => {
       handlers['/api/cart-inventory'] = () =>
         jsonResponse({ success: true, inventory: { VAR1: 3 } });
-      await load([item({ quantity: 1 })]);
-      expect($('[data-item-container]').textContent).toContain('Only 3 left');
-      expect(
-        ($('input.quantity-input') as HTMLInputElement).getAttribute('max')
-      ).toBe('3');
-    });
-
-    it('shows "Out of stock" and disables increase at zero', async () => {
-      handlers['/api/cart-inventory'] = () =>
-        jsonResponse({ success: true, inventory: { VAR1: 0 } });
-      await load([item()]);
-      expect($('[data-item-container]').textContent).toContain('Out of stock');
+      await load([item({ quantity: 3 })]);
       expect($<HTMLButtonElement>('[data-action="increase"]').disabled).toBe(
         true
       );
+    });
+
+    it('shows "Out of Stock" and offers no quantity at zero', async () => {
+      handlers['/api/cart-inventory'] = () =>
+        jsonResponse({ success: true, inventory: { VAR1: 0 } });
+      await load([item()]);
+      expect($('[data-item-container]').textContent).toContain('Out of Stock');
+      expect(document.querySelector('[data-action="increase"]')).toBeNull();
     });
 
     it('disables increase when the quantity reaches the stock', async () => {
@@ -555,38 +520,34 @@ describe('cart-page-client', () => {
       );
     });
 
-    it('shows "Only 9 left" just under the threshold', async () => {
+    it.each([1, 9, 10])('does not count down the stock at %i', async (n) => {
       handlers['/api/cart-inventory'] = () =>
-        jsonResponse({ success: true, inventory: { VAR1: 9 } });
-      await load([item()]);
-      expect($('[data-item-container]').textContent).toContain('Only 9 left');
-    });
-
-    it('shows no stock message at ten or more', async () => {
-      handlers['/api/cart-inventory'] = () =>
-        jsonResponse({ success: true, inventory: { VAR1: 10 } });
+        jsonResponse({ success: true, inventory: { VAR1: n } });
       await load([item()]);
       const t = $('[data-item-container]').textContent;
       expect(t).not.toContain('left');
-      expect(t).not.toContain('Out of stock');
+      expect(t).not.toContain('Out of Stock');
     });
 
     it('assumes 99 in stock when the inventory request fails', async () => {
       handlers['/api/cart-inventory'] = () => jsonResponse({}, false, 500);
-      await load([item({ quantity: 5 })]);
-      expect(
-        ($('input.quantity-input') as HTMLInputElement).getAttribute('max')
-      ).toBe('99');
-      expect($('[data-item-container]').textContent).not.toContain('left');
+      await load([item({ quantity: 98 })]);
+      const up = () => $<HTMLButtonElement>('[data-action="increase"]');
+      expect(up().disabled).toBe(false);
+      up().click();
+      await flush();
+      expect(up().disabled).toBe(true);
     });
 
     it('assumes 99 in stock when the response says it failed', async () => {
       handlers['/api/cart-inventory'] = () =>
         jsonResponse({ success: false, error: 'nope' });
-      await load([item()]);
-      expect(
-        ($('input.quantity-input') as HTMLInputElement).getAttribute('max')
-      ).toBe('99');
+      await load([item({ quantity: 98 })]);
+      const up = () => $<HTMLButtonElement>('[data-action="increase"]');
+      expect(up().disabled).toBe(false);
+      up().click();
+      await flush();
+      expect(up().disabled).toBe(true);
     });
 
     it('lets a gift card go up to ten regardless of stock', async () => {
@@ -607,7 +568,7 @@ describe('cart-page-client', () => {
       $<HTMLButtonElement>('[data-action="increase"]').click();
       await flush();
       expect(cart.updateQuantity).toHaveBeenCalledWith('ITEM1:VAR1', 2);
-      expect(($('input.quantity-input') as HTMLInputElement).value).toBe('2');
+      expect($('[data-qty]').textContent).toBe('2');
       expect(text('subtotal')).toBe('$120.00');
     });
 
@@ -684,33 +645,21 @@ describe('cart-page-client', () => {
   });
 
   describe('remove and undo', () => {
-    function lastAction() {
-      const call = showNotification.mock.calls.at(-1)!;
-      return call[3] as { label: string; onClick: () => Promise<void> };
-    }
-
-    it('remove deletes the line and offers Undo for six seconds', async () => {
-      await load([item(), item({ id: 'B', variationId: 'VB', title: 'Grip' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
+    const two = () => [
+      item(),
+      item({ id: 'B', variationId: 'VB', title: 'Grip' }),
+    ];
+    const press = async (action: string) => {
+      $<HTMLButtonElement>(`[data-action="${action}"]`).click();
       await flush();
-      expect(cart.removeItem).toHaveBeenCalledWith('ITEM1:VAR1');
-      expect(showNotification).toHaveBeenCalledWith(
-        '"Deck 8.0" removed',
-        'success',
-        6000,
-        expect.objectContaining({ label: 'Undo' })
-      );
-      expect(document.querySelectorAll('[data-item-container]')).toHaveLength(
-        1
-      );
-    });
+    };
+    const lines = () => document.querySelectorAll('[data-item-container]');
 
     it('Undo puts the item back and says so', async () => {
-      await load([item(), item({ id: 'B', variationId: 'VB', title: 'Grip' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
-      await lastAction().onClick();
-      await flush();
+      await load(two());
+      await press('remove');
+      expect(cart.removeItem).toHaveBeenCalledWith('ITEM1:VAR1');
+      await press('undo');
       expect(cart.addItem).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'ITEM1' })
       );
@@ -718,87 +667,49 @@ describe('cart-page-client', () => {
         '"Deck 8.0" restored',
         'success'
       );
-      expect(document.querySelectorAll('[data-item-container]')).toHaveLength(
-        2
-      );
+      expect(lines()).toHaveLength(2);
     });
 
     it('Undo sets the quantity when the item is already back in the cart', async () => {
       await load([item({ quantity: 2 }), item({ id: 'B', variationId: 'VB' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
+      await press('remove');
       state.items = [...state.items, item({ quantity: 1 })];
-      await lastAction().onClick();
+      await press('undo');
       expect(cart.updateQuantity).toHaveBeenCalledWith('ITEM1:VAR1', 2);
       expect(cart.addItem).not.toHaveBeenCalled();
     });
 
-    it('Undo shows the cart message when the item cannot be restored', async () => {
-      await load([item(), item({ id: 'B', variationId: 'VB' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
-      cart.addItem.mockResolvedValueOnce({
-        success: false,
-        message: 'Out of stock now',
-      });
-      await lastAction().onClick();
-      expect(showNotification).toHaveBeenLastCalledWith(
-        'Out of stock now',
-        'error'
-      );
-    });
-
-    it('Undo falls back to a generic message when the cart gives none', async () => {
-      await load([item(), item({ id: 'B', variationId: 'VB' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
-      cart.addItem.mockResolvedValueOnce({ success: false });
-      await lastAction().onClick();
-      expect(showNotification).toHaveBeenLastCalledWith(
-        'Could not restore item',
-        'error'
-      );
-    });
+    it.each([
+      [{ success: false, message: 'Out of stock now' }, 'Out of stock now'],
+      [{ success: false }, 'Could not restore item'],
+    ])(
+      'Undo says why the item cannot be restored: %o',
+      async (result, said) => {
+        await load(two());
+        await press('remove');
+        cart.addItem.mockResolvedValueOnce(result);
+        await press('undo');
+        expect(showNotification).toHaveBeenLastCalledWith(said, 'error');
+      }
+    );
 
     it('Undo reports a throw from the cart', async () => {
-      await load([item(), item({ id: 'B', variationId: 'VB' })]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
+      await load(two());
+      await press('remove');
       cart.addItem.mockRejectedValueOnce(new Error('x'));
-      await lastAction().onClick();
+      await press('undo');
       expect(showNotification).toHaveBeenLastCalledWith(
         'Could not restore item',
         'error'
       );
     });
 
-    it('decrease on a quantity of one (button forced on) removes with a six-second Undo', async () => {
-      await load([item({ quantity: 1 }), item({ id: 'B', variationId: 'VB' })]);
-      const btn = $<HTMLButtonElement>('[data-action="decrease"]');
-      btn.disabled = false;
-      btn.click();
-      await flush();
+    it('decrease on a quantity of one (button forced on) removes, with Undo', async () => {
+      await load(two());
+      $<HTMLButtonElement>('[data-action="decrease"]').disabled = false;
+      await press('decrease');
       expect(cart.removeItem).toHaveBeenCalledWith('ITEM1:VAR1');
-      expect(showNotification).toHaveBeenCalledWith(
-        '"Deck 8.0" removed',
-        'success',
-        6000,
-        expect.objectContaining({ label: 'Undo' })
-      );
-      await lastAction().onClick();
-      await flush();
-      expect(showNotification).toHaveBeenLastCalledWith(
-        '"Deck 8.0" restored',
-        'success'
-      );
-    });
-
-    it('removing the last line brings back the empty state', async () => {
-      await load([item()]);
-      $<HTMLButtonElement>('[data-action="remove"]').click();
-      await flush();
-      expect(hidden('empty-cart')).toBe(false);
-      expect(hidden('cart-content')).toBe(true);
+      expect(document.querySelector('[data-undo-row]')).not.toBeNull();
     });
   });
 
@@ -821,16 +732,6 @@ describe('cart-page-client', () => {
       await flush();
       expect(row()).toContain('$120.00');
       expect(row()).not.toContain('$180.00');
-    });
-
-    it('follows a typed quantity', async () => {
-      await load([item({ price: 60, quantity: 1 })]);
-      vi.useFakeTimers();
-      const input = $('input.quantity-input') as HTMLInputElement;
-      input.value = '4';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      await vi.advanceTimersByTimeAsync(500);
-      expect(row()).toContain('$240.00');
     });
 
     it('uses the sale price', async () => {
@@ -870,82 +771,6 @@ describe('cart-page-client', () => {
     });
   });
 
-  describe('typing a quantity', () => {
-    async function type(value: string) {
-      const input = $('input.quantity-input') as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    async function loadFake(items = [item({ quantity: 1 })]) {
-      await load(items);
-      vi.useFakeTimers();
-    }
-
-    it('waits 500 ms, then updates the cart', async () => {
-      await loadFake();
-      await type('4');
-      await vi.advanceTimersByTimeAsync(499);
-      expect(cart.updateQuantity).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
-      expect(cart.updateQuantity).toHaveBeenCalledWith('ITEM1:VAR1', 4);
-    });
-
-    it('only the last keystroke in the window counts', async () => {
-      await loadFake();
-      await type('2');
-      await vi.advanceTimersByTimeAsync(300);
-      await type('3');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(cart.updateQuantity).toHaveBeenCalledTimes(1);
-      expect(cart.updateQuantity).toHaveBeenCalledWith('ITEM1:VAR1', 3);
-    });
-
-    it('resets a quantity below one to 1 and does not update', async () => {
-      await loadFake();
-      await type('0');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(($('input.quantity-input') as HTMLInputElement).value).toBe('1');
-      expect(cart.updateQuantity).not.toHaveBeenCalled();
-    });
-
-    it('clamps a quantity above stock to the stock with a message', async () => {
-      handlers['/api/cart-inventory'] = () =>
-        jsonResponse({ success: true, inventory: { VAR1: 5 } });
-      await loadFake();
-      await type('9');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(($('input.quantity-input') as HTMLInputElement).value).toBe('5');
-      expect(showNotification).toHaveBeenCalledWith(
-        'Only 5 available',
-        'error'
-      );
-      expect(cart.updateQuantity).not.toHaveBeenCalled();
-    });
-
-    it('reports a cart error', async () => {
-      await loadFake();
-      cart.updateQuantity.mockRejectedValueOnce(new Error('x'));
-      await type('2');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(showNotification).toHaveBeenCalledWith(
-        'Error updating quantity',
-        'error'
-      );
-    });
-
-    it('ignores input events from other fields', async () => {
-      await loadFake();
-      const other = document.createElement('input');
-      other.dataset.itemKey = 'ITEM1:VAR1';
-      byId('cart-items-list').appendChild(other);
-      other.value = '8';
-      other.dispatchEvent(new Event('input', { bubbles: true }));
-      await vi.advanceTimersByTimeAsync(600);
-      expect(cart.updateQuantity).not.toHaveBeenCalled();
-    });
-  });
-
   describe('order summary', () => {
     it('without a fulfillment choice shows dashes and an estimate', async () => {
       await load([item({ quantity: 2 })]);
@@ -967,14 +792,14 @@ describe('cart-page-client', () => {
       expect(text('shipping-cost')).toBe('$5.99');
       expect(text('tax-amount')).toBe('$4.50');
       expect(text('order-total')).toBe('$70.49');
-      expect(text('order-total-label')).toBe('Order Total');
+      expect(text('order-total-label')).toBe('Total');
     });
 
     it('shows FREE when the server says shipping is zero', async () => {
       handlers['/api/calculate-cart'] = () => calcOk(0, 5, 65);
       chooseFulfillment('shipping');
       await load([item()]);
-      expect(text('shipping-cost')).toBe('FREE');
+      expect(text('shipping-cost')).toBe('Free');
     });
 
     it('shows Calculating… while the request is out', async () => {
@@ -986,7 +811,7 @@ describe('cart-page-client', () => {
       expect(text('shipping-cost')).toBe('Calculating…');
       release(calcOk(0, 4, 64));
       await flush();
-      expect(text('shipping-cost')).toBe('FREE');
+      expect(text('shipping-cost')).toBe('Free');
     });
 
     it('falls back to the estimate when the server errors', async () => {
@@ -1023,95 +848,6 @@ describe('cart-page-client', () => {
     });
   });
 
-  describe('fulfillment callback and the checkout button', () => {
-    const btn = () => byId('checkout-button') as HTMLButtonElement;
-    const mobileBtn = () => byId('mobile-checkout-button') as HTMLButtonElement;
-
-    it('starts disabled with the hint showing', async () => {
-      await load([item()]);
-      expect(btn().disabled).toBe(true);
-      expect(hidden('checkout-hint')).toBe(false);
-    });
-
-    it('an invalid form dims both buttons', async () => {
-      await load([item()]);
-      fulfillmentChanged('shipping', {}, false, false);
-      for (const b of [btn(), mobileBtn()]) {
-        expect(b.classList.contains('opacity-50')).toBe(true);
-        expect(b.classList.contains('cursor-not-allowed')).toBe(true);
-      }
-    });
-
-    it('a valid form enables both buttons, hides the hints and moves to step two', async () => {
-      await load([item()]);
-      fulfillmentChanged('shipping', {}, true, false);
-      for (const b of [btn(), mobileBtn()]) {
-        expect(b.disabled).toBe(false);
-        expect(b.classList.contains('opacity-50')).toBe(false);
-        expect(b.classList.contains('cursor-not-allowed')).toBe(false);
-      }
-      expect(hidden('checkout-hint')).toBe(true);
-      expect(hidden('mobile-checkout-hint')).toBe(true);
-      expect(text('cart-step-indicator')).toBe('Step 2 of 2');
-      expect(byId('cart-step-subtitle').innerHTML).toContain('Step Two:');
-    });
-
-    it('an invalid form puts it all back to step one', async () => {
-      await load([item()]);
-      fulfillmentChanged('shipping', {}, true, false);
-      fulfillmentChanged('shipping', {}, false, false);
-      expect(btn().disabled).toBe(true);
-      expect(hidden('checkout-hint')).toBe(false);
-      expect(text('cart-step-indicator')).toBe('Step 1 of 2');
-      expect(byId('cart-step-subtitle').innerHTML).toContain('Step One:');
-    });
-
-    it('only a literal true counts as valid', async () => {
-      await load([item()]);
-      fulfillmentChanged('shipping', {}, undefined, false);
-      expect(btn().disabled).toBe(true);
-    });
-
-    it('recalculates the summary only when asked', async () => {
-      chooseFulfillment('shipping');
-      await load([item()]);
-      fetchMock.mockClear();
-      fulfillmentChanged('shipping', {}, true, false);
-      await flush();
-      expect(calls('/api/calculate-cart')).toHaveLength(0);
-      fulfillmentChanged('shipping', {}, true, true);
-      await flush();
-      expect(calls('/api/calculate-cart')).toHaveLength(1);
-    });
-
-    it('catches up when the form was already confirmed before page-load wiring', async () => {
-      byId('fulfillment-summary-chip').classList.remove('hidden');
-      chooseFulfillment('pickup');
-      await load([item()]);
-      expect(btn().disabled).toBe(false);
-      expect(text('cart-step-indicator')).toBe('Step 2 of 2');
-    });
-
-    it('does not catch up when the chip is hidden or nothing is chosen', async () => {
-      chooseFulfillment('pickup');
-      await load([item()]);
-      expect(btn().disabled).toBe(true);
-    });
-
-    it('forgets a confirmed form on the next page-load', async () => {
-      chooseFulfillment('shipping');
-      await load([item()]);
-      fillShipping();
-      fulfillmentChanged('shipping', {}, true, false);
-      document.dispatchEvent(new Event('astro:page-load'));
-      await flush();
-      fetchMock.mockClear();
-      btn().click();
-      await flush();
-      expect(calls('/api/create-checkout')).toHaveLength(0);
-    });
-  });
-
   describe('checkout', () => {
     async function ready(
       method: 'shipping' | 'pickup' | null = 'shipping',
@@ -1119,55 +855,12 @@ describe('cart-page-client', () => {
     ) {
       chooseFulfillment(method);
       await load(items);
-      fulfillmentChanged(method ?? 'shipping', {}, true, false);
       fetchMock.mockClear();
     }
     const click = async (id = 'checkout-button') => {
       byId(id).click();
       await flush();
     };
-
-    it.each(['checkout-button', 'mobile-checkout-button'])(
-      'does nothing from %s while the form is not valid, even if the form is filled in',
-      async (id) => {
-        chooseFulfillment('shipping');
-        await load([item()]);
-        fillShipping();
-        (byId(id) as HTMLButtonElement).disabled = false;
-        await click(id);
-        expect(calls('/api/create-checkout')).toHaveLength(0);
-      }
-    );
-
-    it('sends the cart and the shipping address, then redirects', async () => {
-      await ready('shipping');
-      fillShipping();
-      await click();
-      const [call] = calls('/api/create-checkout');
-      expect(call[1].method).toBe('POST');
-      const body = bodyOf(call);
-      expect(body.items).toEqual(state.items);
-      expect(body.fulfillmentMethod).toBe('shipping');
-      expect(body.shippingAddress).toEqual({
-        name: 'Test Buyer',
-        email: 'buyer@example.com',
-        phone: '5559876543',
-        street1: '123 Example St',
-        street2: 'Apt 2',
-        city: 'Austin',
-        state: 'TX',
-        zip: '78701',
-        instructions: 'Leave at door',
-      });
-      expect(body.pickupContact).toBeUndefined();
-      expect(typeof body.checkoutKey).toBe('string');
-      expect(body.checkoutKey.length).toBeGreaterThan(10);
-      expect(showNotification).toHaveBeenCalledWith(
-        'Redirecting to checkout...',
-        'success'
-      );
-      expect(hrefValue).toBe('https://pay.example.com/c/1');
-    });
 
     it('leaves an empty second address line and instructions out', async () => {
       await ready('shipping');
@@ -1176,13 +869,6 @@ describe('cart-page-client', () => {
       const body = bodyOf(calls('/api/create-checkout')[0]);
       expect(body.shippingAddress.street2).toBeUndefined();
       expect(body.shippingAddress.instructions).toBeUndefined();
-    });
-
-    it('the mobile button checks out too', async () => {
-      await ready('shipping');
-      fillShipping();
-      await click('mobile-checkout-button');
-      expect(calls('/api/create-checkout')).toHaveLength(1);
     });
 
     it('sends the pickup contact for pickup', async () => {
@@ -1219,7 +905,6 @@ describe('cart-page-client', () => {
         'Please choose a fulfillment method',
         'error'
       );
-      expect(expandForm).toHaveBeenCalled();
       expect(calls('/api/create-checkout')).toHaveLength(0);
     });
 
@@ -1232,30 +917,26 @@ describe('cart-page-client', () => {
       'shipping-city',
       'shipping-state',
       'shipping-zip',
-    ])('refuses shipping without %s and reopens the form', async (id) => {
+    ])('refuses shipping without %s and says which', async (id) => {
       await ready('shipping');
       fillShipping({ [id]: '   ' });
       await click();
-      expect(showNotification).toHaveBeenCalledWith(
-        'Please fill in all required shipping fields',
-        'error'
+      expect(text('checkout-hint')).toMatch(
+        /^(Add|Check) your .+ to continue\.$/
       );
-      expect(expandForm).toHaveBeenCalled();
       expect(calls('/api/create-checkout')).toHaveLength(0);
     });
 
     it.each(['pickup-name', 'pickup-email', 'pickup-phone'])(
-      'refuses pickup without %s and reopens the form',
+      'refuses pickup without %s and says which',
       async (id) => {
         await ready('pickup');
         fillPickup();
         (byId(id) as HTMLInputElement).value = '';
         await click();
-        expect(showNotification).toHaveBeenCalledWith(
-          'Please fill in all required pickup fields',
-          'error'
+        expect(text('checkout-hint')).toMatch(
+          /^(Add|Check) your .+ to continue\.$/
         );
-        expect(expandForm).toHaveBeenCalled();
         expect(calls('/api/create-checkout')).toHaveLength(0);
       }
     );
@@ -1485,12 +1166,11 @@ describe('cart-page-client', () => {
       expect(cart.clear).not.toHaveBeenCalled();
     });
 
-    it('confirming clears the cart, reopens step one and shows the empty state', async () => {
+    it('confirming clears the cart, shows the empty state', async () => {
       vi.stubGlobal('confirm', () => true);
       await load([item({ quantity: 2 }), item({ id: 'B', variationId: 'VB' })]);
       await click();
       expect(cart.clear).toHaveBeenCalled();
-      expect(expandForm).toHaveBeenCalled();
       expect(hidden('empty-cart')).toBe(false);
       expect(showNotification).toHaveBeenCalledWith(
         'Cart cleared',
@@ -1571,12 +1251,11 @@ describe('cart-page-client', () => {
       expect($('[data-item-container]').textContent).toContain('Wheels');
       // one click must do one checkout, not one per page-load
       chooseFulfillment('shipping');
-      fulfillmentChanged('shipping', {}, true, false);
       fillShipping();
       fetchMock.mockClear();
       byId('checkout-button').click();
       await flush();
-      expect(calls('/api/create-checkout').length).toBeGreaterThanOrEqual(1);
+      expect(calls('/api/create-checkout').length).toBe(1);
     });
 
     it('ignores an update that starts while one is running', async () => {
@@ -1600,6 +1279,410 @@ describe('cart-page-client', () => {
       document.dispatchEvent(new Event('astro:page-load'));
       await flush();
       expect(byId('cart-loading').classList.contains('hidden')).toBe(false);
+    });
+  });
+
+  describe('a sold-out line', () => {
+    const live = item({ id: 'B', variationId: 'VB', title: 'Grip', price: 10 });
+    const soldOut = () => {
+      handlers['/api/cart-inventory'] = () =>
+        jsonResponse({ success: true, inventory: { VAR1: 0, VB: 5 } });
+    };
+
+    it('is left out of the subtotal and the server total', async () => {
+      soldOut();
+      chooseFulfillment('shipping');
+      await load([item(), live]);
+      expect(text('subtotal')).toBe('$10.00');
+      const [call] = calls('/api/calculate-cart');
+      expect(
+        (bodyOf(call).items as CartItem[]).map((i) => i.variationId)
+      ).toEqual(['VB']);
+    });
+
+    it('is not sent to checkout', async () => {
+      soldOut();
+      await load([item(), live]);
+      chooseFulfillment('pickup');
+      fillPickup();
+      byId<HTMLButtonElement>('checkout-button').click();
+      await flush();
+      const [call] = calls('/api/create-checkout');
+      expect(
+        (bodyOf(call).items as CartItem[]).map((i) => i.variationId)
+      ).toEqual(['VB']);
+    });
+
+    it('keeps checkout off when nothing else is in the cart', async () => {
+      soldOut();
+      chooseFulfillment('shipping');
+      await load([item()]);
+      expect(byId<HTMLButtonElement>('checkout-button').disabled).toBe(true);
+      expect(text('checkout-hint')).toBe(
+        'Nothing in your cart can be bought right now.'
+      );
+      expect(calls('/api/calculate-cart')).toHaveLength(0);
+      expect(text('order-total')).toBe('$0.00');
+    });
+  });
+
+  describe('stock that could not be checked', () => {
+    it('does not read as sold out', async () => {
+      handlers['/api/cart-inventory'] = () =>
+        jsonResponse({
+          success: true,
+          inventory: { VAR1: 0 },
+          unknown: ['VAR1'],
+        });
+      await load([item()]);
+      expect($('[data-item-container]').textContent).not.toContain(
+        'Out of Stock'
+      );
+      expect(text('subtotal')).toBe('$60.00');
+    });
+  });
+
+  describe('a price that changes under the page', () => {
+    const onSale = () =>
+      item({
+        saleInfo: { originalPrice: 60, salePrice: 10, discountPercent: 83 },
+      });
+
+    it('keeps the subtotal in step when a sale ends during the first load', async () => {
+      const line = onSale();
+      handlers['/api/cart-inventory'] = () => {
+        delete line.saleInfo;
+        return jsonResponse({ success: true, inventory: {} });
+      };
+      await load([line]);
+      expect($('[data-line-subtotal]').textContent?.trim()).toBe('$60.00');
+      expect(text('subtotal')).toBe('$60.00');
+    });
+
+    it('redraws when the cart reports a new price later', async () => {
+      await load([onSale()]);
+      state.items = [item()];
+      window.dispatchEvent(new CustomEvent('cartUpdated'));
+      await flush();
+      expect($('[data-line-subtotal]').textContent?.trim()).toBe('$60.00');
+      expect(text('subtotal')).toBe('$60.00');
+    });
+
+    it('leaves the rows alone when nothing about the price changed', async () => {
+      await load([item()]);
+      const row = $('[data-item-container]');
+      window.dispatchEvent(new CustomEvent('cartUpdated'));
+      await flush();
+      expect($('[data-item-container]')).toBe(row);
+    });
+  });
+
+  describe('what a row says', () => {
+    const rowText = () =>
+      $('[data-item-container]').textContent!.replace(/\s+/g, ' ');
+
+    it('names the unit each one is sold in', async () => {
+      await load([item({ quantity: 2, price: 8.95, unit: 'pair' })]);
+      expect(rowText()).toContain('$8.95 pair');
+      expect(rowText()).not.toContain('each');
+    });
+
+    it('does not repeat the price for a single item', async () => {
+      await load([item()]);
+      expect(rowText()).not.toContain('each');
+      expect(rowText().match(/\$60\.00/g)).toHaveLength(1);
+    });
+
+    it('adds the unit price once there are two, and drops it again', async () => {
+      await load([item()]);
+      $<HTMLButtonElement>('[data-action="increase"]').click();
+      await flush();
+      expect(rowText()).toContain('$60.00 each');
+      $<HTMLButtonElement>('[data-action="decrease"]').click();
+      await flush();
+      expect(rowText()).not.toContain('each');
+    });
+
+    it('links to the choice that is in the cart', async () => {
+      await load([item({ variationName: 'Medium, Sand' })]);
+      expect($('[data-item-container] h3 a').getAttribute('href')).toBe(
+        '/product/deck-80?variant=medium-sand'
+      );
+    });
+  });
+
+  describe('the redesigned page', () => {
+    const SOLD = {
+      '/api/cart-inventory': () =>
+        jsonResponse({ success: true, inventory: { VAR2: 0 } }),
+    };
+    const two = () => [
+      item(),
+      item({ id: 'ITEM2', variationId: 'VAR2', title: 'Wheels 52mm' }),
+    ];
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>('#cart-items-list > *'),
+    ];
+    const click = async (selector: string) => {
+      $<HTMLButtonElement>(selector).click();
+      await flush();
+    };
+    const summary = () => text('items-summary');
+
+    it('shows a quantity as a figure between the buttons', async () => {
+      await load([item({ quantity: 2 })]);
+      expect($('[data-qty]').textContent).toBe('2');
+    });
+
+    it('puts a sold-out line first, labelled, with notify and dismiss', async () => {
+      Object.assign(handlers, SOLD);
+      await load(two());
+
+      const sold = rows()[0];
+      expect(sold.textContent).toContain('Wheels 52mm');
+      expect(sold.textContent).toContain('Out of Stock');
+      expect(sold.textContent).toContain('Not in order');
+      expect(sold.querySelector('[data-action="notify"]')).not.toBeNull();
+      expect(sold.querySelector('[data-action="dismiss"]')).not.toBeNull();
+      expect(sold.querySelector('[data-qty]')).toBeNull();
+    });
+
+    it('Dismiss takes the sold-out line out, with nothing to undo', async () => {
+      Object.assign(handlers, SOLD);
+      await load(two());
+      await click('[data-action="dismiss"]');
+
+      expect(cart.removeItem).toHaveBeenCalledWith('ITEM2:VAR2');
+      expect(document.querySelector('[data-undo-row]')).toBeNull();
+    });
+
+    it('Email me asks for an address, signs up for that line and says so', async () => {
+      Object.assign(handlers, SOLD);
+      await load(two());
+      const posted: FormData[] = [];
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === '/api/back-in-stock') {
+          posted.push(init?.body as FormData);
+          return jsonResponse({ success: true });
+        }
+        return jsonResponse({ success: true, inventory: { VAR2: 0 } });
+      });
+
+      await click('[data-action="notify"]');
+      $<HTMLInputElement>('[data-notify-email]').value = 'pat@example.com';
+      await click('[data-action="send"]');
+
+      expect(posted[0].get('email')).toBe('pat@example.com');
+      expect(posted[0].get('product_id')).toBe('ITEM2');
+      expect(posted[0].get('variation_id')).toBe('VAR2');
+      expect(posted[0].get('product_title')).toBe('Wheels 52mm');
+      expect(rows()[0].textContent).toContain("We'll email you.");
+    });
+
+    it('keeps the address and says why when signing up is refused', async () => {
+      Object.assign(handlers, SOLD);
+      await load(two());
+      await click('[data-action="notify"]');
+      handlers['/api/back-in-stock'] = () =>
+        jsonResponse({ error: 'Too many requests.' }, false, 429);
+      fetchMock.mockImplementation(async (url: string) =>
+        handlers[url](undefined)
+      );
+      $<HTMLInputElement>('[data-notify-email]').value = 'pat@example.com';
+      await click('[data-action="send"]');
+
+      expect($<HTMLInputElement>('[data-notify-email]').value).toBe(
+        'pat@example.com'
+      );
+      expect(showNotification).toHaveBeenCalledWith(
+        'Too many requests.',
+        'error'
+      );
+    });
+
+    it('labels a lowered quantity on the card instead of a toast', async () => {
+      handlers['/api/cart-inventory'] = () =>
+        jsonResponse({ success: true, inventory: { VAR1: 2 } });
+      await load([item({ quantity: 3 })]);
+
+      expect(rows()[0].textContent).toContain('Qty 3 to 2');
+      expect(showNotification).not.toHaveBeenCalled();
+    });
+
+    it('labels a price that dropped since the line was added', async () => {
+      await load([item({ priceDropped: true })]);
+      expect(rows()[0].textContent).toContain('Price drop');
+    });
+
+    it('Remove leaves an Undo row where the line was, for six seconds', async () => {
+      await load(two());
+      vi.useFakeTimers();
+      $<HTMLButtonElement>('[data-action="remove"]').click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(rows()[0].hasAttribute('data-undo-row')).toBe(true);
+      expect(rows()[0].textContent).toContain('Removed Deck 8.0');
+
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(document.querySelector('[data-undo-row]')).toBeNull();
+      expect(rows()).toHaveLength(1);
+    });
+
+    it('Undo puts the line back where it was', async () => {
+      await load(two());
+      await click('[data-action="remove"]');
+      await click('[data-action="undo"]');
+
+      expect(cart.moveItem).toHaveBeenCalledWith('ITEM1:VAR1', 0);
+      expect(rows()[0].textContent).toContain('Deck 8.0');
+    });
+
+    it('waits for the Undo row before saying the cart is empty', async () => {
+      await load([item()]);
+      vi.useFakeTimers();
+      $<HTMLButtonElement>('[data-action="remove"]').click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hidden('empty-cart')).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(hidden('empty-cart')).toBe(false);
+      expect(hidden('cart-content')).toBe(true);
+    });
+
+    describe('the items row on a small screen', () => {
+      it('says how many, how much, and View or edit', async () => {
+        await load([item({ quantity: 2 })]);
+        expect(text('items-count')).toBe('2 items');
+        expect(text('cart-title-count')).toBe('2 items');
+        expect(text('items-sum')).toBe('$120.00');
+        expect(summary()).toBe('View or edit');
+      });
+
+      it('says what is left out and what else changed', async () => {
+        handlers['/api/cart-inventory'] = () =>
+          jsonResponse({ success: true, inventory: { VAR2: 0 } });
+        await load([item({ priceDropped: true }), two()[1]]);
+
+        expect(text('items-count')).toBe('1 item');
+        expect(summary()).toBe('1 out of stock, left out · 1 other change');
+      });
+
+      it('counts changes when nothing is left out', async () => {
+        await load([item({ priceDropped: true })]);
+        expect(summary()).toBe('1 change · View');
+      });
+
+      it('opens and closes the list', async () => {
+        await load();
+        const panel = byId('items-panel');
+
+        await click('#items-toggle');
+        expect(panel.classList.contains('max-lg:hidden')).toBe(false);
+        expect(byId('items-toggle').getAttribute('aria-expanded')).toBe('true');
+        expect(summary()).toBe('Hide items');
+
+        await click('#items-toggle');
+        expect(panel.classList.contains('max-lg:hidden')).toBe(true);
+        expect(summary()).toBe('View or edit');
+      });
+
+      it('Done closes it and goes to delivery', async () => {
+        await load();
+        const scroll = vi.fn();
+        byId('delivery-heading').scrollIntoView = scroll;
+        await click('#items-toggle');
+        await click('#items-done');
+
+        expect(byId('items-panel').classList.contains('max-lg:hidden')).toBe(
+          true
+        );
+        expect(scroll).toHaveBeenCalled();
+      });
+    });
+
+    describe('Continue to Payment', () => {
+      const press = () => click('#checkout-button');
+      const marked = () =>
+        [
+          ...document.querySelectorAll(
+            '[data-missing] input, [data-missing] select'
+          ),
+        ].map((el) => el.id);
+
+      it('can be pressed before anything is filled in', async () => {
+        chooseFulfillment('pickup');
+        await load();
+        expect(byId<HTMLButtonElement>('checkout-button').disabled).toBe(false);
+      });
+
+      it('marks what is missing, says what to add and focuses it', async () => {
+        chooseFulfillment('pickup');
+        await load();
+        await press();
+
+        expect(marked()).toEqual([
+          'pickup-name',
+          'pickup-email',
+          'pickup-phone',
+        ]);
+        expect(text('checkout-hint')).toBe('Add your full name to continue.');
+        expect(document.activeElement?.id).toBe('pickup-name');
+        expect(calls('/api/create-checkout')).toHaveLength(0);
+      });
+
+      it('keeps up with the typing after that', async () => {
+        chooseFulfillment('pickup');
+        await load();
+        await press();
+        const name = byId<HTMLInputElement>('pickup-name');
+        name.value = 'Pat';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+
+        expect(marked()).toEqual(['pickup-email', 'pickup-phone']);
+        expect(text('checkout-hint')).toBe('Add your email to continue.');
+      });
+    });
+
+    describe('delivery in the summary', () => {
+      it('says how far off free shipping is and prices the tab', async () => {
+        chooseFulfillment('shipping');
+        await load([item({ price: 40 })]);
+
+        expect(hidden('free-shipping')).toBe(false);
+        expect(text('free-shipping-text')).toBe('Add $35.00 for free shipping');
+        expect($('[data-shipping-cost-label]').textContent).toBe('$5.99');
+        expect(text('shipping-label')).toBe('Shipping');
+        expect(text('subtotal-label')).toBe('Subtotal (1 item)');
+      });
+
+      it('says shipping is free from $75', async () => {
+        chooseFulfillment('shipping');
+        await load([item({ price: 80 })]);
+
+        expect(text('free-shipping-text')).toBe('✓ You have free shipping');
+        expect($('[data-shipping-cost-label]').textContent).toBe('Free');
+      });
+
+      it('has no shipping talk for pick up', async () => {
+        chooseFulfillment('pickup');
+        await load([item({ price: 40 })]);
+
+        expect(hidden('free-shipping')).toBe(true);
+        expect(text('shipping-label')).toBe('Store pick up');
+      });
+
+      it('recalculates when the choice changes', async () => {
+        chooseFulfillment('shipping');
+        await load();
+        fetchMock.mockClear();
+        chooseFulfillment('pickup');
+        document.dispatchEvent(new CustomEvent('cart:fulfillment'));
+        await flush();
+
+        expect(bodyOf(calls('/api/calculate-cart')[0]).fulfillmentMethod).toBe(
+          'pickup'
+        );
+      });
     });
   });
 });

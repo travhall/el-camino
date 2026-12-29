@@ -63,18 +63,16 @@ async function stubCheckoutHost(page: Page) {
   );
 }
 
-async function confirmPickup(page: Page) {
+async function fillPickup(page: Page) {
   await page.click('[data-tab="pickup"]');
   await page.fill('#pickup-name', 'Test User');
   await page.fill('#pickup-email', 'test@example.com');
   await page.fill('#pickup-phone', '5551234567');
-  await page.click('#fulfillment-done-btn');
 }
 
 test.describe('Money path (no catalog needed)', () => {
-  // #checkout-button lives inside hidden md:block. Mobile projects render a
-  // different cart button/checkout path, so they are skipped (same as
-  // checkout-flow.spec.ts).
+  // Small screens fold the items into one row, so these run at desktop width.
+  // Mobile projects are skipped (same as checkout-flow.spec.ts).
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.beforeEach(async ({ context }, testInfo) => {
@@ -120,11 +118,11 @@ test.describe('Money path (no catalog needed)', () => {
     await expect(deck.locator('[data-action="decrease"]')).toBeDisabled();
 
     await deck.locator('[data-action="increase"]').click();
-    await expect(deck.locator('input.quantity-input')).toHaveValue('2');
+    await expect(deck.locator('[data-qty]')).toHaveText('2');
     await expect(page.locator('#subtotal')).toHaveText('$60.50');
 
     await deck.locator('[data-action="decrease"]').click();
-    await expect(deck.locator('input.quantity-input')).toHaveValue('1');
+    await expect(deck.locator('[data-qty]')).toHaveText('1');
     await expect(page.locator('#subtotal')).toHaveText('$35.50');
 
     await deck.locator('[data-action="remove"]').click();
@@ -132,7 +130,9 @@ test.describe('Money path (no catalog needed)', () => {
     await expect(page.locator('#subtotal')).toHaveText('$10.50');
 
     await itemRow(page, GRIP).locator('[data-action="remove"]').click();
-    await expect(page.locator('#empty-cart')).toBeVisible();
+    // The empty state waits for the Undo row to run out
+    await expect(page.locator('[data-undo-row]')).toBeVisible();
+    await expect(page.locator('#empty-cart')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#cart-content')).toBeHidden();
   });
 
@@ -143,11 +143,6 @@ test.describe('Money path (no catalog needed)', () => {
 
     const deck = itemRow(page, DECK);
     await expect(deck).toBeVisible();
-    await expect(deck).toContainText('Only 2 left');
-    await expect(deck.locator('input.quantity-input')).toHaveAttribute(
-      'max',
-      '2'
-    );
     await expect(deck.locator('[data-action="increase"]')).toBeDisabled();
 
     // Dropping below the cap re-enables the increase control
@@ -162,8 +157,10 @@ test.describe('Money path (no catalog needed)', () => {
 
     const deck = itemRow(page, DECK);
     await expect(deck).toBeVisible();
-    await expect(deck).toContainText('Out of stock');
-    await expect(deck.locator('[data-action="increase"]')).toBeDisabled();
+    await expect(deck).toContainText('Out of Stock');
+    await expect(deck).toContainText('Not in order');
+    await expect(deck.locator('[data-action="increase"]')).toHaveCount(0);
+    await expect(page.locator('#subtotal')).toHaveText('$0.00');
   });
 
   test('rejects incrementing past available inventory', async ({ page }) => {
@@ -183,7 +180,7 @@ test.describe('Money path (no catalog needed)', () => {
     await expect(page.locator('#notification-container')).toContainText(
       'Only 2 available'
     );
-    await expect(deck.locator('input.quantity-input')).toHaveValue('2');
+    await expect(deck.locator('[data-qty]')).toHaveText('2');
   });
 
   test('still renders the cart when the inventory endpoint fails', async ({
@@ -200,11 +197,7 @@ test.describe('Money path (no catalog needed)', () => {
     await expect(page.locator('#cart-content')).toBeVisible();
     await expect(page.locator('#cart-items-list')).toContainText(DECK.title);
     await expect(page.locator('#subtotal')).toHaveText('$35.50');
-    // Falls back to 99 per item, so nothing is capped or flagged low-stock
-    await expect(deck.locator('input.quantity-input')).toHaveAttribute(
-      'max',
-      '99'
-    );
+    // Falls back to 99 per item, so nothing is capped
     await expect(deck.locator('[data-action="increase"]')).toBeEnabled();
     expect(consoleErrors.join('\n')).toContain('Error loading inventory data');
   });
@@ -224,13 +217,16 @@ test.describe('Money path (no catalog needed)', () => {
     });
     await expect(page.locator('#cart-content')).toBeVisible();
 
-    // Checkout stays disabled until the fulfillment form is confirmed
-    await expect(page.locator('#checkout-button')).toBeDisabled();
+    // Pressing on an empty form says what is missing and goes nowhere
+    await page.click('#checkout-button');
+    await expect(page.locator('#checkout-hint')).toHaveText(
+      'Add your first name to continue.'
+    );
 
-    await confirmPickup(page);
+    await fillPickup(page);
 
     // Order summary reflects the (mocked) calculate-cart response
-    await expect(page.locator('#shipping-cost')).toHaveText('FREE');
+    await expect(page.locator('#shipping-cost')).toHaveText('Free');
     await expect(page.locator('#order-total')).toHaveText('$60.50');
 
     const checkoutBtn = page.locator('#checkout-button');
@@ -269,7 +265,7 @@ test.describe('Money path (no catalog needed)', () => {
       checkout: { status: 500, body: { error: 'boom' } },
     });
     await expect(page.locator('#cart-content')).toBeVisible();
-    await confirmPickup(page);
+    await fillPickup(page);
 
     const checkoutBtn = page.locator('#checkout-button');
     await expect(checkoutBtn).toBeEnabled();
@@ -304,7 +300,7 @@ test.describe('Money path (no catalog needed)', () => {
       },
     });
     await expect(page.locator('#cart-content')).toBeVisible();
-    await confirmPickup(page);
+    await fillPickup(page);
 
     const checkoutBtn = page.locator('#checkout-button');
     await expect(checkoutBtn).toBeEnabled();
@@ -316,9 +312,7 @@ test.describe('Money path (no catalog needed)', () => {
 
     // The page holds for 3s after a stock message, then follows checkoutUrl
     await expect(page).toHaveURL(handoffUrl, { timeout: 10000 });
-    await expect(
-      itemRow(page, DECK).locator('input.quantity-input')
-    ).toHaveValue('1');
+    await expect(itemRow(page, DECK).locator('[data-qty]')).toHaveText('1');
     await expect(page.locator('#subtotal')).toHaveText('$35.50');
   });
 
@@ -345,7 +339,6 @@ test.describe('Money path (no catalog needed)', () => {
     await page.fill('#shipping-city', 'Austin');
     await page.selectOption('#shipping-state', 'TX');
     await page.fill('#shipping-zip', '78701');
-    await page.click('#fulfillment-done-btn');
 
     // Order summary reflects the (mocked) calculate-cart response
     await expect(page.locator('#shipping-cost')).toHaveText('$6.00');

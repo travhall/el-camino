@@ -4,12 +4,32 @@
 // in a guarded init() so tests can control when it runs.
 import { cart } from '@/lib/cart';
 import type { CartItem } from '@/lib/cart/types';
-import { MoneyUtils } from '@/lib/square/money';
-import { createSlug } from '@/lib/square/slugUtils';
+import { buyableTotal, linePath } from '@/lib/cart/lines';
 import {
-  EL_CAMINO_LOGO_DATA_URI,
-  EL_CAMINO_LOADER_DATA_URI,
-} from '@/lib/constants/assets';
+  itemsSummary,
+  money,
+  plural,
+  renderCard,
+  renderPrice,
+  renderSoldCard,
+  sanitize,
+  type NotifyState,
+} from '@/lib/cart/pageCards';
+import {
+  checkFields,
+  fieldHint,
+  type FulfillmentMethod,
+} from '@/lib/cart/checkoutForm';
+import {
+  UNDO_MS,
+  undoRowHtml,
+  runUndoTimer,
+  type Removed,
+} from '@/lib/cart/undoRow';
+import {
+  FREE_SHIPPING_THRESHOLD_DOLLARS as FREE_FROM,
+  FLAT_RATE_SHIPPING_DOLLARS as FLAT_RATE,
+} from '@/lib/config/shipping';
 import { showNotification } from '@/lib/events';
 
 interface CartWindow {
@@ -20,18 +40,11 @@ interface CartWindow {
     confirmText?: string,
     cancelText?: string
   ) => void;
-  elco_expandFulfillmentForm?: () => void;
-  updateOrderSummaryOnFulfillmentChange?: (
-    method: string,
-    formData?: Record<string, string>,
-    formIsValid?: boolean,
-    shouldRecalculate?: boolean
-  ) => void;
 }
 
 interface CheckoutRequestBody {
   items: CartItem[];
-  fulfillmentMethod: 'shipping' | 'pickup';
+  fulfillmentMethod: FulfillmentMethod;
   shippingAddress?: {
     name: string;
     email: string;
@@ -54,18 +67,60 @@ interface CheckoutRequestBody {
 
 let isUpdating = false;
 let inventoryData: Record<string, number> = {};
+// Variations whose stock could not be checked. The endpoint counts them as 0,
+// which must not read as sold out
+let unknownStock = new Set<string>();
 let summaryUpdateTimeout: number;
-let fulfillmentFormIsValid = false;
+let summaryRequest = 0;
+let nothingBuyable = false;
+// The prices on screen, or null before the first render. A sale can start or
+// end after the rows are drawn
+let renderedPrices: string | null = null;
+let redrawWanted = false;
+/** Quantities the page brought down to the stock, to label their cards. */
+let lowered = new Map<string, { from: number; to: number }>();
+let notify = new Map<string, NotifyState>();
+let removed: (Removed<CartItem> & { row: number }) | null = null;
+let undoTimeout: number | undefined;
+/** The item list on a small screen; a large one always shows it. */
+let listOpen = false;
+/** Whether Continue has been pressed, so the fields now report themselves. */
+let tried = false;
 
-/** Escape HTML special characters to prevent XSS */
-function sanitize(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
+const NOTHING_BUYABLE = 'Nothing in your cart can be bought right now.';
+const MAX_GIFT_CARDS = 10;
+
+const keyOf = (item: CartItem) => `${item.id}:${item.variationId}`;
+const findLine = (key: string) =>
+  cart.getItems().find((item: CartItem) => keyOf(item) === key);
+
+/** How many the shop has, or null when there is no limit to go by. */
+function stockOf(item: CartItem): number | null {
+  if (item.isGiftCard || unknownStock.has(item.variationId)) return null;
+  return inventoryData[item.variationId] ?? null;
 }
+
+function isSoldOut(item: CartItem): boolean {
+  const stock = stockOf(item);
+  return stock !== null && stock <= 0;
+}
+
+function maxQuantity(item: CartItem): number {
+  if (item.isGiftCard) return MAX_GIFT_CARDS;
+  return stockOf(item) ?? 99;
+}
+
+const buyableItems = () =>
+  cart.getItems().filter((item: CartItem) => !isSoldOut(item));
+const subtotalNow = () => buyableTotal(cart.getItems(), isSoldOut);
+
+const priceSignature = (items: CartItem[]) =>
+  items
+    .map(
+      (item) =>
+        `${keyOf(item)}:${item.price}:${item.saleInfo?.salePrice}:${item.saleInfo?.originalPrice}`
+    )
+    .join('|');
 
 function getCartWindow(): CartWindow | null {
   if (typeof window === 'undefined') return null;
@@ -80,42 +135,33 @@ function setLoading(show: boolean): void {
   }
 }
 
-// Controls the "Continue to Payment" CTA enabled state
-function setFulfillmentValid(isValid: boolean): void {
-  fulfillmentFormIsValid = isValid;
+const byId = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T | null;
+const setText = (id: string, value: string) => {
+  const el = byId(id);
+  if (el) el.textContent = value;
+};
 
-  const checkoutBtn = document.getElementById(
-    'checkout-button'
-  ) as HTMLButtonElement | null;
-  const mobileCheckoutBtn = document.getElementById(
-    'mobile-checkout-button'
-  ) as HTMLButtonElement | null;
-  const hint = document.getElementById('checkout-hint');
-  const mobileHint = document.getElementById('mobile-checkout-hint');
+const chosenMethod = () =>
+  document.querySelector<HTMLInputElement>('input[name="fulfillment"]:checked')
+    ?.value as FulfillmentMethod | undefined;
 
-  if (checkoutBtn) {
-    checkoutBtn.disabled = !isValid;
-    checkoutBtn.classList.toggle('opacity-50', !isValid);
-    checkoutBtn.classList.toggle('cursor-not-allowed', !isValid);
-  }
-  if (mobileCheckoutBtn) {
-    mobileCheckoutBtn.disabled = !isValid;
-    mobileCheckoutBtn.classList.toggle('opacity-50', !isValid);
-    mobileCheckoutBtn.classList.toggle('cursor-not-allowed', !isValid);
-  }
-  if (hint) hint.classList.toggle('hidden', isValid);
-  if (mobileHint) mobileHint.classList.toggle('hidden', isValid);
+/** Why the page will not go on, once it has been asked to. */
+function applyCheckoutState(): void {
+  const button = byId<HTMLButtonElement>('checkout-button');
+  if (button) button.disabled = nothingBuyable || cart.getItems().length === 0;
 
-  // Update step indicator to reflect confirmed state
-  const indicator = document.getElementById('cart-step-indicator');
-  const subtitle = document.getElementById('cart-step-subtitle');
-  if (indicator)
-    indicator.textContent = isValid ? 'Step 2 of 2' : 'Step 1 of 2';
-  if (subtitle) {
-    subtitle.innerHTML = isValid
-      ? '<strong>Step Two:</strong> Review your order and proceed to payment.'
-      : '<strong>Step One:</strong> Choose your fulfillment option, <strong>Ship it</strong> or <strong>Pick it up</strong>, your call.';
-  }
+  const hint = byId('checkout-hint');
+  if (!hint) return;
+  hint.dataset.usualText ??= hint.textContent ?? '';
+  const method = chosenMethod();
+  const first = tried && method ? checkFields(method)[0] : undefined;
+  hint.textContent = nothingBuyable
+    ? NOTHING_BUYABLE
+    : first
+      ? fieldHint(first)
+      : hint.dataset.usualText;
+  hint.toggleAttribute('data-missing', nothingBuyable || !!first);
 }
 
 function showConfirmModal(
@@ -146,6 +192,7 @@ async function restoreCartItem(
 }
 
 async function loadInventoryData(items: CartItem[]): Promise<void> {
+  unknownStock = new Set();
   if (items.length === 0) {
     inventoryData = {};
     return;
@@ -163,6 +210,7 @@ async function loadInventoryData(items: CartItem[]): Promise<void> {
     const result = await response.json();
     if (result.success && result.inventory) {
       inventoryData = result.inventory;
+      unknownStock = new Set(result.unknown ?? []);
     } else {
       throw new Error(result.error || 'Failed to load inventory');
     }
@@ -175,205 +223,110 @@ async function loadInventoryData(items: CartItem[]): Promise<void> {
   }
 }
 
-function createCartItem(item: CartItem): string {
-  const itemKey = `${item.id}:${item.variationId}`;
-  const saleInfo = item.saleInfo;
-  const displayPrice = saleInfo?.salePrice || item.price;
-  const itemSubtotal = displayPrice * item.quantity;
-  const inventory = inventoryData[item.variationId] ?? 999;
-  const isOutOfStock = !item.isGiftCard && inventory <= 0;
-  const canIncrement = item.isGiftCard
-    ? item.quantity < 10
-    : !isOutOfStock && item.quantity < inventory;
+const noteFor = (item: CartItem) => {
+  const change = lowered.get(keyOf(item));
+  if (change) return `Qty ${change.from} to ${change.to}`;
+  return item.priceDropped ? 'Price drop' : '';
+};
 
-  let stockDisplay = '';
-  if (!item.isGiftCard) {
-    if (inventory === 0) {
-      stockDisplay = `<div class="text-xs text-red-600">Out of stock</div>`;
-    } else if (inventory > 0 && inventory < 10) {
-      stockDisplay = `<div class="text-xs text-(--content-meta)">Only ${inventory} left</div>`;
-    }
+const typedEmail = () =>
+  byId<HTMLInputElement>('shipping-email')?.value ||
+  byId<HTMLInputElement>('pickup-email')?.value ||
+  '';
+
+const soldCard = (item: CartItem) =>
+  renderSoldCard(item, notify.get(keyOf(item)), typedEmail());
+
+const cardOf = (key: string) =>
+  document.querySelector<HTMLElement>(`[data-item-container="${key}"]`);
+
+/** The items row, the summary and the delivery costs that follow the cart. */
+function paintTotals(): void {
+  const items = cart.getItems();
+  const buyable = buyableItems();
+  const subtotal = subtotalNow();
+  const count = buyable.reduce((sum, item) => sum + item.quantity, 0);
+  const method = chosenMethod();
+
+  setText('cart-title-count', plural(count, 'item'));
+  setText('items-count', plural(count, 'item'));
+  setText('items-sum', money(subtotal));
+  const summary = byId('items-summary');
+  if (summary) {
+    summary.innerHTML = itemsSummary(
+      listOpen,
+      items.length - buyable.length,
+      buyable.filter(noteFor).length
+    );
   }
 
-  const productSlug = createSlug(item.title);
-  const productUrl = `/product/${productSlug}`;
-  const safeTitle = sanitize(item.title);
-  const safeVariationName = item.variationName
-    ? sanitize(item.variationName)
-    : '';
-  const safeImage = sanitize(item.image || '');
-  const safeProductUrl = sanitize(productUrl);
-  const safeItemKey = sanitize(itemKey);
+  setText('subtotal-label', `Subtotal (${plural(count, 'item')})`);
+  setText('subtotal', money(subtotal));
+  setText('shipping-label', method === 'pickup' ? 'Store pick up' : 'Shipping');
 
-  const imageSection = safeImage
-    ? `<div
-          class="loading-skeleton absolute inset-0 w-full h-full rounded transition-opacity duration-300"
-          id="cart-placeholder-${safeItemKey}"
-          aria-hidden="true"
-        >
-          <div
-            class="absolute inset-0 flex items-center justify-center rounded"
-            style="background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: auto; background-position: center; background-repeat: no-repeat; opacity: 0.7;"
-          ></div>
-        </div>
-        <img
-          src="${safeImage}"
-          alt="${safeTitle}"
-          class="absolute inset-0 w-full h-full object-cover rounded border border-(--border-secondary) opacity-0 transition-opacity duration-300"
-          loading="eager"
-          data-shimmer-placeholder="cart-placeholder-${safeItemKey}"
-          data-shimmer-load-opacity="1"
-        />`
-    : `<img
-          src="${EL_CAMINO_LOGO_DATA_URI}"
-          alt="${safeTitle}"
-          class="absolute inset-0 w-full h-full object-contain p-1 rounded border border-(--border-secondary)"
-        />`;
-
-  const saleLabel = saleInfo
-    ? `${saleInfo.discountPercent ?? Math.round((1 - saleInfo.salePrice / saleInfo.originalPrice) * 100)}% Off`
-    : null;
-
-  return `
-    <div class="bg-(--surface-secondary) p-3 flex gap-3 self-start" data-item-container="${safeItemKey}">
-      <div class="shrink-0 relative w-16 h-16 lg:w-24 lg:h-24">
-        ${imageSection}
-        ${saleLabel ? `<div class="absolute top-0 left-0 z-10 bg-elco-fig-leaf-600 text-elco-beeswax-100 px-1.5 py-0.5 text-[10px] lg:text-xs font-bold leading-tight">${saleLabel}</div>` : ''}
-      </div>
-      <div class="grow flex flex-col justify-between min-w-0">
-        <div class="flex flex-row justify-between">
-          <div class="flex flex-col mb-2 lg:mb-0">
-            <h3 class="font-display text-xl md:text-2xl text-(--content-heading) leading-tight">
-              <a href="${safeProductUrl}" data-astro-prefetch="viewport" class="hover:text-(--content-emphasis) underline underline-offset-1 decoration-(--content-emphasis)/0 hover:decoration-(--content-emphasis)/80 hover:underline-offset-4 transition-all ease-in-out duration-300">
-                ${safeTitle}
-              </a>
-            </h3>
-            ${safeVariationName ? `<p class="text-(--content-meta) text-sm mt-0.5 mb-1">${safeVariationName}</p>` : ''}
-          </div>
-          <div>
-            <div class="text-right">
-              ${
-                saleInfo
-                  ? `<div class="hidden md:block text-(--content-meta) text-xs line-through">${MoneyUtils.format(MoneyUtils.fromFloat(saleInfo.originalPrice))} each</div>`
-                  : `<div class="hidden md:block text-(--content-meta) text-sm">${MoneyUtils.format(MoneyUtils.fromFloat(item.price))} each</div>`
-              }
-              <div data-line-subtotal class="font-display font-bold text-xl md:text-2xl text-(--content-emphasis)">
-                ${MoneyUtils.format(MoneyUtils.fromFloat(itemSubtotal))}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="flex justify-between items-end gap-4">
-          <div class="flex items-center gap-2">
-            <label for="quantity-${safeItemKey}" class="text-sm text-(--content-body) hidden lg:block">Qty:</label>
-            <div class="flex items-center border-2 border-(--border-primary) rounded-sm divide-x-2 divide-(--border-primary)">
-              <button
-                type="button"
-                class="px-3 py-2 transition-all ease-in-out duration-300 focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) text-(--content-body) hover:bg-(--surface-primary) flex items-center justify-center ${item.quantity <= 1 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}"
-                data-item-key="${safeItemKey}"
-                data-action="decrease"
-                ${item.quantity <= 1 ? 'disabled' : ''}
-                aria-label="Decrease quantity"
-              >
-                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"></path></svg>
-              </button>
-              <input
-                type="number"
-                id="quantity-${safeItemKey}"
-                class="quantity-input w-10 md:w-16 text-center py-2 border-0 bg-(--surface-primary) text-(--content-body) focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                value="${item.quantity}"
-                min="1"
-                max="${inventory}"
-                data-item-key="${safeItemKey}"
-                aria-label="Quantity for ${safeTitle}"
-              />
-              <button
-                type="button"
-                class="px-3 py-2 transition-all ease-in-out duration-300 focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) text-(--content-body) hover:bg-(--surface-primary) flex items-center justify-center ${!canIncrement ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}"
-                data-item-key="${safeItemKey}"
-                data-action="increase"
-                ${!canIncrement ? 'disabled' : ''}
-                aria-label="Increase quantity"
-              >
-                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"></path></svg>
-              </button>
-            </div>
-            ${stockDisplay}
-          </div>
-          <div class="flex items-center gap-4">
-            <button
-              type="button"
-              class="font-sans font-semibold text-xs lg:text-sm focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) inline-flex items-center justify-center py-1 px-2 text-(--content-body) bg-none border-none focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-body)/0 hover:decoration-(--content-body)/80 hover:underline-offset-4 transition-all ease-in-out duration-300"
-              data-item-key="${safeItemKey}"
-              data-item-title="${safeTitle}"
-              data-action="remove"
-            >
-              Remove
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
+  const free = subtotal >= FREE_FROM;
+  const tabCost = document.querySelector('[data-shipping-cost-label]');
+  if (tabCost) tabCost.textContent = free ? 'Free' : money(FLAT_RATE);
+  byId('free-shipping')?.classList.toggle(
+    'hidden',
+    method !== 'shipping' || subtotal <= 0
+  );
+  setText(
+    'free-shipping-text',
+    free
+      ? '✓ You have free shipping'
+      : `Add ${money(FREE_FROM - subtotal)} for free shipping`
+  );
+  const bar = byId('free-shipping-progress');
+  if (bar) bar.style.width = `${Math.min((subtotal / FREE_FROM) * 100, 100)}%`;
 }
 
 // ── Checkout ──────────────────────────────────────────────────────────────
 
 async function handleCheckout(): Promise<void> {
   try {
-    const items = cart.getItems();
-    if (items.length === 0) {
+    if (cart.getItems().length === 0) {
       showNotification('Your cart is empty', 'error');
       return;
     }
-
-    const fulfillmentRadio = document.querySelector(
-      'input[name="fulfillment"]:checked'
-    ) as HTMLInputElement;
-
-    if (!fulfillmentRadio) {
-      showNotification('Please choose a fulfillment method', 'error');
-      getCartWindow()?.elco_expandFulfillmentForm?.();
+    // What the totals on screen are for, and nothing else
+    const items = buyableItems();
+    if (items.length === 0) {
+      showNotification(NOTHING_BUYABLE, 'error');
       return;
     }
 
-    const fulfillmentMethod = fulfillmentRadio.value as 'shipping' | 'pickup';
+    const fulfillmentMethod = chosenMethod();
+    if (!fulfillmentMethod) {
+      showNotification('Please choose a fulfillment method', 'error');
+      return;
+    }
+
+    const formName =
+      fulfillmentMethod === 'shipping'
+        ? '[data-shipping-form]'
+        : '[data-pickup-form]';
+    const form = document.querySelector<HTMLElement>(formName);
+    if (!form) {
+      showNotification(
+        `${fulfillmentMethod === 'shipping' ? 'Shipping' : 'Pick up'} form not found`,
+        'error'
+      );
+      return;
+    }
+
+    tried = true;
+    const missing = checkFields(fulfillmentMethod);
+    applyCheckoutState();
+    if (missing.length) {
+      missing[0].focus?.({ preventScroll: true });
+      missing[0].scrollIntoView?.({ block: 'center' });
+      return;
+    }
+
     const requestBody: CheckoutRequestBody = { items, fulfillmentMethod };
 
     if (fulfillmentMethod === 'shipping') {
-      const form = document.querySelector(
-        '[data-shipping-form]'
-      ) as HTMLElement;
-      if (!form) {
-        showNotification('Shipping form not found', 'error');
-        return;
-      }
-      const shippingRequiredIds = [
-        'shipping-first-name',
-        'shipping-last-name',
-        'shipping-email',
-        'shipping-phone',
-        'shipping-address',
-        'shipping-city',
-        'shipping-state',
-        'shipping-zip',
-      ];
-      let isValid = true;
-      shippingRequiredIds.forEach((id) => {
-        const input = form.querySelector(`#${id}`) as
-          HTMLInputElement | HTMLSelectElement | null;
-        if (!input || !input.value.trim()) {
-          isValid = false;
-        }
-      });
-      if (!isValid) {
-        showNotification(
-          'Please fill in all required shipping fields',
-          'error'
-        );
-        getCartWindow()?.elco_expandFulfillmentForm?.();
-        return;
-      }
       requestBody.shippingAddress = {
         name: `${(form.querySelector('#shipping-first-name') as HTMLInputElement).value} ${(form.querySelector('#shipping-last-name') as HTMLInputElement).value}`.trim(),
         email: (form.querySelector('#shipping-email') as HTMLInputElement)
@@ -393,23 +346,7 @@ async function handleCheckout(): Promise<void> {
           (form.querySelector('#shipping-instructions') as HTMLTextAreaElement)
             .value || undefined,
       };
-    } else if (fulfillmentMethod === 'pickup') {
-      const form = document.querySelector('[data-pickup-form]') as HTMLElement;
-      if (!form) {
-        showNotification('Pick up form not found', 'error');
-        return;
-      }
-      const pickupRequiredIds = ['pickup-name', 'pickup-email', 'pickup-phone'];
-      let isValid = true;
-      pickupRequiredIds.forEach((id) => {
-        const input = form.querySelector(`#${id}`) as HTMLInputElement | null;
-        if (!input || !input.value.trim()) isValid = false;
-      });
-      if (!isValid) {
-        showNotification('Please fill in all required pickup fields', 'error');
-        getCartWindow()?.elco_expandFulfillmentForm?.();
-        return;
-      }
+    } else {
       requestBody.pickupContact = {
         name: (form.querySelector('#pickup-name') as HTMLInputElement).value,
         email: (form.querySelector('#pickup-email') as HTMLInputElement).value,
@@ -477,9 +414,9 @@ function handleClearCart(): void {
       ? `Are you sure you want to remove "${items[0].title}" from your cart?`
       : `Are you sure you want to remove all ${itemCount} item${itemCount > 1 ? 's' : ''} from your cart?`,
     async () => {
+      forgetRemoved();
       cart.clear();
-      // Reset to step 1 when cart is cleared
-      getCartWindow()?.elco_expandFulfillmentForm?.();
+      tried = false;
       await updateDisplay();
       showNotification(
         isSingle ? `"${snapshot[0].title}" removed` : 'Cart cleared',
@@ -507,319 +444,310 @@ function handleClearCart(): void {
   );
 }
 
-function updateMobileBar(): void {
-  const bar = document.getElementById('mobile-checkout-bar');
-  if (!bar) return;
+/** Rounded down: a fraction of a pixel under the header shows what is behind. */
+const headerHeight = () =>
+  Math.floor(
+    document.querySelector('header')?.getBoundingClientRect().height ?? 0
+  );
 
-  const items = cart.getItems();
-  if (items.length === 0) {
-    bar.classList.add('hidden');
+function setListOpen(open: boolean): void {
+  listOpen = open;
+  byId('items-panel')?.classList.toggle('max-lg:hidden', !open);
+  const toggle = byId('items-toggle');
+  if (!toggle) return;
+  toggle.setAttribute('aria-expanded', String(open));
+  // Open, the row stays at the top, so the list can be closed from anywhere in it
+  toggle.classList.toggle('max-lg:sticky', open);
+  paintTotals();
+  const header = headerHeight();
+  if (!open && toggle.getBoundingClientRect().top < header) {
+    toggle.scrollIntoView?.();
+  }
+}
+
+/** Property handlers, so a repeated page-load cannot double them. */
+function attachEventListeners(): void {
+  const header = headerHeight();
+  for (const id of ['items-toggle', 'delivery-heading']) {
+    const el = byId(id);
+    if (el) el.style.scrollMarginTop = `${header}px`;
+  }
+  const toggle = byId('items-toggle');
+  if (toggle) {
+    toggle.style.top = `${header}px`;
+    toggle.onclick = () => setListOpen(!listOpen);
+  }
+  const done = byId('items-done');
+  if (done) {
+    done.onclick = () => {
+      setListOpen(false);
+      byId('delivery-heading')?.scrollIntoView?.();
+    };
+  }
+
+  const checkout = byId('checkout-button');
+  if (checkout) checkout.onclick = () => void handleCheckout();
+  const clear = byId('clear-cart-button');
+  if (clear) clear.onclick = handleClearCart;
+
+  const form = byId('fulfillment-selector-wrapper');
+  if (form) {
+    const recheck = () => {
+      if (tried) applyCheckoutState();
+    };
+    form.oninput = recheck;
+    form.onchange = recheck;
+  }
+
+  const list = byId('cart-items-list');
+  if (list) list.onclick = handleListClick;
+}
+
+async function handleListClick(e: Event): Promise<void> {
+  const button = (e.target as HTMLElement).closest<HTMLButtonElement>(
+    'button[data-action]'
+  );
+  if (!button || button.disabled) return;
+  e.preventDefault();
+
+  const { action, itemKey = '' } = button.dataset;
+  try {
+    if (action === 'undo') return await undoRemove();
+    const line = findLine(itemKey);
+    if (!line) return;
+
+    switch (action) {
+      case 'increase': {
+        const max = maxQuantity(line);
+        if (line.quantity + 1 > max) {
+          showNotification(`Only ${max} available`, 'error');
+          return;
+        }
+        await cart.updateQuantity(itemKey, line.quantity + 1);
+        return await updateCartItemQuantity(itemKey);
+      }
+      case 'decrease':
+        if (line.quantity === 1) return await removeLine(itemKey);
+        await cart.updateQuantity(itemKey, line.quantity - 1);
+        return await updateCartItemQuantity(itemKey);
+      case 'remove':
+      case 'dismiss':
+        return await removeLine(itemKey);
+      case 'notify': {
+        notify.set(itemKey, 'ask');
+        const card = cardOf(itemKey);
+        if (card) card.outerHTML = soldCard(line);
+        cardOf(itemKey)
+          ?.querySelector<HTMLInputElement>('[data-notify-email]')
+          ?.focus();
+        return;
+      }
+      case 'send':
+        return await signUp(line, button);
+    }
+  } catch (error) {
+    console.error('Error handling cart action:', error);
+    showNotification('Error updating cart', 'error');
+  }
+}
+
+/** Ask to be told when a sold-out line is back. */
+async function signUp(
+  line: CartItem,
+  button: HTMLButtonElement
+): Promise<void> {
+  const key = keyOf(line);
+  const input = cardOf(key)?.querySelector<HTMLInputElement>(
+    '[data-notify-email]'
+  );
+  const email = input?.value.trim() ?? '';
+  if (!email || !input?.validity.valid) {
+    showNotification('Enter a valid email address', 'error');
+    input?.focus();
     return;
   }
 
-  bar.classList.remove('hidden');
+  const body = new FormData();
+  body.set('email', email);
+  body.set('product_title', line.title);
+  body.set('product_id', line.id);
+  body.set('variation_id', line.variationId);
+  body.set('product_url', new URL(linePath(line), window.location.href).href);
+  const failed = 'Could not sign you up. Please try again.';
 
-  const mobileSubtotal = document.getElementById('mobile-subtotal');
-  if (mobileSubtotal)
-    mobileSubtotal.textContent = MoneyUtils.format(
-      MoneyUtils.fromFloat(cart.getTotal())
-    );
-}
-
-function attachEventListeners(): void {
-  const checkoutButton = document.getElementById(
-    'checkout-button'
-  ) as HTMLButtonElement | null;
-  const mobileCheckoutButton = document.getElementById(
-    'mobile-checkout-button'
-  ) as HTMLButtonElement | null;
-  const clearCartButton = document.getElementById('clear-cart-button');
-
-  checkoutButton?.addEventListener('click', () => {
-    if (fulfillmentFormIsValid) handleCheckout();
-  });
-  mobileCheckoutButton?.addEventListener('click', () => {
-    if (fulfillmentFormIsValid) handleCheckout();
-  });
-  clearCartButton?.addEventListener('click', handleClearCart);
-}
-
-function setupCartItemEventListeners() {
-  const cartItemsList = document.getElementById('cart-items-list');
-  if (!cartItemsList) return;
-
-  const newCartItemsList = cartItemsList.cloneNode(true) as HTMLElement;
-  const parent = cartItemsList.parentNode;
-  if (parent) parent.replaceChild(newCartItemsList, cartItemsList);
-
-  newCartItemsList.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    const button = target.closest('button[data-action]') as HTMLButtonElement;
-    if (!button || button.disabled) return;
-    e.preventDefault();
-
-    const action = button.dataset.action;
-    const itemKey = button.dataset.itemKey;
-    if (!itemKey) return;
-
-    try {
-      switch (action) {
-        case 'increase': {
-          const items = cart.getItems();
-          const item = items.find(
-            (i: CartItem) => `${i.id}:${i.variationId}` === itemKey
-          );
-          if (item) {
-            const newQty = item.quantity + 1;
-            const inventory = inventoryData[item.variationId] ?? 999;
-            if (newQty <= inventory) {
-              await cart.updateQuantity(itemKey, newQty);
-              await updateCartItemQuantity(itemKey);
-            } else {
-              showNotification(`Only ${inventory} available`, 'error');
-            }
-          }
-          break;
-        }
-        case 'decrease': {
-          const currentItems = cart.getItems();
-          const currentItem = currentItems.find(
-            (i: CartItem) => `${i.id}:${i.variationId}` === itemKey
-          );
-          if (currentItem) {
-            if (currentItem.quantity === 1) {
-              const snapshot = { ...currentItem };
-              cart.removeItem(itemKey);
-              await updateDisplay();
-              showNotification(`"${snapshot.title}" removed`, 'success', 6000, {
-                label: 'Undo',
-                onClick: async () => {
-                  try {
-                    const result = await restoreCartItem(snapshot);
-                    if (result.success) {
-                      await updateDisplay();
-                      showNotification(
-                        `"${snapshot.title}" restored`,
-                        'success'
-                      );
-                    } else {
-                      showNotification(
-                        result.message || 'Could not restore item',
-                        'error'
-                      );
-                    }
-                  } catch {
-                    showNotification('Could not restore item', 'error');
-                  }
-                },
-              });
-            } else {
-              await cart.updateQuantity(itemKey, currentItem.quantity - 1);
-              await updateCartItemQuantity(itemKey);
-            }
-          }
-          break;
-        }
-        case 'remove': {
-          const allItems = cart.getItems();
-          const itemToRemove = allItems.find(
-            (i: CartItem) => `${i.id}:${i.variationId}` === itemKey
-          );
-          if (itemToRemove) {
-            const snapshot = { ...itemToRemove };
-            cart.removeItem(itemKey);
-            await updateDisplay();
-            showNotification(`"${snapshot.title}" removed`, 'success', 6000, {
-              label: 'Undo',
-              onClick: async () => {
-                try {
-                  const result = await restoreCartItem(snapshot);
-                  if (result.success) {
-                    await updateDisplay();
-                    showNotification(`"${snapshot.title}" restored`, 'success');
-                  } else {
-                    showNotification(
-                      result.message || 'Could not restore item',
-                      'error'
-                    );
-                  }
-                } catch {
-                  showNotification('Could not restore item', 'error');
-                }
-              },
-            });
-          }
-          break;
-        }
-      }
-    } catch (error) {
-      console.error('Error handling cart action:', error);
-      showNotification('Error updating cart', 'error');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/back-in-stock', {
+      method: 'POST',
+      body,
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      showNotification(data?.error || failed, 'error');
+      return;
     }
-  });
+    notify.set(key, 'done');
+    const card = cardOf(key);
+    if (card) card.outerHTML = soldCard(line);
+  } catch {
+    showNotification(failed, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
 
-  let inputTimeout: number;
-  newCartItemsList.addEventListener('input', (e) => {
-    const target = e.target as HTMLInputElement;
-    if (!target.classList.contains('quantity-input')) return;
-    const itemKey = target.dataset.itemKey;
-    if (!itemKey) return;
+function forgetRemoved(): void {
+  clearTimeout(undoTimeout);
+  removed = null;
+}
 
-    clearTimeout(inputTimeout);
-    inputTimeout = window.setTimeout(async () => {
-      const newQuantity = parseInt(target.value, 10);
-      if (newQuantity < 1) {
-        target.value = '1';
-        return;
-      }
+/** The time to take it back is up. */
+function dismissUndo(): void {
+  forgetRemoved();
+  // Take the row out where it stands: a redraw would reload every photo
+  document.querySelector('#cart-items-list [data-undo-row]')?.remove();
+  if (cart.getItems().length === 0) updateDisplay();
+}
 
-      const inventory = (() => {
-        const cartItem = cart
-          .getItems()
-          .find((i: CartItem) => `${i.id}:${i.variationId}` === itemKey);
-        return cartItem ? (inventoryData[cartItem.variationId] ?? 999) : 999;
-      })();
-      if (newQuantity > inventory) {
-        target.value = inventory.toString();
-        showNotification(`Only ${inventory} available`, 'error');
-        return;
-      }
+async function removeLine(itemKey: string): Promise<void> {
+  const items = cart.getItems();
+  const index = items.findIndex((item) => keyOf(item) === itemKey);
+  const line = items[index];
+  if (!line) return;
 
-      try {
-        await cart.updateQuantity(itemKey, newQuantity);
-        await updateCartItemQuantity(itemKey);
-      } catch (error) {
-        console.error('Error updating quantity:', error);
-        showNotification('Error updating quantity', 'error');
-      }
-    }, 500);
-  });
+  forgetRemoved();
+  // Putting a sold-out line back would be refused, so it gets no Undo
+  if (!isSoldOut(line)) {
+    const row = buyableItems().findIndex((item) => keyOf(item) === itemKey);
+    removed = { item: { ...line }, index, row, since: Date.now() };
+    undoTimeout = window.setTimeout(dismissUndo, UNDO_MS);
+  }
+  lowered.delete(itemKey);
+  cart.removeItem(itemKey);
+  await updateDisplay();
+}
+
+async function undoRemove(): Promise<void> {
+  if (!removed) return;
+  const { item, index } = removed;
+  forgetRemoved();
+
+  try {
+    const result = await restoreCartItem(item);
+    if (result.success) {
+      cart.moveItem(keyOf(item), index);
+      showNotification(`"${item.title}" restored`, 'success');
+    } else {
+      showNotification(result.message || 'Could not restore item', 'error');
+    }
+  } catch {
+    showNotification('Could not restore item', 'error');
+  }
+  await updateDisplay();
 }
 
 async function updateCartItemQuantity(itemKey: string): Promise<void> {
-  const items = cart.getItems();
-  const item = items.find(
-    (i: CartItem) => `${i.id}:${i.variationId}` === itemKey
-  );
+  const item = findLine(itemKey);
 
   if (!item) {
     await updateDisplay();
     return;
   }
 
-  const inventory = inventoryData[item.variationId] ?? 999;
-  const saleInfo = item.saleInfo;
-  const displayPrice = saleInfo?.salePrice || item.price;
-  const itemSubtotal = displayPrice * item.quantity;
-  const total = cart.getTotal();
-
-  const quantityInput = document.querySelector(
-    `input[data-item-key="${itemKey}"]`
-  ) as HTMLInputElement;
-  if (quantityInput) quantityInput.value = item.quantity.toString();
-
-  const itemContainer = document.querySelector(
-    `[data-item-container="${itemKey}"]`
-  );
-  if (itemContainer) {
-    const subtotalEl = itemContainer.querySelector('[data-line-subtotal]');
-    if (subtotalEl)
-      subtotalEl.textContent = MoneyUtils.format(
-        MoneyUtils.fromFloat(itemSubtotal)
-      );
-
-    const decreaseBtn = itemContainer.querySelector(
-      '[data-action="decrease"]'
-    ) as HTMLButtonElement;
-    const increaseBtn = itemContainer.querySelector(
-      '[data-action="increase"]'
-    ) as HTMLButtonElement;
-
-    if (decreaseBtn) {
-      decreaseBtn.disabled = item.quantity <= 1;
-      decreaseBtn.classList.toggle('opacity-50', item.quantity <= 1);
-      decreaseBtn.classList.toggle('cursor-not-allowed', item.quantity <= 1);
-    }
-    if (increaseBtn) {
-      const canIncrement = item.quantity < inventory;
-      increaseBtn.disabled = !canIncrement;
-      increaseBtn.classList.toggle('opacity-50', !canIncrement);
-      increaseBtn.classList.toggle('cursor-not-allowed', !canIncrement);
+  // The label was about the quantity the page chose, not this one
+  if (lowered.delete(itemKey)) {
+    const note = cardOf(itemKey)?.querySelector('[data-note]');
+    if (noteFor(item)) {
+      if (note) note.textContent = noteFor(item);
+    } else {
+      note?.remove();
     }
   }
 
-  const subtotalEl = document.getElementById('subtotal');
-  if (subtotalEl)
-    subtotalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(total));
+  const card = cardOf(itemKey);
+  if (card) {
+    const price = card.querySelector('[data-price]');
+    if (price) price.innerHTML = renderPrice(item);
+    const qty = card.querySelector('[data-qty]');
+    if (qty) qty.textContent = String(item.quantity);
+    const decrease = card.querySelector<HTMLButtonElement>(
+      '[data-action="decrease"]'
+    );
+    if (decrease) decrease.disabled = item.quantity <= 1;
+    const increase = card.querySelector<HTMLButtonElement>(
+      '[data-action="increase"]'
+    );
+    if (increase) increase.disabled = item.quantity >= maxQuantity(item);
+  }
 
-  debouncedUpdateOrderSummary(total);
+  paintTotals();
+  debouncedUpdateOrderSummary();
 }
 
-function debouncedUpdateOrderSummary(subtotal: number): void {
+function debouncedUpdateOrderSummary(): void {
   clearTimeout(summaryUpdateTimeout);
   summaryUpdateTimeout = window.setTimeout(() => {
-    updateOrderSummary(subtotal);
+    updateOrderSummary();
   }, 400);
 }
 
-async function updateOrderSummary(subtotal: number): Promise<void> {
-  const fulfillmentRadio = document.querySelector(
-    'input[name="fulfillment"]:checked'
-  ) as HTMLInputElement;
+async function updateOrderSummary(): Promise<void> {
+  // Only the newest answer may be shown
+  const request = ++summaryRequest;
+  const items = buyableItems();
+  const subtotal = subtotalNow();
+  const fulfillmentMethod = chosenMethod();
 
-  const subtotalEl = document.getElementById('subtotal');
-  const taxEl = document.getElementById('tax-amount');
-  const shippingEl = document.getElementById('shipping-cost');
-  const totalEl = document.getElementById('order-total');
-  const labelEl = document.getElementById('order-total-label');
+  const showEstimate = () => {
+    setText('order-total-label', 'Estimated Total');
+    setText('order-total', money(subtotal));
+  };
 
-  if (subtotalEl)
-    subtotalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(subtotal));
+  paintTotals();
 
-  if (!fulfillmentRadio) {
-    if (taxEl) taxEl.textContent = '—';
-    if (shippingEl) shippingEl.textContent = '—';
-    if (labelEl) labelEl.textContent = 'Estimated Total';
-    if (totalEl)
-      totalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(subtotal));
+  if (!fulfillmentMethod || items.length === 0) {
+    setText('tax-amount', '—');
+    setText('shipping-cost', '—');
+    showEstimate();
     return;
   }
 
-  const fulfillmentMethod = fulfillmentRadio.value as 'shipping' | 'pickup';
-  if (shippingEl) shippingEl.textContent = 'Calculating…';
+  setText('shipping-cost', 'Calculating…');
+  showEstimate();
 
   try {
     const response = await fetch('/api/calculate-cart', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: cart.getItems(), fulfillmentMethod }),
+      body: JSON.stringify({ items, fulfillmentMethod }),
     });
 
     const data = await response.json();
+    if (request !== summaryRequest) return;
     if (!data.success) throw new Error(data.error || 'Calculation failed');
 
-    const shippingCost = data.shipping;
-    const taxAmount = data.tax;
-    const orderTotal = data.total;
-    const shippingDisplay =
-      shippingCost === 0
-        ? 'FREE'
-        : MoneyUtils.format(MoneyUtils.fromFloat(shippingCost));
-
-    if (taxEl)
-      taxEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(taxAmount));
-    if (shippingEl) shippingEl.textContent = shippingDisplay;
-    if (labelEl) labelEl.textContent = 'Order Total';
-    if (totalEl)
-      totalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(orderTotal));
-
-    updateMobileBar();
+    setText('tax-amount', money(data.tax));
+    setText(
+      'shipping-cost',
+      data.shipping === 0 ? 'Free' : money(data.shipping)
+    );
+    setText('order-total-label', 'Total');
+    setText('order-total', money(data.total));
   } catch (error) {
     console.error('Error calculating order summary:', error);
-    if (shippingEl) shippingEl.textContent = '—';
-    if (labelEl) labelEl.textContent = 'Estimated Total';
-    if (totalEl)
-      totalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(subtotal));
+    if (request !== summaryRequest) return;
+    setText('shipping-cost', '—');
+    showEstimate();
+  }
+}
+
+/** Someone else may have bought some since it went in the cart. */
+async function fitToStock(items: CartItem[]): Promise<void> {
+  for (const item of items) {
+    const stock = stockOf(item);
+    if (!stock || item.quantity <= stock) continue;
+    lowered.set(keyOf(item), { from: item.quantity, to: stock });
+    await cart.updateQuantity(keyOf(item), stock);
   }
 }
 
@@ -828,93 +756,96 @@ async function updateDisplay(): Promise<void> {
   isUpdating = true;
 
   try {
-    const items = cart.getItems();
-    const total = cart.getTotal();
-
-    await loadInventoryData(items);
+    await loadInventoryData(cart.getItems());
 
     const cartLoading = document.getElementById('cart-loading');
     const emptyCart = document.getElementById('empty-cart');
     const cartContent = document.getElementById('cart-content');
     const cartItemsList = document.getElementById('cart-items-list');
-    const subtotalEl = document.getElementById('subtotal');
 
-    if (!emptyCart || !cartContent || !cartItemsList || !subtotalEl) return;
+    if (!emptyCart || !cartContent || !cartItemsList) return;
 
     if (cartLoading) cartLoading.classList.add('hidden');
 
-    if (items.length === 0) {
-      emptyCart.classList.remove('hidden');
-      cartContent.classList.add('hidden');
-      document.getElementById('clear-cart-wrapper')?.classList.add('hidden');
-      setFulfillmentValid(false);
-      updateMobileBar();
-    } else {
-      emptyCart.classList.add('hidden');
-      cartContent.classList.remove('hidden');
-      document.getElementById('clear-cart-wrapper')?.classList.remove('hidden');
+    await fitToStock(cart.getItems());
+    // Read after the waiting: a sale may have started or ended meanwhile
+    const items = cart.getItems();
+    renderedPrices = priceSignature(items);
+    nothingBuyable = items.length > 0 && items.every(isSoldOut);
 
-      const hasGiftCard = items.some((item: CartItem) => item.isGiftCard);
-      const wrapper = document.getElementById('fulfillment-selector-wrapper');
-      if (wrapper) wrapper.dataset.hasGiftCard = String(hasGiftCard);
-      document.dispatchEvent(
-        new CustomEvent('cart:giftcard', { detail: { hasGiftCard } })
-      );
+    // The empty state waits for the Undo row to run out
+    const empty = items.length === 0 && !removed;
+    emptyCart.classList.toggle('hidden', !empty);
+    cartContent.classList.toggle('hidden', empty);
+    document
+      .getElementById('clear-cart-wrapper')
+      ?.classList.toggle('hidden', items.length === 0);
+    if (empty) return applyCheckoutState();
 
-      // Update items list (always render, even if hidden on Step 1 — needed for checkout)
-      const cartItemsHtml = items.map(createCartItem).join('');
-      cartItemsList.innerHTML = cartItemsHtml;
+    const hasGiftCard = items.some((item: CartItem) => item.isGiftCard);
+    const wrapper = document.getElementById('fulfillment-selector-wrapper');
+    if (wrapper) wrapper.dataset.hasGiftCard = String(hasGiftCard);
+    document.dispatchEvent(
+      new CustomEvent('cart:giftcard', { detail: { hasGiftCard } })
+    );
 
-      subtotalEl.textContent = MoneyUtils.format(MoneyUtils.fromFloat(total));
-      setupCartItemEventListeners();
-      updateMobileBar();
-
-      updateOrderSummary(total);
+    // Sold-out lines lead: they are what needs a decision
+    const rows = buyableItems().map((item) =>
+      renderCard(item, maxQuantity(item), noteFor(item))
+    );
+    if (removed) {
+      rows.splice(removed.row, 0, undoRowHtml(sanitize(removed.item.title)));
     }
+    cartItemsList.innerHTML = [
+      ...items.filter(isSoldOut).map(soldCard),
+      ...rows,
+    ].join('');
+    if (removed) runUndoTimer(cartItemsList, removed.since);
+    applyCheckoutState();
+    updateOrderSummary();
   } catch (error) {
     console.error('Error updating cart display:', error);
   } finally {
     isUpdating = false;
+    if (redrawWanted) {
+      redrawWanted = false;
+      redrawIfPricesChanged();
+    }
   }
 }
 
-function setupFulfillmentListeners(): void {
-  const cartWindow = getCartWindow();
-  if (cartWindow) {
-    cartWindow.updateOrderSummaryOnFulfillmentChange = (
-      _method: string,
-      _formData?: Record<string, string>,
-      formIsValid?: boolean,
-      shouldRecalculate?: boolean
-    ) => {
-      setFulfillmentValid(formIsValid === true);
-      if (shouldRecalculate) {
-        updateOrderSummary(cart.getTotal());
-      }
-    };
+/** The cart announces a sale that started or ended under the page. */
+function redrawIfPricesChanged(): void {
+  if (!document.getElementById('cart-items-list')) return;
+  if (isUpdating) {
+    redrawWanted = true;
+    return;
   }
+  if (renderedPrices === null) return;
+  if (priceSignature(cart.getItems()) !== renderedPrices) updateDisplay();
+}
 
-  // FulfillmentSelector's restoreForm() may have already collapsed (confirmed) before
-  // this handler was registered — catch up by checking chip visibility now.
-  const chip = document.getElementById('fulfillment-summary-chip');
-  const checkedRadio = document.querySelector<HTMLInputElement>(
-    'input[name="fulfillment"]:checked'
-  );
-  if (chip && !chip.classList.contains('hidden') && checkedRadio) {
-    setFulfillmentValid(true);
-    updateOrderSummary(cart.getTotal());
-  }
+/** The delivery choice changed: new costs, and new fields to ask for. */
+function onFulfillmentChange(): void {
+  if (!byId('cart-items-list')) return;
+  tried = false;
+  applyCheckoutState();
+  updateOrderSummary();
 }
 
 function handlePageLoad() {
   // Reset per-page-load state — View Transitions keeps module scope alive across
   // navigations, so stale values from a previous visit would otherwise persist. cSpell:ignore giftcard navigations
-  fulfillmentFormIsValid = false;
+  nothingBuyable = false;
+  renderedPrices = null;
+  tried = false;
+  listOpen = false;
+  lowered = new Map();
+  notify = new Map();
+  forgetRemoved();
 
   attachEventListeners();
   updateDisplay();
-  setupFulfillmentListeners();
-  updateMobileBar();
 }
 
 let initialized = false;
@@ -924,10 +855,14 @@ export function init(): void {
   initialized = true;
 
   document.addEventListener('astro:page-load', handlePageLoad);
+  window.addEventListener('cartUpdated', redrawIfPricesChanged);
+  document.addEventListener('cart:fulfillment', onFulfillmentChange);
 
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       document.removeEventListener('astro:page-load', handlePageLoad);
+      window.removeEventListener('cartUpdated', redrawIfPricesChanged);
+      document.removeEventListener('cart:fulfillment', onFulfillmentChange);
     });
   }
 }

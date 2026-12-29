@@ -570,6 +570,26 @@ describe('CartManager Real Implementation Tests', () => {
       await expect(cart.addItem(item)).resolves.not.toThrow();
     });
 
+    it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+      'refuses a quantity of %s and keeps what it had',
+      async (quantity) => {
+        await cart.addItem({
+          id: 'prod-nan',
+          variationId: 'var-nan',
+          catalogObjectId: 'cat-nan',
+          title: 'Test Product',
+          price: 25,
+          quantity: 1,
+          variationName: 'Small',
+        });
+
+        const result = await cart.updateQuantity('prod-nan:var-nan', quantity);
+
+        expect(result.success).toBe(false);
+        expect(cart.getVariationQuantity('prod-nan', 'var-nan')).toBe(1);
+      }
+    );
+
     it('should return error when updating non-existent item', async () => {
       const result = await cart.updateQuantity('non-existent-key', 5);
 
@@ -2011,6 +2031,51 @@ describe('CartManager Real Implementation Tests', () => {
       cart.moveItem('z:var-z', 0);
 
       expect(order()).toEqual(['a', 'b', 'c']);
+    });
+  });
+
+  describe('a price that drops after a line was added', () => {
+    const SALE = { salePrice: 40, originalPrice: 50, discountPercent: 20 };
+    const saved = (over = {}) => ({
+      id: 'p',
+      variationId: 'v',
+      catalogObjectId: 'c',
+      title: 'Hoodie',
+      price: 50,
+      quantity: 1,
+      ...over,
+    });
+
+    async function reload(line: object, sale: object | null) {
+      (global.fetch as Mock).mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ success: true, saleInfo: { v: sale } }),
+        })
+      );
+      mockLocalStorage['cart'] = JSON.stringify([line]);
+      cart.forceRefresh();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return cart.getItems()[0];
+    }
+
+    it('marks the line', async () => {
+      expect((await reload(saved(), SALE)).priceDropped).toBe(true);
+    });
+
+    it('keeps the mark on later loads', async () => {
+      const line = saved({ saleInfo: SALE, priceDropped: true });
+      expect((await reload(line, SALE)).priceDropped).toBe(true);
+    });
+
+    it('does not mark a line that was added at the sale price', async () => {
+      const line = saved({ saleInfo: SALE });
+      expect((await reload(line, SALE)).priceDropped).toBeUndefined();
+    });
+
+    it('takes the mark off when the sale ends', async () => {
+      const line = saved({ saleInfo: SALE, priceDropped: true });
+      expect((await reload(line, null)).priceDropped).toBeUndefined();
     });
   });
 });

@@ -38,7 +38,7 @@ describe('Sale badge', () => {
 describe('Flags elsewhere', () => {
   it.each([
     'src/scripts/mini-cart-client.ts',
-    'src/scripts/cart-page-client.ts',
+    'src/lib/cart/pageCards.ts',
     'src/components/OpenStatusBadge.astro',
     'src/components/Notification.astro',
     'src/lib/product/backInStockForm.ts',
@@ -61,7 +61,7 @@ describe('Flags elsewhere', () => {
   it.each([
     ...BADGES,
     'src/scripts/mini-cart-client.ts',
-    'src/scripts/cart-page-client.ts',
+    'src/lib/cart/pageCards.ts',
   ])('has square corners in %s', (file) => {
     const rounded = readFileSync(file, 'utf8')
       .split('\n')

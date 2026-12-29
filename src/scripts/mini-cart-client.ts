@@ -1,10 +1,11 @@
 import type { CartItem } from '@/lib/cart/types';
 import { showNotification } from '@/lib/events';
-import { createSlug, createVariantSlug } from '@/lib/square/slugUtils';
+import { buyableTotal as totalOf, linePath } from '@/lib/cart/lines';
 import {
   EL_CAMINO_LOGO_DATA_URI,
   EL_CAMINO_LOADER_DATA_URI,
 } from '@/lib/constants/assets';
+import { UNDO_MS, undoRowHtml, runUndoTimer } from '@/lib/cart/undoRow';
 import { cart as cartInstance } from '@/lib/cart';
 import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 
@@ -22,22 +23,11 @@ function stockOf(item: CartItem): number | null {
 const maxQuantity = (item: CartItem) => Math.min(stockOf(item) ?? 99, 99);
 const isSoldOut = (item: CartItem) => stockOf(item) === 0;
 const keyOf = (item: CartItem) => `${item.id}:${item.variationId}`;
-
-/** What can actually be bought: a sold-out line stays in the cart, uncounted. */
-function buyableTotal(items: CartItem[]): number {
-  return items
-    .filter((item) => !isSoldOut(item))
-    .reduce(
-      (sum, item) =>
-        sum + (item.saleInfo?.salePrice || item.price) * item.quantity,
-      0
-    );
-}
+const buyableTotal = (items: CartItem[]) => totalOf(items, isSoldOut);
 
 // The line just removed, offered back from the place it was
 let undoTimeout: ReturnType<typeof setTimeout> | null = null;
 let pendingUndo: { item: CartItem; index: number; since: number } | null = null;
-const UNDO_MS = 6000;
 
 // Element to restore focus to on close. Module-level (not initMiniCart-local)
 // because astro:page-load can re-fire and rebuild that closure while the
@@ -206,11 +196,7 @@ function renderCartItem(item: CartItem): string {
   const title = sanitize(item.title);
   const gone = isSoldOut(item);
 
-  // With the choice that is in the cart, not the product's first one
-  const variant = item.variationName
-    ? `?variant=${createVariantSlug(item.variationName)}`
-    : '';
-  const url = sanitize(`/product/${createSlug(item.title)}${variant}`);
+  const url = sanitize(linePath(item));
 
   // A gift card's "choice" is its amount, which the price already says
   const choice =
@@ -260,27 +246,6 @@ function renderCartItem(item: CartItem): string {
         ${info}
         <div class="flex h-9 shrink-0 gap-0.5">${remove}${stepper}</div>
       </div>
-    </div>`;
-}
-
-/** The strip under the undo row runs down the time left. A redraw makes a new
- *  one, so it is set to where the old one had got to. */
-function runUndoTimer(list: HTMLElement): void {
-  if (!pendingUndo) return;
-  const strip = list.querySelector<HTMLElement>('[data-undo-timer]');
-  const run = strip?.animate?.([{ width: '100%' }, { width: '0%' }], {
-    duration: UNDO_MS,
-    fill: 'forwards',
-  });
-  if (run) run.currentTime = Date.now() - pendingUndo.since;
-}
-
-function renderUndoRow(item: CartItem): string {
-  return `
-    <div data-undo-row role="status" class="relative flex h-11 gap-0.5">
-      <span data-undo-timer aria-hidden="true" class="pointer-events-none absolute bottom-0 left-0 z-10 h-1 w-full bg-(--content-emphasis)"></span>
-      <span class="flex min-w-0 flex-1 items-center px-3 text-sm text-(--content-meta) ${CELL}"><span class="truncate">Removed ${sanitize(item.title)}</span></span>
-      <button type="button" class="w-21 rounded-sm ${CELL} font-bold text-(--content-body) cursor-pointer hover:bg-(--surface-tertiary) ${FOCUS}" data-action="undo">Undo</button>
     </div>`;
 }
 
@@ -466,7 +431,11 @@ async function updateMiniCartDisplay(): Promise<void> {
 
     const rows = items.map(renderCartItem);
     if (pendingUndo) {
-      rows.splice(pendingUndo.index, 0, renderUndoRow(pendingUndo.item));
+      rows.splice(
+        pendingUndo.index,
+        0,
+        undoRowHtml(sanitize(pendingUndo.item.title))
+      );
     }
 
     // Under the undo row too: the cart is empty as soon as the last item goes
@@ -477,7 +446,7 @@ async function updateMiniCartDisplay(): Promise<void> {
     const focused = focusedControl(itemsListEl);
     itemsListEl.innerHTML = rows.join('');
     focused?.();
-    runUndoTimer(itemsListEl);
+    if (pendingUndo) runUndoTimer(itemsListEl, pendingUndo.since);
     totalEl.textContent = formatPrice(total);
     updateShippingTracker(total);
 

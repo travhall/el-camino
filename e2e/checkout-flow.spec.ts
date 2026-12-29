@@ -52,10 +52,7 @@ test.describe('Checkout Flow', () => {
     await page.fill('#pickup-email', 'test@example.com');
     await page.fill('#pickup-phone', '5551234567');
 
-    // 5. Click Done — validates form, collapses it, and enables the checkout button
-    await page.click('#fulfillment-done-btn');
-
-    // 6. Register waitForRequest FIRST, then route — both must be in place before
+    // 5. Register waitForRequest FIRST, then route — both must be in place before
     //    the click so neither misses the request under load
     const checkoutRequestPromise = page.waitForRequest(
       '**/api/create-checkout'
@@ -74,12 +71,12 @@ test.describe('Checkout Flow', () => {
       });
     });
 
-    // 7. Wait for checkout button to be enabled, then click
+    // 6. Wait for checkout button to be enabled, then click
     const checkoutBtn = page.locator('#checkout-button');
     await expect(checkoutBtn).not.toBeDisabled({ timeout: 5000 });
     await checkoutBtn.click();
 
-    // 8. Assert request body — items, fulfillmentMethod, and pickupContact present
+    // 7. Assert request body — items, fulfillmentMethod, and pickupContact present
     const req = await checkoutRequestPromise;
     const body = req.postDataJSON() as {
       items: Array<{ variationId: string; quantity: number }>;

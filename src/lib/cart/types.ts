@@ -15,6 +15,7 @@ export interface CartItem {
   unit?: string; // Add unit property
   catalogVersion?: number; // Add for test compatibility
   saleInfo?: SaleInfo; // Sale pricing information
+  priceDropped?: boolean; // Went on sale after it was added
   isGiftCard?: boolean; // Physical gift card — unlimited stock, pickup or ship with disclaimer
 }
 

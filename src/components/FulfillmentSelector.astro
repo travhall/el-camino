@@ -1,77 +1,15 @@
 ---
-import { Icon } from 'astro-icon/components';
-import {
-  FREE_SHIPPING_THRESHOLD_DOLLARS,
-  FLAT_RATE_SHIPPING_DOLLARS,
-} from '@/lib/config/shipping';
-
-interface Props {
-  subtotal: number;
-  hasGiftCard?: boolean;
-}
-
-const { subtotal, hasGiftCard = false } = Astro.props;
-
-const FREE_SHIPPING_THRESHOLD = Math.round(
-  FREE_SHIPPING_THRESHOLD_DOLLARS * 100
-);
-const FLAT_RATE_SHIPPING = Math.round(FLAT_RATE_SHIPPING_DOLLARS * 100);
-
-function formatMoney(cents: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(cents / 100);
-}
-
-const subtotalCents = Math.round(subtotal * 100);
-const shippingLabel =
-  subtotalCents >= FREE_SHIPPING_THRESHOLD
-    ? 'FREE'
-    : formatMoney(FLAT_RATE_SHIPPING);
-const remainingForFree =
-  subtotalCents < FREE_SHIPPING_THRESHOLD
-    ? FREE_SHIPPING_THRESHOLD - subtotalCents
-    : 0;
-const progressPct = Math.min(
-  (subtotalCents / FREE_SHIPPING_THRESHOLD) * 100,
-  100
-);
+// Ship or pick up, and the details each one needs. The cart page script checks
+// the fields when "Continue to Payment" is pressed.
+const STATES =
+  'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
+    ' '
+  );
 ---
 
-<div
-  data-component="fulfillment-selector"
-  data-free-shipping-threshold={FREE_SHIPPING_THRESHOLD_DOLLARS}
-  data-flat-rate-shipping={FLAT_RATE_SHIPPING_DOLLARS}
->
+<div data-component="fulfillment-selector">
   <fieldset class="min-w-0 w-full">
     <legend class="sr-only">Choose Fulfillment Method</legend>
-
-    <!-- Summary chip: shown after collapse, hidden by default -->
-    <div
-      id="fulfillment-summary-chip"
-      class="hidden mb-3 items-center justify-between border border-(--border-primary) bg-(--surface-primary) px-4 py-3"
-      role="status"
-      aria-live="polite"
-    >
-      <div class="flex flex-col gap-0.5 min-w-0 pr-3">
-        <span
-          id="fulfillment-summary-label"
-          class="text-sm font-semibold text-(--content-heading)"></span>
-        <span
-          id="fulfillment-summary-detail"
-          class="text-sm text-(--content-meta) truncate"></span>
-      </div>
-      <button
-        id="fulfillment-expand-btn"
-        type="button"
-        class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded border-2 border-(--surface-tertiary) text-(--content-body) hover:bg-(--surface-secondary) transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--content-emphasis)"
-        aria-expanded="false"
-        aria-controls="fulfillment-form-panel"
-      >
-        Edit
-      </button>
-    </div>
 
     <!-- Hidden radio inputs — form-submission state only, driven entirely by
          the aria-pressed tab buttons below. Removed from tab order and the
@@ -96,154 +34,72 @@ const progressPct = Math.min(
       aria-hidden="true"
     />
 
-    <!-- Tab row -->
-    <div
-      id="fulfillment-tab-row"
-      class="grid grid-cols-2 gap-1 p-1 bg-(--surface-secondary)"
-    >
+    <div class="tabs">
       <button
         type="button"
         data-tab="shipping"
-        class="tab-btn flex flex-row items-center justify-center gap-2 rounded px-4 py-3 text-sm font-semibold text-(--content-meta) border-2 border-(--surface-tertiary) hover:bg-(--surface-tertiary) hover:text-(--content-body) cursor-pointer transition-all ease-in-out duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--content-emphasis)"
+        class="tab-btn"
         aria-pressed="false"
       >
-        <Icon name="uil:ship" class="w-5 h-5 shrink-0" />
         <span>Ship to Me</span>
-        <span class="text-xs font-normal opacity-75" data-shipping-cost-label
-          >{shippingLabel}</span
-        >
+        <small data-shipping-cost-label></small>
       </button>
-
       <button
         type="button"
         data-tab="pickup"
-        class="tab-btn flex flex-row items-center justify-center gap-2 rounded px-4 py-3 text-sm font-semibold text-(--content-meta) border-2 border-(--surface-tertiary) hover:bg-(--surface-tertiary) hover:text-(--content-body) cursor-pointer transition-all ease-in-out duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--content-emphasis)"
+        class="tab-btn"
         aria-pressed="false"
       >
-        <Icon name="uil:store" class="w-5 h-5 shrink-0" />
         <span>Store Pick Up</span>
-        <span class="text-xs font-normal opacity-75">FREE</span>
+        <small>Free</small>
       </button>
     </div>
 
-    <!-- Free shipping progress tracker (hidden until shipping tab is active) -->
-    <div
-      id="free-shipping-tracker"
-      class="hidden px-4 py-3 text-sm font-medium text-(--content-body)"
-      style="background-color: var(--free-shipping-bar-bg);"
-    >
-      <div class="flex items-center justify-between">
-        <div>
-          Add{' '}
-          <span
-            id="free-shipping-remaining"
-            class="font-bold text-(--content-heading)"
-            >{formatMoney(remainingForFree)}</span
-          >{' '}
-          more for free shipping!
-        </div>
-        <a
-          href="/shop/all"
-          class="self-end font-sans font-semibold text-xs lg:text-sm focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) inline-flex items-center justify-center py-1 px-2 text-(--content-emphasis) bg-none border-none focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-emphasis)/0 hover:decoration-(--content-emphasis)/80 hover:underline-offset-4 transition-all ease-in-out duration-300"
-          >Continue Shopping</a
+    <div class="fields-panel">
+      <div data-shipping-form class="hidden">
+        <p
+          id="gift-card-shipping-disclaimer"
+          class="hidden px-1.5 py-2 text-[13px] text-(--content-meta)"
         >
-      </div>
-      <div
-        class="mt-2 h-3 w-full rounded-full"
-        style="background-color: var(--free-shipping-bar-track);"
-      >
-        <div
-          id="free-shipping-progress"
-          class="h-3 rounded-full transition-all"
-          style={`width: ${progressPct}%; background-color: var(--free-shipping-bar);`}
-        >
-        </div>
-      </div>
-    </div>
-    <div
-      id="free-shipping-earned"
-      class="hidden px-4 py-3 text-sm font-medium text-(--content-heading)"
-      style="background-color: var(--free-shipping-bar-bg);"
-    >
-      <div class="flex items-center gap-1">
-        <Icon name="uil:check-circle" class="w-5 h-5 shrink-0" />
-        You've earned free shipping!
-      </div>
-    </div>
-
-    <!-- Form panel -->
-    <div
-      id="fulfillment-form-panel"
-      class="hidden space-y-5 border-4 border-t-0 border-(--border-primary) p-4 lg:p-8 xl:px-12"
-    >
-      <!-- Shipping form -->
-      <div data-shipping-form class="hidden space-y-5">
-        {
-          hasGiftCard && (
-            <p
-              id="gift-card-shipping-disclaimer"
-              class="text-xs text-(--content-meta) border border-(--border-primary) border-t-0 bg-(--surface-secondary) px-3 py-2 rounded-sm italic"
-            >
-              Physical gift cards are shipped at your own risk. El Camino is not
-              responsible for cards lost or stolen in transit. Consider picking
-              up in-store for guaranteed delivery.
-            </p>
-          )
-        }
-        {
-          !hasGiftCard && (
-            <p
-              id="gift-card-shipping-disclaimer"
-              class="hidden text-xs text-(--content-meta) border border-(--border-primary) border-t-0 bg-(--surface-secondary) px-3 py-2 rounded-sm italic"
-            >
-              Physical gift cards are shipped at your own risk. El Camino is not
-              responsible for cards lost or stolen in transit. Consider picking
-              up in-store for guaranteed delivery.
-            </p>
-          )
-        }
-
-        <div class="grid grid-cols-2 gap-x-4 gap-y-5">
-          <div class="elco-field-float col-span-2 sm:col-span-1">
+          Physical gift cards are shipped at your own risk. El Camino is not
+          responsible for cards lost or stolen in transit. Consider picking up
+          in-store for guaranteed delivery.
+        </p>
+        <div class="grid grid-cols-6 gap-0.5">
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
             <input
               type="text"
               id="shipping-first-name"
               name="shipping-first-name"
               autocomplete="given-name"
               placeholder=" "
+              required
             />
-            <label for="shipping-first-name"
-              >First Name <em class="text-(--content-emphasis)">— required</em
-              ></label
-            >
+            <label for="shipping-first-name">First name</label>
           </div>
-          <div class="elco-field-float col-span-2 sm:col-span-1">
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
             <input
               type="text"
               id="shipping-last-name"
               name="shipping-last-name"
               autocomplete="family-name"
               placeholder=" "
+              required
             />
-            <label for="shipping-last-name"
-              >Last Name <em class="text-(--content-emphasis)">— required</em
-              ></label
-            >
+            <label for="shipping-last-name">Last name</label>
           </div>
-          <div class="elco-field-float col-span-2 sm:col-span-1">
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
             <input
               type="email"
               id="shipping-email"
               name="shipping-email"
               autocomplete="email"
               placeholder=" "
+              required
             />
-            <label for="shipping-email"
-              >Email <em class="text-(--content-emphasis)">— required</em
-              ></label
-            >
+            <label for="shipping-email">Email</label>
           </div>
-          <div class="elco-field-float col-span-2 sm:col-span-1">
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
             <input
               type="tel"
               id="shipping-phone"
@@ -253,27 +109,22 @@ const progressPct = Math.min(
               pattern={'\\(\\d{3}\\) \\d{3}-\\d{4}'}
               inputmode="numeric"
               placeholder=" "
+              required
             />
-            <label for="shipping-phone"
-              >Phone <em class="text-(--content-emphasis)">— required</em
-              ></label
-            >
+            <label for="shipping-phone">Phone</label>
           </div>
-          <div class="elco-field-float col-span-2">
+          <div class="elco-field-float col-span-6" data-field>
             <input
               type="text"
               id="shipping-address"
               name="shipping-address"
               autocomplete="street-address"
               placeholder=" "
+              required
             />
-            <label for="shipping-address"
-              >Street Address <em class="text-(--content-emphasis)"
-                >— required</em
-              ></label
-            >
+            <label for="shipping-address">Street address</label>
           </div>
-          <div class="elco-field-float col-span-2">
+          <div class="elco-field-float col-span-6" data-field>
             <input
               type="text"
               id="shipping-address2"
@@ -281,91 +132,32 @@ const progressPct = Math.min(
               autocomplete="address-line2"
               placeholder=" "
             />
-            <label for="shipping-address2"
-              >Apt, Suite, Unit <em class="text-(--content-emphasis)"
-                >— optional</em
-              ></label
-            >
+            <label for="shipping-address2">Apt, suite, unit (optional)</label>
           </div>
-        </div>
-
-        <div class="grid grid-cols-7 gap-x-4 gap-y-5">
-          <div class="elco-field-float col-span-3">
+          <div class="elco-field-float col-span-6 sm:col-span-2" data-field>
             <input
               type="text"
               id="shipping-city"
               name="shipping-city"
               autocomplete="address-level2"
               placeholder=" "
+              required
             />
-            <label for="shipping-city"
-              >City <em class="text-(--content-emphasis)">— required</em></label
-            >
+            <label for="shipping-city">City</label>
           </div>
-          <div class="elco-field-float col-span-2">
+          <div class="elco-field-float col-span-3 sm:col-span-2" data-field>
             <select
               id="shipping-state"
               name="shipping-state"
               autocomplete="address-level1"
+              required
             >
               <option value=""></option>
-              <option value="AL">AL</option>
-              <option value="AK">AK</option>
-              <option value="AZ">AZ</option>
-              <option value="AR">AR</option>
-              <option value="CA">CA</option>
-              <option value="CO">CO</option>
-              <option value="CT">CT</option>
-              <option value="DE">DE</option>
-              <option value="FL">FL</option>
-              <option value="GA">GA</option>
-              <option value="HI">HI</option>
-              <option value="ID">ID</option>
-              <option value="IL">IL</option>
-              <option value="IN">IN</option>
-              <option value="IA">IA</option>
-              <option value="KS">KS</option>
-              <option value="KY">KY</option>
-              <option value="LA">LA</option>
-              <option value="ME">ME</option>
-              <option value="MD">MD</option>
-              <option value="MA">MA</option>
-              <option value="MI">MI</option>
-              <option value="MN">MN</option>
-              <option value="MS">MS</option>
-              <option value="MO">MO</option>
-              <option value="MT">MT</option>
-              <option value="NE">NE</option>
-              <option value="NV">NV</option>
-              <option value="NH">NH</option>
-              <option value="NJ">NJ</option>
-              <option value="NM">NM</option>
-              <option value="NY">NY</option>
-              <option value="NC">NC</option>
-              <option value="ND">ND</option>
-              <option value="OH">OH</option>
-              <option value="OK">OK</option>
-              <option value="OR">OR</option>
-              <option value="PA">PA</option>
-              <option value="RI">RI</option>
-              <option value="SC">SC</option>
-              <option value="SD">SD</option>
-              <option value="TN">TN</option>
-              <option value="TX">TX</option>
-              <option value="UT">UT</option>
-              <option value="VT">VT</option>
-              <option value="VA">VA</option>
-              <option value="WA">WA</option>
-              <option value="WV">WV</option>
-              <option value="WI">WI</option>
-              <option value="WY">WY</option>
+              {STATES.map((state) => <option value={state}>{state}</option>)}
             </select>
-            <label for="shipping-state"
-              >State <em class="text-(--content-emphasis)">— required</em
-              ></label
-            >
+            <label for="shipping-state">State</label>
           </div>
-          <div class="elco-field-float col-span-2">
+          <div class="elco-field-float col-span-3 sm:col-span-2" data-field>
             <input
               type="text"
               id="shipping-zip"
@@ -375,99 +167,75 @@ const progressPct = Math.min(
               maxlength="5"
               pattern="[0-9]{5}"
               placeholder=" "
+              required
             />
-            <label for="shipping-zip"
-              >ZIP <em class="text-(--content-emphasis)">— required</em></label
+            <label for="shipping-zip">ZIP</label>
+          </div>
+          <div class="elco-field-float col-span-6" data-field>
+            <textarea
+              id="shipping-instructions"
+              name="shipping-instructions"
+              rows="2"
+              placeholder=" "></textarea>
+            <label for="shipping-instructions"
+              >Delivery instructions (optional)</label
             >
           </div>
         </div>
-
-        <div class="elco-field-float">
-          <textarea
-            id="shipping-instructions"
-            name="shipping-instructions"
-            rows="2"
-            placeholder=" "></textarea>
-          <label for="shipping-instructions"
-            >Delivery instructions <em class="text-(--content-emphasis)"
-              >— optional</em
-            ></label
-          >
-        </div>
       </div>
 
-      <!-- Pick up form -->
-      <div data-pickup-form class="hidden space-y-5">
-        <p class="text-sm text-(--content-meta)">
+      <div data-pickup-form class="hidden">
+        <p class="px-1.5 py-2 text-[13px] text-(--content-meta)">
           Pick up your order at <strong>El Camino Skate Shop</strong> — we'll email
           you when it's ready.
         </p>
-
-        <div class="elco-field-float">
-          <input
-            type="text"
-            id="pickup-name"
-            name="pickup-name"
-            autocomplete="name"
-            placeholder=" "
-          />
-          <label for="pickup-name"
-            >Full Name <em class="text-(--content-emphasis)">— required</em
-            ></label
-          >
-        </div>
-
-        <div class="elco-field-float">
-          <input
-            type="email"
-            id="pickup-email"
-            name="pickup-email"
-            autocomplete="email"
-            placeholder=" "
-          />
-          <label for="pickup-email"
-            >Email <em class="text-(--content-emphasis)">— required</em></label
-          >
-        </div>
-
-        <div class="elco-field-float">
-          <input
-            type="tel"
-            id="pickup-phone"
-            name="pickup-phone"
-            autocomplete="tel"
-            maxlength="14"
-            pattern={'\\(\\d{3}\\) \\d{3}-\\d{4}'}
-            inputmode="numeric"
-            placeholder=" "
-          />
-          <label for="pickup-phone"
-            >Phone <em class="text-(--content-emphasis)">— required</em></label
-          >
-        </div>
-
-        <div class="elco-field-float">
-          <textarea
-            id="pickup-notes"
-            name="pickup-notes"
-            rows="2"
-            placeholder=" "></textarea>
-          <label for="pickup-notes"
-            >Pick up notes <em class="text-(--content-emphasis)">— optional</em
-            ></label
-          >
+        <div class="grid grid-cols-6 gap-0.5">
+          <div class="elco-field-float col-span-6" data-field>
+            <input
+              type="text"
+              id="pickup-name"
+              name="pickup-name"
+              autocomplete="name"
+              placeholder=" "
+              required
+            />
+            <label for="pickup-name">Full name</label>
+          </div>
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
+            <input
+              type="email"
+              id="pickup-email"
+              name="pickup-email"
+              autocomplete="email"
+              placeholder=" "
+              required
+            />
+            <label for="pickup-email">Email</label>
+          </div>
+          <div class="elco-field-float col-span-6 sm:col-span-3" data-field>
+            <input
+              type="tel"
+              id="pickup-phone"
+              name="pickup-phone"
+              autocomplete="tel"
+              maxlength="14"
+              pattern={'\\(\\d{3}\\) \\d{3}-\\d{4}'}
+              inputmode="numeric"
+              placeholder=" "
+              required
+            />
+            <label for="pickup-phone">Phone</label>
+          </div>
+          <div class="elco-field-float col-span-6" data-field>
+            <textarea
+              id="pickup-notes"
+              name="pickup-notes"
+              rows="2"
+              placeholder=" "></textarea>
+            <label for="pickup-notes">Pick up notes (optional)</label>
+          </div>
         </div>
       </div>
-
-      <!-- Confirm button: shown after a method is selected -->
-      <button
-        id="fulfillment-done-btn"
-        type="button"
-        class="hidden w-full mt-4 py-3 px-4 text-sm font-semibold rounded-sm text-(--ui-button-text) bg-(--ui-button-surface) border-2 border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--content-emphasis)"
-        aria-label="Confirm fulfillment method and save details"
-      >
-        Confirm
-      </button>
     </div>
   </fieldset>
 </div>
@@ -479,14 +247,99 @@ const progressPct = Math.min(
 </script>
 
 <style>
-  .tab-btn[aria-pressed='true'] {
-    background-color: var(--surface-primary);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    color: var(--content-heading);
-    border-top-color: var(--content-emphasis);
+  .tabs {
+    display: flex;
+    padding: 0 0.5rem;
+    background: var(--surface-secondary);
   }
-  .tab-btn[aria-pressed='true']:hover {
-    background-color: var(--surface-primary);
+  .tab-btn {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    font-family: var(--font-display);
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    color: color-mix(
+      in oklab,
+      var(--content-heading) 62%,
+      var(--surface-secondary)
+    );
+    border-bottom: 2px solid var(--surface-tertiary);
+  }
+  @media (min-width: 64rem) {
+    .tab-btn {
+      flex-direction: row;
+      gap: 0.625rem;
+      font-size: 25px;
+    }
+  }
+  .tab-btn small {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .tab-btn[aria-pressed='true'] {
     color: var(--content-heading);
+    border-bottom: 5px solid var(--ui-button-surface);
+  }
+  .tab-btn:focus-visible {
+    outline: 2px solid var(--content-heading);
+    outline-offset: -2px;
+  }
+
+  .fields-panel {
+    padding: 0.5rem;
+    background: var(--surface-secondary);
+  }
+
+  /* Block fields here: page-colour cells, not the underlined site field */
+  .elco-field-float {
+    min-height: 52px;
+    padding: 0;
+    background: var(--surface-primary);
+  }
+  .elco-field-float::before {
+    display: none;
+  }
+  .elco-field-float:has(> select)::after {
+    right: 14px;
+    bottom: 22px;
+  }
+  .elco-field-float > :is(input, select, textarea) {
+    height: 100%;
+    min-height: 52px;
+    border: 0;
+    padding: 18px 14px 4px;
+    font-size: 16px;
+  }
+  .elco-field-float > :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--content-heading);
+    outline-offset: -2px;
+  }
+  .elco-field-float > label {
+    left: 14px;
+    white-space: nowrap;
+    transform: translateY(17px);
+  }
+  .elco-field-float
+    > :is(input, textarea):is(:focus, :not(:placeholder-shown))
+    ~ label,
+  .elco-field-float:is(.has-value, :focus-within) > select ~ label {
+    transform: translateY(5px) scale(0.8);
+  }
+  .elco-field-float[data-missing] {
+    box-shadow: inset 0 0 0 2px var(--content-emphasis);
+  }
+  .elco-field-float[data-missing] > label::after {
+    content: ' · needed';
+    font-weight: 700;
   }
 </style>
