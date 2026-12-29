@@ -5,7 +5,7 @@ export interface Band {
   /** Full width, rather than beside the side column. */
   wide: boolean;
   blocks: Block[];
-  /** What can be acted on, held in the side column beside this band's text. */
+  /** The lone Product, held in the side column beside this band's text. */
   held?: Block;
 }
 
@@ -27,10 +27,9 @@ function isWide(block: Block): boolean {
   }
 }
 
-/** An event, or a Product on its own: something to act on. */
+/** A Product on its own. (One event is in the header: see `liftEvent`.) */
 const canHold = (block: Block): boolean =>
-  block.type === 'event' ||
-  (block.type === 'products' && block.attrs.items.length === 1);
+  block.type === 'products' && block.attrs.items.length === 1;
 
 /** Two photos that follow each other share a row. */
 const pairs = (band: Band, block: Block): boolean =>
@@ -51,8 +50,8 @@ function banded(blocks: Block[]): Band[] {
 }
 
 /**
- * Running text shares a band; each wide block has its own. A post with one thing
- * to act on holds it beside its first text, wherever it was written; with more
+ * Running text shares a band; each wide block has its own. A post with one lone
+ * Product holds it beside its first text, wherever it was written; with more
  * than one, all stay where they were.
  */
 export function bandsOf(blocks: Block[]): Band[] {

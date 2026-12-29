@@ -92,10 +92,10 @@ describe('bandsOf photos', () => {
 describe('bandsOf held block', () => {
   const held = (blocks: Block[]) => bandsOf(blocks).map((band) => band.held);
 
-  it('holds the only event beside the first text', () => {
-    const blocks = [two, text('a'), event, text('b')];
+  it('holds a lone Product beside the first text', () => {
+    const blocks = [two, text('a'), one, text('b')];
 
-    expect(held(blocks)).toEqual([undefined, event]);
+    expect(held(blocks)).toEqual([undefined, one]);
     // The text either side of it is one run again.
     expect(shape(blocks)).toEqual([
       [true, ['products']],
@@ -103,19 +103,19 @@ describe('bandsOf held block', () => {
     ]);
   });
 
-  it('holds a lone Product the same way', () => {
-    expect(held([text('a'), one])).toEqual([one]);
+  // One event is in the header by now; any still here are one of several.
+  it('never holds an event', () => {
+    expect(held([text('a'), event])).toEqual([undefined, undefined]);
   });
 
-  it('leaves several where they were written', () => {
-    const blocks = [text('a'), one, event];
+  it('leaves several lone Products where they were written', () => {
+    const blocks = [text('a'), one, one];
 
     expect(held(blocks)).toEqual([undefined, undefined, undefined]);
-    expect(bandsOf(blocks)).toHaveLength(3);
   });
 
   it('leaves it where it is when there is no text to sit beside', () => {
-    expect(shape([event])).toEqual([[true, ['event']]]);
-    expect(held([event])).toEqual([undefined]);
+    expect(shape([one])).toEqual([[true, ['products']]]);
+    expect(held([one])).toEqual([undefined]);
   });
 });

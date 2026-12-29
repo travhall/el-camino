@@ -1,0 +1,79 @@
+---
+// When and where, under the title of a post about one event. Every word is
+// typed by hand, so all of it goes through `{}` or `safeJsonForScript`.
+// "Has passed" is decided as the page renders, as on PostEvent.
+import { eventData } from '@/lib/posts/eventData';
+import {
+  formatEventDate,
+  formatEventTime,
+  hasPassed,
+} from '@/lib/posts/eventDate';
+import type { EventAttrs } from '@/lib/posts/types';
+import { safeJsonForScript } from '@/lib/safeJson';
+
+interface Props {
+  event: EventAttrs;
+}
+
+const { event } = Astro.props;
+const { date, start, end, location, url, registrationRequired } = event;
+const passed = hasPassed(date);
+const time = formatEventTime(start, end);
+const away = /^https?:/i.test(url);
+const cell = 'min-w-0 bg-(--surface-secondary) px-5 py-3.5';
+const label = 'text-sm text-(--content-meta)';
+const value =
+  'font-display m-0 text-2xl leading-tight font-extrabold text-balance wrap-anywhere text-(--content-heading) lg:text-3xl';
+---
+
+<div class="event-facts">
+  <dl class="m-0 grid grid-cols-2 gap-0.5">
+    <div class:list={[cell, !time && 'col-span-2']}>
+      <dt class={label}>Date</dt>
+      <dd class={value}>
+        <time datetime={date}>{formatEventDate(date)}</time>
+      </dd>
+    </div>
+    {
+      time && (
+        <div class={cell}>
+          <dt class={label}>Time</dt>
+          <dd class={value}>{time}</dd>
+        </div>
+      )
+    }
+    {
+      location && (
+        <div class:list={[cell, 'col-span-2']}>
+          <dt class={label}>Where</dt>
+          <dd class={value}>{location}</dd>
+        </div>
+      )
+    }
+  </dl>
+  {
+    (passed || registrationRequired) && (
+      <p class:list={[cell, 'mt-0.5 mb-0 font-semibold']}>
+        {passed ? 'This event has passed' : 'Registration required'}
+      </p>
+    )
+  }
+  {
+    !passed && url && (
+      <a
+        class="mt-0.5 flex min-h-14 items-center justify-center bg-(--ui-button-surface) px-10 font-semibold text-(--ui-button-text) focus-visible:ring-2 focus-visible:ring-(--ui-button-ring)"
+        href={url}
+        target={away ? '_blank' : undefined}
+        rel={away ? 'noopener noreferrer' : undefined}
+      >
+        Sign up
+      </a>
+    )
+  }
+  {/* A data block, not a script that runs. */}
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={safeJsonForScript(eventData(event))}
+  />
+</div>

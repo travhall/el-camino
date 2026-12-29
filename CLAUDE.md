@@ -345,8 +345,11 @@ transformation must be added to that list too.
   bands (`src/lib/posts/bands.ts`): text reads down a centred column with a
   filled cell either side; photos, Product blocks, events and wide videos run
   full width, and two photos in a row share one. A post with exactly one event
-  or one-Product block holds it beside the first text, wherever it was written
-  (from 1024px; below that an event sits above the text and a Product below).
+  says date, time, place and sign-up under the title (`PostEventFacts.astro`);
+  its words and photo stay in the text where it was written (`liftEvent.ts`),
+  and several events stay as cards. A post with exactly one one-Product block
+  holds it beside the first text (from 1024px; below that it follows the text);
+  with no text it is one card, centred. Nothing else sits beside the text.
   Text is never set off to one side: that was tried and was hard to read.
   WordPress post text keeps its single centred column.
 - WordPress content routing: every post appears on the News page (`/news`),

@@ -2,10 +2,12 @@
 // The top and text of a news post, as `/news/[slug]` and the editor's preview
 // both show it. Set up for `Layout`: the shimmer attributes need its script.
 import PostBody from '@/components/posts/PostBody.astro';
+import PostEventFacts from '@/components/posts/PostEventFacts.astro';
 import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
 import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { heroImage } from '@/lib/posts/hero';
+import { liftEvent } from '@/lib/posts/liftEvent';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
 import {
   extractEmbeddedData,
@@ -19,10 +21,18 @@ interface Props {
 }
 
 const { post } = Astro.props;
-const { category, featuredMedia, author } = extractEmbeddedData(post);
-// Only a summary someone wrote: WordPress cuts its own out of the text.
-const lead = post.excerpt.typed;
+const { category, featuredMedia } = extractEmbeddedData(post);
+// The summary of a post of ours, unless it is only a cut of the text (which is
+// what WordPress wrote for the imported ones).
+const squash = (words: string) => words.replace(/\s+/g, ' ').trim();
+const summary = post.doc ? squash(plainText(post.excerpt)) : '';
+const repeats =
+  summary.endsWith('[…]') ||
+  squash(plainText(post.content)).startsWith(summary);
+const lead = repeats ? undefined : summary;
 const pageTitle = plainText(post.title);
+// One event: its date and place go in the header, the rest stays in the text.
+const lifted = post.doc && liftEvent(post.doc, pageTitle);
 const {
   rawImageUrl,
   width: heroImageWidth,
@@ -120,11 +130,11 @@ const {
             </span>
           )
         }
+        <span class="min-h-11 grow bg-(--surface-secondary)"></span>
         <span
-          class="flex min-h-11 grow items-center bg-(--surface-secondary) px-3.5 py-2 text-sm text-(--content-meta)"
+          class="flex items-center bg-(--surface-secondary) px-3.5 py-2 text-sm text-(--content-meta)"
         >
           <time datetime={post.date}>{formatDate(post.date)}</time>
-          {author?.name && <span>, {author.name}</span>}
         </span>
       </div>
       <div
@@ -139,17 +149,20 @@ const {
         />
         {
           lead && (
-            <p class="post-lead mt-4 text-lg text-(--content-meta)">{lead}</p>
+            <p class="post-lead mt-4 text-lg text-pretty text-(--content-meta)">
+              {lead}
+            </p>
           )
         }
       </div>
+      {lifted?.event && <PostEventFacts event={lifted.event} />}
     </div>
   </header>
 
   <!-- The post text: our own posts lay themselves out in bands. -->
   {
-    post.doc ? (
-      <PostBody doc={post.doc} bands />
+    lifted ? (
+      <PostBody doc={lifted.doc} bands />
     ) : (
       <section class="bg-(--surface-secondary)">
         <div class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20">

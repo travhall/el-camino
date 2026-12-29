@@ -5,6 +5,7 @@ import { bandsOf } from '@/lib/posts/bands';
 import type { PostDoc } from '@/lib/posts/types';
 import PostBlocks from './PostBlocks.astro';
 import Held from './PostHeld.astro';
+import PostProducts from './PostProducts.astro';
 
 interface Props {
   doc: PostDoc;
@@ -22,15 +23,21 @@ const { doc, bands = false } = Astro.props;
         !band.wide ? (
           <div class:list={['post-band-text', band.held && 'has-held']}>
             <div class="post-gutter" />
-            {/* An event goes first so that a phone shows its date first. */}
-            {band.held?.type === 'event' && <Held block={band.held} />}
             <div class="post-band-main bg-(--surface-secondary)">
               <div class="post-column p-6 lg:p-11">
                 <PostBlocks blocks={band.blocks} />
               </div>
             </div>
-            {band.held?.type === 'products' && <Held block={band.held} />}
+            {band.held && <Held block={band.held} />}
             <div class="post-gutter" />
+          </div>
+        ) : band.blocks[0].type === 'products' &&
+          band.blocks[0].attrs.items.length === 1 ? (
+          // No text to sit beside: a card of its own width, not a banner.
+          <div class="post-band-wide post-lone bg-(--surface-secondary)">
+            <div class="mx-auto max-w-85">
+              <PostProducts items={band.blocks[0].attrs.items} held />
+            </div>
           </div>
         ) : band.blocks.length > 1 ? (
           <div class="post-band-wide post-pair grid grid-cols-1 gap-1 md:grid-cols-2">

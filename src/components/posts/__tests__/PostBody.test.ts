@@ -647,41 +647,31 @@ describe('PostBody bands', () => {
     expect(band.classList.contains('has-held')).toBe(false);
   });
 
-  /** The band's cells in the order a phone stacks them, gutters left out. */
-  const cells = (shown: Awaited<ReturnType<typeof banded>>) =>
-    [...shown.querySelector('.post-band-text.has-held')!.children]
-      .map((el) => el.classList[0])
-      .filter((name) => name !== 'post-gutter');
-
-  // On a phone the date has to be seen before the words about it.
-  it('puts a held event ahead of the text, and a Product after it', async () => {
+  it('shows a lone Product with no text as a card, not a banner', async () => {
     readCatalog.mockResolvedValue([product('A', 'Alpha Deck')]);
     cardStock.mockResolvedValue(sold());
 
-    const jam = await banded([
-      words('about it'),
-      {
-        type: 'event',
-        attrs: {
-          name: 'Jam',
-          date: '2999-01-09',
-          start: '',
-          end: '',
-          location: '',
-          description: '',
-          url: '',
-          registrationRequired: false,
-          photo: null,
-        },
-      },
+    const shown = await banded([
+      { type: 'products', attrs: { items: [{ id: 'A', name: 'A' }] } },
     ]);
+    const card = shown.querySelector('.post-lone .product-card')!;
+
+    expect(card.querySelector('a')!.className).not.toContain('grid-cols-2');
+  });
+
+  it('holds a lone Product after its text, for a phone', async () => {
+    readCatalog.mockResolvedValue([product('A', 'Alpha Deck')]);
+    cardStock.mockResolvedValue(sold());
+
     const deck = await banded([
       words('about it'),
       { type: 'products', attrs: { items: [{ id: 'A', name: 'A' }] } },
     ]);
+    const cells = [...deck.querySelector('.post-band-text.has-held')!.children]
+      .map((el) => el.classList[0])
+      .filter((name) => name !== 'post-gutter');
 
-    expect(cells(jam)).toEqual(['post-band-side', 'post-band-main']);
-    expect(cells(deck)).toEqual(['post-band-main', 'post-band-side']);
+    expect(cells).toEqual(['post-band-main', 'post-band-side']);
   });
 
   it('sets two photos side by side, each half the page wide', async () => {

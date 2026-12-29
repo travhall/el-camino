@@ -117,11 +117,13 @@ const fullTitle = `${pageTitle} | El Camino`;
 // Sharing sites and search engines need full addresses.
 const absolute = (url: string) => new URL(url, SITE_ORIGIN).href;
 // An upload is up to 2000px: more than the sharing sites take.
-const shareImage = rawImageUrl
+// A shared link shows a picture even when the page has no cover.
+const picture = embeddedData.featuredMedia?.source_url;
+const shareImage = picture
   ? absolute(
-      isUploadPath(rawImageUrl)
-        ? toNetlifyImageCDN(rawImageUrl, 1200, { fit: null, format: 'jpg' })
-        : rawImageUrl
+      isUploadPath(picture)
+        ? toNetlifyImageCDN(picture, 1200, { fit: null, format: 'jpg' })
+        : picture
     )
   : undefined;
 const shownImage = imageSet?.avif || imageSet?.webp || imageSet?.jpeg;
@@ -144,7 +146,7 @@ const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'Article',
   headline: pageTitle,
-  image: shownImage ? absolute(shownImage) : undefined,
+  image: shownImage ? absolute(shownImage) : shareImage,
   author: {
     '@type': 'Person',
     name: author?.name || 'El Camino',

@@ -3,15 +3,14 @@
 // (schema.org `Event`). Every word is typed by hand, so all of it goes through
 // `{}` or `safeJsonForScript`. "Has passed" is decided as the page renders, so
 // a cached /news/[slug] can be half an hour behind at midnight.
+import { eventData } from '@/lib/posts/eventData';
 import {
   formatEventDate,
   formatEventTime,
   hasPassed,
 } from '@/lib/posts/eventDate';
-import { mediaPath } from '@/lib/posts/mediaPath';
 import type { EventAttrs } from '@/lib/posts/types';
 import { safeJsonForScript } from '@/lib/safeJson';
-import { siteConfig } from '@/lib/site-config';
 import PostPhoto from './PostPhoto.astro';
 
 type Props = EventAttrs;
@@ -31,35 +30,7 @@ const {
 const passed = hasPassed(date);
 const time = formatEventTime(start, end);
 const away = /^https?:/i.test(url);
-
-// The shop's address is known; another place is only its name.
-const { street, city, state, zip } = siteConfig.contact.address;
-const place = location && {
-  '@type': 'Place',
-  name: location,
-  ...(location === siteConfig.name && {
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: street,
-      addressLocality: city,
-      addressRegion: state,
-      postalCode: zip,
-      addressCountry: 'US',
-    },
-  }),
-};
-const data = {
-  '@context': 'https://schema.org',
-  '@type': 'Event',
-  name,
-  // Without an offset, a time is read as the time where the event is.
-  startDate: start ? `${date}T${start}` : date,
-  // An end that reads as earlier is past midnight, on a day not asked for.
-  ...(end > start && { endDate: `${date}T${end}` }),
-  ...(description && { description }),
-  ...(photo && { image: `${siteConfig.url}${mediaPath(photo.mediaId)}` }),
-  ...(place && { location: place }),
-};
+const data = eventData(Astro.props);
 ---
 
 <div class="post-event">

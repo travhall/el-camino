@@ -773,10 +773,13 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   const published = async () => {
     await publish(page);
     await viewPost(page);
-    await expect(page.locator('.post-event h2')).toHaveText('Board art night');
+    // One event: when and where are in the header.
+    await expect(page.locator('.event-facts')).toContainText(
+      'Wednesday, January 9, 2999'
+    );
     return JSON.parse(
       (await page
-        .locator('.post-event script[type="application/ld+json"]')
+        .locator('.event-facts script[type="application/ld+json"]')
         .textContent())!
     );
   };
@@ -795,9 +798,13 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   expect(data.startDate).toBe('2999-01-09T14:00');
   expect(data.location.address.streetAddress).toBe('310 Water Street');
 
-  const event = page.locator('.post-event');
+  const event = page.locator('.event-facts');
   await expect(event).toContainText('Registration required');
-  await expect(event.locator('img')).toHaveAttribute('alt', 'Board art night');
+  // Its words and photo are in the text.
+  await expect(page.locator('.post-bands')).toContainText('Paint a deck.');
+  await expect(
+    page.locator('.post-bands img[alt="Board art night"]')
+  ).toBeVisible();
   const signUp = event.getByRole('link', { name: 'Sign up' });
   await expect(signUp).toHaveAttribute('href', 'https://example.com/signup');
   expect((await signUp.boundingBox())!.height).toBeGreaterThanOrEqual(44);

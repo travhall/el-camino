@@ -12,10 +12,7 @@ import {
 } from '@/lib/wordpress/types';
 import { formatDateNumeric, dayAndMonth } from '@/utils/dates';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
-import {
-  EL_CAMINO_LOGO_DATA_URI,
-  EL_CAMINO_LOADER_DATA_URI,
-} from '@/lib/constants/assets';
+import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { FEATURED_CARD_IMAGE_SIZES } from '@/lib/image/sizes';
 import { newsGridSources, NEWS_GRID_IMAGE_SIZES } from '@/lib/image/newsGrid';
@@ -258,14 +255,14 @@ const getTitleClasses = () => {
 const getExcerptClasses = () => {
   switch (variant) {
     case 'list':
-      return 'news-excerpt max-w-[34rem] text-xs sm:text-sm leading-snug text-(--content-body) line-clamp-2';
+      return 'news-excerpt text-pretty max-w-[34rem] text-xs sm:text-sm leading-snug text-(--content-body) line-clamp-2';
 
     case 'grid':
-      return 'news-excerpt text-sm leading-snug text-(--content-body) line-clamp-2';
+      return 'news-excerpt text-pretty text-sm leading-snug text-(--content-body) line-clamp-2';
 
     case 'masonry':
     default:
-      return `text-sm md:text-base leading-snug text-(--content-body) max-w-[48ch] mb-2 ${
+      return `text-pretty text-sm md:text-base leading-snug text-(--content-body) max-w-[48ch] mb-2 ${
         featured ? 'line-clamp-3 md:line-clamp-2' : 'line-clamp-3'
       }`;
   }
@@ -361,28 +358,25 @@ const getExcerptClasses = () => {
           }
         />
       </picture>
-    ) : variant === 'masonry' ? (
-      <img
-        src={EL_CAMINO_LOGO_DATA_URI}
-        alt="Article placeholder"
-        width={imageWidth}
-        height={imageHeight}
-        class={getImageClasses()}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchpriority={priority ? 'high' : 'auto'}
-        decoding="async"
-      />
     ) : (
-      <span class={getImageContainerClasses()}>
-        <img
-          src={EL_CAMINO_LOGO_DATA_URI}
-          alt="Article placeholder"
-          width={imageWidth}
-          height={imageHeight}
-          class={getImageClasses()}
-          loading={priority ? 'eager' : 'lazy'}
-          fetchpriority={priority ? 'high' : 'auto'}
-          decoding="async"
+      // No picture: the logo, small, on the card's own colour. Higher up on a
+      // home card, whose words cover the lower part.
+      <span
+        class:list={[
+          getImageContainerClasses(),
+          'flex! justify-center',
+          variant === 'masonry'
+            ? 'items-start pt-10'
+            : 'items-center bg-(--ui-card-surface)',
+        ]}
+      >
+        <span
+          class:list={[
+            'card-logo bg-(--content-meta) opacity-30',
+            variant === 'list' ? 'h-8 w-9' : 'h-16 w-18',
+          ]}
+          style={`mask: url("${EL_CAMINO_LOADER_DATA_URI}") center / contain no-repeat`}
+          aria-hidden="true"
         />
       </span>
     )

@@ -39,6 +39,7 @@
     @apply text-base md:text-lg leading-relaxed;
     margin-bottom: 1.5rem;
     max-width: 72ch;
+    text-wrap: pretty;
   }
 
   .post-body ul,
@@ -296,8 +297,7 @@
 
   .post-bands .post-band-wide .post-embed,
   .post-bands .post-band-wide .post-event,
-  .post-bands .post-band-wide video,
-  .post-bands .post-held .post-event {
+  .post-bands .post-band-wide video {
     margin: 0;
   }
 
@@ -455,21 +455,6 @@
     gap: 0.125rem;
     padding-bottom: 0.125rem;
     background: var(--surface-primary);
-  }
-
-  .post-bands .post-held .post-event,
-  .post-bands .post-held .post-event-row,
-  .post-bands .post-held .post-event dl {
-    flex-direction: column;
-    gap: 0.125rem;
-  }
-
-  .post-bands .post-held .post-event dl {
-    flex-flow: row wrap;
-  }
-
-  .post-bands .post-held .post-event dl > div {
-    flex: 1 1 40%;
   }
 
   @media (max-width: 640px) {
