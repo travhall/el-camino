@@ -107,6 +107,12 @@
     border: 1px solid var(--border-secondary);
   }
 
+  /* A tall photo is not taller than most of the screen. The width is capped
+     rather than the height, so the box keeps the photo's shape. */
+  .post-body figure img {
+    max-width: min(100%, calc(80vh * var(--photo-ratio, 100)));
+  }
+
   /* An event: what it is, then date, time, place and sign-up as cells. Keep
      this after the text and picture rules. */
   .post-body .post-event {

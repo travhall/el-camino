@@ -28,20 +28,22 @@ const thumb = (image: string) =>
     ? toNetlifyImageCDN(image, 160, { height: 160 })
     : EL_CAMINO_LOGO_DATA_URI;
 
+// A row of one or two has nothing to swipe to: it is drawn as a grid.
+const swipe = style === 'swipe' && products.length > 2;
+
 // One or two in a grid are wide cards.
-const wide =
-  style === 'swipe'
-    ? undefined
-    : products.length === 1
-      ? 'sm'
-      : products.length === 2
-        ? 'lg'
-        : undefined;
+const wide = swipe
+  ? undefined
+  : products.length === 1
+    ? 'sm'
+    : products.length === 2
+      ? 'lg'
+      : undefined;
 ---
 
 {
   products.length > 0 && style === 'list' && (
-    <ul class="post-products mx-auto mb-0 flex w-full max-w-3xl list-none flex-col gap-2 pl-0">
+    <ul class="post-products mb-0 flex w-full list-none flex-col gap-1 pl-0">
       {products.map((product) => {
         const { price, original } = cardPrice(product);
         const gone = stock.get(product.id)?.soldOut ?? false;
@@ -96,13 +98,13 @@ const wide =
     <div
       class:list={[
         'post-products',
-        style === 'swipe'
+        swipe
           ? 'flex snap-x snap-mandatory gap-1 overflow-x-auto'
           : products.length === 1
             ? 'grid grid-cols-1'
             : products.length === 2
               ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2'
-              : products.length === 3
+              : products.length === 3 || products.length === 6
                 ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2 md:grid-cols-3'
                 : products.length === 4
                   ? 'grid grid-cols-1 gap-x-1 gap-y-6 sm:grid-cols-2 xl:grid-cols-4'
@@ -113,8 +115,9 @@ const wide =
         <div
           class:list={[
             'flex min-w-0',
-            // Narrower than the screen, so the next one shows at the edge.
-            style === 'swipe' && 'w-5/6 shrink-0 snap-start sm:w-72',
+            // Narrower than a phone, so the next one shows at the edge. Wider
+            // screens grow the cards to fill a row too short to scroll.
+            swipe && 'w-5/6 shrink-0 snap-start sm:w-auto sm:grow sm:basis-72',
           ]}
         >
           {/* An index past 1: nothing here is the first thing on screen. */}

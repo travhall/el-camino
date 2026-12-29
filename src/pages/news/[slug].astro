@@ -228,12 +228,12 @@ const nonce = Astro.locals.nonce;
   <!-- Article footer -->
   <footer>
     <div
-      class="flex px-4 pb-6 lg:p-8 lg:pt-0 justify-between gap-8 items-end-safe bg-(--surface-secondary) border-4 border-t-0 border-(--border-secondary)"
+      class="mt-1 flex px-4 py-6 lg:p-8 justify-between gap-8 items-end-safe bg-(--surface-secondary) border-4 border-(--border-secondary)"
     >
       <PostTags tags={tags} />
 
       <button
-        class="px-2.5 py-1.5 text-sm border text-nowrap shrink-0 rounded-sm bg-(--surface-primary)/50 hover:bg-(--surface-tertiary) transition-colors text-(--ui-input-text) border-(--ui-input-border)/50"
+        class="ml-auto px-2.5 py-1.5 text-sm border text-nowrap shrink-0 rounded-sm bg-(--surface-primary)/50 hover:bg-(--surface-tertiary) transition-colors text-(--ui-input-text) border-(--ui-input-border)/50"
         id="share-article-button"
       >
         Share Article
@@ -334,7 +334,7 @@ const nonce = Astro.locals.nonce;
                     </svg>
                   </span>
                   <p
-                    class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300 line-clamp-2 z-10"
+                    class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300 line-clamp-2 z-10 pr-[0.6em] -mr-[0.6em]"
                     set:html={stripUnsafeHtml(nextPost.title.rendered)}
                   />
                   <div class="absolute bg-(--surface-secondary)/95 group-hover:bg-(--surface-secondary)/80 top-0 left-0 h-full w-full z-0 transition-all duration-500" />

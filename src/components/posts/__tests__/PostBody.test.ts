@@ -352,16 +352,44 @@ describe('PostBody Products', () => {
   });
 
   it('puts a swipe row on one line that scrolls sideways', async () => {
+    readCatalog.mockResolvedValue(['A', 'B', 'C'].map((id) => product(id, id)));
+    cardStock.mockResolvedValue(sold());
+
+    const shown = parse(await render([styled('swipe', 'A', 'B', 'C')]));
+    const row = shown.querySelector('.post-products')!;
+
+    expect(row.className).toContain('overflow-x-auto');
+    expect(row.className).not.toContain('grid');
+    // Cards grow to fill a row too short to scroll.
+    expect(row.firstElementChild!.className).toContain('sm:grow');
+    expect(shown.querySelectorAll('.product-card')).toHaveLength(3);
+    expect(shown.querySelectorAll('button.quick-view-trigger')).toHaveLength(3);
+  });
+
+  it('shows a swipe row of one or two as wide cards', async () => {
     readCatalog.mockResolvedValue([product('A', 'A'), product('B', 'B')]);
     cardStock.mockResolvedValue(sold());
 
     const shown = parse(await render([styled('swipe', 'A', 'B')]));
     const row = shown.querySelector('.post-products')!;
 
-    expect(row.className).toContain('overflow-x-auto');
-    expect(row.className).not.toContain('grid');
-    expect(shown.querySelectorAll('.product-card')).toHaveLength(2);
-    expect(shown.querySelectorAll('button.quick-view-trigger')).toHaveLength(2);
+    expect(row.className).not.toContain('overflow-x-auto');
+    expect(shown.querySelector('.product-card a')!.className).toContain(
+      'lg:grid-cols-2'
+    );
+  });
+
+  it('puts six in rows of three, so no cell is left empty', async () => {
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F'];
+    readCatalog.mockResolvedValue(ids.map((id) => product(id, id)));
+    cardStock.mockResolvedValue(sold());
+
+    const grid = parse(await render([picks(...ids)])).querySelector(
+      '.post-products'
+    )!;
+
+    expect(grid.className).toContain('md:grid-cols-3');
+    expect(grid.className).not.toContain('grid-cols-4');
   });
 
   it('lists each with its photo, name, price, link and Quick view', async () => {
