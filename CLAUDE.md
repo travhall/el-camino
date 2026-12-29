@@ -341,6 +341,14 @@ transformation must be added to that list too.
   what the shop writes: run `scripts/backup-content.mjs` (README, "Back up
   content") before a bulk change. A post body is made of the block types in
   `src/lib/posts/types.ts`.
+- A news post page is a square cover beside the title, then our own posts in
+  bands (`src/lib/posts/bands.ts`): text reads down a centred column with a
+  filled cell either side; photos, Product blocks, events and wide videos run
+  full width, and two photos in a row share one. A post with exactly one event
+  or one-Product block holds it beside the first text, wherever it was written
+  (from 1024px; below that an event sits above the text and a Product below).
+  Text is never set off to one side: that was tried and was hard to read.
+  WordPress post text keeps its single centred column.
 - WordPress content routing: every post appears on the News page (`/news`),
   where `shop-news`, `news` and the `event` tag are filters. The Shop page
   (`/the-shop`) shows no posts: its news teaser and category strip were removed

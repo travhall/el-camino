@@ -13,9 +13,11 @@ interface Props {
   blocks: Block[];
   /** Inside a list or quote, where headings are left as written. */
   nested?: boolean;
+  /** `sizes` of a photo that is not in the text column. */
+  photoSizes?: string;
 }
 
-const { blocks, nested = false } = Astro.props;
+const { blocks, nested = false, photoSizes } = Astro.props;
 
 // The page's only h1 is the title, so a subheading with no heading above it
 // would skip a level: it is an h2 that keeps the subheading look.
@@ -66,7 +68,7 @@ const raisedUpTo = nested
       case 'horizontalRule':
         return <hr />;
       case 'photo':
-        return <PostPhoto {...block.attrs} />;
+        return <PostPhoto {...block.attrs} sizes={photoSizes} />;
       case 'embed':
         return <PostEmbed {...block.attrs} />;
       case 'products':

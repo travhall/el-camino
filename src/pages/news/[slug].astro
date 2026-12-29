@@ -5,9 +5,10 @@ import { getPost, getPosts } from '@/lib/content/source';
 import { ContentUnavailable } from '@/lib/posts/store';
 import type { WordPressPost } from '@/lib/wordpress/types';
 import { extractEmbeddedData, plainText } from '@/lib/wordpress/types';
-import { htmlToText, stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+import { htmlToText } from '@/lib/wordpress/content-utils';
 import PostArticle from '@/components/posts/PostArticle.astro';
 import PostTags from '@/components/posts/PostTags.astro';
+import PostNav from '@/components/posts/PostNav.astro';
 import { heroImage } from '@/lib/posts/hero';
 import { isUploadPath, toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 import { POSTS_TAG, productCacheTags } from '@/lib/cache/cdnPurge';
@@ -52,26 +53,15 @@ try {
 
 let prevPost: WordPressPost | null = null;
 let nextPost: WordPressPost | null = null;
-let prevPostFeaturedImage: string | null = null;
-let nextPostFeaturedImage: string | null = null;
 
 if (post) {
   try {
     const allPosts = await getPosts();
     const currentIndex = allPosts.findIndex((p) => p.slug === post.slug);
 
-    if (currentIndex > 0) {
-      nextPost = allPosts[currentIndex - 1];
-      const nextEmbeddedData = extractEmbeddedData(nextPost);
-      nextPostFeaturedImage =
-        nextEmbeddedData.featuredMedia?.source_url || null;
-    }
-
+    if (currentIndex > 0) nextPost = allPosts[currentIndex - 1];
     if (currentIndex < allPosts.length - 1) {
       prevPost = allPosts[currentIndex + 1];
-      const prevEmbeddedData = extractEmbeddedData(prevPost);
-      prevPostFeaturedImage =
-        prevEmbeddedData.featuredMedia?.source_url || null;
     }
   } catch {
     // Navigation posts are optional — page still renders without prev/next links
@@ -138,9 +128,16 @@ const shownImage = imageSet?.avif || imageSet?.webp || imageSet?.jpeg;
 const metaDescription =
   post.excerpt.typed ?? (htmlToText(post.excerpt.rendered) || undefined);
 
-// An uploaded cover is full size, so it is resized for the prev/next tiles too.
-const tileImage = (url: string) =>
-  isUploadPath(url) ? toNetlifyImageCDN(url, 800) : url;
+// An uploaded cover is full size, so it is resized for the prev/next cards too.
+const neighbour = (other: WordPressPost | null) => {
+  if (!other) return undefined;
+  const url = extractEmbeddedData(other).featuredMedia?.source_url;
+  return {
+    slug: other.slug,
+    title: plainText(other.title),
+    image: url ? (isUploadPath(url) ? toNetlifyImageCDN(url, 320) : url) : null,
+  };
+};
 
 // Enhanced structured data
 const structuredData = {
@@ -210,7 +207,7 @@ const nonce = Astro.locals.nonce;
           'avif',
           { width: heroImageWidth, height: heroImageHeight, quality: 75 }
         )}
-        imagesizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+        imagesizes="(max-width: 768px) 100vw, 50vw"
         slot="head"
       />
     )
@@ -226,150 +223,19 @@ const nonce = Astro.locals.nonce;
   <PostArticle post={post} />
 
   <!-- Article footer -->
-  <footer>
-    <div
-      class="mt-1 flex px-4 py-6 lg:p-8 justify-between gap-8 items-end-safe bg-(--surface-secondary) border-4 border-(--border-secondary)"
-    >
+  <footer class="flex flex-col gap-1 px-1 pt-1">
+    <div class="flex flex-wrap items-stretch gap-0.5">
       <PostTags tags={tags} />
-
+      <span class="grow bg-(--surface-secondary)"></span>
       <button
-        class="ml-auto px-2.5 py-1.5 text-sm border text-nowrap shrink-0 rounded-sm bg-(--surface-primary)/50 hover:bg-(--surface-tertiary) transition-colors text-(--ui-input-text) border-(--ui-input-border)/50"
+        class="min-h-11 shrink-0 bg-(--surface-tertiary) px-5 text-sm font-semibold text-nowrap text-(--content-heading) hover:bg-(--ui-button-surface) hover:text-(--ui-button-text)"
         id="share-article-button"
       >
-        Share Article
+        Share
       </button>
     </div>
 
-    <!-- Article Navigation -->
-    {
-      (prevPost || nextPost) && (
-        <nav aria-label="Article navigation">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-1">
-            <div class="flex justify-start">
-              {prevPost ? (
-                <a
-                  href={`/news/${prevPost.slug}`}
-                  class="group relative flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200"
-                  style={
-                    prevPostFeaturedImage
-                      ? `background-image: url('${tileImage(prevPostFeaturedImage)}'); background-size: cover; background-position: center;`
-                      : ''
-                  }
-                >
-                  <span class="text-(--content-meta) text-sm font-medium mb-1 flex items-center z-10">
-                    <svg
-                      class="w-4 h-4 mr-2 group-hover:mr-0 transition-all"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M15 19l-7-7 7-7"
-                      />
-                    </svg>
-                    Previous Article
-                  </span>
-                  <p
-                    class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300 line-clamp-2 z-10"
-                    set:html={stripUnsafeHtml(prevPost.title.rendered)}
-                  />
-                  <div class="absolute bg-(--surface-secondary)/95 group-hover:bg-(--surface-secondary)/80 top-0 left-0 h-full w-full z-0 transition-all duration-500" />
-                </a>
-              ) : (
-                <a
-                  href="/news"
-                  class="group flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200"
-                >
-                  <span class="text-(--content-meta) text-sm font-medium mb-1 flex items-center">
-                    <svg
-                      class="w-4 h-4 mr-2 group-hover:mr-0 transition-all"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M15 19l-7-7 7-7"
-                      />
-                    </svg>
-                    All Articles
-                  </span>
-                  <p class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300">
-                    See All News
-                  </p>
-                </a>
-              )}
-            </div>
-
-            <div class="flex justify-end">
-              {nextPost ? (
-                <a
-                  href={`/news/${nextPost.slug}`}
-                  class="group relative flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200 text-right"
-                  style={
-                    nextPostFeaturedImage
-                      ? `background-image: url('${tileImage(nextPostFeaturedImage)}'); background-size: cover; background-position: center;`
-                      : ''
-                  }
-                >
-                  <span class="text-(--content-meta) text-sm font-medium mb-1 flex items-center justify-end z-10">
-                    Next Article
-                    <svg
-                      class="w-4 h-4 ml-2 group-hover:ml-0 transition-all"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </span>
-                  <p
-                    class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300 line-clamp-2 z-10 pr-[0.6em] -mr-[0.6em]"
-                    set:html={stripUnsafeHtml(nextPost.title.rendered)}
-                  />
-                  <div class="absolute bg-(--surface-secondary)/95 group-hover:bg-(--surface-secondary)/80 top-0 left-0 h-full w-full z-0 transition-all duration-500" />
-                </a>
-              ) : (
-                <a
-                  href="/news"
-                  class="group flex flex-col w-full p-8 lg:p-12 bg-(--surface-secondary) hover:bg-(--surface-tertiary) transition-all duration-200 text-right"
-                >
-                  <span class="text-(--content-meta) text-sm font-medium mb-1 flex items-center justify-end">
-                    All Articles
-                    <svg
-                      class="w-4 h-4 ml-2 group-hover:ml-0 transition-all"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </span>
-                  <p class="text-(--content-heading) font-display group-hover:font-bold font-semibold text-5xl lg:text-6xl leading-none group-hover:text-(--content-emphasis) transition-all duration-300">
-                    See All News
-                  </p>
-                </a>
-              )}
-            </div>
-          </div>
-        </nav>
-      )
-    }
+    <PostNav prev={neighbour(prevPost)} next={neighbour(nextPost)} />
   </footer>
 </Layout>
 
@@ -412,7 +278,7 @@ const nonce = Astro.locals.nonce;
 
             // Show feedback
             const originalText = shareButton.textContent;
-            shareButton.textContent = 'Link Copied!';
+            shareButton.textContent = 'Link copied';
             shareButton.classList.add('text-(--ui-accent)');
 
             setTimeout(() => {
@@ -431,7 +297,7 @@ const nonce = Astro.locals.nonce;
         } catch {
           // Fallback feedback
           const originalText = shareButton.textContent;
-          shareButton.textContent = 'Share Failed';
+          shareButton.textContent = 'Share failed';
           shareButton.classList.add('text-(--state-error-text)');
 
           setTimeout(() => {

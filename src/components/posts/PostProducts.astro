@@ -15,9 +15,12 @@ import { readCatalog } from '@/lib/posts/catalog';
 interface Props {
   items: { id: string; name: string }[];
   style?: ProductStyle;
+  /** The lone card beside a post's text: upright, whatever was picked. */
+  held?: boolean;
 }
 
-const { items, style } = Astro.props;
+const { items, held = false, style: picked } = Astro.props;
+const style = held ? undefined : picked;
 const catalog = items.length ? await readCatalog() : [];
 const byId = new Map(catalog.map((product) => [product.id, product]));
 const products = items.flatMap(({ id }) => byId.get(id) ?? []);
@@ -32,18 +35,19 @@ const thumb = (image: string) =>
 const swipe = style === 'swipe' && products.length > 2;
 
 // One or two in a grid are wide cards.
-const wide = swipe
-  ? undefined
-  : products.length === 1
-    ? 'sm'
-    : products.length === 2
-      ? 'lg'
-      : undefined;
+const wide =
+  swipe || held
+    ? undefined
+    : products.length === 1
+      ? 'sm'
+      : products.length === 2
+        ? 'lg'
+        : undefined;
 ---
 
 {
   products.length > 0 && style === 'list' && (
-    <ul class="post-products mb-0 flex w-full list-none flex-col gap-1 pl-0">
+    <ul class="post-products mb-0 grid w-full list-none grid-cols-1 gap-1 pl-0 xl:grid-cols-2 xl:[&>li:last-child:nth-child(odd)]:col-span-2">
       {products.map((product) => {
         const { price, original } = cardPrice(product);
         const gone = stock.get(product.id)?.soldOut ?? false;

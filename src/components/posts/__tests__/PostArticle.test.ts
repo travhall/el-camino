@@ -3,7 +3,6 @@
 import { describe, it, expect } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
-import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
 import type { WordPressPost } from '@/lib/wordpress/types';
 import PostArticle from '../PostArticle.astro';
 
@@ -30,14 +29,48 @@ async function header(shown: WordPressPost) {
   return window.document.querySelector('header')!;
 }
 
-describe('PostArticle without a cover', () => {
-  // Not an empty box, which on a phone sits above the title.
-  it('shows the logo in the picture’s place', async () => {
-    const images = (await header(post())).querySelectorAll('img');
+describe('PostArticle header', () => {
+  const filed = {
+    _embedded: {
+      author: [{ name: 'Ty' }],
+      'wp:term': [
+        [{ name: 'Skate Jam', slug: 'skate-jam', taxonomy: 'category' }],
+      ],
+    },
+  } as unknown as Partial<WordPressPost>;
 
-    expect([...images].map((image) => image.getAttribute('src'))).toEqual([
-      EL_CAMINO_LOGO_DATA_URI,
-    ]);
-    expect(images[0].getAttribute('alt')).toBe('');
+  // No stand-in box: the title takes the whole row.
+  it('draws no picture for a post without a cover', async () => {
+    const shown = await header(post());
+
+    expect(shown.querySelectorAll('img')).toHaveLength(0);
+    expect(shown.className).not.toContain('md:grid-cols-2');
+  });
+
+  it('puts the section, then the date and author, in cells', async () => {
+    const shown = await header(post(filed));
+    const cells = [...shown.querySelectorAll('.post-meta > *')].map((cell) =>
+      cell.textContent?.trim()
+    );
+
+    expect(cells[0]).toBe('Skate Jam');
+    expect(cells[1]).toContain('2026');
+    expect(cells[1]).toContain('Ty');
+  });
+
+  it('shows a summary that was typed, under the title', async () => {
+    const typed = {
+      rendered: 'Made',
+      protected: false,
+      typed: 'Bring a board',
+    };
+    const shown = await header(
+      post({ excerpt: typed } as Partial<WordPressPost>)
+    );
+
+    expect(shown.querySelector('.post-lead')!.textContent).toBe(
+      'Bring a board'
+    );
+    expect((await header(post())).querySelector('.post-lead')).toBeNull();
   });
 });

@@ -8,9 +8,19 @@ interface Props {
   height: number;
   alt: string;
   caption: string;
+  /** Where it is not as wide as the text column. */
+  sizes?: string;
 }
 
-const { mediaId, width, height, alt, caption } = Astro.props;
+const {
+  mediaId,
+  width,
+  height,
+  alt,
+  caption,
+  // The text column of the post and legal pages.
+  sizes = '(min-width: 1280px) 64rem, (min-width: 1024px) 56rem, (min-width: 768px) 48rem, 100vw',
+} = Astro.props;
 
 const MAX_WIDTH = 1600;
 const largest = Math.min(width, MAX_WIDTH);
@@ -18,9 +28,6 @@ const widths = [...[480, 768, 1200].filter((w) => w < largest), largest];
 const at = (w: number) =>
   toNetlifyImageCDN(mediaPath(mediaId), w, { fit: null });
 const srcset = widths.map((w) => `${at(w)} ${w}w`).join(', ');
-// The text column of the post and legal pages.
-const sizes =
-  '(min-width: 1280px) 64rem, (min-width: 1024px) 56rem, (min-width: 768px) 48rem, 100vw';
 ---
 
 <figure>

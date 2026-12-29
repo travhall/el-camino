@@ -1,0 +1,24 @@
+---
+// The one thing a post has to act on, kept beside its text (PostBody).
+import type { Block } from '@/lib/posts/types';
+import PostBlocks from './PostBlocks.astro';
+import PostProducts from './PostProducts.astro';
+
+interface Props {
+  block: Block;
+}
+
+const { block } = Astro.props;
+---
+
+<div class="post-band-side bg-(--surface-secondary)">
+  <div class="post-held lg:sticky">
+    {
+      block.type === 'products' ? (
+        <PostProducts items={block.attrs.items} held />
+      ) : (
+        <PostBlocks blocks={[block]} />
+      )
+    }
+  </div>
+</div>

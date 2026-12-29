@@ -1,13 +1,14 @@
 ---
 // A post or legal page from our own store. Ships no script.
 import '@/styles/post-body.css';
-import { bandsOf, isShort } from '@/lib/posts/bands';
+import { bandsOf } from '@/lib/posts/bands';
 import type { PostDoc } from '@/lib/posts/types';
 import PostBlocks from './PostBlocks.astro';
+import Held from './PostHeld.astro';
 
 interface Props {
   doc: PostDoc;
-  /** A news post: text in cells, wide blocks full width. Legal pages do not. */
+  /** A news post: text down the centre, wide blocks full width. */
   bands?: boolean;
 }
 
@@ -16,22 +17,31 @@ const { doc, bands = false } = Astro.props;
 
 {
   bands ? (
-    <div
-      class:list={[
-        'post-body post-bands flex flex-col gap-1',
-        { 'post-short': isShort(doc.content) },
-      ]}
-    >
+    <div class="post-body post-bands flex flex-col gap-1">
       {bandsOf(doc.content).map((band) =>
-        band.wide ? (
-          <div class="post-band-wide">
-            <PostBlocks blocks={band.blocks} />
+        !band.wide ? (
+          <div class:list={['post-band-text', band.held && 'has-held']}>
+            <div class="post-gutter" />
+            {/* An event goes first so that a phone shows its date first. */}
+            {band.held?.type === 'event' && <Held block={band.held} />}
+            <div class="post-band-main bg-(--surface-secondary)">
+              <div class="post-column p-6 lg:p-11">
+                <PostBlocks blocks={band.blocks} />
+              </div>
+            </div>
+            {band.held?.type === 'products' && <Held block={band.held} />}
+            <div class="post-gutter" />
+          </div>
+        ) : band.blocks.length > 1 ? (
+          <div class="post-band-wide post-pair grid grid-cols-1 gap-1 md:grid-cols-2">
+            <PostBlocks
+              blocks={band.blocks}
+              photoSizes="(min-width: 768px) 50vw, 100vw"
+            />
           </div>
         ) : (
-          <div class="bg-(--surface-secondary)">
-            <div class="post-column w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20">
-              <PostBlocks blocks={band.blocks} />
-            </div>
+          <div class="post-band-wide">
+            <PostBlocks blocks={band.blocks} photoSizes="100vw" />
           </div>
         )
       )}

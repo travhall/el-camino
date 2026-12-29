@@ -239,11 +239,8 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(view.getByText(BODY)).toBeVisible();
   // The editor is still where it was.
   await expect(page).toHaveURL(/\?published=1$/);
-  // No cover: the logo stands in for it.
-  await expect(view.locator('article header img')).toHaveAttribute(
-    'src',
-    /^data:image\/svg/
-  );
+  // No cover: the title has the row to itself.
+  await expect(view.locator('article header img')).toHaveCount(0);
   await view.close();
 });
 

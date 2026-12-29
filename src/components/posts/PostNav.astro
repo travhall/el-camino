@@ -1,0 +1,58 @@
+---
+// Previous and Next under a news post, as cards. Where there is no neighbour the
+// card goes to all the news.
+interface Neighbour {
+  slug: string;
+  title: string;
+  image: string | null;
+}
+
+interface Props {
+  prev?: Neighbour;
+  next?: Neighbour;
+}
+
+const { prev, next } = Astro.props;
+const sides = [
+  { post: prev, label: 'Previous', end: false },
+  { post: next, label: 'Next', end: true },
+];
+---
+
+<nav
+  aria-label="Article navigation"
+  class="grid grid-cols-1 gap-1 md:grid-cols-2"
+>
+  {
+    sides.map(({ post, label, end }) => (
+      <a
+        href={post ? `/news/${post.slug}` : '/news'}
+        class:list={[
+          'group flex min-h-30 bg-(--surface-secondary) hover:bg-(--surface-tertiary)',
+          end && 'flex-row-reverse text-right',
+        ]}
+      >
+        {post?.image && (
+          <img
+            src={post.image}
+            alt=""
+            width="120"
+            height="120"
+            loading="lazy"
+            decoding="async"
+            class="size-30 shrink-0 object-cover"
+          />
+        )}
+        <span class="flex min-w-0 grow flex-col justify-center px-4 py-3">
+          <span class="text-sm text-(--content-meta)">
+            {post ? label : 'All articles'}
+          </span>
+          {/* The padding keeps a right-aligned ellipsis inside the box. */}
+          <span class="font-display -mr-[0.6em] line-clamp-2 pr-[0.6em] text-3xl leading-none font-extrabold text-(--content-heading)">
+            {post ? post.title : 'See all news'}
+          </span>
+        </span>
+      </a>
+    ))
+  }
+</nav>

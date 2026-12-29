@@ -1,5 +1,6 @@
 // src/lib/wordpress/types.ts
 import type { PostDoc } from '@/lib/posts/types';
+import { htmlToText } from './content-utils';
 
 // Raw shapes returned by the WordPress.com REST API (v1.1), before
 // processPost/processPage normalize them into WordPressPost/WordPressPage.
@@ -60,7 +61,7 @@ export interface RenderedText {
 
 /** A field for a place that shows plain text (tab title, meta tag, search). */
 export const plainText = (field: RenderedText): string =>
-  field.typed ?? field.rendered;
+  field.typed ?? htmlToText(field.rendered);
 
 export interface WordPressPost {
   id: number;

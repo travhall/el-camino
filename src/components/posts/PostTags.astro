@@ -1,6 +1,5 @@
 ---
 // "Tagged ..." under a news post, on the post page and in the preview.
-import Tag from '@/components/Tag.astro';
 import type { extractEmbeddedData } from '@/lib/wordpress/types';
 
 interface Props {
@@ -12,15 +11,18 @@ const { tags } = Astro.props;
 
 {
   tags.length > 0 && (
-    <div class="tags-section">
-      <p class="text-(--content-meta) text-sm font-medium tracking-wide mb-4">
+    <div class="tags-section flex flex-wrap gap-0.5 text-sm">
+      <span class="flex min-h-11 items-center bg-(--surface-secondary) px-3.5 text-(--content-meta)">
         Tagged
-      </p>
-      <div class="flex flex-wrap gap-2">
-        {tags.map((tag) => (
-          <Tag tag={tag} variant="default" size="sm" clickable={true} />
-        ))}
-      </div>
+      </span>
+      {tags.map((tag) => (
+        <a
+          href={`/news/tag/${tag.slug}`}
+          class="flex min-h-11 items-center bg-(--surface-secondary) px-3.5 text-(--content-body) hover:bg-(--ui-button-surface) hover:text-(--ui-button-text)"
+        >
+          {tag.name}
+        </a>
+      ))}
     </div>
   )
 }

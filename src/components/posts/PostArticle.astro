@@ -3,10 +3,7 @@
 // both show it. Set up for `Layout`: the shimmer attributes need its script.
 import PostBody from '@/components/posts/PostBody.astro';
 import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
-import {
-  EL_CAMINO_LOADER_DATA_URI,
-  EL_CAMINO_LOGO_DATA_URI,
-} from '@/lib/constants/assets';
+import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { heroImage } from '@/lib/posts/hero';
 import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
@@ -23,6 +20,8 @@ interface Props {
 
 const { post } = Astro.props;
 const { category, featuredMedia, author } = extractEmbeddedData(post);
+// Only a summary someone wrote: WordPress cuts its own out of the text.
+const lead = post.excerpt.typed;
 const pageTitle = plainText(post.title);
 const {
   rawImageUrl,
@@ -33,74 +32,11 @@ const {
 ---
 
 <article class="p-1 pb-0 flex flex-col gap-1">
-  <header
-    class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 bg-(--surface-primary)"
-  >
-    <div class="basis-1/2 p-4 mt-8">
-      {
-        category?.name && (
-          <span class="font-display font-semibold text-sm lg:text-lg tracking-wide uppercase text-(--ui-button-text) bg-(--ui-button-surface) px-2 py-0.5 mb-4 inline-block self-start">
-            {category.name}
-          </span>
-        )
-      }
-
-      <h1
-        class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) text-balance mb-8"
-        set:html={stripUnsafeHtml(post.title.rendered)}
-      />
-
-      {
-        author && (
-          <div class="flex items-center gap-4 text-(--content-meta) mb-6">
-            {author.avatar_urls?.['96'] && (
-              <div class="relative w-12 h-12">
-                {/* Avatar loading placeholder */}
-                <div
-                  class="loading-skeleton absolute inset-0 rounded-full"
-                  id="author-avatar-placeholder"
-                  aria-hidden="true"
-                >
-                  {/* El Camino logo as loading indicator */}
-                  <div
-                    class="absolute inset-0 flex items-center justify-center rounded-full opacity-70"
-                    style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 16px 14px; background-position: center; background-repeat: no-repeat;`}
-                  />
-                </div>
-
-                {/* Optimized avatar image */}
-                <img
-                  src={author.avatar_urls['96']}
-                  alt={author.name}
-                  width="96"
-                  height="96"
-                  class="w-12 h-12 rounded-full opacity-0 transition-opacity duration-300"
-                  loading="eager"
-                  data-shimmer-placeholder="author-avatar-placeholder"
-                  data-shimmer-load-opacity="0.9"
-                  data-shimmer-error-opacity="1"
-                />
-              </div>
-            )}
-            <div>
-              <span class="font-medium text-(--content-body) block">
-                {author.name}
-              </span>
-              <time datetime={post.date} class="text-sm">
-                {formatDate(post.date)}
-              </time>
-            </div>
-          </div>
-        )
-      }
-    </div>
-
-    <div
-      class="border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative basis-1/2 self-center w-full aspect-4/3 md:aspect-square"
-    >
-      {/* Hero image loading placeholder - sibling to picture element */}
-      {
-        imageSet && (
+  <header class:list={['grid gap-1', imageSet && 'md:grid-cols-2']}>
+    {
+      imageSet && (
+        <div class="border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative w-full aspect-4/3 md:aspect-square max-h-[80vh]">
+          {/* Loading placeholder, sibling of the picture */}
           <div
             class="loading-skeleton loading-image absolute inset-0 w-full h-full"
             id="article-hero-placeholder"
@@ -112,12 +48,6 @@ const {
               style={`background-image: url('${EL_CAMINO_LOADER_DATA_URI}'); background-size: 48px 42px; background-position: center; background-repeat: no-repeat; opacity: 0.7;`}
             />
           </div>
-        )
-      }
-
-      {/* Pattern A: Picture element with AVIF/WebP/JPEG */}
-      {
-        imageSet ? (
           <picture class="block h-full w-full">
             {/* AVIF format (best compression) */}
             {imageSet.avif && (
@@ -132,7 +62,7 @@ const {
                     quality: 75,
                   }
                 )}
-                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+                sizes="(max-width: 768px) 100vw, 50vw"
               />
             )}
 
@@ -149,7 +79,7 @@ const {
                     quality: 75,
                   }
                 )}
-                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+                sizes="(max-width: 768px) 100vw, 50vw"
               />
             )}
 
@@ -165,7 +95,7 @@ const {
                   quality: 75,
                 }
               )}
-              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 66vw, 1200px"
+              sizes="(max-width: 768px) 100vw, 50vw"
               alt={featuredMedia?.alt_text || pageTitle}
               width={heroImageWidth}
               height={heroImageHeight}
@@ -177,17 +107,42 @@ const {
               data-shimmer-error-opacity="1"
             />
           </picture>
-        ) : (
-          // No cover: the logo, as the listings show, not an empty box.
-          <img
-            src={EL_CAMINO_LOGO_DATA_URI}
-            alt=""
-            width="48"
-            height="44"
-            class="absolute inset-0 m-auto h-auto w-24"
-          />
-        )
-      }
+        </div>
+      )
+    }
+
+    <div class="flex min-w-0 flex-col gap-0.5">
+      <div class="post-meta flex flex-wrap gap-0.5">
+        {
+          category?.name && (
+            <span class="font-display flex items-center bg-(--ui-button-surface) px-3.5 py-2 text-lg font-extrabold text-(--ui-button-text)">
+              {category.name}
+            </span>
+          )
+        }
+        <span
+          class="flex min-h-11 grow items-center bg-(--surface-secondary) px-3.5 py-2 text-sm text-(--content-meta)"
+        >
+          <time datetime={post.date}>{formatDate(post.date)}</time>
+          {author?.name && <span>, {author.name}</span>}
+        </span>
+      </div>
+      <div
+        class:list={[
+          'flex grow flex-col justify-end bg-(--surface-secondary) p-6 lg:p-11',
+          !imageSet && 'md:min-h-[34vh]',
+        ]}
+      >
+        <h1
+          class="font-display text-[clamp(3rem,6.5vw,6rem)] leading-[0.92] font-black text-balance wrap-anywhere text-(--content-heading)"
+          set:html={stripUnsafeHtml(post.title.rendered)}
+        />
+        {
+          lead && (
+            <p class="post-lead mt-4 text-lg text-(--content-meta)">{lead}</p>
+          )
+        }
+      </div>
     </div>
   </header>
 

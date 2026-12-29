@@ -296,7 +296,8 @@
 
   .post-bands .post-band-wide .post-embed,
   .post-bands .post-band-wide .post-event,
-  .post-bands .post-band-wide video {
+  .post-bands .post-band-wide video,
+  .post-bands .post-held .post-event {
     margin: 0;
   }
 
@@ -306,16 +307,169 @@
     border-radius: 0;
   }
 
+  /* A wide player is not taller than most of the screen. */
+  .post-bands .post-band-wide .post-embed-frame:not(.post-embed-vertical) {
+    width: min(100%, calc(80vh * 16 / 9));
+    margin-inline: auto;
+  }
+
   .post-bands .post-band-wide .post-embed > a {
     display: block;
     padding: 0.5rem;
     background: var(--surface-secondary);
   }
 
-  .post-bands.post-short .post-column > p {
-    font-size: 1.375rem;
-    text-align: center;
+  /* A photo on its own row, in a frame. Two in a row are cut square so that
+     they match. */
+  .post-bands .post-band-wide > figure {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0;
+    padding: 0.25rem;
+    background: var(--surface-secondary);
+  }
+
+  .post-bands .post-band-wide > figure img {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .post-bands .post-pair > figure {
+    justify-content: flex-start;
+  }
+
+  .post-bands .post-pair > figure img {
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+
+  .post-bands .post-band-wide > figure figcaption {
+    padding: 0 0.5rem 0.25rem;
+  }
+
+  /* Text reads down the centre, with a filled cell either side of it. */
+  .post-band-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .post-gutter {
+    display: none;
+    background: var(--surface-secondary);
+  }
+
+  /* 40rem of text inside the widest padding, so lines stay readable. */
+  .post-bands .post-column {
+    max-width: 45.5rem;
     margin-inline: auto;
+  }
+
+  @media (min-width: 800px) {
+    .post-band-text {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 47.5rem) minmax(0, 1fr);
+    }
+
+    .post-gutter {
+      display: block;
+    }
+
+    .post-gutter:first-child {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .post-gutter:last-child {
+      grid-column: -2;
+      grid-row: 1;
+    }
+
+    .post-band-main,
+    .post-band-text .post-band-side {
+      grid-column: 2;
+    }
+
+    .post-bands .post-column :is(p, ul, ol) {
+      font-size: 1.1875rem;
+      line-height: 1.65;
+    }
+  }
+
+  /* Room for what is held to sit beside the text. */
+  @media (min-width: 1024px) {
+    .post-band-text.has-held {
+      grid-template-columns:
+        minmax(0, 1fr) minmax(0, 42.5rem) minmax(0, 21.25rem)
+        minmax(0, 1fr);
+    }
+
+    .has-held > .post-band-main {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .has-held > .post-band-side {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+
+  /* Too narrow for side cells: drop them, or their gaps widen the margins. */
+  @media (min-width: 1024px) and (max-width: 1099px) {
+    .post-band-text.has-held {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 21.25rem);
+    }
+
+    .has-held > .post-gutter:first-child,
+    .has-held > .post-gutter:last-child {
+      display: none;
+    }
+
+    .has-held > .post-band-main {
+      grid-column: 1;
+    }
+
+    .has-held > .post-band-side {
+      grid-column: 2;
+    }
+  }
+
+  /* Stacked, the side cells run the height of both. */
+  @media (min-width: 800px) and (max-width: 1023px) {
+    .has-held > .post-gutter:first-child,
+    .has-held > .post-gutter:last-child {
+      grid-row: 1 / span 2;
+    }
+  }
+
+  /* The held column: parts 2px apart, on the page's colour, below the header
+     when it stays in view. */
+  .post-bands .post-held {
+    /* The site header is 4.5rem; --header-height is taller than it here. */
+    top: 4.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-bottom: 0.125rem;
+    background: var(--surface-primary);
+  }
+
+  .post-bands .post-held .post-event,
+  .post-bands .post-held .post-event-row,
+  .post-bands .post-held .post-event dl {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .post-bands .post-held .post-event dl {
+    flex-flow: row wrap;
+  }
+
+  .post-bands .post-held .post-event dl > div {
+    flex: 1 1 40%;
   }
 
   @media (max-width: 640px) {

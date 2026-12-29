@@ -616,9 +616,85 @@ describe('PostBody bands', () => {
       1
     );
     expect(shown.querySelector('.post-column .post-embed')).toBeNull();
-    expect(shown.querySelector('.post-bands')!.className).toContain(
-      'post-short'
+  });
+
+  it('holds a lone Product beside the text, as an upright card', async () => {
+    readCatalog.mockResolvedValue([product('A', 'Alpha Deck')]);
+    cardStock.mockResolvedValue(sold());
+
+    const shown = await banded([
+      words('about it'),
+      {
+        type: 'products',
+        attrs: { items: [{ id: 'A', name: 'A' }], style: 'list' },
+      },
+    ]);
+    const side = shown.querySelector('.post-band-side')!;
+
+    expect(side.querySelectorAll('.product-card')).toHaveLength(1);
+    expect(side.querySelector('.product-card a')!.className).not.toContain(
+      'grid-cols-2'
     );
+    expect(shown.querySelector('.post-band-wide')).toBeNull();
+  });
+
+  it('centres text between two filled cells, with no side column', async () => {
+    const shown = await banded([words('only words')]);
+    const band = shown.querySelector('.post-band-text')!;
+
+    expect(band.querySelectorAll('.post-gutter')).toHaveLength(2);
+    expect(band.querySelector('.post-band-side')).toBeNull();
+    expect(band.classList.contains('has-held')).toBe(false);
+  });
+
+  /** The band's cells in the order a phone stacks them, gutters left out. */
+  const cells = (shown: Awaited<ReturnType<typeof banded>>) =>
+    [...shown.querySelector('.post-band-text.has-held')!.children]
+      .map((el) => el.classList[0])
+      .filter((name) => name !== 'post-gutter');
+
+  // On a phone the date has to be seen before the words about it.
+  it('puts a held event ahead of the text, and a Product after it', async () => {
+    readCatalog.mockResolvedValue([product('A', 'Alpha Deck')]);
+    cardStock.mockResolvedValue(sold());
+
+    const jam = await banded([
+      words('about it'),
+      {
+        type: 'event',
+        attrs: {
+          name: 'Jam',
+          date: '2999-01-09',
+          start: '',
+          end: '',
+          location: '',
+          description: '',
+          url: '',
+          registrationRequired: false,
+          photo: null,
+        },
+      },
+    ]);
+    const deck = await banded([
+      words('about it'),
+      { type: 'products', attrs: { items: [{ id: 'A', name: 'A' }] } },
+    ]);
+
+    expect(cells(jam)).toEqual(['post-band-side', 'post-band-main']);
+    expect(cells(deck)).toEqual(['post-band-main', 'post-band-side']);
+  });
+
+  it('sets two photos side by side, each half the page wide', async () => {
+    const photo: Block = {
+      type: 'photo',
+      attrs: { mediaId: PHOTO, width: 900, height: 600, alt: '', caption: '' },
+    };
+
+    const shown = await banded([photo, photo]);
+    const pair = shown.querySelector('.post-pair')!;
+
+    expect(pair.querySelectorAll('figure')).toHaveLength(2);
+    expect(pair.querySelector('img')!.getAttribute('sizes')).toContain('50vw');
   });
 
   it('leaves a page that did not ask as it was', async () => {
