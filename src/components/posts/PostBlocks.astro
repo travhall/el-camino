@@ -11,19 +11,38 @@ import PostVideo from './PostVideo.astro';
 
 interface Props {
   blocks: Block[];
+  /** Inside a list or quote, where headings are left as written. */
+  nested?: boolean;
 }
 
-const { blocks } = Astro.props;
+const { blocks, nested = false } = Astro.props;
+
+// The page's only h1 is the title, so a subheading with no heading above it
+// would skip a level: it is an h2 that keeps the subheading look.
+const firstHeading = blocks.findIndex(
+  (block) => block.type === 'heading' && block.attrs.level === 2
+);
+const raisedUpTo = nested
+  ? 0
+  : firstHeading === -1
+    ? blocks.length
+    : firstHeading;
 ---
 
 {
-  blocks.map((block) => {
+  blocks.map((block, index) => {
     switch (block.type) {
       case 'paragraph':
         return <p set:html={inlineHtml(block.content)} />;
       case 'heading': {
-        const Heading = block.attrs.level === 2 ? 'h2' : 'h3';
-        return <Heading set:html={inlineHtml(block.content)} />;
+        const raised = block.attrs.level === 3 && index < raisedUpTo;
+        const Heading = block.attrs.level === 2 || raised ? 'h2' : 'h3';
+        return (
+          <Heading
+            class={raised ? 'subheading' : undefined}
+            set:html={inlineHtml(block.content)}
+          />
+        );
       }
       case 'bulletList':
       case 'orderedList': {
@@ -32,7 +51,7 @@ const { blocks } = Astro.props;
           <List>
             {block.content.map((item) => (
               <li>
-                <Astro.self blocks={item.content} />
+                <Astro.self blocks={item.content} nested />
               </li>
             ))}
           </List>
@@ -41,7 +60,7 @@ const { blocks } = Astro.props;
       case 'blockquote':
         return (
           <blockquote>
-            <Astro.self blocks={block.content} />
+            <Astro.self blocks={block.content} nested />
           </blockquote>
         );
       case 'horizontalRule':

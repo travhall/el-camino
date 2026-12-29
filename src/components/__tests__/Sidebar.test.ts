@@ -46,3 +46,18 @@ describe('Sidebar category images (plan 231)', () => {
     }
   });
 });
+
+describe('Sidebar category names', () => {
+  // The name is written on the tile: alt text would read it out twice.
+  it('leaves the photo decorative', async () => {
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Sidebar, {
+      locals: { nonce: 'test' },
+      request: new Request('http://localhost/'),
+    });
+
+    const imgs = html.match(/<img\b[^>]*class="category-img[^>]*>/g) ?? [];
+    expect(imgs).toHaveLength(4);
+    for (const img of imgs) expect(img).toMatch(/\salt(=""|\s)/);
+  });
+});
