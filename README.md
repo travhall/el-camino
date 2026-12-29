@@ -122,6 +122,22 @@ pnpm test
 pnpm test:e2e
 ```
 
+### Check performance
+
+Lighthouse on a spread of staging pages (listings, categories, products, News,
+The Shop, cart), three phone runs and one desktop each, warmed first:
+
+```bash
+pnpm lighthouse                # every page
+pnpm lighthouse home decks     # only those
+pnpm lighthouse --url http://localhost:4321 home
+```
+
+Reports and `summary.txt` go to `lighthouse/<date>-<time>/` (not committed). It
+needs Chrome, and leave the machine otherwise idle: other work skews timings.
+Judge performance by this, not by the score on a Netlify deploy, which is one
+run of the home page before anyone has visited that deploy.
+
 ### Back up content
 
 Copy the posts and photos kept in Netlify Blobs into `backups/<date>/` (a

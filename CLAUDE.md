@@ -51,6 +51,9 @@ transformation must be added to that list too.
   pages stay), so records pile up there and have made local runs slow and flaky;
   deleting `.netlify/blobs-serve` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
+- `pnpm lighthouse [page names]` — Lighthouse on a spread of staging pages
+  (`scripts/lighthouse.mjs`; add new kinds of page to its `PAGES`). Netlify's
+  deploy score is one cold run of `/`, so do not judge performance by it
 - `pnpm lint` — ESLint (flat config in `eslint.config.mjs`, covers
   `.ts`/`.tsx`/`.astro`)
 - `pnpm format` / `pnpm format:check` — Prettier

@@ -21,6 +21,7 @@
     "test:coverage": "vitest run --coverage",
     "test:coverage:ui": "vitest run --coverage --ui",
     "lint": "eslint . --max-warnings 0",
+    "lighthouse": "node scripts/lighthouse.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:ci": "vitest run --coverage --reporter=verbose",
