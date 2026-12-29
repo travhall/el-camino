@@ -251,6 +251,13 @@ transformation must be added to that list too.
   single values are square filled blocks. Sold out, the email row replaces the
   button. Product page cells and Quick view cells differ (Quick view's are denser):
   `attributeChipClass`'s `withMarker`.
+- A product card's photo sizes live in `src/lib/image/productCard.ts`, read by
+  the card and by the category page's preload of its first photo: a preload that
+  asks for anything else downloads the photo twice. Only the first two cards of
+  a listing load at once (`priority`); the rest are lazy. Square's catalog photos are on
+  a regional S3 host and go through the Image CDN with the format left to it
+  (forced AVIF came out larger), so they have no AVIF or WebP set of their own:
+  never assume a format exists.
 - A listing's filter column is exactly one product card wide: the page has one
   column more than the card grid (`styles/listing.css` and `ProductGrid.astro`,
   change both). `listing.css` is the whole listing frame (toolbar over the grid,

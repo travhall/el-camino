@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import ProductCard from '@/components/ProductCard.astro';
+import { productCardPreload } from '@/lib/image/productCard';
 import type { Product } from '@/lib/square/types';
 
 const tee = {
@@ -32,6 +33,35 @@ async function render(props: Record<string, unknown>) {
 const inStock = { soldOut: false, sizes: ['S', 'M', 'XL'] };
 
 describe('ProductCard', () => {
+  describe('photo loading', () => {
+    const image =
+      'https://items-images-production.s3.us-west-2.amazonaws.com/files/abc/original.jpeg';
+    const img = async (props: Record<string, unknown>) =>
+      (await render({ product: { ...tee, image }, ...props })).querySelector(
+        'picture img'
+      )!;
+
+    it('asks for what the listing preloads', async () => {
+      const photo = await img({ priority: true });
+      const preload = productCardPreload(image);
+
+      expect(photo.getAttribute('srcset')).toBe(preload.imagesrcset);
+      expect(photo.getAttribute('sizes')).toBe(preload.imagesizes);
+    });
+
+    it.each([
+      ['a leading card', { priority: true, index: 4 }, 'eager', 'high'],
+      ['a later card', { priority: false, index: 0 }, 'lazy', 'auto'],
+      ['the first card of a plain list', { index: 0 }, 'eager', 'high'],
+      ['a card below the fold', { index: 2 }, 'lazy', 'auto'],
+    ])('loads %s accordingly', async (_name, props, loading, priority) => {
+      const photo = await img(props);
+
+      expect(photo.getAttribute('loading')).toBe(loading);
+      expect(photo.getAttribute('fetchpriority')).toBe(priority);
+    });
+  });
+
   it('keeps Quick view beside the link, not inside it', async () => {
     const card = await render({ stock: inStock });
     const button = card.querySelector('button.quick-view-trigger')!;

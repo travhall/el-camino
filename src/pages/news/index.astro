@@ -243,8 +243,8 @@ const lcpImage = lcpUrl && currentView === "list"
       <link
         rel="preload"
         as="image"
-        type="image/avif"
-        imagesrcset={lcpGrid.avif}
+        type={lcpGrid.avif ? 'image/avif' : undefined}
+        imagesrcset={lcpGrid.avif ?? lcpGrid.jpeg}
         imagesizes={NEWS_GRID_IMAGE_SIZES}
         fetchpriority="high"
       />

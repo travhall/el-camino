@@ -88,21 +88,18 @@ describe('generateResponsiveSrcSet', () => {
 });
 
 describe('generateOptimizedSources', () => {
-  it('Square image with a height', () => {
-    expect(
-      EnhancedImageOptimizer.generateOptimizedSources(SQUARE, {
-        width: 600,
-        height: 600,
-        quality: 85,
-      })
-    ).toMatchInlineSnapshot(`
-      {
-        "aspectRatio": 1,
-        "jpeg": "https://items-images-sandbox.s3.us-west-2.amazonaws.com/files/abc/original.jpeg",
-        "placeholder": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA4MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0ic2hpbW1lciIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjAiPgo8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjBmMGYwIi8+CjxzdG9wIG9mZnNldD0iNTAlIiBzdG9wLWNvbG9yPSIjZTBlMGUwIi8+CjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2YwZjBmMCIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+CjxyZWN0IHdpZHRoPSI4MCIgaGVpZ2h0PSI2MCIgZmlsbD0idXJsKCNzaGltbWVyKSIvPgo8L3N2Zz4K",
-        "sizes": "100vw",
-      }
-    `);
+  it("resizes Square's regional S3 photo, leaving the format to Netlify", () => {
+    const set = EnhancedImageOptimizer.generateOptimizedSources(SQUARE, {
+      width: 600,
+      height: 600,
+      quality: 85,
+    });
+    expect(set.jpeg).toBe(
+      `/.netlify/images?url=${encodeURIComponent(SQUARE)}&w=600&q=85&fit=cover&h=600`
+    );
+    // Forced AVIF came out larger than what Netlify picks by itself.
+    expect(set.avif).toBeUndefined();
+    expect(set.webp).toBeUndefined();
   });
 
   it('WordPress image, default quality, with a blur placeholder', () => {

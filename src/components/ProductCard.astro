@@ -12,7 +12,10 @@ import {
   EL_CAMINO_LOGO_DATA_URI,
   EL_CAMINO_LOADER_DATA_URI,
 } from "@/lib/constants/assets";
-import { EnhancedImageOptimizer } from "@/lib/image/enhanced-optimizer";
+import {
+  PRODUCT_CARD_IMAGE_SIZES,
+  productCardSources,
+} from "@/lib/image/productCard";
 
 interface Props {
   product: Product;
@@ -30,7 +33,7 @@ interface Props {
 const {
   product,
   stock,
-  priority = false,
+  priority,
   index = 0,
   wide,
   heading: Heading = "h2",
@@ -75,13 +78,9 @@ const availabilitySchema = isOutOfStock
 const imageId = `img-${product.id}`;
 const placeholderId = `placeholder-${product.id}`;
 
-// Dynamic priority - OPTIMIZED FOR MOBILE NETWORKS
-// Conservative prefetching to prevent network congestion
-// Each product = 3 image formats (AVIF, WebP, JPEG)
-// 2 products × 3 formats = 6 high-priority images (optimal for mobile 4G)
-// Previous: index < 4 (12 images) was still overwhelming slower connections
-const MAX_PRIORITY_IMAGES = 2;
-const isDynamicPriority = priority || index < MAX_PRIORITY_IMAGES;
+// Only a leading card's photo loads at once and ahead of the rest: any more
+// and the first screen's photo waits behind photos below it
+const isLead = priority ?? index < 2;
 
 // Enhanced image optimization using new system
 // Only generate srcsets if we have a valid image URL
@@ -97,7 +96,7 @@ const imageSizes =
     ? "(max-width: 639px) 100vw, 50vw"
     : wide === "lg"
       ? "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-      : "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 25vw, (max-width: 1535px) 20vw, 15vw";
+      : PRODUCT_CARD_IMAGE_SIZES;
 
 const layout = {
   none: { link: "", info: "", name: "line-clamp-2", foot: "", price: "" },
@@ -118,48 +117,11 @@ const layout = {
 }[wide ?? "none"];
 
 if (hasValidImage) {
-  // q=70 for product grid thumbnails. Lighthouse reported ~84% wasted bytes at
-  // q=85 (151KB served vs 24KB needed). At small card sizes (320–640px) the
-  // quality difference between 85 and 70 is imperceptible.
-  const THUMB_QUALITY = 70;
-
-  const imageSet = EnhancedImageOptimizer.generateOptimizedSources(
-    product.image,
-    {
-      width: 800,
-      height: 800,
-      quality: THUMB_QUALITY,
-      priority: isDynamicPriority,
-    }
-  );
-
-  optimizedImageSrc = imageSet.avif || imageSet.webp || imageSet.jpeg;
-
-  // Generate responsive srcset for each format.
-  // baseWidth:800 unlocks the 1024w breakpoint (ceiling = 800*1.5 = 1200px),
-  // giving browsers [320w, 640w, 768w, 1024w] to choose from. Cards are square
-  // on most grids so height matches width.
-  avifSrcSet = imageSet.avif
-    ? EnhancedImageOptimizer.generateResponsiveSrcSet(product.image, 'avif', {
-        width: 800,
-        height: 800,
-        quality: THUMB_QUALITY
-      })
-    : undefined;
-
-  webpSrcSet = imageSet.webp
-    ? EnhancedImageOptimizer.generateResponsiveSrcSet(product.image, 'webp', {
-        width: 800,
-        height: 800,
-        quality: THUMB_QUALITY
-      })
-    : undefined;
-
-  jpegSrcSet = EnhancedImageOptimizer.generateResponsiveSrcSet(product.image, 'jpeg', {
-    width: 800,
-    height: 800,
-    quality: THUMB_QUALITY
-  });
+  const sources = productCardSources(product.image);
+  optimizedImageSrc = sources.src;
+  avifSrcSet = sources.avif;
+  webpSrcSet = sources.webp;
+  jpegSrcSet = sources.jpeg;
 }
 ---
 
@@ -229,9 +191,9 @@ if (hasValidImage) {
               sizes={imageSizes}
               alt={enhancedAltText}
               class={`hover-img object-cover grayscale-50 group-hover:grayscale-0 w-full h-full opacity-0 lg:group-hover:scale-105 transition-all duration-300 ${isOutOfStock ? "opacity-50" : ""} image-enhanced will-change-transform`}
-              loading={isDynamicPriority ? "eager" : "lazy"}
-              fetchpriority={isDynamicPriority ? "high" : "auto"}
-              decoding={isDynamicPriority ? "sync" : "async"}
+              loading={isLead ? "eager" : "lazy"}
+              fetchpriority={isLead ? "high" : "auto"}
+              decoding={isLead ? "sync" : "async"}
               width="600"
               height="400"
               data-placeholder-id={placeholderId}
@@ -246,8 +208,8 @@ if (hasValidImage) {
             src={EL_CAMINO_LOGO_DATA_URI}
             alt={enhancedAltText}
             class={`object-cover w-full h-full opacity-100 ${isOutOfStock ? "opacity-50" : ""} image-enhanced error`}
-            loading={isDynamicPriority ? "eager" : "lazy"}
-            fetchpriority={isDynamicPriority ? "high" : "auto"}
+            loading={isLead ? "eager" : "lazy"}
+            fetchpriority={isLead ? "high" : "auto"}
             width="600"
             height="400"
           />

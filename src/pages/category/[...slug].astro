@@ -54,6 +54,7 @@ Astro.response.headers.set(
 );
 
 import type { Product, FilterOptions } from '@/lib/square/types';
+import { productCardPreload } from '@/lib/image/productCard';
 
 let allProducts: Product[] = [];
 let filteredProducts: Product[] = [];
@@ -127,65 +128,23 @@ const pageTitle = parentCategory
 
 const fullPageTitle = `Shop ${pageTitle} | El Camino`;
 
-// CRITICAL LCP FIX: Preload only the first product image (LCP element)
-// Was: 8 images (excessive preloading hurts performance)
-// Now: 1 image with modern format support (AVIF/WebP/JPEG)
-import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
-
+// Preload only the first photo, asking for exactly what its card asks for
 const shown = new Set(filteredProducts.map((p) => p.id));
 const firstProduct = orderForListing(allProducts, sort).find(({ product }) =>
   shown.has(product.id)
 )?.product;
-const lcpImage =
-  firstProduct?.image && !firstProduct.image.includes('placeholder')
-    ? EnhancedImageOptimizer.generateOptimizedSources(firstProduct.image, {
-        width: 600,
-        height: 400,
-        quality: 85,
-        priority: true,
-      })
-    : null;
+const lcpPreload = firstProduct?.image?.startsWith('http')
+  ? productCardPreload(firstProduct.image)
+  : null;
 
 // Where the grid's own links return to
 const categoryPath = categoryBase.path;
 ---
 
 <Layout title={fullPageTitle}>
-  {/* CRITICAL LCP PRELOAD: Load first product image with format negotiation */}
   {
-    lcpImage && (
-      <>
-        {/* Preload AVIF (best compression) if available */}
-        {lcpImage.avif && (
-          <link
-            rel="preload"
-            href={lcpImage.avif}
-            as="image"
-            type="image/avif"
-            fetchpriority="high"
-          />
-        )}
-        {/* Fallback to WebP if AVIF not available */}
-        {!lcpImage.avif && lcpImage.webp && (
-          <link
-            rel="preload"
-            href={lcpImage.webp}
-            as="image"
-            type="image/webp"
-            fetchpriority="high"
-          />
-        )}
-        {/* JPEG fallback */}
-        {!lcpImage.avif && !lcpImage.webp && lcpImage.jpeg && (
-          <link
-            rel="preload"
-            href={lcpImage.jpeg}
-            as="image"
-            type="image/jpeg"
-            fetchpriority="high"
-          />
-        )}
-      </>
+    lcpPreload && (
+      <link rel="preload" as="image" fetchpriority="high" {...lcpPreload} />
     )
   }
 

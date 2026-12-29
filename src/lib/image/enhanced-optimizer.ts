@@ -50,11 +50,14 @@ export class EnhancedImageOptimizer {
       src.includes('squarecdn.com') ||
       src.includes('.s3.amazonaws.com') ||
       src.includes('.s3-');
+    // Square's catalog photos sit on a regional host (`.s3.us-west-2.`)
+    const isRegionalS3 =
+      src.includes('.s3.') && !src.includes('.s3.amazonaws.com');
 
     const isWordPressImage =
       src.includes('wordpress.com') || src.includes('wp.com');
 
-    if (!isSquareImage && !isWordPressImage) {
+    if (!isSquareImage && !isRegionalS3 && !isWordPressImage) {
       return this.fallbackImageSet(src, options);
     }
 
@@ -62,7 +65,9 @@ export class EnhancedImageOptimizer {
       width = 800,
       height,
       quality = 'medium',
-      formats = ['avif', 'webp', 'jpeg'],
+      // Catalog photos leave the format to Netlify: forced AVIF came out larger
+      // than the WebP it picks by itself at the qualities used here
+      formats = isRegionalS3 ? ['jpeg'] : ['avif', 'webp', 'jpeg'],
       sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
     } = options;
 

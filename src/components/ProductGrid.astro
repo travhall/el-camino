@@ -187,8 +187,7 @@ const shownIndex = new Map(
         >
           <ProductCard
             product={product}
-            priority={(shownIndex.get(product.id) ?? Infinity) < 8}
-            index={index}
+            priority={(shownIndex.get(product.id) ?? Infinity) < 2}
             stock={stock.get(product.id)}
           />
         </article>

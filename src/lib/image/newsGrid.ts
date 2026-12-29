@@ -1,6 +1,6 @@
 // The square photo on a News grid card. The card and the page's preload both
 // read this: if they differ, the first photo downloads twice.
-import { EnhancedImageOptimizer } from './enhanced-optimizer';
+import { squareSources } from './candidates';
 
 /** Card width at each breakpoint: the grid in ArticleGrid beside the filters */
 export const NEWS_GRID_IMAGE_SIZES =
@@ -13,21 +13,4 @@ const CANDIDATES = [
   { width: 640, quality: 50 },
 ];
 
-const FORMATS = ['avif', 'webp', 'jpeg'] as const;
-
-export function newsGridSources(url: string) {
-  const sets = CANDIDATES.map(({ width, quality }) => ({
-    width,
-    set: EnhancedImageOptimizer.generateOptimizedSources(url, {
-      width,
-      height: width,
-      quality,
-    }),
-  }));
-  const [avif, webp, jpeg] = FORMATS.map((format) =>
-    sets.map(({ width, set }) => `${set[format]} ${width}w`).join(', ')
-  );
-  const small = sets[0].set;
-
-  return { avif, webp, jpeg, src: small.avif || small.webp || small.jpeg };
-}
+export const newsGridSources = (url: string) => squareSources(url, CANDIDATES);
