@@ -22,9 +22,7 @@ const PAGE = `
       <option value="low">Price, low first</option>
       <option value="high">Price, high first</option>
     </select>
-    <button type="button" data-picker-stock aria-pressed="true">
-      In stock only
-    </button>
+    <input type="checkbox" data-picker-stock checked />
     <div data-picker-categories></div>
     <p data-picker-status></p>
     <a data-picker-sign-in hidden>Sign in</a>
@@ -243,7 +241,7 @@ describe('adding Products', () => {
     expect(card('C').querySelector('.post-picker-number')!.textContent).toBe(
       '1'
     );
-    expect($('[data-picker-add]').textContent).toBe('Add 2');
+    expect($('[data-picker-add]').textContent).toBe('Add (2)');
     $('[data-picker-add]').click();
 
     expect(dialog().open).toBe(false);
@@ -376,11 +374,25 @@ describe('the Products block', () => {
 
     expect(on()).toEqual(['C']);
     expect($('[data-picker-tray]').querySelectorAll('li')).toHaveLength(1);
-    expect($('[data-picker-add]').textContent).toBe('Save 1');
+    expect($('[data-picker-add]').textContent).toBe('Save (1)');
 
     card('A').click();
     $('[data-picker-add]').click();
     expect(picked()).toEqual([['C', 'A']]);
+  });
+
+  it('lists what it holds first, in order, sold out or not', async () => {
+    open([block(['C', 'Charlie Wheels'], ['B', '<b>Bravo</b> Tee'])]);
+    chip('Edit Products').click();
+    await wait();
+    expect(shown()).toEqual(['C', 'B', 'A']);
+
+    move('Move Charlie Wheels later');
+    expect(shown()).toEqual(['B', 'C', 'A']);
+
+    // A pick made now stays where it is.
+    card('A').click();
+    expect(shown()).toEqual(['B', 'C', 'A']);
   });
 
   it('keeps one the shop has lost, by name, until taken off', async () => {
@@ -532,6 +544,14 @@ describe('a Products block', () => {
     expect(layout()).toBe('swipe');
     chip('List layout').click();
     expect(layout()).toBe('list');
+  });
+
+  it('keeps its move arrows when the prices arrive', async () => {
+    open([THREE]);
+    await wait();
+
+    expect(chip('Move up')).toBeDefined();
+    expect(chip('Move down')).toBeDefined();
   });
 
   it('asks once, not again for a change of layout', async () => {

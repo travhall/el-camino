@@ -56,7 +56,7 @@ function wire(dialog: HTMLDialogElement) {
   const search = find<HTMLInputElement>('[data-picker-search]');
   const brand = find<HTMLSelectElement>('[data-picker-brand]');
   const sort = find<HTMLSelectElement>('[data-picker-sort]');
-  const inStock = find('[data-picker-stock]');
+  const inStock = find<HTMLInputElement>('[data-picker-stock]');
   const tabs = find<HTMLElement>('[data-picker-categories]');
   const status = find<HTMLElement>('[data-picker-status]');
   const signIn = find<HTMLAnchorElement>('[data-picker-sign-in]');
@@ -72,6 +72,8 @@ function wire(dialog: HTMLDialogElement) {
   let category = '';
   /** Picked, in order: id to name, so one the shop has lost is still listed. */
   const chosen = new Map<string, string>();
+  /** What the block being edited held: listed first, however it is filtered. */
+  let held = new Set<string>();
   /** Which fetch is the latest: an earlier answer may arrive later. */
   let latest = 0;
 
@@ -86,7 +88,8 @@ function wire(dialog: HTMLDialogElement) {
         !category ||
         product.categories.includes(category)) &&
       (but === 'brand' || !brand.value || product.brand === brand.value) &&
-      (inStock.getAttribute('aria-pressed') !== 'true' || !product.soldOut) &&
+      // One already in the block is shown, sold out or not.
+      (!inStock.checked || !product.soldOut || held.has(product.id)) &&
       `${product.name} ${product.brand}`.toLowerCase().includes(words)
     );
   }
@@ -166,19 +169,26 @@ function wire(dialog: HTMLDialogElement) {
 
   function inTray([id, name]: [string, string], index: number) {
     const item = make('li', { title: name });
-    const earlier = make('button', {
-      type: 'button',
-      textContent: '‹',
-      disabled: !index,
-    });
-    earlier.setAttribute('aria-label', `Move ${name} earlier`);
-    earlier.addEventListener('click', () => {
-      const order = [...chosen];
-      [order[index - 1], order[index]] = [order[index], order[index - 1]];
-      chosen.clear();
-      for (const [key, value] of order) chosen.set(key, value);
-      mark();
-    });
+    const step = (by: -1 | 1) => {
+      const button = make('button', {
+        type: 'button',
+        textContent: by < 0 ? '‹' : '›',
+        disabled: index + by < 0 || index + by >= chosen.size,
+      });
+      button.setAttribute(
+        'aria-label',
+        `Move ${name} ${by < 0 ? 'earlier' : 'later'}`
+      );
+      button.addEventListener('click', () => {
+        const order = [...chosen];
+        [order[index + by], order[index]] = [order[index], order[index + by]];
+        chosen.clear();
+        for (const [key, value] of order) chosen.set(key, value);
+        // The cards of what was held are listed in this order.
+        draw();
+      });
+      return button;
+    };
     const remove = make('button', { type: 'button', textContent: '×' });
     remove.setAttribute('aria-label', `Remove ${name}`);
     remove.addEventListener('click', () => {
@@ -189,7 +199,8 @@ function wire(dialog: HTMLDialogElement) {
     const shown = product?.image
       ? picture(product, 112)
       : make('span', { className: 'post-picker-name', textContent: name });
-    item.append(earlier, shown, remove);
+    const number = make('b', { textContent: String(index + 1) });
+    item.append(number, step(-1), shown, step(1), remove);
     return item;
   }
 
@@ -208,7 +219,7 @@ function wire(dialog: HTMLDialogElement) {
     // Editing, taking the last one off is a choice too.
     add.disabled = !chosen.size && !asked.chosen;
     const word = asked.chosen ? 'Save' : 'Add';
-    add.textContent = chosen.size ? `${word} ${chosen.size}` : word;
+    add.textContent = chosen.size ? `${word} (${chosen.size})` : word;
   }
 
   function draw() {
@@ -217,6 +228,10 @@ function wire(dialog: HTMLDialogElement) {
     const shown = all.filter((product) => passes(product));
     const order = SORTS[sort.value];
     if (order) shown.sort(order);
+    const places = [...chosen.keys()];
+    const place = ({ id }: PickerProduct) =>
+      held.has(id) && chosen.has(id) ? places.indexOf(id) : places.length;
+    shown.sort((a, b) => place(a) - place(b));
     results.replaceChildren(...shown.map(card));
     if (all.length) {
       status.textContent = shown.length
@@ -257,11 +272,7 @@ function wire(dialog: HTMLDialogElement) {
   search.addEventListener('input', draw);
   brand.addEventListener('change', draw);
   sort.addEventListener('change', draw);
-  inStock.addEventListener('click', () => {
-    const on = inStock.getAttribute('aria-pressed') === 'true';
-    inStock.setAttribute('aria-pressed', String(!on));
-    draw();
-  });
+  inStock.addEventListener('change', draw);
   find('[data-picker-close]').addEventListener('click', () => dialog.close());
   add.addEventListener('click', () => {
     dialog.close();
@@ -275,13 +286,14 @@ function wire(dialog: HTMLDialogElement) {
     category = '';
     chosen.clear();
     for (const { id, name } of next.chosen ?? []) chosen.set(id, name);
+    held = new Set(chosen.keys());
     if (title) {
       title.textContent = next.chosen ? 'Edit Products' : 'Add Products';
     }
     search.value = next.query ?? '';
     brand.value = '';
     sort.value = '';
-    inStock.setAttribute('aria-pressed', 'true');
+    inStock.checked = true;
     results.replaceChildren();
     tabs.replaceChildren();
     mark();

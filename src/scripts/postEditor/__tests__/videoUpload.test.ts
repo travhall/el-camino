@@ -748,7 +748,7 @@ describe('a clip in the editor', () => {
     expect(cards()[0].textContent).toContain(REFUSED);
     expect(
       [...cards()[0].querySelectorAll('button')].map((one) => one.textContent)
-    ).toEqual(['Remove']);
+    ).toEqual(['↑', '↓', 'Remove']);
   });
 
   it('ends a stalled upload in "Try again"', async () => {

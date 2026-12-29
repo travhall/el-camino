@@ -71,13 +71,22 @@ export function movable<Block extends Node>(block: Block): Block {
           const at = props.getPos();
           if (at !== undefined) move(props.editor.view, at, by);
         });
-        // Again after each redraw, which may replace all that was there.
-        const place = () => dom.prepend(bar);
+        // Put back after each redraw, which may replace all that was there: a
+        // block also redraws itself when what it asked for arrives.
+        const place = () => {
+          if (bar.parentNode !== dom) dom.prepend(bar);
+        };
         place();
+        const redrawn = new MutationObserver(place);
+        redrawn.observe(dom, { childList: true });
 
         return {
           ...view,
           dom,
+          destroy: () => {
+            redrawn.disconnect();
+            view.destroy?.();
+          },
           update: (...args) => {
             const kept = view.update?.(...args) ?? false;
             if (kept) place();

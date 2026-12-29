@@ -1,5 +1,5 @@
 /**
- * Picked Products in the editor, laid out as the block says: photo, name, price
+ * Picked Products in the editor, a line each: photo, name, price
  * and stock, and any the shop no longer has flagged, with a way to find it
  * again. Only id and name are kept in the post; the rest is asked for.
  */
@@ -191,14 +191,17 @@ export const products = (missing: ReadonlySet<string>) =>
 
         function draw() {
           const list = document.createElement('ul');
-          // As the post will lay them out.
+          // The post's layout. Here every Product gets a line.
           list.dataset.layout = style ?? 'grid';
           list.append(...items.map(card));
           const title = document.createElement('strong');
           title.textContent = items.length > 1 ? 'Products' : 'Product';
           const more = button('Edit Products', 'Edit Products', edit);
           more.classList.add('post-editor-edit');
-          dom.replaceChildren(title, layouts(), more, list);
+          const tools = make('div', 'post-editor-tools');
+          tools.append(layouts(), more);
+          // The move arrows are put ahead of this and share the row.
+          dom.replaceChildren(tools, title, list);
           fetchInfo();
         }
         draw();

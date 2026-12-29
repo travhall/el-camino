@@ -1142,10 +1142,10 @@ test('sells a Product from an article, through Quick view', async ({
     await page.setViewportSize({ width, height: 844 });
     for (const control of [
       picker(page).getByRole('button', { name: 'Cancel' }),
-      picker(page).getByRole('button', { name: 'Add 1' }),
+      picker(page).getByRole('button', { name: 'Add (1)' }),
       picker(page).getByRole('searchbox'),
       picker(page).getByRole('combobox', { name: 'Brand' }),
-      picker(page).getByRole('button', { name: 'In stock only' }),
+      picker(page).getByText('In stock only'),
       picker(page).getByRole('button', { name: 'Remove Test Tee' }),
       card,
     ]) {
@@ -1154,7 +1154,7 @@ test('sells a Product from an article, through Quick view', async ({
   }
   await shot(page, 'picker');
   await saved(page, () =>
-    picker(page).getByRole('button', { name: 'Add 1' }).click()
+    picker(page).getByRole('button', { name: 'Add (1)' }).click()
   );
   await expect(page.locator('[data-products]')).toContainText('Test Tee');
   await thumbSized(
@@ -1351,7 +1351,7 @@ test('flags a Product that has left the shop, and finds another', async ({
     .getByRole('button', { name: /Test Deck/ })
     .click();
   await saved(page, () =>
-    picker(page).getByRole('button', { name: 'Add 1' }).click()
+    picker(page).getByRole('button', { name: 'Add (1)' }).click()
   );
   await expect(block).not.toContainText('any more');
 
@@ -1539,7 +1539,7 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
       .click();
   }
   await saved(page, () =>
-    picker(page).getByRole('button', { name: 'Add 3' }).click()
+    picker(page).getByRole('button', { name: 'Add (3)' }).click()
   );
 
   const layout = page.getByRole('group', { name: 'Layout' });
