@@ -359,23 +359,20 @@ const getExcerptClasses = () => {
         />
       </picture>
     ) : (
-      // No picture: the logo, small, on the card's own colour. Higher up on a
-      // home card, whose words cover the lower part.
+      // No picture: the shop's mark repeated, faint and tilted, where the
+      // picture would be. It can be covered or cut off anywhere and still read.
       <span
         class:list={[
           getImageContainerClasses(),
-          'flex! justify-center',
-          variant === 'masonry'
-            ? 'items-start pt-10'
-            : 'items-center bg-(--ui-card-surface)',
+          'overflow-hidden bg-(--ui-card-surface)',
         ]}
       >
         <span
           class:list={[
-            'card-logo bg-(--content-meta) opacity-30',
-            variant === 'list' ? 'h-8 w-9' : 'h-16 w-18',
+            'card-pattern absolute -inset-1/2 -rotate-12 bg-(--content-meta)',
+            variant === 'masonry' ? 'opacity-8' : 'opacity-15',
           ]}
-          style={`mask: url("${EL_CAMINO_LOADER_DATA_URI}") center / contain no-repeat`}
+          style={`mask: url("${EL_CAMINO_LOADER_DATA_URI}") 0 0 / ${variant === 'list' ? '48px 43px' : '96px 86px'}`}
           aria-hidden="true"
         />
       </span>

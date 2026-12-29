@@ -19,7 +19,7 @@ const post = {
 
 describe('ArticleCard without a picture', () => {
   it.each(['masonry', 'grid', 'list'])(
-    'shows a small logo on a plain block (%s)',
+    'repeats the mark where the picture would be (%s)',
     async (variant) => {
       const container = await AstroContainer.create();
       const window = new Window();
@@ -28,8 +28,8 @@ describe('ArticleCard without a picture', () => {
         { props: { post, variant } }
       );
 
-      const logo = window.document.querySelector('.card-logo')!;
-      expect(logo.getAttribute('aria-hidden')).toBe('true');
+      const mark = window.document.querySelector('.card-pattern')!;
+      expect(mark.getAttribute('aria-hidden')).toBe('true');
       // Not a picture stretched over the card.
       expect(window.document.querySelector('img')).toBeNull();
     }
