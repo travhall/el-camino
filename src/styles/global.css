@@ -122,6 +122,10 @@
   --border-secondary: var(--surface-primary);
   --border-tertiary: var(--surface-tertiary);
 
+  /* The quantity field is light in both themes, so it reads as typed into */
+  --ui-field-surface: var(--color-elco-beeswax-50);
+  --ui-field-text: var(--color-elco-beeswax-900);
+
   --product-heading: var(--content-heading);
   --product-body: var(--content-body);
   --product-meta: var(--content-meta);
@@ -198,6 +202,8 @@
 
 /* Dark Mode Overrides */
 .dark {
+  --ui-field-surface: var(--color-elco-fig-leaf-100);
+  --ui-field-text: var(--color-elco-fig-leaf-900);
   --content-heading: var(--color-elco-fig-leaf-100);
   --content-body: var(--color-elco-fig-leaf-50);
   --content-meta: var(--color-elco-sweet-tea-200);
@@ -1316,5 +1322,26 @@ h6 {
 
   .wp-content-block .screen-reader-text {
     @apply sr-only;
+  }
+
+  /* The quantity field on the product page and in Quick view. It can be typed
+     in, so it is outlined and rounded, unlike the value cells beside it. */
+  .qty-field {
+    appearance: textfield;
+    background: var(--ui-field-surface);
+    color: var(--ui-field-text);
+    border: 1px solid var(--content-heading);
+    border-radius: var(--radius-sm);
+    text-align: center;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .qty-field::-webkit-outer-spin-button,
+  .qty-field::-webkit-inner-spin-button {
+    appearance: none;
+  }
+  .qty-field:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
   }
 } /* end @layer components */

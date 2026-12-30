@@ -994,7 +994,7 @@ Astro.response.headers.set(
                       <button
                         type="button"
                         id="decrease-quantity"
-                        class="w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
+                        class="w-11 sm:w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
                         disabled={true}
                         aria-label="Decrease quantity"
                       >
@@ -1006,12 +1006,12 @@ Astro.response.headers.set(
                         min="1"
                         max={isGiftCard ? 10 : selectedVariationQuantity}
                         value="1"
-                        class="w-13 h-13 text-center bg-(--surface-secondary) text-(--content-body) [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        class="qty-field w-14 sm:w-20 h-13"
                       />
                       <button
                         type="button"
                         id="increase-quantity"
-                        class="w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
+                        class="w-11 sm:w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
                         disabled={!isGiftCard && selectedVariationQuantity <= 1}
                         aria-label="Increase quantity"
                       >
@@ -1035,7 +1035,9 @@ Astro.response.headers.set(
                   <span
                     id="sale-flag"
                     class:list={[
-                      'pdp-flag bg-elco-fig-leaf-600 text-elco-beeswax-100 peer-[.hidden]:order-first',
+                      // No room beside the stepper on a phone; the price and the photo
+                      // already say it is on sale.
+                      'pdp-flag bg-elco-fig-leaf-600 text-elco-beeswax-100 peer-[.hidden]:order-first max-sm:peer-[:not(.hidden)]:hidden',
                       !isOnSale && 'hidden',
                     ]}
                   >
