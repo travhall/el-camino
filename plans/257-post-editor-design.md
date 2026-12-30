@@ -251,8 +251,8 @@ Posts written on one do not appear on the other.
 
 ## Constraints and dependencies
 
-- **Production is the stale fork** until plan 211. Tyler can trial on staging
-  now, but cannot use this on the real site until then.
+- **Production is the fork**, updated only at a release (ADR 0002). Tyler can
+  trial on staging now; the real site has this after the next release.
 - **Product picks do not survive the Square switch.** Production is on Square
   Sandbox today and its ids differ from real ones. Do plan 210 before he writes
   product posts there, or he will pick them again.

@@ -78,9 +78,10 @@ transformation must be added to that list too.
 
 - Staging is `elcaminoskateshop.netlify.app`; production is
   `www.elcaminoskateshop.com`. They are separate Netlify sites with separate
-  environment variables, Blobs data and Square webhooks. Production currently
-  builds from a fork (`ElCaminoBoardShop/el-camino`) synced by hand; see
-  `docs/adr/0001-one-repo-client-owned-production.md` and plan 211.
+  environment variables, Blobs data and Square webhooks. Production builds from
+  a fork (`ElCaminoBoardShop/el-camino`); "Sync fork" there is the release, done
+  on purpose, and nothing is committed to the fork directly
+  (`docs/adr/0002-keep-the-fork-sync-to-release.md`, plan 210).
 - `GLOSSARY.md` defines Item, Product and Variation. Use those words.
 - `plans/README.md` indexes every plan; open plans are in `plans/`, finished
   ones in `plans/archive/`.

@@ -1,6 +1,6 @@
 # 0001: One repository; the client owns production, the developer owns staging
 
-- **Status**: Accepted (2026-11-16). Not yet implemented: see plan 211.
+- **Status**: Superseded (2026-12-30) by 0002. Never implemented.
 - **Deciders**: Travis Hall
 
 ## Context

@@ -5,6 +5,12 @@
 > anything in "STOP conditions" occurs, stop and report — do not improvise.
 > When done, update this plan's status row in `plans/README.md`.
 
+> **REJECTED (2026-12-30). Do not execute.** `ElCaminoBoardShop` is a personal
+> GitHub account, not an organization, and Travis wants the staging and
+> production Netlify sites kept apart. The fork stays; releasing is a fork sync.
+> See `docs/adr/0002-keep-the-fork-sync-to-release.md`. The text below is kept
+> as written.
+
 ## Status
 
 - **Priority**: P1

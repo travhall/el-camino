@@ -2,7 +2,7 @@
 
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving on. If
-> anything in "STOP conditions" occurs, stop and report — do not improvise.
+> anything in "STOP conditions" occurs, stop and report; do not improvise.
 > When done, update this plan's status row in `plans/README.md`.
 
 ## Status
@@ -10,113 +10,134 @@
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: HIGH
-- **Depends on**: 211 (soft)
+- **Depends on**: Tyler agreeing the redesign (see "Before starting")
 - **Category**: launch
-- **Planned at**: commit `2ba4b13`, 2026-11-16
+- **Planned at**: commit `2ba4b13`, 2026-11-16. Rewritten 2026-12-30.
 
 ## Why this matters
 
-`www.elcaminoskateshop.com` is publicly reachable but still on Square Sandbox
-data, and its code is the fork `ElCaminoBoardShop/el-camino` at `ad2999d`
-(2026-09-05), 147 commits behind `travhall/el-camino`. Before a real customer
-pays, production needs current code, production Square credentials, its own
-webhook, and one proven end-to-end order. Several steps can only be done by
-Tyler in accounts Travis does not own, so the list is split by person.
+`www.elcaminoskateshop.com` is publicly reachable but on Square Sandbox data and
+old code. Before a real customer pays it needs current code, production Square
+credentials, its own webhook, the shop's content, and one proven order each way.
 
-This plan changes no source code. It is a checklist with evidence recorded
-against each line.
+This plan changes no source code except Step 8, if chosen.
 
-## Current state (verified 2026-11-16)
+## Current state (checked 2026-12-30)
 
-- Fork head `ad2999d`; upstream `master` at `2ba4b13`. Production therefore
-  lacks, among others, `afeff1f` (order confirmation only shown to the
-  purchaser), #29 (CDN purge on Square changes), #33 to #36 (PDP fixes).
-- Staging and production are separate Netlify sites. Blobs data, environment
-  variables and Square webhook subscriptions are per site.
+- Production builds from the fork `ElCaminoBoardShop/el-camino` (a personal
+  account), at `ad2999d` (2026-09-05), 270 commits behind and none ahead.
+- Releasing is "Sync fork" (`docs/adr/0002-keep-the-fork-sync-to-release.md`).
+- Staging and production are separate Netlify sites. Blobs data (posts, photos,
+  admin settings, signups), environment variables and Square webhook
+  subscriptions are per site.
 - The webhook checks its signature against the full request URL
-  (`src/pages/api/webhooks/square.ts:88-93`), so a subscription only validates
-  on the exact host it was created for.
-- If `SQUARE_WEBHOOK_SIGNATURE_KEY` is unset the webhook answers 200 and does
-  nothing (`square.ts:71-84`): no confirmation emails, no stock refresh, and no
-  error visible to Square.
-- Plan 186's four blob smoke tests were never run on a deployed site.
+  (`src/pages/api/webhooks/square.ts`), so a subscription only validates on the
+  exact host it was created for. If `SQUARE_WEBHOOK_SIGNATURE_KEY` is unset the
+  webhook answers 200 and does nothing: no emails, no stock refresh, no error.
+- Staging sends mail from Resend's test sender, which reaches only the Resend
+  account's own inbox.
+- Plan 186's blob smoke tests were never run on a deployed site.
 
-## Part A: Tyler does (production accounts)
+## Before starting
 
-Send this list to Tyler as written. Each line needs a reply of "done".
+**Leave production as it is until Tyler has compared it with staging and agreed
+the design.** Do not sync the fork before then.
 
-1. **Square production application**: in the Square Developer dashboard, open
-   the production application and copy the production access token, the
+## Part A: production accounts (Tyler, or Travis with Tyler's access)
+
+Travis has access to Tyler's GitHub and Square. Netlify and Resend access not
+confirmed.
+
+1. **Square production application**: copy the production access token, the
    application id and the shop's location id.
-2. **Netlify environment variables** on the production site. Set:
-   `SQUARE_ACCESS_TOKEN`, `PUBLIC_SQUARE_APP_ID`, `PUBLIC_SQUARE_LOCATION_ID`,
-   `PUBLIC_SQUARE_ENVIRONMENT=production`, `RESEND_API_KEY`, `EMAIL_FROM`,
-   `TYLER_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SECRET` (new random values, not the
-   staging ones), `WARMUP_SECRET`. Compare against `.env.example` for the full
-   list.
+2. **Netlify environment variables** on the production site. Compare with
+   `.env.example`. Set `SQUARE_ACCESS_TOKEN`, `PUBLIC_SQUARE_APP_ID`,
+   `PUBLIC_SQUARE_LOCATION_ID`, `PUBLIC_SQUARE_ENVIRONMENT=production`,
+   `RESEND_API_KEY`, `EMAIL_FROM`, `TYLER_EMAIL`, `ADMIN_PASSWORD`,
+   `ADMIN_SECRET`, `ADMIN_ACCOUNTS` (a password per person), `WARMUP_SECRET`,
+   `PUBLIC_WORDPRESS_API_URL`, and all three `CLOUDINARY_*` if posts are to
+   hold video. Use new passwords and secrets, not the staging ones. In
+   Cloudinary turn on "Strict transformations".
 3. **Square webhook subscription** (production application), URL
-   `https://www.elcaminoskateshop.com/api/webhooks/square`, with these three
-   events: `payment.updated`, `inventory.count.updated`,
-   `catalog.version.updated`. Copy the subscription's signature key into
-   `SQUARE_WEBHOOK_SIGNATURE_KEY` on the production site.
-4. **Resend**: confirm the sending domain used in `EMAIL_FROM` is verified.
-5. **Redeploy** the production site after the variables are saved.
+   `https://www.elcaminoskateshop.com/api/webhooks/square`, events
+   `payment.updated`, `inventory.count.updated`, `catalog.version.updated`. Put
+   its signature key in `SQUARE_WEBHOOK_SIGNATURE_KEY`.
+4. **Resend**: verify the shop's domain and use an address on it in
+   `EMAIL_FROM`.
 
-## Part B: Travis does (verification)
+## Part B: release and verify (Travis)
 
-### Step 1: Bring production code up to date
+### Step 1: Release the code
 
-Sync the fork to upstream `master` (or complete plan 211, which removes the
-fork). **Verify**: the production deploy log shows commit `2ba4b13` or later.
+With CI green on `master`, press "Sync fork" on `ElCaminoBoardShop/el-camino`.
+**Verify**: the production deploy log shows the same commit as `master`. If the
+build fails, the previous deploy stays up: fix it before going on.
 
 ### Step 2: Confirm the environment took
 
 Load a product page on www. **Verify**: products are the real catalog, not
-Sandbox test items. Open `/admin` and log in with the new password.
+Sandbox test items. Log in at `/admin` with the new password.
 
-### Step 3: Re-enter site settings
+### Step 3: Bring over the content
 
-Admin settings live in that site's Blobs store and did not come across from
-staging: hours, contact info, announcement banner, social links, shop and sale
-visibility. **Verify**: each admin settings screen shows intended values and
-the public footer reflects them.
+Decide with Tyler what production starts with. News and legal pages come from
+WordPress until the source is switched on `/admin/content/news-setup`; to use
+our own posts, import from WordPress there, then add or copy any new posts and
+photos. Back up first (`scripts/backup-content.mjs`). **Verify**: `/news` and
+the four legal pages show the intended text.
 
-### Step 4: Blob smoke tests (closes plan 186)
+### Step 4: Re-enter site settings
 
-Run on production: an admin setting write then read; a back-in-stock signup
-appearing in the admin list; a cache round trip (second load of a category
-page is served from cache). **Verify**: record each result in the 186 row.
+Hours, contact info, banner, social links, shop and sale visibility. **Verify**:
+each admin screen shows the intended values and the public footer matches.
 
-### Step 5: Webhook reaches production
+### Step 5: Blob smoke tests (closes plan 186)
 
-In Square, change the stock count of one variation. **Verify** in the
-production function log: a `[Webhook/Square]` line for the inventory event and
-a `[CDN] Purged` line; then the product page on www shows the new stock within
-a minute. A 403 means the signature key or URL host is wrong.
+An admin setting write then read; a back-in-stock signup appearing in the admin
+list; a second load of a category page served from cache. **Verify**: record
+each result in the 186 row.
 
-### Step 6: One real order, each fulfillment method
+### Step 6: Webhook reaches production
+
+Change one variation's stock in Square. **Verify** in the production function
+log: a `[Webhook/Square]` line for the inventory event and a `[CDN] Purged`
+line; the product page shows the new stock within a minute. A 403 means the
+signature key or URL host is wrong.
+
+### Step 7: One real order, each fulfillment method
 
 Buy the cheapest item with a real card, once for pickup and once for shipping.
-**Verify** for each: Square shows the payment; the confirmation page renders
-with the order; the customer email arrives exactly once; the shop
-notification arrives at `TYLER_EMAIL`; the order appears in the matching admin
-orders screen. Then open the confirmation URL in a private window.
-**Verify**: the order is not shown. Refund both orders in Square.
+**Verify** for each: Square shows the payment; the confirmation page renders the
+order; the customer email arrives exactly once; the shop notification reaches
+`TYLER_EMAIL`; the order appears on the matching admin screen. Open the
+confirmation URL in a private window. **Verify**: the order is not shown. Refund
+both orders in Square.
 
-### Step 7: Search and warm-up
+### Step 8: Keep-warm on production
+
+`.github/workflows/keep-warm.yml` pings the **staging** address, hardcoded, and
+is off on the fork. A sync does not make it cover production. It is also not
+doing the job where it runs: scheduled every 2 minutes, GitHub actually starts
+it every 3 to 10 hours, and its `curl ... || true` reports success even when a
+request fails.
+
+Decide after measuring a cold product filter on www. If warming is worth it,
+prefer a Netlify scheduled function in the repository (it deploys with the site
+and calls that site's own `URL`) over the GitHub job; write that as its own
+plan. The staging job may stay.
+
+### Step 9: Search
 
 **Verify**: `https://www.elcaminoskateshop.com/robots.txt` and
-`/sitemap-index.xml` load; the sitemap lists real product URLs. Plans 211 and
-213 cover the keep-warm target and staging indexing.
+`/sitemap-index.xml` load, and the sitemap lists real product URLs.
 
 ## STOP conditions
 
-- Step 6 produces zero or two customer emails: stop, do not open the shop;
-  see plan 212.
-- Any step shows Sandbox data after Part A is reported done: the deploy did
-  not pick up the variables; stop and recheck Part A item 5.
-- The private-window check in Step 6 shows the order: production is not on
-  current code; stop.
+- Step 7 produces zero or two customer emails: do not open the shop; see plan
+  212.
+- Sandbox data still shows after Part A: the deploy did not pick up the
+  variables; redeploy and recheck.
+- The private-window check shows the order: production is not on current code.
 
 ## Done when
 

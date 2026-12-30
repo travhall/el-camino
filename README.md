@@ -391,6 +391,16 @@ pnpm build
 
 ## 🚀 Deployment
 
+Staging (`elcaminoskateshop.netlify.app`) builds `master` of this repository.
+The live site builds from Tyler's fork, `ElCaminoBoardShop/el-camino`, and
+changes only when someone releases:
+
+1. Check CI is green on `master`.
+2. On the fork, press **Sync fork**.
+
+Do not commit to the fork directly. A sync brings code only: posts, photos and
+admin settings belong to each site.
+
 Optimized for Netlify with automatic builds:
 
 ```bash

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Astro 7, TypeScript.
 
-**Spec:** `plans/257-post-editor-design.md`. **Requires:** plans 258–260; for production, plan 211.
+**Spec:** `plans/257-post-editor-design.md`. **Requires:** plans 258–260; for production, a release (ADR 0002, plan 210).
 
 ## Global Constraints
 
