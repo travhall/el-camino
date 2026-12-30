@@ -33,7 +33,10 @@ const {
     // Drawn 34px tall; this carries the tap area up to 44px.
     'after:absolute after:inset-x-0 after:-top-2.5 after:bottom-0',
     'px-[9px]',
-    soldOut ? 'bg-(--ui-card-surface)' : 'bg-(--surface-tertiary)',
+    // Sold out it is as quiet as the price beside it, hover included
+    soldOut
+      ? 'bg-(--ui-card-surface) group-hover:bg-(--surface-primary)'
+      : 'bg-(--surface-tertiary)',
     classes,
   ]}
   data-product-id={productId}

@@ -28,7 +28,7 @@ const sides = [
       <a
         href={post ? `/news/${post.slug}` : '/news'}
         class:list={[
-          'group flex min-h-30 bg-(--surface-secondary) hover:bg-(--surface-tertiary)',
+          'group flex min-h-30 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary)',
           end && 'flex-row-reverse text-right',
         ]}
       >

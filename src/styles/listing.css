@@ -38,7 +38,7 @@
   cursor: pointer;
 }
 .lf-chip:hover {
-  background: var(--surface-tertiary);
+  background: var(--surface-primary);
 }
 /* Clear all is an action, not a choice: a text link, with no block */
 .lf-chip:is([data-clear-all-filters], .lf-chip-clear) {

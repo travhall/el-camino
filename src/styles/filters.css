@@ -18,6 +18,11 @@
   text-align: left;
   cursor: pointer;
 }
+@media (hover: hover) {
+  .lf-head:hover {
+    background: var(--ui-card-surface);
+  }
+}
 .lf-head::after {
   content: '';
   width: 0.5rem;
@@ -74,7 +79,7 @@
 }
 @media (hover: hover) {
   .lf-opt:hover {
-    background: var(--surface-tertiary);
+    background: var(--surface-primary);
   }
 }
 .lf-list,
@@ -105,14 +110,14 @@
   flex: none;
 }
 /* They belong to no group, so they sit bare; the hover fill stands in for
-     the one the grouped rows rest on */
+     the one the grouped rows rest on (the others take the page colour) */
 .lf-toggles .lf-opt,
 .lf-toggles .lf-opt:has(:checked) {
   background: transparent;
 }
 @media (hover: hover) {
   .lf-toggles .lf-opt:hover {
-    background: var(--surface-tertiary);
+    background: var(--ui-card-surface);
   }
 }
 /* No solid fill: a ticked box carries its color in the line and the mark.
@@ -188,7 +193,7 @@
   color: var(--content-heading);
 }
 .sort-menu-button:hover .sort-menu-value {
-  background: var(--surface-tertiary);
+  background: var(--surface-primary);
 }
 .sort-menu-list {
   position: absolute;
@@ -217,7 +222,7 @@
   cursor: pointer;
 }
 .sort-menu-list button:hover {
-  background: var(--surface-tertiary);
+  background: var(--surface-primary);
 }
 .sort-menu-list button[aria-pressed='true'] {
   background: var(--ui-variant-selected-surface);
