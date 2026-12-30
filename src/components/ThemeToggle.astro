@@ -16,7 +16,7 @@ const lamp = variant === 'lamp';
   class:list={[
     'cursor-pointer select-none',
     lamp
-      ? 'theme-lamp-button inline-flex items-center gap-2.5 rounded-sm px-3.5 bg-(--surface-secondary) hover:bg-(--surface-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)'
+      ? 'theme-lamp-button inline-flex items-center gap-2.5 rounded-sm px-3.5 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)'
       : 'theme-toggle-button inline-flex w-fit rounded-full outline-none border border-(--content-heading) p-0.5',
     classes,
   ]}

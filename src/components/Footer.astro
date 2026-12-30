@@ -22,11 +22,18 @@ const { hours, contact, social } = siteCtx;
 const address = `${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`;
 const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
 
-// The footer is a grid of filled cells with the page colour between them:
-// 4px between blocks, 2px between the parts of one.
-const cell = 'bg-(--surface-secondary) min-w-0 px-4 py-2';
+// The footer is a grid of filled cells with 2px of page colour between them,
+// inside a 4px frame of it. The flag and the open tag sit hard in the two top
+// corners.
+// Anything that can be pressed is rounded and takes the page colour on hover.
+const cell = 'bg-(--surface-secondary) min-w-0 px-3.5 py-2';
 const press =
-  'hover:bg-(--surface-tertiary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)';
+  'rounded-sm transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)';
+const linkCell = [
+  cell,
+  press,
+  'flex items-center justify-center min-h-11 lg:min-h-10 text-[0.8125rem] font-semibold',
+];
 
 // Admin override config for OpenStatusBadge — inlined server-side (see
 // shop-status-data below) instead of fetched client-side on every page load.
@@ -81,136 +88,123 @@ try {
 />
 
 <footer
-  class="w-full flex flex-col gap-1 px-1 pb-1 z-0 text-[0.9375rem] text-(--content-heading)"
+  class="w-full flex flex-col gap-0.5 p-1 z-0 text-[0.9375rem] text-(--content-heading)"
 >
-  <div class="grid gap-1 lg:grid-cols-[minmax(0,1fr)_31.25rem]">
-    <div class="flex flex-col gap-0.5 min-w-0">
+  <div class="grid gap-0.5 lg:grid-cols-[minmax(0,1fr)_31.25rem]">
+    <!-- No padding: the flag and the open tag run to the cell's corners -->
+    <div
+      class="flex min-w-0 flex-col items-start bg-(--surface-secondary) lg:col-span-2 lg:flex-row lg:items-stretch lg:justify-between lg:gap-6"
+    >
       <div
-        class:list={[
-          cell,
-          'flex-1 flex items-center justify-center lg:justify-start py-3.5',
-        ]}
+        class="footer-logo flex flex-row items-center border border-(--content-heading) lg:self-start"
       >
-        <div
-          class="footer-logo flex flex-row items-center border border-(--content-heading)"
-        >
-          <Icon
-            name="Icon"
-            aria-hidden="true"
-            class="w-18 h-auto p-3 self-stretch text-(--surface-secondary) bg-(--content-heading)"
-          />
-          <p class="max-w-[18ch] px-3.5 py-2 leading-5 text-balance">
-            {tagline}
-          </p>
-        </div>
+        <Icon
+          name="Icon"
+          aria-hidden="true"
+          class="w-16 h-auto p-2.5 self-stretch text-(--surface-secondary) bg-(--content-heading)"
+        />
+        <p class="max-w-[18ch] px-3 py-1.5 leading-5 text-balance">
+          {tagline}
+        </p>
       </div>
 
-      <!-- Social links + theme switch -->
-      <div class="flex gap-0.5">
-        <nav aria-label="Social media links" class="flex">
-          <ul class="flex gap-0.5">
-            {
-              social.map((item) => (
-                <li class="flex">
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Visit our ${item.platform} page (opens in new tab)`}
-                    class:list={[
-                      'grid place-items-center size-11 lg:size-10 rounded-sm bg-(--surface-secondary)',
-                      press,
-                    ]}
-                  >
-                    <Icon
-                      name={item.icon}
-                      class="w-4.5 h-auto"
-                      aria-hidden="true"
-                    />
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </nav>
-        <ThemeToggle variant="lamp" classes="min-h-11 lg:min-h-10" />
-        <span class="flex-1 bg-(--surface-secondary)" aria-hidden="true"></span>
+      <div
+        class="flex min-w-0 flex-col items-start lg:items-end lg:justify-between lg:text-right"
+      >
+        <OpenStatusBadge
+          detail
+          class="order-last mx-3.5 mb-2.5 lg:order-none lg:m-0"
+        />
+        <!-- Padded like the words in the link cells under it: on desktop it ends
+             where the email does -->
+        <address class="px-3.5 py-3.5 not-italic lg:px-7">
+          {
+            `${contact.name}, ${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`
+          }
+        </address>
       </div>
     </div>
 
-    <address class="flex flex-col gap-0.5 min-w-0 not-italic">
-      <strong class="sr-only">Contact Information</strong>
-      <div class:list={[cell, 'flex flex-wrap items-center gap-2.5 min-h-13']}>
-        <span class="font-display text-[1.6rem] font-extrabold leading-none">
-          {contact.name}
-        </span>
-        <OpenStatusBadge detail />
-      </div>
-      <div class="flex-1 grid gap-0.5 sm:grid-cols-2">
-        <a
-          href={mapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class:list={[cell, press, 'flex flex-col justify-center']}
-        >
-          <span>{contact.street}</span>
-          <span>{`${contact.city}, ${contact.state} ${contact.zip}`}</span>
-          <span class="text-[0.8125rem] underline underline-offset-3">
-            Get directions<span class="sr-only"> (opens in new tab)</span>
-          </span>
-        </a>
-        <div class="flex flex-col gap-0.5 min-w-0">
-          <a
-            href={`tel:${contact.phoneRaw}`}
-            class:list={[
-              cell,
-              press,
-              'flex-1 flex items-center min-h-11 lg:min-h-10 font-semibold',
-            ]}
-            aria-label={`Call us at ${contact.phone}`}
-          >
-            {contact.phone}
-          </a>
-          <a
-            href={`mailto:${contact.email}`}
-            class:list={[
-              cell,
-              press,
-              'flex-1 flex items-center min-h-11 lg:min-h-10 font-semibold wrap-anywhere',
-            ]}
-            aria-label={`Email us at ${contact.email}`}
-          >
-            {contact.email}
-          </a>
-        </div>
-      </div>
-    </address>
+    <div class="flex flex-wrap gap-0.5 lg:col-start-2 lg:row-start-2">
+      <a
+        href={mapsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class:list={[linkCell, 'grow']}
+      >
+        Get directions<span class="sr-only"> (opens in new tab)</span>
+      </a>
+      <a
+        href={`tel:${contact.phoneRaw}`}
+        class:list={[linkCell, 'grow']}
+        aria-label={`Call us at ${contact.phone}`}
+      >
+        {contact.phone}
+      </a>
+      <a
+        href={`mailto:${contact.email}`}
+        class:list={[linkCell, 'grow wrap-anywhere']}
+        aria-label={`Email us at ${contact.email}`}
+      >
+        {contact.email}
+      </a>
+    </div>
+
+    <div class="flex gap-0.5 lg:col-start-1 lg:row-start-2">
+      <nav aria-label="Social media links" class="flex">
+        <ul class="flex gap-0.5">
+          {
+            social.map((item) => (
+              <li class="flex">
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Visit our ${item.platform} page (opens in new tab)`}
+                  class:list={[
+                    'grid place-items-center size-11 lg:size-10 bg-(--surface-secondary)',
+                    press,
+                  ]}
+                >
+                  <Icon
+                    name={item.icon}
+                    class="w-4.5 h-auto"
+                    aria-hidden="true"
+                  />
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      <ThemeToggle variant="lamp" classes="min-h-11 lg:min-h-10" />
+      <span class="flex-1 bg-(--surface-secondary)" aria-hidden="true"></span>
+    </div>
   </div>
 
-  <div class="flex flex-wrap gap-0.5 text-[0.8125rem]">
-    <small
-      class:list={[
-        cell,
-        'order-last lg:order-none basis-full lg:basis-75 grow flex items-center justify-center lg:justify-start text-[0.8125rem]',
-      ]}
-    >
-      &copy;{currentYear}&nbsp;{contact.name}, all rights reserved
-    </small>
+  <div class="flex flex-wrap gap-0.5">
     {
       footerPages.map((page) => (
         <button
           type="button"
           data-policy-slug={page.slug}
           class:list={[
-            'policy-modal-trigger grow basis-2/5 lg:grow-0 lg:basis-auto min-h-11 lg:min-h-10 font-semibold cursor-pointer',
-            cell,
-            press,
+            'policy-modal-trigger cursor-pointer grow basis-2/5 lg:grow-0 lg:basis-auto',
+            linkCell,
           ]}
         >
           {plainText(page.title)}
         </button>
       ))
     }
+    <small
+      class:list={[
+        cell,
+        'basis-full grow flex items-center text-[0.8125rem] text-(--content-meta) lg:order-first lg:basis-75',
+      ]}
+    >
+      &copy;{currentYear}&nbsp;{contact.name}, all rights reserved
+    </small>
   </div>
 </footer>
 
