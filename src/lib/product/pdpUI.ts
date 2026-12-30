@@ -73,17 +73,18 @@ const HERO_SRCSET_WIDTHS = [320, 640, 768, 1024, 1280];
 export function attributeChipClass(
   isAvailable: boolean,
   isSelected: boolean,
-  withMarker = true
+  withMarker = true,
+  isElsewhere = false
 ): string {
   if (!withMarker) {
     return [
       `${QUICK_VIEW_CELL_CLASS} cursor-pointer relative inline-flex items-center justify-center`,
-      cellState(isAvailable, isSelected),
+      cellState(isAvailable, isSelected, isElsewhere),
     ].join(' ');
   }
   return [
     `${PDP_CELL_CLASS} attribute-button cursor-pointer relative inline-flex items-center justify-center`,
-    cellState(isAvailable, isSelected),
+    cellState(isAvailable, isSelected, isElsewhere),
   ].join(' ');
 }
 
@@ -110,7 +111,13 @@ const PDP_CELL_CLASS =
 const QUICK_VIEW_CELL_CLASS =
   'min-w-min min-h-9 grow basis-9 pointer-coarse:min-h-11 pointer-coarse:basis-11 whitespace-nowrap px-2 rounded-sm text-[13px]';
 
-function cellState(isAvailable: boolean, isSelected: boolean): string {
+// Struck through means sold out. Hatched alone means it can be bought, but not
+// with the other choice as it stands.
+function cellState(
+  isAvailable: boolean,
+  isSelected: boolean,
+  isElsewhere = false
+): string {
   const fill = 'bg-(--surface-tertiary) text-(--content-body)';
   if (!isAvailable) {
     const out = 'pdp-cell-out text-(--content-meta)! line-through';
@@ -118,8 +125,10 @@ function cellState(isAvailable: boolean, isSelected: boolean): string {
       ? `${out} ring-2 ring-inset ring-(--ui-variant-selected-border)`
       : out;
   }
-  return isSelected
-    ? 'bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) font-semibold'
+  if (isSelected)
+    return 'bg-(--ui-variant-selected-surface) text-(--ui-variant-selected-text) font-semibold';
+  return isElsewhere
+    ? 'pdp-cell-out text-(--content-body) hover:brightness-95'
     : `${fill} hover:brightness-110`;
 }
 
@@ -590,7 +599,9 @@ export class PDPUIManager {
   updateAttributeButtonStates(
     availableAttributes: Record<string, string[]>,
     selectedAttributes: Record<string, string>,
-    canAddToCartFn: (attributeType: string, value: string) => boolean
+    canAddToCartFn: (attributeType: string, value: string) => boolean,
+    isElsewhereFn: (attributeType: string, value: string) => boolean = () =>
+      false
   ): void {
     const root = document.querySelector(this.attributeRoot);
     if (!root) return;
@@ -607,15 +618,23 @@ export class PDPUIManager {
 
         const isAvailable = canAddToCartFn(attributeType, value);
         const isSelected = selectedAttributes[attributeType] === value;
+        const isElsewhere = isElsewhereFn(attributeType, value);
 
         btn.className = attributeChipClass(
           isAvailable,
           isSelected,
-          this.attributeChipMarker
+          this.attributeChipMarker,
+          isElsewhere
         );
 
         if (!isAvailable) {
           btn.setAttribute('aria-label', `${value} — out of stock`);
+        } else if (isElsewhere && !isSelected) {
+          const others = Object.entries(selectedAttributes)
+            .filter(([type]) => type !== attributeType)
+            .map(([, other]) => other)
+            .join(' ');
+          btn.setAttribute('aria-label', `${value} — not offered in ${others}`);
         } else {
           btn.removeAttribute('aria-label');
         }

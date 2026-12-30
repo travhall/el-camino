@@ -606,6 +606,37 @@ describe('PDPUIManager', () => {
       expect(blue.getAttribute('aria-label')).toBe('blue — out of stock');
     });
 
+    it('hatches, without striking, a choice that only comes with another pick', () => {
+      setupButton();
+      manager.updateAttributeButtonStates(
+        { color: ['red', 'blue'] },
+        { color: 'red', size: 'Small' },
+        () => true,
+        (_type, value) => value === 'blue'
+      );
+      const blue = getButton('blue');
+      expect(blue.className).toContain('pdp-cell-out');
+      expect(blue.className).toContain('text-(--content-body)');
+      expect(blue.className).not.toContain('line-through');
+      expect(blue.className).not.toContain('bg-(--surface-tertiary)');
+      expect(blue.getAttribute('aria-label')).toBe(
+        'blue — not offered in Small'
+      );
+    });
+
+    it('still shows a choice as sold out when switching to it buys nothing', () => {
+      setupButton();
+      manager.updateAttributeButtonStates(
+        { color: ['red', 'blue'] },
+        { color: 'red', size: 'Small' },
+        (_type, value) => value !== 'blue',
+        (_type, value) => value === 'blue'
+      );
+      const blue = getButton('blue');
+      expect(blue.className).toContain('line-through');
+      expect(blue.getAttribute('aria-label')).toBe('blue — out of stock');
+    });
+
     it('marks an unavailable, selected button with out-of-stock styling and a ring instead of the selected fill', () => {
       setupButton();
       manager.updateAttributeButtonStates(

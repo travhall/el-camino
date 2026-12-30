@@ -10,6 +10,7 @@ import {
   createInitialSelectionState,
   VARIATION_CONFIG,
   isAttributeValueAvailable,
+  isAttributeValueElsewhere,
 } from '../variationParser';
 import type { ProductVariation } from '../types';
 
@@ -198,6 +199,46 @@ describe('resolveVariationForSelection', () => {
     resolveVariationForSelection(variations, selected, 'size', 'L');
     expect(selected).toEqual({ color: 'Black', size: 'S' });
     expect(variations.map((x) => x.id)).toEqual(order);
+  });
+});
+
+describe('isAttributeValueElsewhere', () => {
+  // Gray comes in Medium only, Black in Large only
+  const variations: ProductVariation[] = [
+    {
+      id: 'm',
+      variationId: 'm',
+      name: '',
+      price: 0,
+      attributes: { size: 'Medium', color: 'Gray' },
+      inStock: true,
+    },
+    {
+      id: 'l',
+      variationId: 'l',
+      name: '',
+      price: 0,
+      attributes: { size: 'Large', color: 'Black' },
+      inStock: false,
+    },
+  ];
+
+  it('is true when no variation pairs the value with the current choice', () => {
+    expect(
+      isAttributeValueElsewhere(variations, { color: 'Gray' }, 'size', 'Large')
+    ).toBe(true);
+  });
+
+  it('is false when the combination exists, sold out or not', () => {
+    expect(
+      isAttributeValueElsewhere(variations, { color: 'Black' }, 'size', 'Large')
+    ).toBe(false);
+  });
+
+  it('is false when nothing is chosen yet', () => {
+    expect(isAttributeValueElsewhere(variations, {}, 'size', 'Large')).toBe(
+      false
+    );
   });
 });
 

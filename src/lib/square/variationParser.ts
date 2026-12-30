@@ -317,6 +317,23 @@ export function isAttributeValueAvailable(
 }
 
 /**
+ * Whether `value` is only made with a different pick of another attribute, so
+ * selecting it would change that other choice (Large while Gray is picked, when
+ * Large only comes in Black).
+ */
+export function isAttributeValueElsewhere(
+  variations: ProductVariation[],
+  currentAttributes: Record<string, string>,
+  attributeType: string,
+  value: string
+): boolean {
+  return !findVariationByAttributes(variations, {
+    ...currentAttributes,
+    [attributeType]: value,
+  });
+}
+
+/**
  * Get all possible values for a specific attribute type
  *
  * @param variations - Array of product variations

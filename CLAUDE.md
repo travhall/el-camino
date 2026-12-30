@@ -259,7 +259,9 @@ transformation must be added to that list too.
   when it scrolls under. A second button beside a primary one is
   `<Button variant="quiet">`. In the buying area the options are a grid (`.pdp-rows` in `global.css`): a
   label block, then cells that share the width, 4px apart, running to the
-  column's edges. Keep that grid. Only what can be pressed is rounded; labels and
+  column's edges. Keep that grid. A choice struck through is sold out; one
+  hatched without the strike can be bought but is not made with the other pick,
+  and pressing it changes that pick (`isAttributeValueElsewhere`). Only what can be pressed is rounded; labels and
   single values are square filled blocks. Sold out, the email row replaces the
   button. Product page cells and Quick view cells differ (Quick view's are denser):
   `attributeChipClass`'s `withMarker`.

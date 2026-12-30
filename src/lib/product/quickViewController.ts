@@ -6,6 +6,7 @@ import { cart } from '@/lib/cart';
 import {
   createInitialSelectionState,
   getAttributeDisplayName,
+  isAttributeValueElsewhere,
   resolveVariationForSelection,
 } from '@/lib/square/variationParser';
 import { assignProductImagesToVariations } from '@/lib/square/variationImages';
@@ -611,7 +612,14 @@ export class QuickViewController {
       this.productData.availableAttributes,
       this.selectedAttributes,
       (attributeType, value) =>
-        this.canAddToCartForAttribute(attributeType, value)
+        this.canAddToCartForAttribute(attributeType, value),
+      (attributeType, value) =>
+        isAttributeValueElsewhere(
+          this.productData?.variations ?? [],
+          this.selectedAttributes,
+          attributeType,
+          value
+        )
     );
   }
 

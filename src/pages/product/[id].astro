@@ -22,6 +22,7 @@ import {
   createInitialSelectionState,
   getAttributeDisplayName,
   isAttributeValueAvailable,
+  isAttributeValueElsewhere,
 } from '@/lib/square/variationParser';
 import type { Product } from '@/lib/square/types';
 import {
@@ -849,6 +850,18 @@ Astro.response.headers.set(
                                 selectedVariation?.attributes?.[
                                   attributeType
                                 ] === value;
+                              const current =
+                                selectedVariation?.attributes ?? {};
+                              const isElsewhere = isAttributeValueElsewhere(
+                                variations,
+                                current,
+                                attributeType,
+                                value
+                              );
+                              const others = Object.entries(current)
+                                .filter(([type]) => type !== attributeType)
+                                .map(([, other]) => other)
+                                .join(' ');
 
                               return (
                                 <button
@@ -857,13 +870,17 @@ Astro.response.headers.set(
                                   data-attribute-value={value}
                                   class={attributeChipClass(
                                     isAvailable,
-                                    isSelected
+                                    isSelected,
+                                    true,
+                                    isElsewhere
                                   )}
                                   aria-pressed={isSelected ? 'true' : 'false'}
                                   aria-label={
                                     !isAvailable
                                       ? `${value} — out of stock`
-                                      : undefined
+                                      : isElsewhere
+                                        ? `${value} — not offered in ${others}`
+                                        : undefined
                                   }
                                 >
                                   {value}

@@ -1,6 +1,9 @@
 // src/lib/product/pdpController.ts
 import { cart } from '@/lib/cart';
-import { resolveVariationForSelection } from '@/lib/square/variationParser';
+import {
+  isAttributeValueElsewhere,
+  resolveVariationForSelection,
+} from '@/lib/square/variationParser';
 import { createVariantSlug } from '@/lib/square/slugUtils';
 import { logError, createError, ErrorType } from '@/lib/square/errorUtils';
 import type { ProductVariation } from '@/lib/square/types';
@@ -289,7 +292,14 @@ export class PDPController {
             target.quantity || 0
           )
         );
-      }
+      },
+      (attributeType: string, value: string): boolean =>
+        isAttributeValueElsewhere(
+          this.productData.variations,
+          this.selectedAttributes,
+          attributeType,
+          value
+        )
     );
   }
 
