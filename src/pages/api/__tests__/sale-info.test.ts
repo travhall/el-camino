@@ -54,8 +54,27 @@ describe('POST /api/sale-info', () => {
     batchGetMock.mockResolvedValue({ objects: [] });
     const res = await POST(makeContext({ variationIds: ['v1'] }));
     const body = await res.json();
-    expect(body).toEqual({ success: true, saleInfo: { v1: null } });
+    expect(body).toEqual({ success: true, saleInfo: { v1: null }, prices: {} });
     expect(extractSaleInfo).not.toHaveBeenCalled();
+  });
+
+  it('answers the current regular price of each variation that has one', async () => {
+    batchGetMock.mockResolvedValue({
+      objects: [
+        {
+          id: 'fixed',
+          type: 'ITEM_VARIATION',
+          itemVariationData: { priceMoney: { amount: BigInt(2599) } },
+        },
+        // A variable-price gift card has no price of its own to answer with
+        { id: 'open', type: 'ITEM_VARIATION', itemVariationData: {} },
+      ],
+    });
+    vi.mocked(extractSaleInfo).mockReturnValue(null);
+
+    const res = await POST(makeContext({ variationIds: ['fixed', 'open'] }));
+
+    expect((await res.json()).prices).toEqual({ fixed: 25.99 });
   });
 
   it('computes regular price from money amount (cents to dollars) and calls extractSaleInfo', async () => {

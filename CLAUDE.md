@@ -311,7 +311,10 @@ transformation must be added to that list too.
 - Cart drawer (`MiniCart.astro` + `scripts/mini-cart-client.ts`, desktop only)
   and cart page (`cart.astro` + `scripts/cart-page-client.ts`, the only cart
   below 1024px): a sold-out line stays, outside the subtotal, and is not sent to
-  checkout. Stock the server could not check (`unknown`) is not sold out. No
+  checkout. Stock the server could not check (`unknown`) is not sold out. A
+  line's stored `price` is only a snapshot: checkout charges the catalog's, so
+  `/api/sale-info` answers the current regular price too and the cart takes it on
+  load and on add. No
   "Last one" or "N left" labels: most stock is one of each. Shared line rules are
   in `src/lib/cart/lines.ts`, the Undo row in `undoRow.ts`. A quantity above
   stock is lowered with a toast by the drawer (only while it is open); the cart

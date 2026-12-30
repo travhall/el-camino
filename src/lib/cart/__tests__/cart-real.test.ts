@@ -2078,4 +2078,90 @@ describe('CartManager Real Implementation Tests', () => {
       expect((await reload(line, null)).priceDropped).toBeUndefined();
     });
   });
+
+  // Checkout charges the catalog price of the moment, so the cart must show it,
+  // not the figure stored when the line was added.
+  describe('a price that changes after a line was added', () => {
+    const line = (over: Partial<CartItem> = {}): CartItem => ({
+      id: 'p',
+      variationId: 'v',
+      catalogObjectId: 'c',
+      title: 'Hoodie',
+      price: 50,
+      quantity: 1,
+      ...over,
+    });
+    const serve = (answer: object) =>
+      (global.fetch as Mock).mockImplementation((url: string) =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve(
+              url.includes('/api/check-inventory')
+                ? { success: true, quantity: 10 }
+                : { success: true, saleInfo: { v: null }, ...answer }
+            ),
+        })
+      );
+
+    async function reload(saved: CartItem) {
+      mockLocalStorage['cart'] = JSON.stringify([saved]);
+      cart.forceRefresh();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return cart.getItems()[0];
+    }
+
+    it('takes the current price on load and saves it', async () => {
+      serve({ prices: { v: 55 } });
+
+      const item = await reload(line());
+
+      expect(item.price).toBe(55);
+      expect(cart.getTotal()).toBe(55);
+      expect(JSON.parse(mockLocalStorage['cart'])[0].price).toBe(55);
+      expect(item.priceDropped).toBeUndefined();
+    });
+
+    it('marks a line whose regular price went down', async () => {
+      serve({ prices: { v: 45 } });
+
+      expect((await reload(line())).priceDropped).toBe(true);
+    });
+
+    // The product page stores the sale price as the line's price
+    it('goes back to the regular price when a sale ends', async () => {
+      serve({ prices: { v: 50 } });
+      const sale = { salePrice: 40, originalPrice: 50, discountPercent: 20 };
+
+      const item = await reload(line({ price: 40, saleInfo: sale }));
+
+      expect(item.price).toBe(50);
+      expect(cart.getTotal()).toBe(50);
+    });
+
+    it('keeps the held price when the server names none', async () => {
+      serve({ prices: {} });
+
+      expect((await reload(line())).price).toBe(50);
+    });
+
+    it('adds a line at the current price, not the one the page showed', async () => {
+      serve({ prices: { v: 55 } });
+
+      await cart.addItem(line());
+
+      expect(cart.getItems()[0].price).toBe(55);
+    });
+
+    it('brings a line already in the cart up to date on another add', async () => {
+      serve({ prices: { v: 50 } });
+      await cart.addItem(line());
+      serve({ prices: { v: 55 } });
+
+      await cart.addItem(line());
+
+      expect(cart.getItems()[0].quantity).toBe(2);
+      expect(cart.getTotal()).toBe(110);
+    });
+  });
 });

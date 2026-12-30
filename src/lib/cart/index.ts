@@ -50,7 +50,16 @@ function resolveSaleInfo(
   return fetched === undefined ? held : (fetched ?? undefined);
 }
 
-function applyFetchedSaleInfo(item: CartItem, fetched: FetchedSaleInfo): void {
+/**
+ * Brings a held line up to what the server said. A `price` of `undefined` means
+ * the catalog named none (a variable-price gift card), so the held one stays.
+ */
+function applyFetched(
+  item: CartItem,
+  fetched: FetchedSaleInfo,
+  price: number | undefined
+): void {
+  if (price !== undefined) item.price = price;
   const next = resolveSaleInfo(fetched, item.saleInfo);
   if (next) item.saleInfo = next;
   else delete item.saleInfo;
@@ -222,11 +231,18 @@ class CartManager {
           if (!(item.variationId in data.saleInfo)) continue;
           const saleInfo: SaleInfo | null = data.saleInfo[item.variationId];
           const before = item.saleInfo?.salePrice || item.price;
-          const now = saleInfo?.salePrice || item.price;
+          // Checkout charges the catalog price of the moment, not the one
+          // stored when the line was added
+          const price: number = data.prices?.[item.variationId] ?? item.price;
+          const now = saleInfo?.salePrice || price;
           // Only this refresh sees both prices, so the cart page relies on it
           // to say a line got cheaper after it was added
           if (now < before) item.priceDropped = true;
           else if (now > before) delete item.priceDropped;
+          if (price !== item.price) {
+            item.price = price;
+            updated = true;
+          }
           if (saleInfo) {
             item.saleInfo = saleInfo;
             this.items.set(itemKey, item);
@@ -475,21 +491,27 @@ class CartManager {
           body: JSON.stringify({ variationIds: [item.variationId] }),
         })
           .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-          // undefined = the server gave no answer for this variation;
-          // null = it answered "not on sale".
-          .then((data): FetchedSaleInfo =>
-            data.success && data.saleInfo && item.variationId in data.saleInfo
+          // saleInfo: undefined = the server gave no answer for this
+          // variation; null = it answered "not on sale".
+          .then((data) => ({
+            saleInfo: (data.success &&
+            data.saleInfo &&
+            item.variationId in data.saleInfo
               ? data.saleInfo[item.variationId]
-              : undefined
-          ),
+              : undefined) as FetchedSaleInfo,
+            price: data.prices?.[item.variationId] as number | undefined,
+          })),
       ]);
 
       const availableQuantity =
         inventoryResult.status === 'fulfilled' ? inventoryResult.value : 0;
-      const fetchedSaleInfo: FetchedSaleInfo =
+      const fetched =
         saleInfoResult.status === 'fulfilled'
           ? saleInfoResult.value
           : undefined;
+      const fetchedSaleInfo: FetchedSaleInfo = fetched?.saleInfo;
+      // The page that offered the item may be a few minutes old
+      const price = fetched?.price ?? item.price;
 
       if (inventoryResult.status === 'rejected') {
         console.warn(
@@ -532,11 +554,12 @@ class CartManager {
 
         if (existingItem) {
           existingItem.quantity = availableQuantity;
-          applyFetchedSaleInfo(existingItem, fetchedSaleInfo);
+          applyFetched(existingItem, fetchedSaleInfo, fetched?.price);
           this.items.set(itemKey, existingItem);
         } else {
           const newItem = {
             ...item,
+            price,
             quantity: possibleToAdd,
             saleInfo: resolveSaleInfo(fetchedSaleInfo, item.saleInfo),
           };
@@ -556,11 +579,12 @@ class CartManager {
       // Normal flow - add or update with requested quantity
       if (existingItem) {
         existingItem.quantity = newTotalQty;
-        applyFetchedSaleInfo(existingItem, fetchedSaleInfo);
+        applyFetched(existingItem, fetchedSaleInfo, fetched?.price);
         this.items.set(itemKey, existingItem);
       } else {
         const newItem = {
           ...item,
+          price,
           catalogObjectId: item.catalogObjectId || item.id,
           quantity: requestedQuantity,
           saleInfo: resolveSaleInfo(fetchedSaleInfo, item.saleInfo),

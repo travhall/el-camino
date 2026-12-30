@@ -36,6 +36,9 @@ export const POST: APIRoute = async ({ request }) => {
     });
 
     const saleInfo: Record<string, SaleInfo | null> = {};
+    // Current regular price in dollars. The cart holds the price from when a
+    // line was added, and checkout charges this one.
+    const prices: Record<string, number> = {};
 
     for (const variationId of variationIds) {
       const catalogObject = batchResult.objects?.find(
@@ -49,6 +52,7 @@ export const POST: APIRoute = async ({ request }) => {
 
       const priceMoney = catalogObject.itemVariationData?.priceMoney;
       const regularPrice = priceMoney ? Number(priceMoney.amount) / 100 : 0;
+      if (priceMoney?.amount != null) prices[variationId] = regularPrice;
 
       const extractedSaleInfo = extractSaleInfo(
         catalogObject.customAttributeValues,
@@ -62,6 +66,7 @@ export const POST: APIRoute = async ({ request }) => {
       JSON.stringify({
         success: true,
         saleInfo,
+        prices,
       }),
       {
         status: 200,
