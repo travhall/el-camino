@@ -254,6 +254,12 @@ transformation must be added to that list too.
   single values are square filled blocks. Sold out, the email row replaces the
   button. Product page cells and Quick view cells differ (Quick view's are denser):
   `attributeChipClass`'s `withMarker`.
+- The header menu (`Nav.astro`) lists a section's subcategories as cells: from
+  1024px they hang under the section's name, over the page; below that they sit
+  inside the section. A full-width row under the header was tried and dropped
+  (too far from the pointer; one that stayed on category pages pushed the page
+  down). The header is not redrawn when a filter changes the address, so
+  `nav-client.ts` moves `aria-current` on `filterchange` and `popstate`.
 - A product card's photo sizes live in `src/lib/image/productCard.ts`, read by
   the card and by the category page's preload of its first photo: a preload that
   asks for anything else downloads the photo twice. Only the first two cards of

@@ -284,6 +284,37 @@ describe('nav-client', () => {
     });
   });
 
+  describe('current section', () => {
+    it('opens the current section in the phone menu', async () => {
+      group(1).setAttribute('data-current', '');
+      await freshInit();
+      await wait();
+
+      expect(group(1).classList.contains('open')).toBe(true);
+      expect(expandBtn(1).getAttribute('aria-expanded')).toBe('true');
+      expect(group(0).classList.contains('open')).toBe(false);
+    });
+
+    it('does not mark "All" while boxes are ticked on the section address', async () => {
+      group(0)
+        .querySelector('.dropdown-menu')!
+        .insertAdjacentHTML(
+          'afterbegin',
+          '<a href="/category/decks" data-all>All decks</a>'
+        );
+      await freshInit();
+      const all = document.querySelector('[data-all]')!;
+
+      window.history.pushState({}, '', '/category/decks?sort=price-asc');
+      window.dispatchEvent(new CustomEvent('filterchange'));
+      expect(all.getAttribute('aria-current')).toBe('page');
+
+      window.history.pushState({}, '', '/category/decks?categories=a');
+      window.dispatchEvent(new CustomEvent('filterchange'));
+      expect(all.hasAttribute('aria-current')).toBe(false);
+    });
+  });
+
   describe('overlay', () => {
     it('shows when the nav opens on a narrow screen and hides when it closes', async () => {
       await freshInit();

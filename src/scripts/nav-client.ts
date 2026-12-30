@@ -132,6 +132,11 @@ class OptimizedNavigationController {
           categoryName,
         });
 
+        // The phone menu opens on the section you are in
+        if (group.hasAttribute('data-current')) {
+          this.setDropdownState(group, this.navElements.get(group)!, true);
+        }
+
         // Optimize for touch devices
         if ('ontouchstart' in window) {
           dropdown.style.contain = 'layout style';
@@ -450,7 +455,9 @@ function initializeOptimizedNavigation(): OptimizedNavigationController {
 // Listings change the address in place when a filter is ticked, and the header
 // is not drawn again, so the menu's mark has to follow the address itself.
 function markCurrentSubcategory(): void {
-  const path = window.location.pathname.replace(/\/$/, '');
+  // Ticked boxes on the section's own address: "All" is not the page
+  const ticked = new URLSearchParams(window.location.search).has('categories');
+  const path = ticked ? '' : window.location.pathname.replace(/\/$/, '');
   document.querySelectorAll('.dropdown-menu a').forEach((link) => {
     if (link.getAttribute('href') === path) {
       link.setAttribute('aria-current', 'page');
