@@ -824,9 +824,7 @@ export class QuickViewController {
       // subtree, so defer it until after that settles.
       setTimeout(() => {
         overlay.classList.add('hidden');
-        // The page stays where it was: a card's button slides out of sight
-        // once the pointer leaves, and focusing it would scroll to it.
-        this.triggerElement?.focus({ preventScroll: true });
+        this.triggerElement?.focus();
         this.triggerElement = null;
       }, 300);
     } else {

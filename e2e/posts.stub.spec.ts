@@ -1093,6 +1093,23 @@ async function shot(page: Page, name: string) {
   if (folder) await page.screenshot({ path: `${folder}/task-6-${name}.png` });
 }
 
+/** Where the page has come to rest: the site scrolls smoothly. */
+const restingScroll = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let last = window.scrollY;
+        let still = 0;
+        const look = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still < 10) requestAnimationFrame(look);
+          else resolve(last);
+        };
+        requestAnimationFrame(look);
+      })
+  );
+
 /** At least 44px each way, and all of it on the screen. */
 /** A card's action is drawn 34px tall; a tap 8px above it must still land. */
 async function tappableSmall(locator: Locator, name: string) {
@@ -1245,10 +1262,10 @@ test('sells a Product from an article, through Quick view', async ({
   await shot(page, 'quick-view-768x1024');
   await thumbSized(close, 'close at 768x1024');
   await thumbSized(add, 'Add to Cart at 768x1024');
-  const scrolled = await page.evaluate(() => window.scrollY);
+  const scrolled = await restingScroll(page);
   await close.click();
   await closed();
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  expect(await restingScroll(page)).toBe(scrolled);
 
   // Away and back, on the smallest such screen.
   await page.goBack();
@@ -1260,7 +1277,7 @@ test('sells a Product from an article, through Quick view', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open();
   await button.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => window.scrollY);
+  const before = await restingScroll(page);
   await tapQuickView();
   await thumbSized(close, 'close at 640x640');
   await thumbSized(add, 'Add to Cart at 640x640');
@@ -1280,7 +1297,7 @@ test('sells a Product from an article, through Quick view', async ({
   await expect(page.locator('#mobile-cart-count')).toBeVisible();
   await closed();
   await shot(page, 'added-640x640');
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  expect(await restingScroll(page)).toBe(before);
   await page.mouse.wheel(0, -200);
   await expect
     .poll(() => page.evaluate(() => window.scrollY))
@@ -1526,6 +1543,8 @@ test('keeps the formatting bar at the bottom on a phone', async ({ page }) => {
 });
 
 test('lays Products out the way the block says', async ({ page, baseURL }) => {
+  // A dozen page loads, which do not fit in 30s on CI.
+  test.slow();
   await setSource(page, baseURL!, 'admin');
   const path = await newPost(page);
   const id = path.split('/').pop()!;
