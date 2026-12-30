@@ -1,0 +1,96 @@
+---
+// The legal pages, which were WordPress pages: `/admin/storefront/policies`.
+// They are written in the post editor. None can be added or removed, since the
+// site asks for exactly these.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import EmptyState from '@/components/admin/EmptyState.astro';
+import Flash from '@/components/admin/Flash.astro';
+import { buttonClasses } from '@/lib/admin/ui';
+import { listing, type PostRow } from '@/lib/posts/listing';
+import { listPosts } from '@/lib/posts/store';
+
+let pages: PostRow[] | null = null;
+/** When each was last changed, not when it first went up. */
+const changed = new Map<string, string>();
+try {
+  const records = await listPosts();
+  for (const { id, modifiedAt, updatedAt } of records) {
+    changed.set(
+      id,
+      new Date(modifiedAt ?? updatedAt).toLocaleDateString('en-US', {
+        timeZone: 'America/Chicago',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    );
+  }
+  pages = listing(records).pages;
+} catch (error) {
+  console.error('[policies] Could not list the pages:', error);
+}
+
+const LABELS = {
+  Draft: 'Draft',
+  Published: 'Published',
+  'Published · unpublished changes': 'Changes not live',
+} as const;
+---
+
+<AdminLayout title="Policies">
+  <div class="max-w-2xl">
+    {
+      !pages ? (
+        <Flash tone="danger">
+          The policies could not be read. Try again in a minute.
+        </Flash>
+      ) : pages.length === 0 ? (
+        <EmptyState
+          title="No policies yet"
+          hint="They come across with the import on News setup."
+        />
+      ) : (
+        <ul class="flex flex-col gap-1">
+          {pages.map((page) => (
+            <li class="flex flex-wrap gap-1">
+              <div class="flex min-w-0 flex-1 basis-60 flex-col justify-center gap-1.5 bg-(--surface-secondary) px-3 py-3">
+                <span class="font-semibold wrap-anywhere text-(--content-heading)">
+                  {page.title}
+                </span>
+                <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)">
+                  <span
+                    class:list={[
+                      'border-2 px-2.5 text-xs font-bold sm:min-w-34 sm:text-center',
+                      page.status === 'Published'
+                        ? 'border-(--ui-button-border) text-(--content-heading)'
+                        : 'border-(--content-emphasis) bg-(--content-emphasis) text-(--surface-primary)',
+                    ]}
+                  >
+                    {LABELS[page.status]}
+                  </span>
+                  <span>Changed {changed.get(page.id)}</span>
+                </span>
+              </div>
+              <a
+                href={`/admin/content/posts/${page.id}`}
+                aria-label={`Edit ${page.title}`}
+                class={`${buttonClasses({ variant: 'secondary' })} grow basis-24 justify-center sm:grow-0`}
+              >
+                Edit
+              </a>
+              {page.slug && (
+                <a
+                  href={`/legal/${page.slug}`}
+                  aria-label={`View ${page.title}`}
+                  class={`${buttonClasses({ variant: 'secondary' })} grow basis-24 justify-center sm:grow-0`}
+                >
+                  View
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</AdminLayout>

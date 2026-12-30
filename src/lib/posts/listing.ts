@@ -8,7 +8,7 @@ import { isBlank, postStatus, type PostStatus } from './publish';
 import { walk } from './text';
 import { SECTIONS, type PostContent, type PostRecord } from './types';
 
-export const VIEWS = ['all', 'drafts', 'published', 'events'] as const;
+export const VIEWS = ['all', 'published', 'drafts', 'events'] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface RowEvent {
@@ -23,12 +23,17 @@ export interface PostRow {
   id: string;
   title: string;
   status: PostStatus;
-  /** "Published Mar 31, 2026", or "Last saved Dec 20". */
+  /** "Mar 31, 2026", "Saved Dec 20" or "Live since Mar 31 · edited Dec 20". */
   date: string;
-  /** These three are a post's, not a legal page's. The cover is a media id. */
+  /** When the draft was last saved, to sort by. */
+  edited: string;
+  /** Its address on the site, while it is published. */
+  slug?: string;
+  /** These are a post's, not a legal page's. The cover is a media id. */
   section?: string;
-  summary?: string;
   cover?: string;
+  /** A named post the site would have no picture for. */
+  noCover?: true;
   /** Picked Products the shop no longer has. */
   missing: number;
   /** Set on the one post the home page draws big. */
@@ -77,15 +82,35 @@ function rowEvent(content: PostContent, now: Date): RowEvent | undefined {
 const sectionName = ({ section }: PostContent) =>
   SECTIONS.find(({ slug }) => slug === section)?.name;
 
+/** The cover, else the first photo, which the site then shows. */
+function picture({ cover, doc }: PostContent): string | undefined {
+  if (cover) return cover.mediaId;
+  for (const block of walk(doc.content)) {
+    if (block.type === 'photo') return block.attrs.mediaId;
+  }
+}
+
 /** What a post shows beside its title. */
 function looks(content: PostContent) {
   const section = sectionName(content);
-  const summary = content.summary.trim();
+  const cover = picture(content);
   return {
     ...(section && { section }),
-    ...(summary && { summary }),
-    ...(content.cover && { cover: content.cover.mediaId }),
+    ...(cover && { cover }),
+    ...(!cover && content.title.trim() && { noCover: true as const }),
   };
+}
+
+/** Where a post stands in time, as its row says it. */
+function when(post: PostRecord, now: Date): string {
+  const short = (iso: string) =>
+    day(iso, new Date(iso).getFullYear() !== now.getFullYear());
+  if (!post.published || !post.publishedAt) {
+    return `Saved ${short(post.updatedAt)}`;
+  }
+  return statusOf(post) === 'Published'
+    ? day(post.publishedAt, true)
+    : `Live since ${short(post.publishedAt)} · edited ${short(post.updatedAt)}`;
 }
 
 const searchText = (content: PostContent, title: string) =>
@@ -102,10 +127,9 @@ const row = (post: PostRecord, catalog: Product[], now: Date): PostRow => ({
   id: post.id,
   title: post.draft.title.trim() || 'Untitled',
   status: statusOf(post),
-  date:
-    post.published && post.publishedAt
-      ? `Published ${day(post.publishedAt, true)}`
-      : `Last saved ${day(post.updatedAt, false)}`,
+  date: when(post, now),
+  edited: post.updatedAt,
+  ...(post.published && post.slug && { slug: post.slug }),
   ...(post.kind === 'post' && looks(post.draft)),
   missing: missingProductIds(post.draft.doc, catalog).length,
   search: searchText(post.draft, post.draft.title.trim() || 'Untitled'),
@@ -181,7 +205,7 @@ export function groups(
   // A post with changes not yet on the site is both of these.
   if (view === 'drafts') {
     const list = posts.filter((post) => post.status !== 'Published');
-    return [{ name: 'Drafts', list }];
+    return [{ name: 'Not published', list }];
   }
   if (view === 'published') {
     const list = posts.filter((post) => post.status !== 'Draft');

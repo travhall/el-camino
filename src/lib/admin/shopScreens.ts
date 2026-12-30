@@ -58,6 +58,7 @@ export async function loadShopRows(): Promise<ShopRow[]> {
     '/admin/storefront/banner': banner,
     '/admin/storefront/info': info,
     '/admin/storefront/navigation': menu,
+    '/admin/storefront/policies': 'Privacy, returns, shipping and terms',
     '/admin/help/square': 'Names, photos, prices, stock and sales',
   };
   return adminSections

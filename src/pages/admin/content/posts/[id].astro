@@ -179,11 +179,13 @@ const when = (at: string) =>
             <div data-editor-bar class="post-editor-bar">
               <a
                 data-back
-                href={LIST}
+                href={isPage ? '/admin/storefront/policies' : LIST}
                 class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
                 <span aria-hidden="true">‹&nbsp;</span>
-                <span class="max-sm:sr-only">Posts</span>
+                <span class="max-sm:sr-only">
+                  {isPage ? 'Policies' : 'Posts'}
+                </span>
               </a>
               <div class="post-editor-states">
                 <p

@@ -11,7 +11,8 @@ const post: PostRow = {
   id: 'p1',
   title: 'Spring deck drop',
   status: 'Draft',
-  date: 'Last saved Dec 24',
+  date: 'Saved Dec 24',
+  edited: '2026-12-24T18:00:00.000Z',
   section: 'New Product',
   missing: 0,
   search: '',
@@ -20,24 +21,24 @@ const post: PostRow = {
 async function render(over: Partial<PostRow> = {}) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(PostListRow, {
-    props: { row: { ...post, ...over } },
+    props: { row: { ...post, ...over }, etag: 'e1' },
   });
   const window = new Window();
   window.document.body.innerHTML = html;
   const link = window.document.querySelector('a')!;
-  return { link, text: link.textContent!.replace(/\s+/g, ' ').trim() };
+  const menu = window.document.querySelector('[data-row-menu]')!;
+  return { link, menu, text: link.textContent!.replace(/\s+/g, ' ').trim() };
 }
 
 describe('PostListRow', () => {
   it('links to the post and says what and where it is', async () => {
-    const { link, text } = await render({ summary: 'Six new boards.' });
+    const { link, text } = await render();
 
     expect(link.getAttribute('href')).toBe('/admin/content/posts/p1');
     for (const said of ['Spring deck drop', 'Draft', 'New Product']) {
       expect(text).toContain(said);
     }
-    expect(text).toContain('Last saved Dec 24');
-    expect(text).toContain('Six new boards.');
+    expect(text).toContain('Saved Dec 24');
   });
 
   it('shows the cover, or says there is none', async () => {
@@ -51,16 +52,11 @@ describe('PostListRow', () => {
     expect(bare.text).toContain('No cover');
   });
 
-  it('keeps a legal page to its words', async () => {
-    const { text } = await render({ title: 'Terms', section: undefined });
-    expect(text).not.toContain('No cover');
-  });
-
   it('calls changes not yet on the site what they are', async () => {
     const { text } = await render({
       status: 'Published · unpublished changes',
     });
-    expect(text).toContain('Unpublished changes');
+    expect(text).toContain('Changes not live');
   });
 
   it('points out an event, the big card and a missing Product', async () => {
@@ -70,15 +66,55 @@ describe('PostListRow', () => {
       missing: 1,
     });
     expect(coming.text).toContain('Event Jan 9, 2099');
-    expect(coming.text).not.toContain('(over)');
-    expect(coming.text).toContain('Big card on home page');
+    expect(coming.text).not.toContain('· over');
+    expect(coming.text).toContain('Featured on home');
     expect(coming.text).toContain('1 product missing');
 
     const past = await render({
       event: { date: '2026-01-09', day: 'Jan 9, 2026', past: true },
       missing: 2,
     });
-    expect(past.text).toContain('Event Jan 9, 2026 (over)');
+    expect(past.text).toContain('Event Jan 9, 2026 · over');
     expect(past.text).toContain('2 products missing');
+  });
+
+  it('flags a post the site has no picture for', async () => {
+    expect((await render({ noCover: true })).text).toContain('No cover image');
+    expect((await render()).text).not.toContain('No cover image');
+  });
+
+  const actions = (menu: Awaited<ReturnType<typeof render>>['menu']) =>
+    [...menu.querySelectorAll('a, button')].map((el) => el.textContent!.trim());
+
+  it('offers only what can be done to a draft', async () => {
+    const { menu } = await render();
+
+    expect(actions(menu)).toEqual(['Duplicate', 'Move to Trash']);
+  });
+
+  it('offers to view, discard and unpublish what is live and changed', async () => {
+    const { menu } = await render({
+      status: 'Published · unpublished changes',
+      slug: 'spring-deck-drop',
+    });
+
+    expect(actions(menu)).toEqual([
+      'View on site',
+      'Duplicate',
+      'Discard changes',
+      'Unpublish',
+      'Move to Trash',
+    ]);
+    expect(menu.querySelector('a')!.getAttribute('href')).toBe(
+      '/news/spring-deck-drop'
+    );
+    // Each of these asks first, and names the post the page was drawn with.
+    for (const form of menu.querySelectorAll('form')) {
+      const asks = form.getAttribute('action') !== '/api/admin/post-duplicate';
+      expect(form.hasAttribute('data-confirm')).toBe(asks);
+      expect(form.querySelector('[name="etag"]')!.getAttribute('value')).toBe(
+        'e1'
+      );
+    }
   });
 });

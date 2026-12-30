@@ -70,6 +70,14 @@ const HELP: Record<string, Help> = {
     lines: [
       'Posts for the News page. New post starts one.',
       'A draft saves as you write. Nothing is public until you publish it.',
+      'The ⋯ on a post copies it, takes it off the site or moves it to the Trash.',
+    ],
+  },
+  '/admin/storefront/policies': {
+    title: 'Policies',
+    lines: [
+      'The four policy pages linked at the bottom of every page of the site.',
+      'Edit one, then press Publish changes to put it live.',
     ],
   },
   '/admin/shop': {

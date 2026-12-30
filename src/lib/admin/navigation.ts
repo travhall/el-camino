@@ -102,6 +102,7 @@ export const adminSections: NavSection[] = [
         href: '/admin/storefront/navigation',
         hidden: true,
       },
+      { label: 'Policies', href: '/admin/storefront/policies', hidden: true },
       {
         label: 'Adding products in Square',
         href: '/admin/help/square',

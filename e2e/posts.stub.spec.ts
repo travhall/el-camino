@@ -23,6 +23,7 @@ test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 390, height: 844 } });
 
 const LIST = '/admin/content/posts';
+const POLICIES = '/admin/storefront/policies';
 const RUN = `${Date.now()}`;
 const TITLE = `E2E post ${RUN}`;
 const BODY = 'Written on a phone.';
@@ -140,15 +141,16 @@ test('imports from the stubbed WordPress', async ({ page }) => {
   await page.getByRole('button', { name: 'Import from WordPress' }).click();
   await expect(page).toHaveURL(/saved=1$/);
 
-  await page.goto(LIST);
-  const pages = page.getByRole('region', { name: 'Pages' });
+  await page.goto(POLICIES);
   for (const name of [
     'Privacy Policy',
     'Return Policy',
     'Shipping Policy',
     'Terms and Conditions',
   ]) {
-    await expect(pages.getByRole('link', { name }).first()).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: `Edit ${name}` }).first()
+    ).toBeVisible();
   }
 });
 
@@ -820,7 +822,7 @@ test('keeps changes to a published post off the site until published', async ({
   await page.goto(LIST);
   await expect(
     page.getByRole('link', { name: `${TITLE} edited` })
-  ).toContainText('Unpublished changes');
+  ).toContainText('Changes not live');
 
   await openEditor(page, postPath);
   const preview = await inNewTab(
@@ -951,12 +953,8 @@ test('takes a post off the site, to the Trash and back', async ({ page }) => {
 test('a legal page has no settings and cannot be taken down', async ({
   page,
 }) => {
-  await page.goto(LIST);
-  await page
-    .getByRole('region', { name: 'Pages' })
-    .getByRole('link', { name: 'Return Policy' })
-    .first()
-    .click();
+  await page.goto(POLICIES);
+  await page.getByRole('link', { name: 'Edit Return Policy' }).first().click();
   await page.waitForLoadState('load');
 
   await expect(body(page)).toContainText('from the stubbed WordPress');
@@ -1734,18 +1732,20 @@ test('finds posts by view, word and event date', async ({ page, baseURL }) => {
   await page.goto(LIST);
   const tabs = page.getByRole('navigation', { name: 'Show' });
   const row = page.locator(`a[href="${path}"]`);
-  for (const name of ['All', 'Drafts', 'Published', 'Events']) {
-    await thumbSized(tabs.getByRole('link', { name }), name);
+  for (const name of ['All', 'Published', 'Not published', 'Events']) {
+    await thumbSized(
+      tabs.getByRole('link', { name: new RegExp(`^${name} \\d+$`) }),
+      name
+    );
   }
   await expect(row).toContainText('Event Jan 9, 2099');
 
-  await tabs.getByRole('link', { name: 'Published' }).click();
+  await tabs.getByRole('link', { name: /^Published \d+$/ }).click();
   await expect(row).toHaveCount(0);
   await tabs.getByRole('link', { name: 'Events' }).click();
   await expect(
     page.getByRole('region', { name: 'Upcoming' }).locator(`a[href="${path}"]`)
   ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Pages' })).toHaveCount(0);
   await page.screenshot({
     path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/list-events.png`,
   });
@@ -1833,4 +1833,40 @@ test('keeps a pasted address on the screen, and a search easy to clear', async (
       (all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1).length
     );
   expect(cut).toBe(0);
+});
+
+test('copies a post from the list, then throws the copy away', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const title = `${TITLE} to copy`;
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(title));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(LIST);
+  await page.waitForLoadState('load');
+  const menu = (name: string) =>
+    page.getByRole('listitem').filter({
+      has: page.locator(`summary[aria-label="More for ${name}"]`),
+    });
+  const original = menu(title);
+  await original.locator('summary').click();
+  await original.getByRole('button', { name: 'Duplicate' }).click();
+  await expect(titleBox(page)).toHaveValue(`${title} (copy)`);
+
+  await page.goto(LIST);
+  await page.waitForLoadState('load');
+  const copy = menu(`${title} (copy)`);
+  await copy.locator('summary').click();
+  await copy.getByRole('button', { name: 'Move to Trash' }).click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/trashed=1/);
+  await expect(copy).toHaveCount(0);
+
+  await original.locator('summary').click();
+  await original.getByRole('button', { name: 'Move to Trash' }).click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(original).toHaveCount(0);
 });

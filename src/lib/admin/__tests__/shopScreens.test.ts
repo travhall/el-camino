@@ -38,6 +38,7 @@ describe('loadShopRows', () => {
       'Announcement banner': 'On: “New decks Friday”',
       'Shop info': 'Address, phone, email and 3 social profiles',
       'Site menu': 'Sale shown, The Shop hidden',
+      Policies: 'Privacy, returns, shipping and terms',
       'Adding products in Square': 'Names, photos, prices, stock and sales',
     });
   });

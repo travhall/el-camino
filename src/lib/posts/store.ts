@@ -427,6 +427,29 @@ export function purgeOldTrash(now = new Date()): Promise<number> {
   });
 }
 
+/**
+ * Every record with the etag a change of it needs, for a list whose rows can
+ * act. The etags are listed first: see `readWithEtag`.
+ */
+export function listStored(): Promise<Stored[]> {
+  return guarded('list the posts', async () => {
+    const blobs = store();
+    const listed = await blobs.list({ prefix: 'post/' });
+    const found = await Promise.all(
+      listed.blobs.map(async ({ key, etag }) => {
+        const read = await blobs.getWithMetadata(key, { type: 'json' });
+        return (
+          read && {
+            post: read.data as PostRecord,
+            etag: read.etag || etag,
+          }
+        );
+      })
+    );
+    return found.filter((stored): stored is Stored => Boolean(stored));
+  });
+}
+
 /** Every record: drafts, pages and trash included. */
 export function listPosts(): Promise<PostRecord[]> {
   return guarded('list the posts', readAll);

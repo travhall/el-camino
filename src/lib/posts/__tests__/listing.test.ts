@@ -84,16 +84,18 @@ describe('listing', () => {
     expect(
       Object.fromEntries(posts.map((row) => [row.id, [row.status, row.date]]))
     ).toEqual({
-      draft: ['Draft', 'Last saved Dec 20'],
-      live: ['Published', 'Published Mar 31, 2026'],
-      changed: ['Published · unpublished changes', 'Published Mar 31, 2026'],
+      draft: ['Draft', 'Saved Dec 20'],
+      live: ['Published', 'Mar 31, 2026'],
+      changed: [
+        'Published · unpublished changes',
+        'Live since Mar 31 · edited Dec 20',
+      ],
     });
   });
 
   it('says enough to tell one post from another', () => {
     const draft = content('a', {
       section: 'skate-jam',
-      summary: ' Best trick in the lot. ',
       cover: { mediaId: 'b'.repeat(32), width: 1, height: 1 },
     });
 
@@ -104,15 +106,69 @@ describe('listing', () => {
 
     expect(full).toMatchObject({
       section: 'Skate Jam',
-      summary: 'Best trick in the lot.',
       cover: 'b'.repeat(32),
     });
     expect(bare).toMatchObject({ section: 'Shop News' });
-    expect(bare.summary).toBeUndefined();
     expect(bare.cover).toBeUndefined();
   });
 
-  it('gives a legal page no section, summary or cover to show', () => {
+  it('takes the first photo where there is no cover, as the site does', () => {
+    const draft = content('a', {
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'photo',
+            attrs: {
+              mediaId: 'c'.repeat(32),
+              width: 1,
+              height: 1,
+              alt: '',
+              caption: '',
+            },
+          },
+        ],
+      },
+    });
+
+    const [row] = listing([record('a', { draft })], NOW).posts;
+
+    expect(row.cover).toBe('c'.repeat(32));
+    expect(row.noCover).toBeUndefined();
+  });
+
+  it('flags a titled post with no picture, not one still unnamed', () => {
+    const unnamed = content('', { summary: 'x' });
+    const { posts, pages } = listing(
+      [
+        record('named'),
+        record('unnamed', { draft: unnamed }),
+        record('terms', { kind: 'page' }),
+      ],
+      NOW
+    );
+
+    expect(posts.filter((row) => row.noCover).map((row) => row.id)).toEqual([
+      'named',
+    ]);
+    expect(pages[0].noCover).toBeUndefined();
+  });
+
+  it('carries what the list sorts by and links to', () => {
+    const [live, draft] = listing(
+      [published('live'), record('b', { updatedAt: '2025-01-02T12:00:00Z' })],
+      NOW
+    ).posts;
+
+    expect(live).toMatchObject({
+      slug: 'live',
+      edited: '2026-12-20T18:00:00.000Z',
+    });
+    expect(draft.slug).toBeUndefined();
+    expect(draft.date).toBe('Saved Jan 2, 2025');
+  });
+
+  it('gives a legal page no section or cover to show', () => {
     const draft = content('Terms', { summary: 'x' });
     const [page] = listing(
       [record('terms', { kind: 'page', draft })],
@@ -120,7 +176,6 @@ describe('listing', () => {
     ).pages;
 
     expect(page.section).toBeUndefined();
-    expect(page.summary).toBeUndefined();
   });
 
   // The store keeps the order of keys it is given, which is not the same for a
@@ -358,8 +413,8 @@ describe('the views of the list', () => {
   });
 
   it('counts unpublished changes as a draft and as published', () => {
-    expect(shown('drafts').Drafts).toContain('changed');
-    expect(shown('drafts').Drafts).not.toContain('live');
+    expect(shown('drafts')['Not published']).toContain('changed');
+    expect(shown('drafts')['Not published']).not.toContain('live');
     expect(shown('published').Published).toEqual(['changed', 'live']);
   });
 

@@ -85,6 +85,7 @@ import type { PostContent, PostRecord } from '@/lib/posts/types';
 import { POST as create } from '../post-create';
 import { POST as mediaUpload } from '../media-upload';
 import { POST as discard } from '../post-discard';
+import { POST as duplicate } from '../post-duplicate';
 import { POST as publish } from '../post-publish';
 import { POST as restore } from '../post-restore';
 import { POST as save } from '../post-save';
@@ -210,6 +211,7 @@ const ROUTES = {
   'post-save': save,
   'post-publish': publish,
   'post-discard': discard,
+  'post-duplicate': duplicate,
   'post-unpublish': unpublish,
   'post-trash': trash,
   'post-restore': restore,
@@ -218,6 +220,7 @@ const ROUTES = {
 const FORMS = [
   publish,
   discard,
+  duplicate,
   unpublish,
   trash,
   restore,
@@ -578,6 +581,66 @@ describe('post-unpublish of a legal page', () => {
     const res = await act(unpublish, 'p1', {}, 'text/html');
 
     expect(res.headers.get('Location')).toBe(`${LIST}/p1?error=page`);
+  });
+});
+
+describe('post-duplicate', () => {
+  const copyOf = (res: Response) =>
+    res.headers.get('Location')!.split('/').pop()!;
+
+  it('starts a draft from a post and leaves that post alone', async () => {
+    await live('p1', { featured: true });
+    const before = await recordOf('p1');
+
+    const res = await act(duplicate, 'p1', {}, 'text/html');
+
+    const copy = await recordOf(copyOf(res));
+    expect(copy.draft).toEqual(
+      content({ title: 'New Decks In (copy)', featured: false })
+    );
+    expect(copy.published).toBeNull();
+    expect(copy.author).toBe('Tyler');
+    expect(await recordOf('p1')).toEqual(before);
+    expect(recordActivity).toHaveBeenCalledWith(expect.anything(), {
+      action: 'post.duplicate',
+      summary: 'Copied "New Decks In"',
+    });
+  });
+
+  it('copies the post as it is now, from a list drawn earlier', async () => {
+    const { etag } = await draft('p1');
+    await retitle('p1', 'Renamed since');
+
+    const res = await call(duplicate, form({ id: 'p1', etag }), {
+      accept: 'text/html',
+    });
+
+    expect((await recordOf(copyOf(res))).draft.title).toBe(
+      'Renamed since (copy)'
+    );
+  });
+
+  it('keeps a title within its length, and no title as none', async () => {
+    await draft('long', { title: 'x'.repeat(300) });
+    await draft('blank', { title: '' });
+
+    const long = await act(duplicate, 'long', {}, 'text/html');
+    const blank = await act(duplicate, 'blank', {}, 'text/html');
+
+    expect((await recordOf(copyOf(long))).draft.title).toHaveLength(300);
+    expect((await recordOf(copyOf(blank))).draft.title).toBe('');
+  });
+
+  it('refuses a legal page and a post in the Trash', async () => {
+    await live('page', {}, 'page');
+    await trashPost('gone', (await live('gone')).etag);
+    const before = snapshot();
+
+    for (const id of ['page', 'gone']) {
+      expect((await act(duplicate, id)).status).toBe(422);
+    }
+    expect(snapshot()).toEqual(before);
+    expect(recordActivity).not.toHaveBeenCalled();
   });
 });
 

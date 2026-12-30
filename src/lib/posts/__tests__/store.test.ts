@@ -104,6 +104,7 @@ import {
   draftEntry,
   getPost,
   listPosts,
+  listStored,
   listVersions,
   publishPost,
   purgeOldTrash,
@@ -1144,5 +1145,33 @@ describe('purgeOldTrash', () => {
     expect(await purgeOldTrash(new Date('2027-06-01T00:00:00Z'))).toBe(0);
 
     expect(await listPosts()).toHaveLength(2);
+  });
+});
+
+describe('listStored', () => {
+  it('gives each record with an etag it can be saved with', async () => {
+    fake.state.readsWithoutEtag = true;
+    await createPost({
+      id: 'listed',
+      kind: 'post',
+      author: 'Ty',
+      content: {
+        title: 'Listed',
+        doc: { type: 'doc', content: [] },
+        section: 'shop-news',
+        event: false,
+        featured: false,
+        tags: [],
+        summary: '',
+        cover: null,
+      },
+    });
+
+    const stored = (await listStored()).find((s) => s.post.id === 'listed')!;
+
+    expect(await savePost(stored.post, stored.etag)).toMatchObject({
+      ok: true,
+    });
+    fake.state.readsWithoutEtag = false;
   });
 });
