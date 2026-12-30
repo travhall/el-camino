@@ -24,10 +24,10 @@ const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
 
 // The footer is a grid of filled cells with 4px of page colour between them and
 // round its sides and foot. Its top line is the bottom border of `main`, so no
-// page adds bottom padding of its own. The flag and the open tag sit hard in the two top
-// corners.
+// page adds bottom padding of its own. The open tag sits hard in the top right
+// corner. Words are inset the same 16px in every cell, so their edges line up.
 // Anything that can be pressed is rounded and takes the page colour on hover.
-const cell = 'bg-(--surface-secondary) min-w-0 px-3.5 py-2';
+const cell = 'bg-(--surface-secondary) min-w-0 px-4 py-2';
 const press =
   'rounded-sm transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)';
 const linkCell = [
@@ -91,13 +91,13 @@ try {
 <footer
   class="w-full flex flex-col gap-1 px-1 pb-1 z-0 text-[0.9375rem] text-(--content-heading)"
 >
-  <div class="grid gap-1 lg:grid-cols-[minmax(0,1fr)_31.25rem]">
-    <!-- No padding: the flag and the open tag run to the cell's corners -->
+  <div class="grid gap-1 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <!-- No padding on the cell: the open tag runs to its corner -->
     <div
       class="flex min-w-0 flex-col items-start bg-(--surface-secondary) lg:col-span-2 lg:flex-row lg:items-stretch lg:justify-between lg:gap-6"
     >
       <div
-        class="footer-logo flex flex-row items-center border border-(--content-heading) lg:self-start"
+        class="footer-logo m-4 flex flex-row items-center border border-(--content-heading) lg:self-start"
       >
         <Icon
           name="Icon"
@@ -114,11 +114,9 @@ try {
       >
         <OpenStatusBadge
           detail
-          class="order-last mx-3.5 mb-2.5 lg:order-none lg:m-0"
+          class="order-last mx-4 mb-4 lg:order-none lg:m-0 lg:px-4"
         />
-        <!-- Padded like the words in the link cells under it: on desktop it ends
-             where the email does -->
-        <address class="px-3.5 py-3.5 not-italic lg:px-7">
+        <address class="px-4 pb-4 not-italic lg:py-4">
           {
             `${contact.name}, ${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`
           }

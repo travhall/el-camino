@@ -1,5 +1,7 @@
 ---
 // src/components/NewsPaginationControls.astro - Adapted from PaginationControls for news
+import { Icon } from 'astro-icon/components';
+
 interface Props {
   currentPage: number;
   totalPages: number;
@@ -58,75 +60,70 @@ const pageNumbers = generatePageNumbers(currentPage, totalPages);
 // Calculate result range for display
 const startResult = (currentPage - 1) * postsPerPage + 1;
 const endResult = Math.min(currentPage * postsPerPage, totalPosts);
+
+// One row of the listing grid: cells 4px apart, only what can be pressed rounded.
+const cell =
+  'flex min-h-11 items-center justify-center px-4 text-sm font-semibold';
+const press = [
+  cell,
+  'rounded-sm bg-(--surface-secondary) text-(--content-heading) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)',
+];
+const off = [cell, 'bg-(--surface-secondary) text-(--content-meta) opacity-60'];
+
+const steps = [
+  { label: 'Prev', page: currentPage - 1, shown: hasPrevPage },
+  { label: 'Next', page: currentPage + 1, shown: hasNextPage },
+];
+const [prev, next] = steps;
 ---
 
 <nav
-  class="flex flex-col items-center justify-center mt-8 mb-4 gap-4"
+  class="mt-1 flex flex-wrap gap-1"
   aria-label="News Pagination Navigation"
-  role="navigation"
   id="news-pagination-controls"
 >
-  <!-- Results Summary -->
-  <div class="text-sm text-(--content-meta) text-center">
+  <p
+    class:list={[
+      cell,
+      'grow basis-full justify-start bg-(--surface-secondary) font-normal text-(--content-meta) md:basis-0',
+    ]}
+  >
     Showing {startResult}-{endResult} of {totalPosts} articles
-  </div>
+  </p>
 
-  <!-- Pagination Controls -->
-  <div class="flex items-center space-x-2 md:space-x-1">
-    <!-- Previous Button -->
+  {
+    prev.shown ? (
+      <a
+        href="#"
+        data-news-page={prev.page}
+        class:list={[press, 'gap-1.5 grow md:grow-0']}
+        aria-label={`Go to page ${prev.page}`}
+      >
+        <Icon name="uil:angle-left" class="size-4" aria-hidden="true" />
+        {prev.label}
+      </a>
+    ) : (
+      <span class:list={[off, 'gap-1.5 grow md:grow-0']} aria-hidden="true">
+        <Icon name="uil:angle-left" class="size-4" aria-hidden="true" />
+        {prev.label}
+      </span>
+    )
+  }
+
+  <ul class="hidden gap-1 md:flex">
     {
-      hasPrevPage ? (
-        <a
-          href="#"
-          data-news-page={currentPage - 1}
-          class="flex items-center p-2 text-sm text-(--ui-card-text) bg-(--ui-card-surface) border border-(--ui-card-border) rounded-full hover:bg-ui-card-surface-hover transition-colors"
-          aria-label={`Go to page ${currentPage - 1}`}
-        >
-          <svg
-            class="w-4 h-4 mr-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </a>
-      ) : (
-        <span class="flex items-center p-2 text-sm text-(--content-meta) bg-(--surface-secondary) border border-ui-border rounded-full cursor-not-allowed">
-          <svg
-            class="w-4 h-4 mr-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </span>
-      )
-    }
-
-    <!-- Page Numbers (Hidden on small screens) -->
-    <div class="hidden md:flex items-center space-x-1">
-      {
-        pageNumbers.map((page) =>
-          page === 'ellipsis' ? (
-            <span class="px-3 py-1 text-(--content-meta)" aria-hidden="true">
+      pageNumbers.map((page) => (
+        <li class="flex">
+          {page === 'ellipsis' ? (
+            <span class:list={[off, 'min-w-11 px-0']} aria-hidden="true">
               ...
             </span>
           ) : page === currentPage ? (
             <span
-              class="px-3 py-1 text-sm border rounded-full bg-(--ui-button-surface) text-(--ui-button-text) border-(--ui-button-border) font-medium"
-              aria-label={`Current page, page ${page}`}
+              class:list={[
+                cell,
+                'min-w-11 px-2 bg-(--ui-button-surface) text-(--ui-button-text)',
+              ]}
               aria-current="page"
             >
               {page}
@@ -135,65 +132,44 @@ const endResult = Math.min(currentPage * postsPerPage, totalPosts);
             <a
               href="#"
               data-news-page={page}
-              class="px-3 py-1 text-sm border rounded-full transition-colors text-(--ui-card-text) bg-(--ui-card-surface) border-(--ui-card-border) hover:bg-ui-card-surface-hover"
+              class:list={[press, 'min-w-11 px-2']}
               aria-label={`Go to page ${page}`}
             >
               {page}
             </a>
-          )
-        )
-      }
-    </div>
-
-    <!-- Page Info (Mobile) -->
-    <div
-      class="flex md:hidden items-center px-3 py-2 text-sm text-(--content-body) bg-(--surface-secondary) border border-ui-border rounded-full"
-    >
-      {currentPage} of {totalPages}
-    </div>
-
-    <!-- Next Button -->
-    {
-      hasNextPage ? (
-        <a
-          href="#"
-          data-news-page={currentPage + 1}
-          class="flex items-center px-3 py-2 text-sm text-(--ui-card-text) bg-(--ui-card-surface) border border-(--ui-card-border) rounded-full hover:bg-ui-card-surface-hover transition-colors"
-          aria-label={`Go to page ${currentPage + 1}`}
-        >
-          <svg
-            class="w-4 h-4 ml-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
-        </a>
-      ) : (
-        <span class="flex items-center px-3 py-2 text-sm text-(--content-meta) bg-(--surface-secondary) border border-ui-border rounded-full cursor-not-allowed">
-          <svg
-            class="w-4 h-4 ml-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
-        </span>
-      )
+          )}
+        </li>
+      ))
     }
-  </div>
+  </ul>
+
+  <span
+    class:list={[
+      cell,
+      'grow bg-(--surface-secondary) text-(--content-meta) md:hidden',
+    ]}
+  >
+    {currentPage} of {totalPages}
+  </span>
+
+  {
+    next.shown ? (
+      <a
+        href="#"
+        data-news-page={next.page}
+        class:list={[press, 'gap-1.5 grow md:grow-0']}
+        aria-label={`Go to page ${next.page}`}
+      >
+        {next.label}
+        <Icon name="uil:angle-right" class="size-4" aria-hidden="true" />
+      </a>
+    ) : (
+      <span class:list={[off, 'gap-1.5 grow md:grow-0']} aria-hidden="true">
+        {next.label}
+        <Icon name="uil:angle-right" class="size-4" aria-hidden="true" />
+      </span>
+    )
+  }
 </nav>
 
 <script>
