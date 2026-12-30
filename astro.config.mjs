@@ -56,6 +56,11 @@ export default defineConfig({
         // This caused memory isolation - each route had separate cache
         // Now using single function + Netlify Blobs for shared cache
         binaryMediaTypes: ['image/*', 'font/*', 'application/pdf'],
+        // We have no edge functions. Emulating them in `astro dev` starts a
+        // Deno server that fails on CI, and the unhandled rejection puts
+        // Vite's error overlay over whatever page is open (a flaky sign-in
+        // test). Dev only: builds are unaffected.
+        devFeatures: { edgeFunctions: false },
       }),
 
   // Prefetch on hover/focus intent rather than viewport visibility — the

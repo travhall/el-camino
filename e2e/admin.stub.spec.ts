@@ -1759,8 +1759,12 @@ test.describe('admin: signed in', () => {
               const button = form.querySelector<HTMLButtonElement>(
                 'button[type="submit"]'
               )!;
-              document.getElementById('admin-confirm-ok')!.click();
-              setTimeout(() => {
+              // The dialog closes on the next frame and the lock follows, so
+              // wait for the lock itself, not for a fixed time. Give up before
+              // the slowed response arrives.
+              const check = () => {
+                observer.disconnect();
+                clearTimeout(giveUp);
                 const lockedBefore = button.disabled;
                 // A second submit attempt must ask again, not send
                 const event = new Event('submit', {
@@ -1772,7 +1776,11 @@ test.describe('admin: signed in', () => {
                   lockedBefore,
                   secondAsksAgain: event.defaultPrevented,
                 });
-              }, 20);
+              };
+              const observer = new MutationObserver(check);
+              observer.observe(button, { attributeFilter: ['disabled'] });
+              const giveUp = setTimeout(check, 700);
+              document.getElementById('admin-confirm-ok')!.click();
             }
           )
       );
