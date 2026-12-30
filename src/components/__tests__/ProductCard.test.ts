@@ -222,7 +222,7 @@ describe('ProductCard', () => {
     expect(card.querySelector('.card-price')!.className).toContain('px-3');
   });
 
-  // The 2px lines the homepage tiles make: words from price row, price from
+  // The 4px lines the homepage tiles make: words from price row, price from
   // action. The page shows through, so each cell carries the card colour.
   it('splits the price row off, and the price from the action', async () => {
     const card = await render({ stock: inStock });
@@ -230,9 +230,9 @@ describe('ProductCard', () => {
     const foot = card.querySelector('.card-foot')!.className;
     const price = card.querySelector('.card-price')!.className;
 
-    expect(card.className).toContain('gap-0.5');
+    expect(card.className).toContain('gap-1');
     expect(card.className).not.toContain('bg-(--ui-card-surface)');
-    expect(foot).toContain('gap-0.5');
+    expect(foot).toContain('gap-1');
     expect(words).toContain('bg-(--ui-card-surface)');
     expect(price).toContain('bg-(--ui-card-surface)');
     expect(price).toContain('grow');
@@ -246,12 +246,12 @@ describe('ProductCard', () => {
       const card = await render({ stock: inStock, wide });
       const foot = card.querySelector('.card-foot')!.className;
 
-      expect(foot).toContain(`${wide}:pt-0.5`);
+      expect(foot).toContain(`${wide}:pt-1`);
       expect(foot).toContain(`${wide}:bg-(--surface-primary)`);
     }
   });
 
-  // A cell of its own, told apart from the price by the 2px line alone.
+  // A cell of its own, told apart from the price by the 4px line alone.
   it('draws Notify me with no border', async () => {
     const card = await render({ stock: { soldOut: true, sizes: [] } });
     const action = card.querySelector('button.quick-view-trigger')!.className;

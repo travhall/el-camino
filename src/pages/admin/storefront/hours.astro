@@ -119,12 +119,12 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
       <form
         method="POST"
         action="/api/admin/shop-status"
-        class="flex flex-col gap-0.5"
+        class="flex flex-col gap-1"
         data-keep="Right now"
       >
         <input type="hidden" name="action" value="save-override" />
         <div
-          class="grid grid-cols-3 gap-0.5"
+          class="grid grid-cols-3 gap-1"
           role="group"
           aria-label="Website says"
         >
@@ -182,7 +182,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
       <form
         method="POST"
         action="/api/admin/hours"
-        class="flex flex-col gap-0.5"
+        class="flex flex-col gap-1"
         id="hours-form"
         data-keep="Weekly hours"
       >
@@ -266,7 +266,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
 
     <section id="holidays" aria-labelledby="holidays-title">
       <h2 id="holidays-title" class={HEADING}>Holidays</h2>
-      <div class="flex flex-col gap-0.5">
+      <div class="flex flex-col gap-1">
         <p
           class="bg-(--surface-secondary) px-3 py-3 text-sm text-(--content-meta)"
           data-show-if-empty="#holiday-list"
@@ -275,7 +275,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
           No holidays coming. Add one and the website will say Closed that day.
         </p>
 
-        <ul id="holiday-list" class="flex flex-col gap-0.5">
+        <ul id="holiday-list" class="flex flex-col gap-1">
           {
             upcoming.map((h) => (
               <li
@@ -420,7 +420,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
               <Fragment slot="label">
                 Past (<span data-count-of="#past-holidays">{past.length}</span>)
               </Fragment>
-              <ul class="flex flex-col gap-0.5">
+              <ul class="flex flex-col gap-1">
                 {past.map((h) => (
                   <li
                     class="holiday-row flex min-h-11 items-center gap-3"

@@ -425,7 +425,7 @@ test.describe('PDP info beside the photos', () => {
       (await photo.boundingBox())!.height + 300
     );
 
-    // To where the row ends at the bottom of the window (the panel's last 2px
+    // To where the row ends at the bottom of the window (the panel's last 4px
     // is its line, drawn over the gap under the row)
     await page.locator('.pdp-columns').evaluate((el) =>
       window.scrollTo({
@@ -458,13 +458,13 @@ test.describe('PDP top line', () => {
       return Math.round(box.y + box.height);
     };
     const line = await bottom(page.locator('.product-info > *').first());
-    // Their borders are drawn inside them, over the 2px gap under the block
-    expect(await bottom(zoom)).toBe(line + 2);
-    expect(await bottom(page.locator('[data-overlay="stock"]'))).toBe(line + 2);
+    // Their borders are drawn inside them, over the 4px gap under the block
+    expect(await bottom(zoom)).toBe(line + 4);
+    expect(await bottom(page.locator('[data-overlay="stock"]'))).toBe(line + 4);
   });
 });
 
-// The home page sets the spacing: 4px between separate blocks, 2px between the
+// The home page sets the spacing: 4px between separate blocks and between the
 // parts of one block
 for (const viewport of [
   { width: 1280, height: 800 },
@@ -473,7 +473,7 @@ for (const viewport of [
   test.describe(`PDP spacing at ${viewport.width}px`, () => {
     test.use({ viewport });
 
-    test('4px between blocks, 2px inside them', async ({ page }) => {
+    test('4px between blocks, and inside them', async ({ page }) => {
       await open(page, pdp(TEE)); // so SOURCE has a recently viewed row
       await open(page, pdp(SOURCE));
       await expect(
@@ -518,7 +518,7 @@ for (const viewport of [
         rowToRow: 4,
         rowToRecent: 4,
         brandCards: 4,
-        insidePanel: 2,
+        insidePanel: 4,
       });
     });
   });

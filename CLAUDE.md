@@ -236,7 +236,7 @@ transformation must be added to that list too.
   needs `md:self-start`). The photo column is at most half the page and
   720px, and no wider than the window's height less `--header-height` (which the
   page script sets), so a square photo always fits. The panel is a
-  stack of `.pdp-block` blocks 2px apart. "Before you buy" rows (`PanelRow.astro`,
+  stack of `.pdp-block` blocks 4px apart. "Before you buy" rows (`PanelRow.astro`,
   the size guide is one) open in place, not in popups. The pickup row states the
   2-hour lead time that `nextPickupTime` enforces: change both together. On a phone nothing is fixed over the
   page (a buy bar was tried and removed because it covered the options); the size choices stay
@@ -245,11 +245,12 @@ transformation must be added to that list too.
   element) fills the rest of the row beside and under it. The
   panel is at least as tall as the first photo, so no sliver is left under it.
   Spacing follows the home page: 4px between separate blocks (and off the window
-  edges), 2px between the parts of one block. Sticky headings draw their
+  edges), and the same between the parts of one block: every grid line is 4px,
+  public and admin (there is no 2px spacing). Sticky headings draw their
   line with a border in `--border-secondary`, not a gap, so content is cut by it
   when it scrolls under. A second button beside a primary one is
   `<Button variant="quiet">`. In the buying area the options are a grid (`.pdp-rows` in `global.css`): a
-  label block, then cells that share the width, 2px apart, running to the
+  label block, then cells that share the width, 4px apart, running to the
   column's edges. Keep that grid. Only what can be pressed is rounded; labels and
   single values are square filled blocks. Sold out, the email row replaces the
   button. Product page cells and Quick view cells differ (Quick view's are denser):
@@ -276,16 +277,15 @@ transformation must be added to that list too.
   most 15rem (five rows and a half, so a cut row says there is more) and scrolls
   inside itself; the column scrolls too when the window is too short. No group's
   height depends on what else is open: a Brand group that took the leftover room
-  shrank to two rows. Group headings have no fill; a 2px line in the card colour
-  ends each group, open or shut. Every gap in the filters is 4px, rows included:
-  2px read as too faint there. That filter
+  shrank to two rows. Group headings have no fill; a 4px line in the card colour
+  ends each group, open or shut. Gaps are 4px there as everywhere. That filter
   look lives in `src/styles/filters.css`.
   Sort is one menu (`SortMenu.astro`, `scripts/sortMenu.ts`) over the grid on
   News and every listing; it only sends a `sortpick` event, which each page's
   filter script acts on. A phone has Sort radios in the bottom bar's sheet
   instead. News filters on the server, so its chips and "Clear" are links, and
   its tags are found by typing, never listed. News grid and list cards are blocks
-  2px apart (label and date in their own cells); the list is two across only from
+  4px apart (label and date in their own cells); the list is two across only from
   1440px, to keep lines readable. A grid photo is square, like a product card's.
   Its two sizes live in `src/lib/image/newsGrid.ts` (the retina one is
   compressed harder so it weighs no more), read by both the card and the News

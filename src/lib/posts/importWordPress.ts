@@ -23,7 +23,7 @@ import {
   type PostDoc,
   type Tag,
 } from './types';
-import { isHref, isTagSlug, parsePostContent } from './validate';
+import { isHref, isTagSlug, parsePostContent, CITE_MAX } from './validate';
 
 const SITE = 'https://elcaminoskateshop.wordpress.com';
 const API =
@@ -453,8 +453,13 @@ export async function convertWordPressHtml(
       const embed = social ? embedded(social, styles) : null;
       if (embed) return add(embed);
 
+      const by = el.querySelector(':scope > cite');
+      const cite = by?.textContent?.trim().slice(0, CITE_MAX);
+      by?.remove();
       const content = await convert(el.childNodes, styles);
-      if (content.length) add({ type: 'blockquote', content });
+      if (content.length) {
+        add({ type: 'blockquote', ...(cite && { attrs: { cite } }), content });
+      }
     }
 
     async function figure(el: HTMLElement, styles: Mark[]) {

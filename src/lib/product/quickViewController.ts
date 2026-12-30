@@ -352,7 +352,7 @@ export class QuickViewController {
       label.textContent = displayName;
 
       const cells = document.createElement('div');
-      cells.className = 'flex min-w-0 flex-1 flex-wrap gap-0.5';
+      cells.className = 'flex min-w-0 flex-1 flex-wrap gap-1';
       cells.setAttribute('role', 'group');
       cells.setAttribute('aria-labelledby', label.id);
 

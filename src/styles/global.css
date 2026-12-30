@@ -781,7 +781,7 @@ h6 {
    ============================================================================= */
 
 @layer components {
-  /* The product page's info panel is a stack of these, 2px apart */
+  /* The product page's info panel is a stack of these, 4px apart */
   .pdp-block {
     background-color: var(--surface-secondary);
     padding-inline: 1rem;
@@ -793,8 +793,7 @@ h6 {
      band runs the height of the row, under anything shorter than the photos too.
      --pdp-edge is where the panel ends. */
   .pdp-columns {
-    /* Between separate blocks, as on the home page; parts of one block sit 2px
-       apart */
+    /* Between separate blocks and between the parts of one, as on the home page */
     --pdp-gap: 0.25rem;
     --pdp-photo: clamp(
       33%,
@@ -833,7 +832,7 @@ h6 {
       flex-grow: 1;
     }
   }
-  /* The buying grid: a label block, then what is chosen, 2px apart. A block
+  /* The buying grid: a label block, then what is chosen, 4px apart. A block
      that cannot be pressed is square; a button is rounded. */
   .pdp-rows {
     --pad: 1rem;
@@ -853,7 +852,7 @@ h6 {
   }
   .pdp-row {
     display: flex;
-    gap: 0.125rem;
+    gap: 0.25rem;
   }
   .pdp-row-label {
     display: flex;
@@ -996,35 +995,64 @@ h6 {
     text-decoration-color: currentColor;
   }
 
-  /* Quotes - Simplified */
+  /* A quote as cells: a mark in a filled strip, 4px of page colour, then the
+     words. The strip is drawn, so authored paragraphs need no wrapper. One
+     style for the Shop page, posts, legal pages and the post editor. */
   blockquote {
-    border-left: 4px solid var(--ui-button-surface);
-    padding-left: 1.5rem;
+    position: relative;
     margin: 2rem 0;
-    font-style: italic;
-    color: var(--content-meta);
-    @apply text-lg md:text-xl leading-relaxed;
+    padding: 1.5rem 1.25rem 1.5rem calc(3rem + 1.25rem);
+    /* Grid lines around it: a post's column is the same fill as the quote. */
+    outline: 4px solid var(--surface-primary);
+    background-color: var(--surface-secondary);
+    color: var(--content-heading);
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.9rem, 3vw, 2.25rem);
+    line-height: 1.05;
+    text-wrap: pretty;
   }
 
-  blockquote p {
+  blockquote::before {
+    content: '\201C';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3rem;
+    border-right: 4px solid var(--surface-primary);
+    padding-top: 0.75rem;
+    background-color: var(--ui-button-surface);
+    color: var(--ui-button-text);
+    font-size: 4rem;
+    line-height: 1;
+    text-align: center;
+  }
+
+  /* Outrank the body text rules of posts and pages (post-body.css too). */
+  blockquote :is(p, ul, ol),
+  .wp-content-block blockquote :is(p, ul, ol),
+  .post-body blockquote :is(p, ul, ol),
+  .post-bands .post-column blockquote :is(p, ul, ol) {
+    margin: 0;
+    max-width: none;
     color: inherit;
-    margin-bottom: 1rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  blockquote :is(p, ul, ol) + :is(p, ul, ol) {
+    margin-top: 0.75rem;
   }
 
   blockquote cite {
     display: block;
-    margin-top: 1rem;
+    margin-top: 0.75rem;
+    color: var(--content-meta);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
     font-style: normal;
-    font-size: 0.9em;
-    color: var(--content-caption);
-  }
-
-  blockquote.is-large,
-  blockquote.is-style-large {
-    border-left: none;
-    padding-left: 0;
-    text-align: center;
-    @apply text-xl md:text-2xl;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   /* Media Elements - Consolidated */

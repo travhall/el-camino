@@ -28,7 +28,7 @@ const tool =
 
     <!-- Empty state, the same as the drawer's -->
     <div id="empty-cart" class="hidden">
-      <div class="flex min-h-[60dvh] flex-col gap-0.5">
+      <div class="flex min-h-[60dvh] flex-col gap-1">
         <div
           class="flex flex-1 flex-col items-center justify-center gap-3 bg-(--surface-secondary) p-8 text-center"
         >
@@ -71,7 +71,7 @@ const tool =
           <button
             id="items-toggle"
             type="button"
-            class="group z-20 flex min-h-17 w-full cursor-pointer gap-0.5 bg-(--surface-primary) text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading) lg:hidden"
+            class="group z-20 flex min-h-17 w-full cursor-pointer gap-1 bg-(--surface-primary) text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading) lg:hidden"
             aria-expanded="false"
             aria-controls="items-panel"
           >
@@ -99,7 +99,7 @@ const tool =
             </span>
           </button>
 
-          <div id="items-panel" class="mt-0.5 max-lg:hidden lg:mt-0">
+          <div id="items-panel" class="mt-1 max-lg:hidden lg:mt-0">
             <div id="cart-items-list" class="flex flex-col gap-1"></div>
             <div class="mt-3 flex items-center gap-1">
               <a

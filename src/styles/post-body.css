@@ -1,7 +1,7 @@
 /*
  * Post and legal page text (PostBody). Matches `.wp-content-block` in
- * global.css, so our own documents look like the WordPress ones did. Blockquote
- * styles are the element rules there, and apply here as they stand.
+ * global.css, so our own documents look like the WordPress ones did. Block quotes
+ * are styled there, for every page that has one.
  */
 @reference './global.css';
 
@@ -445,15 +445,15 @@
     }
   }
 
-  /* The held column: parts 2px apart, on the page's colour, below the header
+  /* The held column: parts 4px apart, on the page's colour, below the header
      when it stays in view. */
   .post-bands .post-held {
     /* The site header is 4.5rem; --header-height is taller than it here. */
     top: 4.75rem;
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    padding-bottom: 0.125rem;
+    gap: 0.25rem;
+    padding-bottom: 0.25rem;
     background: var(--surface-primary);
   }
 

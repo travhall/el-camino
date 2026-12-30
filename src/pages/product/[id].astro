@@ -383,7 +383,7 @@ const choiceLabelClass =
 // The buying area is a grid: a label block, then the choices
 const choiceRowClass = 'pdp-row';
 const choiceRowLabelClass = `pdp-row-label ${choiceLabelClass}`;
-const choiceCellsClass = 'flex min-w-0 flex-1 flex-wrap gap-0.5';
+const choiceCellsClass = 'flex min-w-0 flex-1 flex-wrap gap-1';
 
 // Extract active category from breadcrumbs for navigation highlighting
 let activeCategory = '';
@@ -561,7 +561,7 @@ Astro.response.headers.set(
            swipe row on phones). photoStack.ts owns the ones after the first. -->
       <div
         id="photo-stack"
-        class="flex min-w-0 md:flex-col md:self-start md:sticky gap-0.5 overflow-x-auto md:overflow-visible snap-x snap-mandatory max-md:[&>*:not(:only-child)]:w-[88%]"
+        class="flex min-w-0 md:flex-col md:self-start md:sticky gap-1 overflow-x-auto md:overflow-visible snap-x snap-mandatory max-md:[&>*:not(:only-child)]:w-[88%]"
       >
         <div id="product-image-container" class={PHOTO_CLASS}>
           <!-- Loading placeholder with logo -->
@@ -729,7 +729,7 @@ Astro.response.headers.set(
         <!-- stickyColumn.ts sets the sticky offset; without it the panel just
              scrolls -->
         <div
-          class="product-info flex flex-col gap-0.5 md:sticky"
+          class="product-info flex flex-col gap-1 md:sticky"
           data-brand={product.brand}
         >
           {
@@ -807,7 +807,7 @@ Astro.response.headers.set(
             </div>
           </div>
           <!-- Choosing and buying: rows of the grid under the price -->
-          <div class="pdp-rows flex flex-col gap-0.5">
+          <div class="pdp-rows flex flex-col gap-1">
             <!-- Dynamic Attribute Selectors -->
             {
               hasMultipleVariations &&
@@ -964,7 +964,7 @@ Astro.response.headers.set(
               <div
                 id="quantity-section"
                 class:list={[
-                  'group/qty not-[.hidden]:flex gap-0.5',
+                  'group/qty not-[.hidden]:flex gap-1',
                   !selectedVariationInStock && 'hidden',
                 ]}
               >
@@ -977,7 +977,7 @@ Astro.response.headers.set(
                     >Stock</span
                   >
                 </span>
-                <div class="flex min-w-0 flex-1 gap-0.5">
+                <div class="flex min-w-0 flex-1 gap-1">
                   <div
                     id="quantity-stepper"
                     class:list={[
@@ -990,7 +990,7 @@ Astro.response.headers.set(
                     <label for="quantity-input" class="sr-only">
                       Quantity
                     </label>
-                    <div class="flex gap-0.5">
+                    <div class="flex gap-1">
                       <button
                         type="button"
                         id="decrease-quantity"

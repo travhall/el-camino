@@ -154,7 +154,7 @@ const FOCUS =
   'outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ui-button-ring)';
 const STEP = `size-9 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
 const FLAG =
-  'absolute top-0 left-0 z-10 border-r-2 border-b-2 border-(--surface-primary) px-1.5 py-0.5 text-[11px] font-bold leading-snug text-elco-beeswax-100';
+  'absolute top-0 left-0 z-10 border-r-4 border-b-4 border-(--surface-primary) px-1.5 py-0.5 text-[11px] font-bold leading-snug text-elco-beeswax-100';
 
 function renderPhoto(item: CartItem, safeKey: string): string {
   const alt = sanitize(item.title);
@@ -237,14 +237,14 @@ function renderCartItem(item: CartItem): string {
       <button type="button" class="${STEP}" data-action="increase" data-item-key="${key}" aria-label="Increase quantity" ${item.quantity >= maxQuantity(item) ? 'disabled' : ''}><span aria-hidden="true">+</span></button>`;
 
   return `
-    <div class="grid min-h-[8.875rem] grid-cols-[8.5rem_minmax(0,1fr)] gap-0.5" data-cart-row data-item-key="${key}" ${gone ? 'data-unavailable' : ''}>
+    <div class="grid min-h-[8.875rem] grid-cols-[8.5rem_minmax(0,1fr)] gap-1" data-cart-row data-item-key="${key}" ${gone ? 'data-unavailable' : ''}>
       <div class="relative overflow-hidden ${gone ? '' : CELL}">
         <div class="absolute inset-0 ${gone ? 'opacity-35 grayscale' : ''}">${renderPhoto(item, key)}</div>
         ${flag}
       </div>
-      <div class="flex min-w-0 flex-col gap-0.5">
+      <div class="flex min-w-0 flex-col gap-1">
         ${info}
-        <div class="flex h-9 shrink-0 gap-0.5">${remove}${stepper}</div>
+        <div class="flex h-9 shrink-0 gap-1">${remove}${stepper}</div>
       </div>
     </div>`;
 }

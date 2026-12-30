@@ -25,6 +25,8 @@ const MAX_BLOCKS = 2000;
 const MAX_INLINE = 20_000;
 const MAX_TEXT = 200_000; // characters across every text node
 const MAX_DEPTH = 20; // a list level uses two (list, listItem)
+/** The name under a quote. */
+export const CITE_MAX = 80;
 const MAX_HREF = 2048;
 const MAX_CAPTION = 1000; // also alt text and product names
 const MAX_PRODUCTS = 50;
@@ -226,11 +228,16 @@ function parseBlock(input: unknown, budget: Budget, depth: number): Block {
           parseListItem(item, budget, depth + 1)
         ),
       };
-    case 'blockquote':
+    case 'blockquote': {
+      const said = node.attrs === undefined ? undefined : attrs().cite;
+      const cite =
+        said === undefined ? '' : str(said, 'quote name', CITE_MAX).trim();
       return {
         type: node.type,
+        ...(cite && { attrs: { cite } }),
         content: parseBlocks(node.content, budget, depth + 1),
       };
+    }
     case 'horizontalRule':
       return { type: node.type };
     case 'photo': {

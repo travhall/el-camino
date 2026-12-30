@@ -530,3 +530,27 @@ describe('an event', () => {
     rejects(event(over));
   });
 });
+
+describe('a quote with a name', () => {
+  const quoted = (cite: unknown) =>
+    withBlock({
+      type: 'blockquote',
+      attrs: { cite },
+      content: [paragraph(text('Skate.'))],
+    });
+  const attrsOf = (input: unknown) =>
+    (parsed(input).doc.content[0] as { attrs?: unknown }).attrs;
+
+  it('keeps the name, trimmed', () => {
+    expect(attrsOf(quoted('  Tyler '))).toEqual({ cite: 'Tyler' });
+  });
+
+  it('keeps nothing for a blank name', () => {
+    expect(attrsOf(quoted('  '))).toBeUndefined();
+  });
+
+  it('refuses a name that is not short text', () => {
+    expect(parsePostContent(quoted(7)).ok).toBe(false);
+    expect(parsePostContent(quoted('x'.repeat(81))).ok).toBe(false);
+  });
+});

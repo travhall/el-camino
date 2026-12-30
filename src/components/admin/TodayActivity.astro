@@ -31,7 +31,7 @@ const when = (iso: string) =>
     Recent activity
   </h2>
 
-  <div class="flex flex-col gap-0.5">
+  <div class="flex flex-col gap-1">
     {
       !band.ok ? (
         <p class="bg-(--status-danger-bg) px-3 py-3 text-sm text-(--status-danger-text)">
@@ -42,7 +42,7 @@ const when = (iso: string) =>
           Nothing yet. Changes to orders and settings will show here.
         </p>
       ) : (
-        <ul class="flex flex-col gap-0.5" data-today-activity>
+        <ul class="flex flex-col gap-1" data-today-activity>
           {band.value.map((entry) => (
             <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-(--surface-secondary) px-3 py-2.5">
               <span class="shrink-0 text-xs text-(--content-meta) sm:w-36">

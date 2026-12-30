@@ -58,8 +58,12 @@ function blockHtml(block: Block): string {
       );
       return `<${tag}>${items.join('')}</${tag}>`;
     }
-    case 'blockquote':
-      return `<blockquote>${blocksHtml(block.content)}</blockquote>`;
+    case 'blockquote': {
+      const cite = block.attrs
+        ? `<cite>${escapeHtml(block.attrs.cite)}</cite>`
+        : '';
+      return `<blockquote>${blocksHtml(block.content)}${cite}</blockquote>`;
+    }
     case 'horizontalRule':
       return '<hr>';
     case 'photo': {

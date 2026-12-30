@@ -151,7 +151,7 @@ function hiddenDate(iso: string) {
           note={`newest ${COMPLETED_LIMIT} only`}
         />
 
-        <div id="orders-list" class="flex flex-col gap-0.5">
+        <div id="orders-list" class="flex flex-col gap-1">
           {orders.map((order) => (
             <OrderEntry
               order={order}
@@ -173,7 +173,7 @@ function hiddenDate(iso: string) {
 
   {
     hidden.length > 0 && (
-      <details id="hidden-orders" class="mt-0.5 bg-(--surface-secondary)">
+      <details id="hidden-orders" class="mt-1 bg-(--surface-secondary)">
         <summary class="flex min-h-16 cursor-pointer select-none items-center px-3 font-semibold text-(--content-heading)">
           Hidden orders ({hidden.length})
         </summary>

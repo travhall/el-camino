@@ -273,7 +273,8 @@ describe('convertWordPressHtml', () => {
     ).toEqual([
       {
         type: 'blockquote',
-        content: [p(text('Skate.')), p(text('Ty', italic))],
+        attrs: { cite: 'Ty' },
+        content: [p(text('Skate.'))],
       },
       { type: 'horizontalRule' },
     ]);

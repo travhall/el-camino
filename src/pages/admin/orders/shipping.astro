@@ -70,7 +70,7 @@ const count = orders.length;
   <div id="orders-body" class:list={[count === 0 && "hidden"]}>
     <OrdersToolbar count={count} one="shipment" many="shipments" adjective="pending" />
 
-    <div id="orders-list" class="flex flex-col gap-0.5">
+    <div id="orders-list" class="flex flex-col gap-1">
       {orders.map((order) => (
         <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} open={order.orderId === params.get("open")} />
       ))}

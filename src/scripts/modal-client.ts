@@ -310,7 +310,7 @@ const modalManager = {
           <div class="border-t-2 border-(--border-secondary)"></div>
           <div>
             <p class="text-xs uppercase tracking-widest text-(--content-meta) mb-3">Hours of operation</p>
-            <div class="space-y-0.5">${hoursHTML}</div>
+            <div class="space-y-1">${hoursHTML}</div>
           </div>
           ${socialHTML ? `<div class="border-t-2 border-(--border-secondary)"></div><div><p class="text-xs uppercase tracking-widest text-(--content-meta) mb-3">Follow us</p>${socialHTML}</div>` : ''}
         </div>

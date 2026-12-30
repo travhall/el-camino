@@ -11,7 +11,7 @@ const { title } = Astro.props;
 
 <details class="group">
   <summary
-    class="flex min-h-14 cursor-pointer list-none gap-0.5 text-(--content-heading) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) [&::-webkit-details-marker]:hidden"
+    class="flex min-h-14 cursor-pointer list-none gap-1 text-(--content-heading) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link) [&::-webkit-details-marker]:hidden"
   >
     <span
       class="pdp-block flex grow items-center font-display text-2xl leading-none font-bold transition-colors group-hover:bg-(--surface-primary)"
@@ -37,7 +37,7 @@ const { title } = Astro.props;
     </span>
   </summary>
   <div
-    class="pdp-block mt-0.5 pt-4 pb-5 text-sm leading-relaxed text-(--content-body)"
+    class="pdp-block mt-1 pt-4 pb-5 text-sm leading-relaxed text-(--content-body)"
   >
     <slot />
   </div>

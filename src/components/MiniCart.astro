@@ -54,7 +54,7 @@ import DrawerHeader from '@/components/DrawerHeader.astro';
       <!-- Fills what is left, so it also sits under the last item's undo row.
       The button is where Proceed to Cart is when there are items -->
       <div id="mini-cart-empty" class="hidden flex-1">
-        <div class="flex h-full flex-col gap-0.5">
+        <div class="flex h-full flex-col gap-1">
           <div
             class="flex flex-1 flex-col items-center justify-center gap-3 bg-(--surface-secondary) px-4 py-8 text-center"
           >
@@ -76,9 +76,9 @@ import DrawerHeader from '@/components/DrawerHeader.astro';
       </div>
     </div>
 
-    <!-- Footer: blocks 2px apart -->
+    <!-- Footer: blocks 4px apart -->
     <div id="mini-cart-footer" class="hidden shrink-0">
-      <div class="flex flex-col gap-0.5">
+      <div class="flex flex-col gap-1">
         <div
           id="mini-cart-shipping-tracker"
           class="bg-(--surface-secondary) px-3 py-2 text-[13px] text-(--content-body)"

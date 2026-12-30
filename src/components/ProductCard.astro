@@ -1,6 +1,6 @@
 ---
 // A product in a grid (plan 262): photo and words, then a row with the price on
-// one side and the quiet action on the other, the cells split by 2px of page. A
+// one side and the quiet action on the other, the cells split by 4px of page. A
 // 4px frame in the card's colour holds the photo and turns page colour on hover.
 // The whole card opens the product page; the action sits above that.
 import type { CardStock } from "@/lib/product/cardStock";
@@ -104,14 +104,14 @@ const layout = {
     link: "sm:grid sm:grid-cols-2 sm:pb-1",
     info: "sm:justify-end sm:px-4 sm:pt-4 sm:pb-11",
     name: "line-clamp-2 sm:line-clamp-3 sm:font-display sm:text-5xl sm:font-extrabold sm:leading-[0.9]",
-    foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pt-0.5 sm:bg-(--surface-primary)",
+    foot: "sm:absolute sm:right-0 sm:bottom-0 sm:w-1/2 sm:pt-1 sm:bg-(--surface-primary)",
     price: "sm:pl-4",
   },
   lg: {
     link: "lg:grid lg:grid-cols-2 lg:pb-1",
     info: "lg:justify-end lg:px-3 lg:pt-3 lg:pb-11",
     name: "line-clamp-2 lg:line-clamp-3 lg:font-display lg:text-3xl lg:font-extrabold lg:leading-[0.95]",
-    foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pt-0.5 lg:bg-(--surface-primary)",
+    foot: "lg:absolute lg:right-0 lg:bottom-0 lg:w-1/2 lg:pt-1 lg:bg-(--surface-primary)",
     price: "",
   },
 }[wide ?? "none"];
@@ -126,7 +126,7 @@ if (hasValidImage) {
 ---
 
 <div
-  class="group @container relative flex h-full w-full flex-col gap-0.5 product-card"
+  class="group @container relative flex h-full w-full flex-col gap-1 product-card"
   data-title={product.title}
   data-price={product.price.toString()}
   data-id={product.id}
@@ -272,7 +272,7 @@ if (hasValidImage) {
 
   <div
     class:list={[
-      "card-foot flex items-stretch justify-between gap-0.5",
+      "card-foot flex items-stretch justify-between gap-1",
       layout.foot,
     ]}
   >

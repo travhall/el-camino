@@ -27,7 +27,7 @@ const value =
 ---
 
 <div class="event-facts">
-  <dl class="m-0 grid grid-cols-2 gap-0.5">
+  <dl class="m-0 grid grid-cols-2 gap-1">
     <div class:list={[cell, !time && 'col-span-2']}>
       <dt class={label}>Date</dt>
       <dd class={value}>
@@ -53,7 +53,7 @@ const value =
   </dl>
   {
     (passed || registrationRequired) && (
-      <p class:list={[cell, 'mt-0.5 mb-0 font-semibold']}>
+      <p class:list={[cell, 'mt-1 mb-0 font-semibold']}>
         {passed ? 'This event has passed' : 'Registration required'}
       </p>
     )
@@ -61,7 +61,7 @@ const value =
   {
     !passed && url && (
       <a
-        class="mt-0.5 flex min-h-14 items-center justify-center bg-(--ui-button-surface) px-10 font-semibold text-(--ui-button-text) focus-visible:ring-2 focus-visible:ring-(--ui-button-ring)"
+        class="mt-1 flex min-h-14 items-center justify-center bg-(--ui-button-surface) px-10 font-semibold text-(--ui-button-text) focus-visible:ring-2 focus-visible:ring-(--ui-button-ring)"
         href={url}
         target={away ? '_blank' : undefined}
         rel={away ? 'noopener noreferrer' : undefined}

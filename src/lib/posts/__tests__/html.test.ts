@@ -147,3 +147,15 @@ describe('docHtml events', () => {
     expect(past).not.toContain('Registration');
   });
 });
+
+it('writes the name under a quote, escaped', () => {
+  expect(
+    html({
+      type: 'blockquote',
+      attrs: { cite: 'Ty & <co>' },
+      content: [paragraph('Skate.')],
+    })
+  ).toBe(
+    '<blockquote><p>Skate.</p><cite>Ty &amp; &lt;co&gt;</cite></blockquote>'
+  );
+});

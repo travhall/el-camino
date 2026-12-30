@@ -40,7 +40,7 @@ const STATE_CLASS = {
   }
 
   <div class="flex max-w-2xl flex-col gap-5">
-    <div class="flex flex-col gap-0.5">
+    <div class="flex flex-col gap-1">
       <p class="bg-(--surface-secondary) px-3 py-3 text-sm">
         <span class="text-(--content-meta)">On the site right now: </span>
         <span
@@ -63,11 +63,7 @@ const STATE_CLASS = {
       </div>
     </div>
 
-    <form
-      method="POST"
-      action="/api/admin/banner"
-      class="flex flex-col gap-0.5"
-    >
+    <form method="POST" action="/api/admin/banner" class="flex flex-col gap-1">
       <label
         class="flex min-h-14 cursor-pointer select-none items-center justify-between gap-3 bg-(--surface-secondary) px-3 py-2.5"
       >

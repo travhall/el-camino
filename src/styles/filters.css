@@ -164,10 +164,10 @@
   position: relative;
   flex: none;
 }
-/* "Sort" and the order are two blocks 2px apart: one button */
+/* "Sort" and the order are two blocks 4px apart: one button */
 .sort-menu-button {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   font-size: 0.875rem;
   white-space: nowrap;
   cursor: pointer;
@@ -202,10 +202,10 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 100%;
   padding: 0.25rem;
-  border: 2px solid var(--surface-tertiary);
+  border: 4px solid var(--surface-tertiary);
   background: var(--surface-primary);
 }
 .sort-menu-list[hidden] {
@@ -236,7 +236,7 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    border-bottom: 2px solid var(--border-primary);
+    border-bottom: 4px solid var(--border-primary);
   }
   .lf-body {
     display: grid;

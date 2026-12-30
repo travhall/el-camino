@@ -34,9 +34,9 @@ const FOCUS =
 const BUTTON = `rounded-sm cursor-pointer text-(--content-body) hover:bg-(--surface-tertiary) ${FOCUS}`;
 const STEP = `size-11 flex items-center justify-center rounded-sm text-lg ${CELL} text-(--content-body) enabled:cursor-pointer enabled:hover:bg-(--surface-tertiary) disabled:cursor-not-allowed disabled:opacity-35 ${FOCUS}`;
 const FLAG =
-  'absolute top-0 left-0 z-10 border-r-2 border-b-2 border-(--surface-primary) px-1.5 py-0.5 text-[11px] font-bold leading-snug text-elco-beeswax-100';
+  'absolute top-0 left-0 z-10 border-r-4 border-b-4 border-(--surface-primary) px-1.5 py-0.5 text-[11px] font-bold leading-snug text-elco-beeswax-100';
 const CARD =
-  'grid grid-cols-[7rem_minmax(0,1fr)] lg:grid-cols-[10.5rem_minmax(0,1fr)] gap-0.5 min-h-28 lg:min-h-42';
+  'grid grid-cols-[7rem_minmax(0,1fr)] lg:grid-cols-[10.5rem_minmax(0,1fr)] gap-1 min-h-28 lg:min-h-42';
 
 /** The line total, with a unit price only when it says something the total
  *  does not: "pair" or "set of 2" as on the site, or each of several. */
@@ -106,12 +106,12 @@ export function renderCard(item: CartItem, max: number, note: string): string {
   return `
     <div class="${CARD}" data-item-container="${key}">
       <div class="relative overflow-hidden ${CELL}">${photo(item, key)}${flag}</div>
-      <div class="flex min-w-0 flex-col gap-0.5">
+      <div class="flex min-w-0 flex-col gap-1">
         <div class="${INFO}">
           ${words(item, note)}
           <div data-price class="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2.5">${renderPrice(item)}</div>
         </div>
-        <div class="flex h-11 shrink-0 gap-0.5">
+        <div class="flex h-11 shrink-0 gap-1">
           <button type="button" class="flex-1 text-sm lg:w-40 lg:flex-none ${CELL} ${BUTTON}" data-action="remove" data-item-key="${key}" aria-label="Remove ${sanitize(item.title)}">Remove</button>
           <span class="hidden flex-1 lg:block ${CELL}"></span>
           ${step('decrease', 'Decrease quantity', item.quantity <= 1, '&minus;')}
@@ -145,9 +145,9 @@ export function renderSoldCard(
         <div class="absolute inset-0 grayscale opacity-55">${photo(item, key)}</div>
         <span class="${FLAG} bg-elco-sweet-tea-700">Out of Stock</span>
       </div>
-      <div class="flex min-w-0 flex-col gap-0.5">
+      <div class="flex min-w-0 flex-col gap-1">
         <div class="${INFO}">${words(item, 'Not in order')}</div>
-        <div class="flex h-11 shrink-0 gap-0.5">${actions}</div>
+        <div class="flex h-11 shrink-0 gap-1">${actions}</div>
       </div>
     </div>`;
 }

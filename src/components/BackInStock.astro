@@ -34,7 +34,7 @@ const labelClass =
   id="back-in-stock-section"
   aria-labelledby="bis-heading"
   data-product-title={productTitle}
-  class:list={['flex flex-col gap-0.5', hidden && 'hidden']}
+  class:list={['flex flex-col gap-1', hidden && 'hidden']}
 >
   <div class="pdp-row">
     <span class={`pdp-row-label ${labelClass}`}>Stock</span>
@@ -56,7 +56,7 @@ const labelClass =
     name="back-in-stock"
     method="POST"
     action="/api/back-in-stock"
-    class="flex flex-col gap-0.5"
+    class="flex flex-col gap-1"
     novalidate
   >
     <input type="hidden" name="product_id" value={productId} />

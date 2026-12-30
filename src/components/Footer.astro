@@ -22,8 +22,9 @@ const { hours, contact, social } = siteCtx;
 const address = `${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`;
 const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
 
-// The footer is a grid of filled cells with 2px of page colour between them,
-// inside a 4px frame of it. The flag and the open tag sit hard in the two top
+// The footer is a grid of filled cells with 4px of page colour between them and
+// round its sides and foot. Its top line is the bottom border of `main`, so no
+// page adds bottom padding of its own. The flag and the open tag sit hard in the two top
 // corners.
 // Anything that can be pressed is rounded and takes the page colour on hover.
 const cell = 'bg-(--surface-secondary) min-w-0 px-3.5 py-2';
@@ -88,9 +89,9 @@ try {
 />
 
 <footer
-  class="w-full flex flex-col gap-0.5 p-1 z-0 text-[0.9375rem] text-(--content-heading)"
+  class="w-full flex flex-col gap-1 px-1 pb-1 z-0 text-[0.9375rem] text-(--content-heading)"
 >
-  <div class="grid gap-0.5 lg:grid-cols-[minmax(0,1fr)_31.25rem]">
+  <div class="grid gap-1 lg:grid-cols-[minmax(0,1fr)_31.25rem]">
     <!-- No padding: the flag and the open tag run to the cell's corners -->
     <div
       class="flex min-w-0 flex-col items-start bg-(--surface-secondary) lg:col-span-2 lg:flex-row lg:items-stretch lg:justify-between lg:gap-6"
@@ -125,7 +126,7 @@ try {
       </div>
     </div>
 
-    <div class="flex flex-wrap gap-0.5 lg:col-start-2 lg:row-start-2">
+    <div class="flex flex-wrap gap-1 lg:col-start-2 lg:row-start-2">
       <a
         href={mapsUrl}
         target="_blank"
@@ -150,9 +151,9 @@ try {
       </a>
     </div>
 
-    <div class="flex gap-0.5 lg:col-start-1 lg:row-start-2">
+    <div class="flex gap-1 lg:col-start-1 lg:row-start-2">
       <nav aria-label="Social media links" class="flex">
-        <ul class="flex gap-0.5">
+        <ul class="flex gap-1">
           {
             social.map((item) => (
               <li class="flex">
@@ -182,7 +183,7 @@ try {
     </div>
   </div>
 
-  <div class="flex flex-wrap gap-0.5">
+  <div class="flex flex-wrap gap-1">
     {
       footerPages.map((page) => (
         <button

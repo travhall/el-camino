@@ -50,7 +50,7 @@ const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
     <form
       method="POST"
       action="/api/admin/contact"
-      class="flex flex-col gap-0.5"
+      class="flex flex-col gap-1"
       data-keep="Shop details"
     >
       <Field
@@ -148,7 +148,7 @@ const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
 
     <section aria-labelledby="social-title">
       <h2 id="social-title" class={HEADING}>Social profiles</h2>
-      <div class="flex flex-col gap-0.5">
+      <div class="flex flex-col gap-1">
         <p
           class={`${BLOCK} text-sm text-(--content-meta)`}
           data-show-if-empty="#social-links"
@@ -157,7 +157,7 @@ const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
           No social links yet. Add a profile and it appears in the site footer.
         </p>
 
-        <div id="social-links" class="flex flex-col gap-0.5">
+        <div id="social-links" class="flex flex-col gap-1">
           {
             links.map((link) => (
               <RowDetails

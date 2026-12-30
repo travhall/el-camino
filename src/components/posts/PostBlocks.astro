@@ -63,6 +63,7 @@ const raisedUpTo = nested
         return (
           <blockquote>
             <Astro.self blocks={block.content} nested />
+            {block.attrs && <cite>{block.attrs.cite}</cite>}
           </blockquote>
         );
       case 'horizontalRule':

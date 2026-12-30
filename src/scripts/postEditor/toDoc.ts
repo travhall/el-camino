@@ -17,6 +17,7 @@ interface Json {
 /** Which settings each block keeps. A block without an entry keeps none. */
 const KEEPS: Record<string, string[]> = {
   heading: ['level'],
+  blockquote: ['cite'],
   photo: ['mediaId', 'width', 'height', 'alt', 'caption'],
   embed: ['provider', 'id', 'hash'],
   video: ['publicId', 'width', 'height'],
@@ -61,7 +62,9 @@ function clean(node: Json): Json | null {
     const value = node.attrs?.[name];
     // An event says that it has no photo, rather than saying nothing.
     if (name === 'photo') return [[name, value ?? null]];
-    return value === null || value === undefined ? [] : [[name, value]];
+    // A quote's name typed and emptied again says nothing.
+    const none = value === null || value === undefined;
+    return none || (name === 'cite' && value === '') ? [] : [[name, value]];
   });
   let content = node.content?.flatMap((child) => clean(child) ?? []);
   // These cannot be empty: one may have held only an upload still on its way.

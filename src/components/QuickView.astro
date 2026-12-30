@@ -77,7 +77,7 @@ without it a keyboard or screen reader would still walk through it. -->
       <!-- Product Content -->
       <div
         id="quick-view-product"
-        class="hidden flex min-h-full flex-col gap-0.5 [--label:4.25rem] [--pad:0.75rem]"
+        class="hidden flex min-h-full flex-col gap-1 [--label:4.25rem] [--pad:0.75rem]"
       >
         <!-- Photo: the rest are a swipe or a caret away -->
         <div>
@@ -114,7 +114,7 @@ without it a keyboard or screen reader would still walk through it. -->
             }
             <div
               id="quick-view-photo-nav"
-              class="absolute right-0 bottom-0 flex gap-0.5 bg-(--surface-primary) pt-0.5 pl-0.5 has-[>span.hidden]:hidden"
+              class="absolute right-0 bottom-0 flex gap-1 bg-(--surface-primary) pt-1 pl-1 has-[>span.hidden]:hidden"
             >
               <span
                 id="quick-view-photo-count"
@@ -227,7 +227,7 @@ without it a keyboard or screen reader would still walk through it. -->
         <!-- Options, one row each -->
         <div
           id="quick-view-attributes"
-          class="flex flex-col gap-0.5 empty:hidden"
+          class="flex flex-col gap-1 empty:hidden"
         >
           <!-- Populated dynamically -->
         </div>
@@ -285,7 +285,7 @@ without it a keyboard or screen reader would still walk through it. -->
         <div id="quick-view-quantity-section" class="hidden">
           <label for="quick-view-quantity" class="sr-only">Quantity</label>
           <div
-            class="flex gap-0.5 rounded-sm bg-(--surface-primary) outline-2 outline-(--surface-primary)"
+            class="flex gap-1 rounded-sm bg-(--surface-primary) outline-4 outline-(--surface-primary)"
           >
             <button
               type="button"
@@ -379,7 +379,7 @@ without it a keyboard or screen reader would still walk through it. -->
           >
             Email me when it's back
           </label>
-          <div class="flex gap-0.5">
+          <div class="flex gap-1">
             {/* 16px: a smaller field makes iOS zoom the page on focus. */}
             <input
               type="email"

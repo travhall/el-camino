@@ -13,6 +13,7 @@ import { movable } from './movable';
 import { photo } from './photoNode';
 import { createUploads, type Uploads } from './photos';
 import { products } from './productsNode';
+import { quote } from './quoteCite';
 import { video } from './videoNode';
 import { createVideoUploads, type VideoUploads } from './videoUpload';
 
@@ -29,6 +30,7 @@ export const editorExtensions = (
     strike: false,
     underline: false,
     listItem: false, // Replaced below.
+    blockquote: false, // Replaced below.
     link: {
       openOnClick: false,
       defaultProtocol: 'https',
@@ -45,4 +47,5 @@ export const editorExtensions = (
   movable(video(videos)),
   movable(products(missing)),
   movable(event),
+  quote,
 ];

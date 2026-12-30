@@ -29,12 +29,12 @@ describe('QuickView markup', () => {
     );
   });
 
-  it('puts the field and button on one row, 2px apart', async () => {
+  it('puts the field and button on one row, 4px apart', async () => {
     const document = await page();
     const email = document.querySelector('#qv-bis-email')!;
     const row = email.parentElement!;
 
-    expect(row.className).toContain('flex gap-0.5');
+    expect(row.className).toContain('flex gap-1');
     expect(row.querySelector('#qv-bis-submit')).not.toBeNull();
     expect(document.querySelector('label[for="qv-bis-email"]')!.id).toBe(
       'qv-bis-heading'
@@ -108,7 +108,7 @@ describe('QuickView markup', () => {
       '#quick-view-quantity'
     )!.parentElement!;
 
-    expect(group.className).toContain('gap-0.5');
+    expect(group.className).toContain('gap-1');
     expect(group.className).not.toContain('border');
     for (const id of ['quick-view-decrease', 'quick-view-increase']) {
       const button = document.querySelector(`#${id}`)!;

@@ -1,17 +1,11 @@
 ---
 // src/pages/the-shop/index.astro
 import Layout from '@/layouts/Layout.astro';
-import Button from '@/components/Button.astro';
 import ShopPhoto from '@/components/ShopPhoto.astro';
-import { Icon } from 'astro-icon/components';
 import { getSiteContext } from '@/lib/siteContext';
 import OpenStatusBadge from '@/components/OpenStatusBadge.astro';
 
-const {
-  hours: shopHours,
-  contact,
-  social,
-} = await getSiteContext(Astro.locals);
+const { hours: shopHours, contact } = await getSiteContext(Astro.locals);
 
 const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${contact.street}, ${contact.city}, ${contact.state} ${contact.zip}`)}`;
 
@@ -20,6 +14,15 @@ const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${contact.stre
 // open/closed badge reads them from this render, so a "closed today" change
 // should show within about two minutes, not the 5+30 the home page allows.
 // `durable` is what makes Netlify actually reuse the page (plan 236).
+// Cells of one grid, 4px of page colour between them and around the page.
+// Only what can be pressed is rounded, and takes the page colour on hover.
+const cell = 'min-w-0 bg-(--surface-secondary)';
+const press =
+  'flex min-h-13 grow basis-36 items-center justify-center rounded-sm px-4 text-center font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)';
+const quietCell = [press, cell, 'hover:bg-(--surface-primary)'];
+const heading =
+  'font-display text-4xl font-black leading-[0.9] text-(--content-heading) lg:text-5xl';
+
 Astro.response.headers.set(
   'Cache-Control',
   'public, s-maxage=60, stale-while-revalidate=60'
@@ -34,7 +37,7 @@ Astro.response.headers.set(
   title="Skate Shop in Eau Claire, WI | El Camino Skate Shop"
   description="Eau Claire's skater-owned skate shop on Water Street. See our hours, get directions, and read how a 1979 El Camino turned into a storefront."
 >
-  <section class="p-1 pb-0 flex flex-col gap-1">
+  <div class="flex flex-col gap-1 px-1 pt-1">
     {
       /* No-JS fallback: photos start `opacity-0` and a script reveals them as
        they load; without JS they would stay invisible. */
@@ -46,117 +49,99 @@ Astro.response.headers.set(
         }
       </style>
     </noscript>
-    <header
-      class="flex flex-col-reverse md:flex-row-reverse items-start md:items-center gap-4 md:gap-8 mb-6 md:mb-0"
-    >
-      <div class="basis-1/2 px-4 pt-5 pb-2 md:p-4 w-full">
-        <div class="max-w-xl lg:mx-auto">
+
+    <header class="grid gap-1 lg:grid-cols-2">
+      <div
+        class="relative aspect-4/3 overflow-hidden bg-(--surface-secondary) lg:aspect-square"
+      >
+        <ShopPhoto
+          file="the-shop-01.png"
+          alt="El Camino Skate Shop storefront"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          placeholderId="article-hero-placeholder"
+          priority
+        />
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-1">
+        <div class="flex min-h-12 gap-1">
+          <span class:list={[cell, 'grow']} aria-hidden="true"></span>
+          <OpenStatusBadge detail class="content-center px-4" />
+        </div>
+        <div class:list={[cell, 'flex grow flex-col justify-end p-6 lg:p-11']}>
           <h1
-            class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.85] text-(--content-heading) text-balance mb-3"
+            class="font-display text-[clamp(3rem,6.5vw,6rem)] font-black leading-[0.85] text-balance text-(--content-heading)"
           >
             El Camino Skate Shop
           </h1>
-          <div class="min-h-7 mb-5">
-            <OpenStatusBadge detail />
-          </div>
           <p
-            class="font-semibold text-sm uppercase tracking-wide text-(--content-meta) mb-2"
+            class="mt-5 text-sm font-semibold uppercase tracking-wide text-pretty text-(--content-meta)"
           >
-            Eau Claire's skater-owned skate shop — downtown since 2023
+            Eau Claire's skater-owned skate shop, downtown since 2023
           </p>
-          <p class="text-pretty mb-5 max-w-[42ch]">
+          <p class="mt-2 max-w-[42ch] text-pretty">
             Boards, gear and a place to hang for the Chippewa Valley, whether
             it's your first push or your thousandth.
           </p>
-          <p class="font-semibold text-(--content-heading)">
-            {contact.street}, {contact.city}
-          </p>
           <!-- Only an admin override (holiday, special hours) fills this, with
                what the badge cannot say. The badge already gives the schedule. -->
-          <p class="hidden text-(--content-meta) mt-1" id="hero-today-hours">
+          <p class="mt-2 hidden text-(--content-meta)" id="hero-today-hours">
           </p>
-          <div class="flex flex-row flex-wrap items-center gap-3 mt-6">
-            <Button
-              variant="primary"
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="min-h-11">Get Directions</Button
-            >
-            <Button
-              variant="outline"
-              href={`tel:${contact.phoneRaw}`}
-              class="min-h-11">Call Us</Button
-            >
-            <Button variant="link" href="/shop/all" class="min-h-11"
-              >Shop the Store</Button
-            >
-          </div>
         </div>
-      </div>
-
-      <div
-        class="aspect-4/3 md:aspect-3/4 lg:aspect-square border-4 border-(--surface-secondary) overflow-hidden bg-(--surface-secondary) relative basis-1/2 self-center w-full"
-      >
-        <div class="relative w-full h-full">
-          <ShopPhoto
-            file="the-shop-01.png"
-            alt="El Camino Skate Shop storefront"
-            sizes="(min-width: 768px) 50vw, 100vw"
-            placeholderId="article-hero-placeholder"
-            priority
-          />
+        <div class="flex flex-wrap gap-1">
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class:list={[
+              press,
+              'bg-(--ui-button-surface) text-(--ui-button-text) hover:bg-(--ui-button-surface)/70',
+            ]}
+          >
+            Get Directions<span class="sr-only"> (opens in new tab)</span>
+          </a>
+          <a href={`tel:${contact.phoneRaw}`} class:list={quietCell}>Call Us</a>
+          <a href="/shop/all" class:list={quietCell}>Shop the Store</a>
         </div>
       </div>
     </header>
 
-    <!-- OUR STORY -->
-    <div
-      id="our-story"
-      class="bg-(--surface-secondary) flex flex-col lg:flex-row items-start lg:items-center relative scroll-mt-20"
-    >
-      <div class="relative lg:basis-1/2 px-4 py-10 lg:p-8 xl:p-12">
-        <div class="w-full md:max-w-lg mx-auto">
-          <h2
-            class="font-display font-black leading-[0.85] text-4xl md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-5"
-          >
-            Our Story
-          </h2>
-          <div class="space-y-4 text-pretty">
-            <blockquote class="mt-0 mb-4">
-              <p class="mb-0">
-                "It was all a dream, I used to read Big Brother magazine."
-              </p>
-              <cite>— Tyler</cite>
-            </blockquote>
-            <p class="text-pretty">
-              It started with a 1979 Chevy El Camino and a simple idea: bring
-              gear that wasn't available around Eau Claire to the people who
-              needed it. After talking to folks in the industry, they all said
-              the same thing: "Cool idea, but... you NEED a storefront." So
-              that's what we did.
-            </p>
-            <p class="text-pretty">
-              Now the mission is clearer than ever: keep growing the skateboard
-              scene in and around the Chippewa Valley. Whether you've never
-              stepped on a board, a seasoned vet, or you're dusting yours off
-              after years, this place is for you.
-            </p>
-          </div>
-          <div class="flex flex-row flex-wrap items-center gap-3 mt-6">
-            <Button variant="primary" href="#contact" class="min-h-11"
-              >Come Say Hi</Button
-            >
-          </div>
+    <div class="grid gap-1 lg:grid-cols-2">
+      <section id="our-story" class="flex min-w-0 scroll-mt-20 flex-col gap-1">
+        <div class:list={[cell, 'px-6 py-4 lg:px-11']}>
+          <h2 class={heading}>Our Story</h2>
         </div>
-      </div>
+        <blockquote class="m-0">
+          <p>It was all a dream, I used to read Big Brother magazine.</p>
+          <cite>Tyler</cite>
+        </blockquote>
+        <div
+          class:list={[
+            cell,
+            'flex grow flex-col justify-center gap-4 px-6 py-7 text-pretty lg:px-11',
+          ]}
+        >
+          <p>
+            It started with a 1979 Chevy El Camino and a simple idea: bring gear
+            that wasn't available around Eau Claire to the people who needed it.
+            After talking to folks in the industry, they all said the same
+            thing: "Cool idea, but... you NEED a storefront." So that's what we
+            did.
+          </p>
+          <p>
+            Now the mission is clearer than ever: keep growing the skateboard
+            scene in and around the Chippewa Valley. Whether you've never
+            stepped on a board, a seasoned vet, or you're dusting yours off
+            after years, this place is for you.
+          </p>
+        </div>
+      </section>
 
       <div
-        class="grid grid-cols-2 grid-rows-2 gap-1 basis-1/2 aspect-video lg:aspect-square self-center w-full p-1"
+        class="grid grid-cols-2 grid-rows-[15rem_10rem] gap-1 lg:min-h-140 lg:grid-rows-2"
       >
-        <!-- Image 1: full-width top row -->
         <div
-          class="col-span-2 relative overflow-hidden bg-(--surface-secondary)"
+          class="relative col-span-2 overflow-hidden bg-(--surface-secondary)"
         >
           <ShopPhoto
             file="the-shop-02.png"
@@ -165,8 +150,6 @@ Astro.response.headers.set(
             placeholderId="story-placeholder-1"
           />
         </div>
-
-        <!-- Image 2: bottom-left -->
         <div class="relative overflow-hidden bg-(--surface-secondary)">
           <ShopPhoto
             file="the-shop-03.png"
@@ -175,8 +158,6 @@ Astro.response.headers.set(
             placeholderId="story-placeholder-2"
           />
         </div>
-
-        <!-- Image 3: bottom-right -->
         <div class="relative overflow-hidden bg-(--surface-secondary)">
           <ShopPhoto
             file="the-shop-04.png"
@@ -188,257 +169,124 @@ Astro.response.headers.set(
       </div>
     </div>
 
-    <!-- CONTACT -->
-    <div
-      id="contact"
-      class="bg-(--surface-primary) flex flex-col lg:flex-row items-stretch relative scroll-mt-20"
-    >
+    <section id="hours" class="flex scroll-mt-20 flex-col gap-1">
       <div
-        class="aspect-video lg:aspect-square border-4 border-(--surface-primary) overflow-hidden bg-(--surface-secondary) relative lg:basis-1/2 self-center w-full"
+        class:list={[
+          cell,
+          'flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-4 lg:px-11',
+        ]}
       >
-        <div class="relative w-full h-full">
-          <ShopPhoto
-            file="the-shop-03.png"
-            alt="Inside El Camino: decks, apparel and room to hang"
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            placeholderId="location-placeholder"
-          />
-        </div>
+        <h2 class={heading}>Store Hours</h2>
+        <!-- Shown by JS when an admin override is active for today -->
+        <p
+          id="hours-override-notice"
+          class="hidden text-sm italic text-(--content-meta)"
+        >
+        </p>
       </div>
+      <ul class="grid gap-1 lg:grid-cols-7" id="store-hours-list">
+        {
+          shopHours.map((day) => (
+            <li
+              class:list={[
+                cell,
+                'group flex items-center justify-between gap-2 px-6 py-2.5 data-today:bg-(--content-heading) data-today:text-(--surface-primary) lg:flex-col lg:justify-center lg:px-2 lg:py-4 lg:text-center',
+                !day.isOpen && 'text-(--content-meta)',
+              ]}
+              data-day={day.day}
+            >
+              <span class="font-display text-2xl font-black uppercase leading-none">
+                <span aria-hidden="true">{day.day.slice(0, 3)}</span>
+                <span class="sr-only">{day.day}</span>
+                <span class="sr-only hidden group-data-today:inline">
+                  (today)
+                </span>
+              </span>
+              <span class="text-sm">{day.hours}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
 
-      <div class="relative w-full lg:basis-1/2 px-4 py-10 lg:p-8 xl:p-12">
-        <div class="w-full max-w-xl mx-auto">
-          <h2
-            class="font-display font-black text-4xl leading-[0.85] md:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl text-(--content-heading) text-balance mb-5"
-          >
-            Visit El Camino
-          </h2>
+  <script>
+    import { shopClock } from '@/lib/openStatus';
 
-          <div class="grid gap-6 w-full">
-            <div class="flex flex-col sm:flex-row justify-between gap-6">
-              <!-- FIND US: address (links to maps) and social profiles -->
-              <div
-                class="sm:basis-1/2 sm:border-r-2 border-(--content-meta)/25 sm:pr-6"
-              >
-                <h3
-                  class="font-black font-display text-2xl md:text-3xl leading-none text-(--content-heading) mb-2"
-                >
-                  Find Us
-                </h3>
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="relative inline-flex items-start gap-2.5 py-2 font-semibold text-(--content-heading) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all"
-                >
-                  <Icon
-                    name="uil:map-marker"
-                    class="w-6 h-auto shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <span class="sr-only">Get directions to </span>
-                    {contact.street}<br />
-                    {`${contact.city}, ${contact.state} ${contact.zip}`}
-                  </span>
-                </a>
+    // Runs on every page-load, not once per document: a soft navigation to
+    // another page and back re-renders these cells.
+    function highlightToday() {
+      // Today at the shop (Eau Claire), not on the visitor's clock.
+      const todayName = shopClock(new Date()).weekday;
 
-                <div class="flex gap-1 mt-1 -ml-2.5">
-                  {
-                    social.map((social) => (
-                      <a
-                        href={social.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex size-11 items-center justify-center text-(--content-heading) hover:text-(--content-emphasis) transition-colors"
-                        aria-label={`Visit us on ${social.platform}`}
-                      >
-                        <Icon
-                          name={social.icon}
-                          class="w-6 h-auto"
-                          aria-hidden="true"
-                        />
-                      </a>
-                    ))
-                  }
-                </div>
-              </div>
+      document
+        .querySelectorAll<HTMLElement>('#store-hours-list [data-day]')
+        .forEach((day) => {
+          day.toggleAttribute('data-today', day.dataset.day === todayName);
+        });
+    }
 
-              <!-- CONTACT -->
-              <div class="sm:basis-1/2">
-                <h3
-                  class="font-black font-display text-2xl md:text-3xl leading-none text-(--content-heading) mb-2"
-                >
-                  Get in Touch
-                </h3>
-                <a
-                  href={`tel:${contact.phoneRaw}`}
-                  class="relative flex items-center gap-2.5 min-h-11 font-semibold text-(--content-heading) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all"
-                >
-                  <Icon
-                    name="uil:phone"
-                    class="w-6 h-auto shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{contact.phone}</span>
-                </a>
-                <a
-                  href={`mailto:${contact.email}`}
-                  class="relative flex items-center gap-2.5 min-h-11 font-semibold text-(--content-heading) hover:text-(--content-emphasis) hover:underline underline-offset-0 hover:underline-offset-4 transition-all"
-                >
-                  <Icon
-                    name="uil:envelope"
-                    class="w-6 h-auto shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{contact.email}</span>
-                </a>
-              </div>
-            </div>
+    document.addEventListener('astro:page-load', highlightToday);
+  </script>
 
-            <div>
-              <h3
-                class="font-black font-display text-2xl md:text-3xl leading-none text-(--content-heading) mb-3"
-              >
-                Store Hours
-              </h3>
-              <!-- Shown by JS when an admin override is active for today -->
-              <p
-                id="hours-override-notice"
-                class="hidden text-xs text-(--content-meta) italic mb-3 -mt-1"
-              >
-              </p>
-              <div class="space-y-1" id="store-hours-list">
-                {
-                  shopHours.map((day) => (
-                    <div
-                      class="flex justify-between items-center border-b-2 border-(--content-meta)/25 last-of-type:border-b-0 py-2 -mx-2 px-2"
-                      data-day={day.day}
-                      data-is-open={day.isOpen ? 'true' : 'false'}
-                    >
-                      <span
-                        class={`flex items-center gap-1.5 ${!day.isOpen ? 'text-(--content-meta)' : ''}`}
-                      >
-                        <span
-                          class="day-dot hidden w-1.5 h-1.5 rounded-full bg-(--ui-accent) shrink-0"
-                          aria-hidden="true"
-                        />
-                        {day.day}
-                        <span class="today-label hidden text-sm text-(--content-meta) font-normal">
-                          (today)
-                        </span>
-                      </span>
-                      <span class={!day.isOpen ? 'text-(--content-meta)' : ''}>
-                        {day.hours}
-                      </span>
-                    </div>
-                  ))
-                }
-              </div>
-            </div>
+  <script>
+    import { shopClock } from '@/lib/openStatus';
 
-            <script>
-              import { shopClock } from '@/lib/openStatus';
+    // Show a contextual notice when an admin override changes today's status.
+    // Runs on every page-load (see highlightToday above).
+    async function showOverrideNotice() {
+      const notice = document.getElementById('hours-override-notice');
+      if (!notice) return;
 
-              // Runs on every page-load, not once per document: a soft
-              // navigation to another page and back re-renders these rows.
-              function highlightToday() {
-                // Today at the shop (Eau Claire), not on the visitor's clock.
-                const todayName = shopClock(new Date()).weekday;
+      // Dates in an override mean that day at the shop.
+      const { date: todayStr, monthDay } = shopClock(new Date());
 
-                // Highlight today's row
-                const rows = document.querySelectorAll<HTMLElement>(
-                  '#store-hours-list [data-day]'
-                );
-                rows.forEach((row) => {
-                  if (row.dataset.day !== todayName) return;
+      try {
+        const res = await fetch('/api/shop-status');
+        if (!res.ok) return;
+        const override = await res.json();
 
-                  row.classList.add('bg-(--surface-tertiary)/30');
-                  const [daySpan, hoursSpan] = Array.from(
-                    row.children
-                  ) as HTMLElement[];
-                  [daySpan, hoursSpan].forEach((s) => {
-                    s.classList.remove('text-(--content-meta)');
-                    s.classList.add(
-                      'text-(--content-heading)',
-                      'font-semibold'
-                    );
-                  });
-                  row
-                    .querySelector<HTMLElement>('.day-dot')
-                    ?.classList.remove('hidden');
-                  row
-                    .querySelector<HTMLElement>('.today-label')
-                    ?.classList.remove('hidden');
-                });
-              }
+        let message: string | null = null;
+        // What the hero adds to the badge. A plain "Closed today"
+        // only repeats the red badge, so it stays out of the hero.
+        let heroMessage: string | null = null;
 
-              document.addEventListener('astro:page-load', highlightToday);
-            </script>
+        if (override.mode !== 'auto') {
+          if (!override.until || override.until >= todayStr) {
+            if (override.mode === 'closed') {
+              message = 'Closed today';
+            } else {
+              message = 'Open today — special hours';
+              heroMessage = message;
+            }
+          }
+        } else {
+          for (const h of override.holidays ?? []) {
+            if (
+              (h.date && h.date === todayStr) ||
+              (h.recurring && h.recurring === monthDay)
+            ) {
+              message = `Closed today — ${h.label}`;
+              heroMessage = message;
+              break;
+            }
+          }
+        }
 
-            <script>
-              import { shopClock } from '@/lib/openStatus';
+        if (message) {
+          notice.textContent = `* ${message}`;
+          notice.classList.remove('hidden');
+        }
+        const heroHours = document.getElementById('hero-today-hours');
+        if (heroHours && heroMessage) {
+          heroHours.textContent = heroMessage;
+          heroHours.classList.remove('hidden');
+        }
+      } catch {
+        // Fail silently — notice just won't appear
+      }
+    }
 
-              // Show a contextual notice when an admin override changes today's status.
-              // Runs on every page-load (see highlightToday above).
-              async function showOverrideNotice() {
-                const notice = document.getElementById('hours-override-notice');
-                if (!notice) return;
-
-                // Dates in an override mean that day at the shop.
-                const { date: todayStr, monthDay } = shopClock(new Date());
-
-                try {
-                  const res = await fetch('/api/shop-status');
-                  if (!res.ok) return;
-                  const override = await res.json();
-
-                  let message: string | null = null;
-                  // What the hero adds to the badge. A plain "Closed today"
-                  // only repeats the red badge, so it stays out of the hero.
-                  let heroMessage: string | null = null;
-
-                  if (override.mode !== 'auto') {
-                    if (!override.until || override.until >= todayStr) {
-                      if (override.mode === 'closed') {
-                        message = 'Closed today';
-                      } else {
-                        message = 'Open today — special hours';
-                        heroMessage = message;
-                      }
-                    }
-                  } else {
-                    for (const h of override.holidays ?? []) {
-                      if (
-                        (h.date && h.date === todayStr) ||
-                        (h.recurring && h.recurring === monthDay)
-                      ) {
-                        message = `Closed today — ${h.label}`;
-                        heroMessage = message;
-                        break;
-                      }
-                    }
-                  }
-
-                  if (message) {
-                    notice.textContent = `* ${message}`;
-                    notice.classList.remove('hidden');
-                  }
-                  const heroHours = document.getElementById('hero-today-hours');
-                  if (heroHours && heroMessage) {
-                    heroHours.textContent = heroMessage;
-                    heroHours.classList.remove('hidden');
-                  }
-                } catch {
-                  // Fail silently — notice just won't appear
-                }
-              }
-
-              document.addEventListener('astro:page-load', showOverrideNotice);
-            </script>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+    document.addEventListener('astro:page-load', showOverrideNotice);
+  </script>
 </Layout>

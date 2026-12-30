@@ -125,9 +125,9 @@ const copies = [
   </summary>
 
   <div
-    class="mt-0.5 flex flex-col gap-0.5 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
+    class="mt-1 flex flex-col gap-1 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
   >
-    <div class="flex min-w-0 flex-col gap-0.5">
+    <div class="flex min-w-0 flex-col gap-1">
       {
         emailFailed && (
           <a
@@ -147,7 +147,7 @@ const copies = [
         order.items.map((item) => (
           <div
             data-line
-            class="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-0.5"
+            class="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-1"
           >
             <span
               class:list={[
@@ -190,7 +190,7 @@ const copies = [
       }
     </div>
 
-    <div class="flex min-w-0 flex-col gap-0.5 lg:row-span-2">
+    <div class="flex min-w-0 flex-col gap-1 lg:row-span-2">
       {
         order.pickupAt && (
           <p class:list={[CELL, 'px-3 py-3 text-sm font-semibold']}>
@@ -235,8 +235,8 @@ const copies = [
       </p>
     </div>
 
-    <div class="flex min-w-0 flex-col gap-0.5 lg:col-start-1">
-      <div class="flex gap-0.5">
+    <div class="flex min-w-0 flex-col gap-1 lg:col-start-1">
+      <div class="flex gap-1">
         <p
           class:list={[
             CELL,

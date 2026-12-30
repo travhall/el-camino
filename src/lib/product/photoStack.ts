@@ -19,14 +19,14 @@ export const PHOTO_CLASS =
   'relative shrink-0 w-full snap-start aspect-4/3 md:aspect-square overflow-hidden bg-(--surface-secondary)';
 
 // The Sold Out / sale badge in the other corner. As tall as the zoom button, and
-// with the same 2px border, so both end on the line under the breadcrumbs.
+// with the same 4px border, so both end on the line under the breadcrumbs.
 export const PHOTO_BADGE_CLASS =
-  'absolute top-0 left-0 h-12.5 grid place-items-center border-r-2 border-b-2 border-(--surface-primary) px-4 text-base font-bold';
+  'absolute top-0 left-0 h-13 grid place-items-center border-r-4 border-b-4 border-(--surface-primary) px-4 text-base font-bold';
 
-// A square cut out of the photo's corner: the page's own 2px gap on the two
+// A square cut out of the photo's corner: the page's own 4px gap on the two
 // inner sides makes it one more block of the grid.
 export const ZOOM_BUTTON_CLASS =
-  'hidden absolute top-0 right-0 size-12.5 grid place-items-center border-l-2 border-b-2 border-(--surface-primary) bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-primary) transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link)';
+  'hidden absolute top-0 right-0 size-13 grid place-items-center border-l-4 border-b-4 border-(--surface-primary) bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-primary) transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-link)';
 
 export const ZOOM_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>';

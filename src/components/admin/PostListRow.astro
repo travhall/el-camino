@@ -27,7 +27,7 @@ const status = STATUS[row.status];
 const isPost = Boolean(row.section);
 ---
 
-<a href={`/admin/content/posts/${row.id}`} class="group flex gap-0.5">
+<a href={`/admin/content/posts/${row.id}`} class="group flex gap-1">
   {
     isPost && (
       <span class="relative flex min-h-24 w-22 shrink-0 items-center justify-center bg-(--surface-secondary) text-xs text-(--content-meta) sm:w-46">

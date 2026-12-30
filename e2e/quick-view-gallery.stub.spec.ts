@@ -104,9 +104,9 @@ test.describe('QuickView gallery arrows', () => {
       const back = await box('#quick-view-gallery-prev');
       const on = await box('#quick-view-gallery-next');
 
-      // Count, previous, next: one row, 2px apart
-      expect(back.x - (count.x + count.width)).toBeCloseTo(2, 0);
-      expect(on.x - (back.x + back.width)).toBeCloseTo(2, 0);
+      // Count, previous, next: one row, 4px apart
+      expect(back.x - (count.x + count.width)).toBeCloseTo(4, 0);
+      expect(on.x - (back.x + back.width)).toBeCloseTo(4, 0);
       for (const cell of [count, back, on]) {
         expect(cell.height).toBeCloseTo(32, 0);
         expect(cell.y + cell.height).toBeCloseTo(photo.y + photo.height, 0);

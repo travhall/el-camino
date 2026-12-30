@@ -95,7 +95,7 @@ const rows = summaries
       <p class="pb-2 text-sm text-(--content-meta)">
         {summaries.length} {summaries.length === 1 ? "size" : "sizes"} with people waiting
       </p>
-      <div class="flex flex-col gap-0.5">
+      <div class="flex flex-col gap-1">
         {rows.map((product) => (
           <details
             class="bis-card group"
@@ -110,8 +110,8 @@ const rows = summaries
               <span class="bis-stock text-right text-sm font-semibold">{product.stockLabel}</span>
               <Icon name="uil:angle-down" class="h-5 w-5 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <div class="mt-0.5 flex flex-col gap-0.5">
-              <ol class="flex flex-col gap-0.5">
+            <div class="mt-1 flex flex-col gap-1">
+              <ol class="flex flex-col gap-1">
                 {product.subscribers.map((sub) => (
                   <li>
                     <button

@@ -82,6 +82,9 @@ test.describe('on a wide screen', () => {
     await page
       .locator('.product-info > .pdp-block:not(:has(h1, nav))')
       .evaluateAll((blocks) => blocks.forEach((block) => block.remove()));
+    await page
+      .locator('.pdp-before > :not(h2, :last-child)')
+      .evaluateAll((rows) => rows.forEach((row) => row.remove()));
     const last = await box(page, '.pdp-before > :last-child');
     const photo = await box(page, '#product-image-container');
 
@@ -125,8 +128,8 @@ test.describe('on a wide screen', () => {
       .locator('.product-info > .pdp-block:has(#price-display)')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
 
-    expect(size.y).toBeCloseTo(head.y + head.height + 2, 0);
-    expect(color.y).toBeCloseTo(size.y + size.height + 2, 0);
+    expect(size.y).toBeCloseTo(head.y + head.height + 4, 0);
+    expect(color.y).toBeCloseTo(size.y + size.height + 4, 0);
     await expect(label).toHaveCSS('background-color', surface);
     // 96px plus the panel's padding, at its widest
     expect((await label.boundingBox())!.width).toBeCloseTo(144, 0);
@@ -184,7 +187,7 @@ test.describe('on a wide screen', () => {
       '.product-info > .pdp-block:has(#price-display)'
     );
     const first = await box(page, '.pdp-rows .pdp-row:visible');
-    expect(first.y).toBeCloseTo(head.y + head.height + 2, 0);
+    expect(first.y).toBeCloseTo(head.y + head.height + 4, 0);
 
     const column = await box(page, '.product-info');
     const submit = await box(page, '#bis-submit');

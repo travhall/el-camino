@@ -5,7 +5,7 @@ import { TEE } from './fixtures/square-catalog.mjs';
  * The look of the listing filters, the card's quiet action and the Quick view
  * drawer, against the real pages and the Square stub's catalog.
  *
- * Pins the spacing rule (4px between separate blocks, 2px between the parts of
+ * Pins the spacing rule (4px between separate blocks, 4px between the parts of
  * one block) and the pieces that have to match the product page.
  */
 
@@ -44,7 +44,7 @@ test.describe('Listing filters', () => {
 
     const line = await token(page, '--border-primary');
     for (const section of await sections.all()) {
-      await expect(section).toHaveCSS('border-bottom-width', '2px');
+      await expect(section).toHaveCSS('border-bottom-width', '4px');
       await expect(section).toHaveCSS('border-bottom-color', line);
     }
     for (const head of await page.locator('#filter-form .lf-head').all()) {
@@ -60,7 +60,7 @@ test.describe('Listing filters', () => {
     expect(Math.round(top.y - (head.y + head.height))).toBe(4);
     const end = await box(open.locator('.lf-list'));
     const outer = await box(open);
-    expect(Math.round(outer.y + outer.height - (end.y + end.height))).toBe(6);
+    expect(Math.round(outer.y + outer.height - (end.y + end.height))).toBe(8);
   });
 
   test('rows are 4px apart and hover like the product page', async ({
@@ -88,12 +88,16 @@ test.describe('Listing filters', () => {
     const toggles = await box(page.locator('#filter-form .lf-toggles'));
     expect(Math.round(toggles.y - (last.y + last.height))).toBe(4);
 
-    const hover = await token(page, '--surface-tertiary');
+    const hover = await token(page, '--surface-primary');
     await rows.nth(1).hover();
     await expect(rows.nth(1)).toHaveCSS('background-color', hover);
     const toggle = page.locator('#filter-form .lf-toggles .lf-opt').first();
     await toggle.hover();
-    await expect(toggle).toHaveCSS('background-color', hover);
+    // The switches rest bare on the page, so they take the card colour instead
+    await expect(toggle).toHaveCSS(
+      'background-color',
+      await token(page, '--surface-secondary')
+    );
   });
 });
 
@@ -323,7 +327,7 @@ test.describe('Quick view drawer', () => {
     const b = await box(field);
     expect([Math.round(a.width), Math.round(a.height)]).toEqual([48, 48]);
     expect([Math.round(b.width), Math.round(b.height)]).toEqual([48, 48]);
-    expect(Math.round(b.x - (a.x + a.width))).toBe(2);
+    expect(Math.round(b.x - (a.x + a.width))).toBe(4);
     expect(await css(minus, 'border-top-left-radius')).not.toBe('0px');
     expect(await css(minus, 'background-color')).toBe(
       await token(page, '--surface-tertiary')
@@ -334,7 +338,7 @@ test.describe('Quick view drawer', () => {
     const line = await token(page, '--surface-primary');
     await expect(group).toHaveCSS('background-color', line);
     await expect(group).toHaveCSS('outline-color', line);
-    await expect(group).toHaveCSS('outline-width', '2px');
+    await expect(group).toHaveCSS('outline-width', '4px');
     const add = await box(page.locator('#quick-view-add-to-cart'));
     expect(Math.round(add.height)).toBe(48);
   });
@@ -408,14 +412,14 @@ test.describe('Sort menu', () => {
     ['/shop/all', 'shop-sort'],
     ['/news', 'news-sort'],
   ]) {
-    test(`keeps "Sort" 2px apart from the order on ${path}`, async ({
+    test(`keeps "Sort" 4px apart from the order on ${path}`, async ({
       page,
     }) => {
       await page.goto(path);
       const menu = page.locator(`[data-sort-menu="${id}"]`);
       const label = await box(menu.locator('.sort-menu-label'));
       const value = await box(menu.locator('.sort-menu-value'));
-      expect(Math.round(value.x - (label.x + label.width))).toBe(2);
+      expect(Math.round(value.x - (label.x + label.width))).toBe(4);
       expect(Math.round(value.height)).toBe(38);
     });
   }
@@ -479,7 +483,7 @@ test.describe('News', () => {
     );
     await expect(sections).toHaveCount(3);
     for (const section of await sections.all()) {
-      await expect(section).toHaveCSS('border-bottom-width', '2px');
+      await expect(section).toHaveCSS('border-bottom-width', '4px');
       await expect(section.locator('[data-section-toggle]')).toHaveAttribute(
         'aria-expanded',
         'true'
@@ -648,7 +652,7 @@ test.describe('News', () => {
     await expect(input).toHaveCSS('border-top-width', '1px');
     const field = await box(input);
     const button = await box(go);
-    expect(Math.round(button.x - (field.x + field.width))).toBe(2);
+    expect(Math.round(button.x - (field.x + field.width))).toBe(4);
     expect(Math.round(button.height)).toBe(38);
 
     // The magnifier sits in the field, in the placeholder's colour
@@ -810,7 +814,7 @@ test.describe('News', () => {
     const label = await box(card(page).locator('.news-label'));
     const date = card(page).locator('time');
     await expect(date).toHaveText(/^\d\d\.\d\d\.\d\d$/);
-    expect(Math.round(label.y - (photo.y + photo.height))).toBe(2);
+    expect(Math.round(label.y - (photo.y + photo.height))).toBe(4);
     expect((await box(date)).x).toBeGreaterThan(label.x + label.width);
     await expect(card(page).locator('.news-excerpt')).toHaveCSS(
       '-webkit-line-clamp',

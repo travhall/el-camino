@@ -35,7 +35,7 @@ const LINK =
         Could not load the shop status. Reload to try again.
       </p>
     ) : (
-      <div class="flex flex-col gap-0.5">
+      <div class="flex flex-col gap-1">
         <div class={ROW}>
           <div class="min-w-0">
             <p id="today-shop-status" class={TITLE}>
@@ -45,7 +45,7 @@ const LINK =
               Hours and status
             </a>
           </div>
-          <div class="flex flex-wrap gap-0.5">
+          <div class="flex flex-wrap gap-1">
             {band.value.status.canCloseToday && (
               <form
                 method="POST"

@@ -39,7 +39,7 @@ export type Block =
   | { type: 'paragraph'; content?: Inline[] }
   | { type: 'heading'; attrs: { level: 2 | 3 }; content?: Inline[] }
   | { type: 'bulletList' | 'orderedList'; content: ListItem[] }
-  | { type: 'blockquote'; content: Block[] }
+  | { type: 'blockquote'; attrs?: { cite: string }; content: Block[] }
   | { type: 'horizontalRule' }
   | {
       type: 'photo';

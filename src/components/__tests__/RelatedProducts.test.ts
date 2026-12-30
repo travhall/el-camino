@@ -117,14 +117,14 @@ describe('RelatedProducts', () => {
     expect(page.querySelector('[itemscope], [itemprop]')).toBeNull();
   });
 
-  it('draws the arrows and See all as cells split by 2px', async () => {
+  it('draws the arrows and See all as cells split by 4px', async () => {
     const page = await render();
     const controls = page.querySelector('[data-filmstrip-controls]')!;
     const next = controls.querySelector('[data-filmstrip-next]')!.className;
     const seeAll = controls.previousElementSibling!.className;
 
-    expect(controls.className).toContain('gap-0.5');
-    expect(controls.parentElement!.className).toContain('gap-0.5');
+    expect(controls.className).toContain('gap-1');
+    expect(controls.parentElement!.className).toContain('gap-1');
     for (const cell of [next, seeAll]) {
       // As tall as the title bar, which stretches them, and its colour
       expect(cell).not.toMatch(/(^|\s)h-/);
