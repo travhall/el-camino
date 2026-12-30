@@ -893,6 +893,12 @@ h6 {
     padding-inline: 1rem;
     background-color: var(--surface-secondary);
   }
+  /* The stepper, when there is one, and the button. Set here, not with a
+     utility, so the sold-out rule below can win. */
+  .pdp-add-row {
+    display: flex;
+    gap: 0.25rem;
+  }
   .product-info:has(#back-in-stock-section:not(.hidden)) .pdp-add-row {
     display: none;
   }
@@ -1333,7 +1339,7 @@ h6 {
     border: 1px solid var(--content-heading);
     border-radius: var(--radius-sm);
     text-align: center;
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 700;
   }
   .qty-field::-webkit-outer-spin-button,

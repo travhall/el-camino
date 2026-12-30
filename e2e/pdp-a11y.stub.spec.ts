@@ -340,26 +340,20 @@ test.describe('PDP photo on a wide, short window', () => {
 });
 
 test.describe('PDP buying block', () => {
-  test('heads the quantity like the other choices, count beside it', async ({
+  test('heads the stock like the other choices, stepper beside the button', async ({
     page,
   }) => {
     await open(page, pdp(TEE));
     const section = page.locator('#quantity-section');
     const count = page.locator('#remaining-count');
-    await expect(section.getByText('Qty', { exact: true })).toBeVisible();
+    await expect(section.getByText('Stock', { exact: true })).toBeVisible();
     await expect(count).toHaveText('5 available');
 
-    const text = (await count.boundingBox())!;
     const stepper = (await page.locator('#quantity-stepper').boundingBox())!;
-    expect(text.x).toBeGreaterThanOrEqual(stepper.x + stepper.width);
-
-    // With one left there is no stepper: the row is about stock instead
-    await page
-      .locator('#quantity-stepper')
-      .evaluate((el) => el.classList.add('hidden'));
-    await expect(section.getByText('Qty', { exact: true })).toBeHidden();
-    await expect(section.getByText('Stock', { exact: true })).toBeVisible();
-    await expect(count).toBeVisible();
+    const button = (await page.locator('#add-to-cart-button').boundingBox())!;
+    expect(button.y).toBeCloseTo(stepper.y, 0);
+    expect(button.height).toBeCloseTo(stepper.height, 0);
+    expect(button.x).toBeGreaterThan(stepper.x + stepper.width);
   });
 });
 

@@ -326,7 +326,8 @@ test.describe('Quick view drawer', () => {
     const a = await box(minus);
     const b = await box(field);
     expect([Math.round(a.width), Math.round(a.height)]).toEqual([48, 48]);
-    expect([Math.round(b.width), Math.round(b.height)]).toEqual([48, 48]);
+    // The typed field is wider than the buttons beside it
+    expect([Math.round(b.width), Math.round(b.height)]).toEqual([64, 48]);
     expect(Math.round(b.x - (a.x + a.width))).toBe(4);
     expect(await css(minus, 'border-top-left-radius')).not.toBe('0px');
     expect(await css(minus, 'background-color')).toBe(

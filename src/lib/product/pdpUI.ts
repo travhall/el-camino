@@ -388,12 +388,13 @@ export class PDPUIManager {
     // Re-cache elements in case they were cloned/replaced
     this.cacheElements(this.elementIds); // Use stored IDs
 
-    // The whole quantity block (stepper + availability text) is always in the
-    // DOM; show it unless the variation is sold out. Done before the input
+    // The stock row is always in the DOM; show it unless the variation is sold
+    // out, or it is a gift card, which has no count. Done before the input
     // guard so it also applies on pages without a stepper.
     this.elements.quantitySection?.classList.toggle(
       'hidden',
-      info.state === ProductAvailabilityState.OUT_OF_STOCK
+      info.state === ProductAvailabilityState.OUT_OF_STOCK ||
+        Boolean(isGiftCard)
     );
 
     const { quantityInput, decreaseButton, increaseButton } = this.elements;

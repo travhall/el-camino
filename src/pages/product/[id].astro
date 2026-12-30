@@ -954,71 +954,30 @@ Astro.response.headers.set(
               )
             }
 
-            <!-- Quantity is a row like the choices above it, with the button under
-             it. The stepper only shows when more than 1 unit is available (or
-             gift card); with one left the row is about stock instead. It is
-             always in the DOM (hidden while the selected variation is sold out)
-             so a shopper who lands on a sold-out variation and switches to an
-             in-stock one gets it; pdpUI toggles #quantity-section. -->
+            <!-- What is in stock is a row like the choices above it. The stepper
+             sits beside the button under it, and only shows when more than 1
+             unit is available (or gift card). The row is always in the DOM
+             (hidden while the selected variation is sold out, and for gift
+             cards, which have no count); pdpUI toggles #quantity-section. -->
             <div class="contents">
               <div
                 id="quantity-section"
                 class:list={[
-                  'group/qty not-[.hidden]:flex gap-1',
-                  !selectedVariationInStock && 'hidden',
+                  'not-[.hidden]:flex gap-1',
+                  (!selectedVariationInStock || isGiftCard) && 'hidden',
                 ]}
               >
-                <span class={choiceRowLabelClass}>
-                  <span class="group-has-[#quantity-stepper.hidden]/qty:hidden"
-                    >Qty</span
-                  >
-                  <span
-                    class="hidden group-has-[#quantity-stepper.hidden]/qty:inline"
-                    >Stock</span
-                  >
-                </span>
+                <span class={choiceRowLabelClass}>Stock</span>
                 <div class="flex min-w-0 flex-1 gap-1">
-                  <div
-                    id="quantity-stepper"
+                  <span
+                    id="sale-flag"
                     class:list={[
-                      'peer',
-                      !isGiftCard && selectedVariationQuantity <= 1
-                        ? 'hidden'
-                        : '',
+                      'pdp-flag bg-elco-fig-leaf-600 text-elco-beeswax-100',
+                      !isOnSale && 'hidden',
                     ]}
                   >
-                    <label for="quantity-input" class="sr-only">
-                      Quantity
-                    </label>
-                    <div class="flex gap-1">
-                      <button
-                        type="button"
-                        id="decrease-quantity"
-                        class="w-11 sm:w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
-                        disabled={true}
-                        aria-label="Decrease quantity"
-                      >
-                        <span aria-hidden="true">&minus;</span>
-                      </button>
-                      <input
-                        type="number"
-                        id="quantity-input"
-                        min="1"
-                        max={isGiftCard ? 10 : selectedVariationQuantity}
-                        value="1"
-                        class="qty-field w-14 sm:w-20 h-13"
-                      />
-                      <button
-                        type="button"
-                        id="increase-quantity"
-                        class="w-11 sm:w-13 h-13 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
-                        disabled={!isGiftCard && selectedVariationQuantity <= 1}
-                        aria-label="Increase quantity"
-                      >
-                        <span aria-hidden="true">+</span>
-                      </button>
-                    </div>
-                  </div>
+                    On Sale
+                  </span>
                   <div
                     id="availability-indicator"
                     class="pdp-fill flex-wrap gap-x-2 text-sm text-(--content-body)"
@@ -1032,17 +991,6 @@ Astro.response.headers.set(
                     }
                     <span id="cart-quantity" class="hidden"> (0 in cart) </span>
                   </div>
-                  <span
-                    id="sale-flag"
-                    class:list={[
-                      // No room beside the stepper on a phone; the price and the photo
-                      // already say it is on sale.
-                      'pdp-flag bg-elco-fig-leaf-600 text-elco-beeswax-100 peer-[.hidden]:order-first max-sm:peer-[:not(.hidden)]:hidden',
-                      !isOnSale && 'hidden',
-                    ]}
-                  >
-                    On Sale
-                  </span>
                 </div>
               </div>
               <!-- Hidden data for JavaScript -->
@@ -1060,6 +1008,43 @@ Astro.response.headers.set(
 
               <!-- Enhanced Add to Cart Button with Loading States -->
               <div class="pdp-add-row">
+                <div
+                  id="quantity-stepper"
+                  class:list={[
+                    'shrink-0',
+                    !isGiftCard && selectedVariationQuantity <= 1 && 'hidden',
+                  ]}
+                >
+                  <label for="quantity-input" class="sr-only"> Quantity </label>
+                  <div class="flex gap-1">
+                    <button
+                      type="button"
+                      id="decrease-quantity"
+                      class="w-11 sm:w-13 h-15 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
+                      disabled={true}
+                      aria-label="Decrease quantity"
+                    >
+                      <span aria-hidden="true">&minus;</span>
+                    </button>
+                    <input
+                      type="number"
+                      id="quantity-input"
+                      min="1"
+                      max={isGiftCard ? 10 : selectedVariationQuantity}
+                      value="1"
+                      class="qty-field w-14 sm:w-20 h-15"
+                    />
+                    <button
+                      type="button"
+                      id="increase-quantity"
+                      class="w-11 sm:w-13 h-15 flex items-center justify-center rounded-sm bg-(--surface-tertiary) text-(--content-body) disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer"
+                      disabled={!isGiftCard && selectedVariationQuantity <= 1}
+                      aria-label="Increase quantity"
+                    >
+                      <span aria-hidden="true">+</span>
+                    </button>
+                  </div>
+                </div>
                 <Button
                   type="button"
                   variant="primary"

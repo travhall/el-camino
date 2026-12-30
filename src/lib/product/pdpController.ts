@@ -75,7 +75,8 @@ export class PDPController {
 
     this.uiManager.updateAvailabilityDisplay(
       availabilityInfo,
-      variation.saleInfo
+      variation.saleInfo,
+      this.productData.isGiftCard
     );
     this.uiManager.updatePriceDisplay(variation.price, {
       unit: variation.unit,
@@ -265,7 +266,7 @@ export class PDPController {
     this.uiManager.updateAvailabilityDisplay(
       availabilityInfo,
       this.currentVariation.saleInfo,
-      undefined,
+      this.productData.isGiftCard,
       { keepQuantity: true }
     );
     this.updateAttributeButtonStates();

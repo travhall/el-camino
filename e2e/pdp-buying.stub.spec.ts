@@ -103,15 +103,7 @@ test.describe('on a wide screen', () => {
     const cell = (await flag.boundingBox())!;
     const count = await box(page, '#availability-indicator');
     expect(cell.height).toBeCloseTo(row.height, 0);
-    expect(cell.x).toBeGreaterThan(count.x);
-
-    // With one left there is no stepper: the flag leads, as "Out of Stock" does
-    await page
-      .locator('#quantity-stepper')
-      .evaluate((el) => el.classList.add('hidden'));
-    expect((await flag.boundingBox())!.x).toBeLessThan(
-      (await box(page, '#availability-indicator')).x
-    );
+    expect(cell.x).toBeLessThan(count.x);
   });
 
   test('lays the options out as a grid under the price', async ({ page }) => {
@@ -141,12 +133,14 @@ test.describe('on a wide screen', () => {
     await open(page, TEE);
     const column = await box(page, '.product-info');
     const button = await box(page, '#add-to-cart-button');
+    // The stepper leads the button row, the button takes the rest
+    const stepper = await box(page, '#quantity-stepper');
     const sizes = page.locator('[data-attribute-type="size"]');
     const first = (await sizes.first().boundingBox())!;
     const last = (await sizes.last().boundingBox())!;
 
-    expect(button.x).toBeCloseTo(column.x, 0);
-    expect(button.width).toBeCloseTo(column.width, 0);
+    expect(stepper.x).toBeCloseTo(column.x, 0);
+    expect(button.x + button.width).toBeCloseTo(column.x + column.width, 0);
     expect(last.x + last.width).toBeCloseTo(column.x + column.width, 0);
     expect(first.width).toBeCloseTo(last.width, 0);
   });
