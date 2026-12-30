@@ -91,6 +91,10 @@ const PAGE = `
         <input type="date" name="date" />
         <input type="time" name="start" />
         <input type="time" name="end" />
+        <div data-event-times hidden>
+          <p data-event-times-text></p>
+          <button type="button" data-event-times-fix hidden></button>
+        </div>
         <input name="location" />
         <textarea name="description"></textarea>
         <input name="url" />
@@ -365,6 +369,24 @@ describe('adding an event', () => {
 
     expect(error()).toBe('Finish the time, or clear it.');
     expect(dialog().open).toBe(true);
+  });
+
+  it('says the times back and puts a mixed-up PM right', async () => {
+    open();
+    await add();
+
+    fill({ start: '11:00', end: '03:00' });
+    const fix = dialog().querySelector<HTMLButtonElement>(
+      '[data-event-times-fix]'
+    )!;
+    const text = () =>
+      dialog().querySelector('[data-event-times-text]')!.textContent;
+    expect(text()).toContain('16 hrs. Check AM and PM.');
+    fix.click();
+
+    expect(field('end').value).toBe('15:00');
+    expect(text()).toBe('11:00 AM to 3:00 PM · 4 hrs');
+    expect(fix.hidden).toBe(true);
   });
 
   it('is empty again for the next one', async () => {

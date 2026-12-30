@@ -5,6 +5,7 @@ import {
   hasPassed,
   isDate,
   isTime,
+  readTimes,
 } from '../eventDate';
 
 describe('formatEventDate', () => {
@@ -94,4 +95,35 @@ describe('isDate and isTime', () => {
       expect(isTime(time)).toBe(false);
     }
   );
+});
+
+describe('readTimes', () => {
+  it('says the times and how long, with nothing to check', () => {
+    expect(readTimes('11:00', '15:30')).toEqual({
+      text: '11:00 AM to 3:30 PM · 4 hrs 30 min',
+      odd: false,
+      fix: null,
+    });
+    expect(readTimes('18:00', '00:00').odd).toBe(false);
+    expect(readTimes('14:00', '').text).toBe('Starts 2:00 PM');
+    expect(readTimes('', '15:00').text).toBe('');
+  });
+
+  it('catches an afternoon end left on AM', () => {
+    expect(readTimes('11:00', '03:00')).toEqual({
+      text: '11:00 AM to 3:00 AM next day · 16 hrs',
+      odd: true,
+      fix: { field: 'end', time: '15:00', label: 'Use 3:00 PM' },
+    });
+  });
+
+  it('catches an afternoon start left on AM', () => {
+    expect(readTimes('02:00', '16:00').fix?.label).toBe('Use 2:00 PM');
+    expect(readTimes('02:00', '').fix).toMatchObject({ field: 'start' });
+  });
+
+  it('warns when the end is the start, and offers the other half', () => {
+    expect(readTimes('11:00', '11:00').odd).toBe(true);
+    expect(readTimes('11:00', '11:00').fix).toBeNull();
+  });
 });

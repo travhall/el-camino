@@ -53,12 +53,21 @@ const label = 'mb-1 block text-sm font-semibold';
       <div class="grid grid-cols-2 gap-2">
         <label class="min-w-0">
           <span class={label}>Start time</span>
-          <input type="time" name="start" class={input} />
+          <input type="time" name="start" step="900" class={input} />
         </label>
         <label class="min-w-0">
           <span class={label}>End time</span>
-          <input type="time" name="end" class={input} />
+          <input type="time" name="end" step="900" class={input} />
         </label>
+      </div>
+      {/* The times said back, filled in by the script. */}
+      <div
+        data-event-times
+        class="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"
+        hidden
+      >
+        <p data-event-times-text aria-live="polite"></p>
+        <Button data-event-times-fix variant="secondary" hidden />
       </div>
       <label>
         <span class={label}>Location</span>

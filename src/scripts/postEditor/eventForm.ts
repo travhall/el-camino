@@ -5,7 +5,7 @@
  * is kept open while its photo is on its way, and closing it with something in
  * it asks first.
  */
-import { isDate } from '@/lib/posts/eventDate';
+import { isDate, readTimes } from '@/lib/posts/eventDate';
 import type { Cover, EventAttrs } from '@/lib/posts/types';
 import { asHref, EVENT_LIMITS, isHref } from '@/lib/posts/validate';
 import { siteConfig } from '@/lib/site-config';
@@ -118,11 +118,28 @@ export function createEventForm(
     for (const name of TEXT) event[name] = event[name].trim();
     return event;
   };
+  const times = find<HTMLElement>('[data-event-times]');
+  const timesText = find<HTMLElement>('[data-event-times-text]');
+  const timesFix = find('[data-event-times-fix]');
+  let fix: ReturnType<typeof readTimes>['fix'] = null;
+  function sayTimes() {
+    const read = readTimes(field('start').value, field('end').value);
+    fix = read.fix;
+    times.hidden = !read.text;
+    timesText.textContent = read.odd
+      ? `${read.text}. Check AM and PM.`
+      : read.text;
+    timesText.classList.toggle('font-semibold', read.odd);
+    timesText.classList.toggle('text-(--status-danger-text)', read.odd);
+    timesFix.textContent = fix?.label ?? '';
+    timesFix.hidden = !fix;
+  }
   function fill(event: EventAttrs | null) {
     for (const name of TEXT) field(name).value = event?.[name] ?? '';
     registration.checked = event?.registrationRequired ?? false;
     picked = event?.photo ?? null;
     photo.draw();
+    sayTimes();
   }
   /** The browser gives '' for a half-typed date or time, which would drop it. */
   const half = (name: Field) => Boolean(field(name).validity?.badInput);
@@ -251,6 +268,16 @@ export function createEventForm(
     close();
     asked.done(event);
     if (!asked.value) added();
+  });
+  for (const type of ['input', 'change']) {
+    sheet.addEventListener(type, sayTimes);
+  }
+  timesFix.addEventListener('click', () => {
+    if (!fix) return;
+    const changedField = field(fix.field);
+    changedField.value = fix.time;
+    // As if typed, so that it is kept and "Cancel" knows.
+    changedField.dispatchEvent(new Event('input', { bubbles: true }));
   });
   sheet.addEventListener('input', mark);
   sheet.addEventListener('change', mark);
