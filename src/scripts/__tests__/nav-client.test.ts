@@ -261,6 +261,27 @@ describe('nav-client', () => {
       expect(wheels.classList.contains('lg:before:scale-x-100')).toBe(true);
       expect(decks.classList.contains('lg:before:scale-x-100')).toBe(false);
     });
+
+    it('moves the current-page mark when the listing changes the address in place', async () => {
+      await freshInit();
+      const marked = () =>
+        [...document.querySelectorAll('[aria-current="page"]')].map((a) =>
+          a.getAttribute('href')
+        );
+
+      window.history.pushState({}, '', '/category/decks/street?sort=price-asc');
+      window.dispatchEvent(new CustomEvent('filterchange'));
+      expect(marked()).toEqual(['/category/decks/street']);
+
+      window.history.pushState({}, '', '/category/wheels/street/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(marked()).toEqual(['/category/wheels/street']);
+
+      // Two boxes ticked: the address is the parent's, so no subcategory is it
+      window.history.pushState({}, '', '/category/wheels?categories=street');
+      window.dispatchEvent(new CustomEvent('filterchange'));
+      expect(marked()).toEqual([]);
+    });
   });
 
   describe('overlay', () => {

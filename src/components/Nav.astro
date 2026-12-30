@@ -177,7 +177,7 @@ const isCategoryPage = currentPath.includes('/category/');
                   : `/category/${item.category.slug}`
           }
           class:list={[
-            'nav-item text-4xl sm:text-5xl lg:text-xl xl:text-2xl font-semibold font-display self-start lg:self-center items-center flex flex-row leading-none py-2 px-4 lg:py-4 text-(--ui-nav-text) hover:text-(--ui-nav-hover) transition-all duration-300 ease-in-out relative focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) focus-visible:ring-(--content-body) before:absolute before:top-0 before:left-0 before:w-full before:h-0.5 before:bg-(--ui-nav-hover) before:transform before:scale-x-0 before:origin-center before:transition-transform before:duration-300 before:ease-in-out hover:before:scale-x-100 hover:before:origin-center nav-link wrap-break-word whitespace-normal',
+            'nav-item text-4xl sm:text-5xl lg:text-xl xl:text-2xl font-semibold font-display self-start lg:self-center items-center flex flex-row leading-none py-2 px-4 lg:py-4 text-(--ui-nav-text) lg:rounded-sm lg:hover:bg-(--surface-tertiary) hover:text-(--ui-nav-hover) transition-all duration-300 ease-in-out relative focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) focus-visible:ring-(--content-body) before:absolute before:top-0 before:left-0 before:w-full before:h-0.5 before:bg-(--ui-nav-hover) before:transform before:scale-x-0 before:origin-center before:transition-transform before:duration-300 before:ease-in-out nav-link wrap-break-word whitespace-normal',
             {
               'lg:before:scale-x-100 lg:before:origin-left':
                 (item.category.id === 'the-shop' &&
@@ -268,16 +268,15 @@ const isCategoryPage = currentPath.includes('/category/');
                   }
                   data-astro-prefetch="hover"
                   data-subcategory={subcategory.name}
-                  class:list={[
-                    'block p-2 text-2xl lg:text-base text-(--ui-nav-text) hover:text-(--ui-nav-text) before:absolute before:top-0 before:left-0 before:w-full before:h-full before:bg-(--ui-nav-hover)/20 before:transform before:scale-x-0 before:origin-right before:transition-transform before:duration-300 before:ease-in-out hover:before:scale-x-100 hover:before:origin-left relative',
-                    {
-                      'font-semibold bg-(--ui-nav-hover)/10':
-                        currentPath ===
-                        (item.category.id === 'the-shop'
-                          ? `/the-shop/${subcategory.slug}`
-                          : `/category/${item.category.slug}/${subcategory.slug}`),
-                    },
-                  ]}
+                  aria-current={
+                    currentPath.replace(/\/$/, '') ===
+                    (item.category.id === 'the-shop'
+                      ? `/the-shop/${subcategory.slug}`
+                      : `/category/${item.category.slug}/${subcategory.slug}`)
+                      ? 'page'
+                      : undefined
+                  }
+                  class="block p-2 text-2xl lg:text-base text-(--ui-nav-text) hover:text-(--ui-nav-text) before:absolute before:top-0 before:left-0 before:w-full before:h-full before:bg-(--ui-nav-hover)/20 before:transform before:scale-x-0 before:origin-right before:transition-transform before:duration-300 before:ease-in-out hover:before:scale-x-100 hover:before:origin-left relative aria-[current=page]:font-semibold aria-[current=page]:bg-(--ui-nav-hover)/10"
                 >
                   {subcategory.name}
                 </a>

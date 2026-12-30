@@ -447,6 +447,19 @@ function initializeOptimizedNavigation(): OptimizedNavigationController {
   return navController;
 }
 
+// Listings change the address in place when a filter is ticked, and the header
+// is not drawn again, so the menu's mark has to follow the address itself.
+function markCurrentSubcategory(): void {
+  const path = window.location.pathname.replace(/\/$/, '');
+  document.querySelectorAll('.dropdown-menu a').forEach((link) => {
+    if (link.getAttribute('href') === path) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
+}
+
 // Called once from Nav.astro's script tag. This module does NOT re-execute on
 // a view-transition swap, so the swap/visibility/bfcache wiring below is
 // registered once here, and the controller is rebuilt from those handlers.
@@ -455,6 +468,9 @@ let initialized = false;
 export function init(): void {
   if (initialized) return;
   initialized = true;
+
+  window.addEventListener('filterchange', markCurrentSubcategory);
+  window.addEventListener('popstate', markCurrentSubcategory);
 
   // Keep existing Astro page transition handling
   let navController: OptimizedNavigationController | null = null;
