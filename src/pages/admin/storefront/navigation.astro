@@ -45,6 +45,7 @@ const links = [
       links.map((link) => (
         <form
           method="POST"
+          data-autosave
           action={link.action}
           class="flex flex-col gap-3 bg-(--surface-secondary) px-3 py-3"
         >
@@ -63,7 +64,7 @@ const links = [
               aria-label={link.label}
             />
           </label>
-          <Button type="submit" fullWidth>
+          <Button type="submit" fullWidth data-autosave-button>
             Save
           </Button>
         </form>
@@ -72,3 +73,8 @@ const links = [
     <LastChanged page="navigation" />
   </div>
 </AdminLayout>
+
+<script>
+  import { init } from '@/scripts/adminAutoSave';
+  init();
+</script>

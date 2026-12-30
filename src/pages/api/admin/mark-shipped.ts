@@ -170,7 +170,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         {
           ok: false,
           error: 'update',
-          message: `Square rejected the update. ${detail}`,
+          message: `Square would not save this, so nothing changed. Reload and try again, or do it in Square. (${detail})`,
           detail,
         }
       );
@@ -254,7 +254,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       {
         ok: false,
         error: 'update',
-        message: `Square rejected the update. ${detail}`,
+        message: `Square would not save this, so nothing changed. Reload and try again, or do it in Square. (${detail})`,
         detail,
       }
     );

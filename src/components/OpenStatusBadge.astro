@@ -27,18 +27,16 @@ const { class: className = '', detail = false } = Astro.props;
     closesAt,
     nextOpening,
     shopClock,
+    holidayOn,
+    scheduleToday,
+    type HolidayHours,
     type HoursRow,
   } from '@/lib/openStatus';
 
   interface ShopOverride {
     mode: 'auto' | 'open' | 'closed';
     until: string | null;
-    holidays: Array<{
-      id: string;
-      label?: string;
-      date?: string;
-      recurring?: string;
-    }>;
+    holidays: HolidayHours[];
   }
 
   /**
@@ -51,7 +49,7 @@ const { class: className = '', detail = false } = Astro.props;
     override: ShopOverride,
     now: Date
   ): 'open' | 'closed' | null {
-    const { date: todayStr, monthDay } = shopClock(now);
+    const { date: todayStr } = shopClock(now);
 
     if (override.mode !== 'auto') {
       if (!override.until || override.until >= todayStr) {
@@ -60,14 +58,9 @@ const { class: className = '', detail = false } = Astro.props;
       // "until" has expired — fall through
     }
 
-    for (const h of override.holidays) {
-      if (
-        (h.date && h.date === todayStr) ||
-        (h.recurring && h.recurring === monthDay)
-      ) {
-        return 'closed';
-      }
-    }
+    // A short day is not an override: it replaces today's hours below.
+    const holiday = holidayOn(override.holidays, todayStr);
+    if (holiday && !(holiday.open && holiday.close)) return 'closed';
 
     return null; // no override active
   }
@@ -108,6 +101,7 @@ const { class: className = '', detail = false } = Astro.props;
 
     // ── 1. Check admin override ──────────────────────────────────────────────
     let overrideStatus: 'open' | 'closed' | null = null;
+    let holidays: HolidayHours[] = [];
     const overrideEl = document.getElementById('shop-status-data');
     if (overrideEl) {
       try {
@@ -115,6 +109,7 @@ const { class: className = '', detail = false } = Astro.props;
           overrideEl.textContent || '{}'
         ) as ShopOverride;
         overrideStatus = resolveOverride(override, now);
+        holidays = override.holidays ?? [];
       } catch {
         // Malformed embedded JSON — fall back to schedule silently
       }
@@ -140,12 +135,13 @@ const { class: className = '', detail = false } = Astro.props;
         }
       }
 
-      isOpenNow = isOpenBySchedule(hours, now);
+      const today = scheduleToday(hours, holidays, now);
+      isOpenNow = isOpenBySchedule(today, now);
       if (isOpenNow) {
-        const until = closesAt(hours, now);
+        const until = closesAt(today, now);
         detail = until ? `until ${until}` : null;
       } else {
-        const next = nextOpening(hours, now);
+        const next = nextOpening(hours, now, holidays);
         detail = next ? `opens ${next}` : null;
       }
     }

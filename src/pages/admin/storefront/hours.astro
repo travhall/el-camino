@@ -15,6 +15,7 @@ import {
   MONTHS,
   dayHoursLabel,
   daysInMonth,
+  formatTime,
   groupHolidays,
   monthDayLabel,
 } from '@/lib/admin/storefront';
@@ -46,7 +47,11 @@ const { upcoming, past } = groupHolidays(config.holidays, today);
 const time = inputClasses({ size: 'sm', block: false });
 const field = inputClasses({ block: false });
 
-const holidayError = error === 'missing-label' || error === 'invalid-date';
+const holidayError = [
+  'missing-label',
+  'invalid-date',
+  'invalid-hours',
+].includes(error ?? '');
 const HEADING = 'px-1 pb-2 text-sm font-semibold text-(--content-meta)';
 const LABEL = 'text-sm font-semibold text-(--content-heading)';
 const CHIP =
@@ -57,6 +62,13 @@ const RADIO =
 function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   if (h.date) return formatFullDate(h.date);
   return `Every ${monthDayLabel(h.recurring!)}`;
+}
+
+/** " · 10am to 2pm" on a short day, nothing on a closed one. */
+function shortWhen(h: { open?: string; close?: string }) {
+  return h.open && h.close
+    ? ` · ${formatTime(h.open)} to ${formatTime(h.close)}`
+    : '';
 }
 ---
 
@@ -76,6 +88,13 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   {
     error === 'invalid-date' && (
       <Flash tone="danger">Please choose a valid date.</Flash>
+    )
+  }
+  {
+    error === 'invalid-hours' && (
+      <Flash tone="danger">
+        A short day needs an opening time and a later closing time.
+      </Flash>
     )
   }
   {
@@ -272,7 +291,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
           data-show-if-empty="#holiday-list"
           hidden={upcoming.length > 0}
         >
-          No holidays coming. Add one and the website will say Closed that day.
+          No holidays coming. Add one to close for a day or keep shorter hours.
         </p>
 
         <ul id="holiday-list" class="flex flex-col gap-1">
@@ -290,6 +309,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
                     {h.date
                       ? `${holidayWhen(h)} · One-time`
                       : `${holidayWhen(h)} · next ${formatFullDate(h.next)} · Annual`}
+                    {shortWhen(h)}
                   </p>
                 </div>
                 <form
@@ -314,7 +334,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
         </ul>
 
         <RowDetails id="add-holiday" label="Add a holiday" open={holidayError}>
-          <span slot="sub">Name and date</span>
+          <span slot="sub">Closed, or shorter hours</span>
           <form
             method="POST"
             action="/api/admin/shop-status"
@@ -410,6 +430,54 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
               </p>
             </div>
 
+            <fieldset>
+              <legend class={LABEL}>That day</legend>
+              <div class="flex items-center gap-6">
+                <label class={RADIO}>
+                  <input
+                    type="radio"
+                    name="hours"
+                    value="closed"
+                    checked
+                    class="accent-(--content-heading)"
+                  />
+                  Closed all day
+                </label>
+                <label class={RADIO}>
+                  <input
+                    type="radio"
+                    name="hours"
+                    value="short"
+                    class="accent-(--content-heading)"
+                  />
+                  Short day
+                </label>
+              </div>
+            </fieldset>
+
+            <div id="short-hours-row" class="hidden">
+              <div class="flex flex-wrap gap-2">
+                <label class="flex flex-col gap-1">
+                  <span class={LABEL}>Opens</span>
+                  <input
+                    type="time"
+                    name="open"
+                    id="short-open"
+                    class={field}
+                  />
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class={LABEL}>Closes</span>
+                  <input
+                    type="time"
+                    name="close"
+                    id="short-close"
+                    class={field}
+                  />
+                </label>
+              </div>
+            </div>
+
             <Button type="submit" fullWidth>Add holiday</Button>
           </form>
         </RowDetails>
@@ -432,6 +500,7 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
                       </p>
                       <p class="text-xs text-(--content-meta)">
                         {holidayWhen(h)}
+                        {shortWhen(h)}
                       </p>
                     </div>
                     <form
@@ -468,10 +537,16 @@ function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
 </AdminLayout>
 
 <script>
-  import { init, refreshLiveStatus } from '@/scripts/adminStorefront';
+  // Registered first: it must run before the confirm dialog reads the form
+  import {
+    init,
+    initClosedConfirm,
+    refreshLiveStatus,
+  } from '@/scripts/adminStorefront';
   import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
   import { init as initUndoRemove } from '@/scripts/adminUndoRemove';
   init();
   initUndoRemove({ onSaved: refreshLiveStatus });
   initKeepEdits();
+  initClosedConfirm();
 </script>

@@ -391,12 +391,12 @@ const when = (at: string) =>
                     method="POST"
                     action="/api/admin/post-trash"
                     data-confirm="Move this post to the Trash? It can be restored for 30 days."
-                    data-confirm-action="Delete"
+                    data-confirm-action="Move to Trash"
                   >
                     <input type="hidden" name="id" value={post.id} />
                     <input type="hidden" name="etag" value={etag} />
                     <Button type="submit" variant="quiet-danger">
-                      Delete
+                      Move to Trash
                     </Button>
                   </form>
                 </div>

@@ -15,7 +15,9 @@
  * Hoisted module, no inline script (see the CSP note in CLAUDE.md).
  */
 import { detectCarrier } from '@/lib/admin/carrier';
+import { matchesContact } from '@/lib/admin/contactSearch';
 import { pickupButton, type PickupEmailKind } from '@/lib/admin/pickupEmail';
+import { buttonClasses, flashClasses } from '@/lib/admin/ui';
 import { ORDERS_CHANGED } from './adminBadge';
 import { showToast } from './adminToast';
 import { unlockForm } from './adminConfirm';
@@ -137,7 +139,8 @@ export function rowMatches(
     !q ||
     (row.dataset.customer ?? '').includes(q) ||
     (row.dataset.orderId ?? '').includes(q) ||
-    (row.dataset.items ?? '').includes(q);
+    (row.dataset.items ?? '').includes(q) ||
+    matchesContact(q, row.dataset.email ?? '', row.dataset.phone ?? '');
   const matchesType = !type || type === 'all' || row.dataset.type === type;
   return matchesText && matchesType;
 }
@@ -182,6 +185,42 @@ export function init(doc: Document = document): () => void {
       );
     }
     noResults?.classList.toggle('hidden', visible > 0 || rows().length === 0);
+    offerSearchAll(query.trim());
+    fillAddresses();
+  }
+
+  /** "Copy addresses" takes the rows still showing, in their order. */
+  function fillAddresses() {
+    const button = doc.querySelector<HTMLElement>('[data-copy-addresses]');
+    if (!button) return;
+    button.dataset.copy = rows()
+      .filter((r) => r.style.display !== 'none' && r.dataset.address)
+      .map((r) => `${r.dataset.name}\n${r.dataset.address}`)
+      .join('\n\n');
+  }
+
+  // Typing filters this list only, so "no match" must not read as "no order"
+  function offerSearchAll(query: string) {
+    const link =
+      noResults?.querySelector<HTMLAnchorElement>('[data-search-all]');
+    if (!link) return;
+    link.hidden = !query;
+    link.href = `/admin/orders/search?q=${encodeURIComponent(query)}`;
+    link.textContent = `Search all orders for “${query}”`;
+  }
+
+  /** Stays until the page is left: the toast is gone before it is read. */
+  function warnNotEmailed(ctx: ActionContext) {
+    const notice = doc.createElement('div');
+    notice.setAttribute('role', 'alert');
+    notice.className = flashClasses('danger');
+    notice.textContent = `${who(ctx)} is marked shipped, but the customer's email did not send. `;
+    const link = doc.createElement('a');
+    link.href = '/admin';
+    link.className = 'font-semibold underline';
+    link.textContent = 'Send it again from Today';
+    notice.append(link);
+    (doc.querySelector('main') ?? doc.body).prepend(notice);
   }
 
   // One button: it names the order in use and flips to the other.
@@ -211,9 +250,22 @@ export function init(doc: Document = document): () => void {
     row.style.opacity = '0';
     timers.push(
       setTimeout(() => {
+        // Keyboard and screen reader users carry on from the next order
+        const held =
+          row.contains(doc.activeElement) || doc.activeElement === doc.body;
+        const near = [row.nextElementSibling, row.previousElementSibling].find(
+          (el) => el?.matches('.order-row')
+        );
         row.remove();
+        if (held) {
+          near?.querySelector('summary')?.focus({ preventScroll: true });
+        }
         document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
         applyFilters();
+        const nothing = doc.getElementById('todo-empty');
+        if (nothing && !doc.querySelector('[data-todo-row]')) {
+          nothing.hidden = false;
+        }
         if (rows().length === 0) {
           body?.classList.add('hidden');
           empty?.classList.remove('hidden');
@@ -256,6 +308,10 @@ export function init(doc: Document = document): () => void {
     }
     const button = row.querySelector<HTMLElement>('[data-order-reminder]');
     if (button) {
+      // Told, so the next step is handing it over
+      button.className = buttonClasses({ variant: 'filled', fullWidth: true });
+      const done = row.querySelector<HTMLElement>('[data-order-pickedup]');
+      if (done) done.className = buttonClasses({ fullWidth: true });
       button.dataset.kind = email.kind;
       button.dataset.confirm = email.confirm;
       button.dataset.confirmAction = email.label;
@@ -299,6 +355,8 @@ export function init(doc: Document = document): () => void {
         },
         doc
       );
+      if (action === 'shipped' && json?.emailSent === false)
+        warnNotEmailed(ctx);
       if (outcome.removeCard && row) removeCard(row);
       else {
         release();
@@ -322,12 +380,22 @@ export function init(doc: Document = document): () => void {
     const action = form.dataset.orderAction as OrderAction | undefined;
     if (!action) return;
     event.preventDefault();
+    const button = form.querySelector<HTMLButtonElement>(
+      'button:not([type="button"])'
+    );
+    const label = button?.textContent ?? '';
+    const pending = action === 'hide' ? 'Hiding…' : 'Saving…';
+    if (button)
+      button.textContent = action === 'shipped' ? 'Sending…' : pending;
     void run(
       action,
       form.action,
       new FormData(form),
       form.closest<HTMLElement>('.order-row'),
-      () => unlockForm(form)
+      () => {
+        unlockForm(form);
+        if (button) button.textContent = label;
+      }
     );
   };
 
@@ -369,6 +437,7 @@ export function init(doc: Document = document): () => void {
     if (select && detected) select.value = detected;
   };
 
+  fillAddresses();
   if (searchEl) searchEl.addEventListener('input', applyFilters);
   typeEl?.addEventListener('click', onType);
   sortEl?.addEventListener('click', onSort);

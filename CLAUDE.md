@@ -161,8 +161,9 @@ transformation must be added to that list too.
   ship, pick ups, then sizes people wait on that are in stock; it says "Nothing
   waiting" only when all three sources loaded. A failed email is sent again or
   marked handled in its own row (`src/scripts/adminEmailIssues.ts`); there is no
-  Email issues page. "Open" links to the order's list with `?open=<orderId>`,
-  which arrives with that row open. "Tell them" posts to `send-back-in-stock` with
+  Email issues page. An order row on
+  Today is the same slip as on its list (`OrderEntry`), with the same actions
+  run in place by `adminOrderList.ts`. "Tell them" posts to `send-back-in-stock` with
   `from=/admin` so the answer comes back to Today. "Recent activity" is a band like
   the others (`loadActivity`, never rejects, sign-ins left out).
 - A spec that reaches a `data-confirm` form by a redirect or a link must wait for
@@ -176,7 +177,11 @@ transformation must be added to that list too.
   redirects to `/admin` the same way). Open/closed lives on one page
   (`/admin/storefront/hours`). Holiday, hours and banner rules are pure functions
   in `src/lib/admin/storefront.ts`, shared by the page, its script and the server
-  route; change a rule there, not in one place. The shop-status blob is saved
+  route; change a rule there, not in one place. A holiday with `open` and
+  `close` is a short day; `holidayOn` in `src/lib/openStatus.ts` (one-time beats
+  yearly) is what the badge, Shop page, Today and checkout's `nextPickupTime`
+  all use, so pickup times skip closures (a forced close with no end date only
+  skips the day of ordering). The shop-status blob is saved
   whole (read, change, write), so two saves in the same instant can drop one.
 - On a Storefront page with several forms, give each editable form
   `data-keep="Name"` so saving one does not drop what is typed in the others

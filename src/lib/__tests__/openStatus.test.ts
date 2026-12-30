@@ -6,6 +6,8 @@ import {
   nextOpening,
   shopClock,
   type HoursRow,
+  holidayOn,
+  scheduleToday,
 } from '../openStatus';
 
 // Mon and Tue closed, Wed-Sat 11am-7pm, Sun 11am-5pm (the shop's real week)
@@ -156,5 +158,41 @@ describe('nextOpening', () => {
       hours: 'Closed',
     }));
     expect(nextOpening(closed, at('2026-12-01T12:00:00-06:00'))).toBeNull();
+  });
+});
+
+describe('holidays and short days', () => {
+  const week = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ].map((day) => ({ day, isOpen: true, hours: '11am - 7pm' }));
+  const eve = { recurring: '12-24', open: '10:00', close: '14:00' };
+  // Thursday, December 24, 2026, 3pm at the shop
+  const afterClose = new Date('2026-12-24T21:00:00Z');
+
+  it('prefers a one-time entry over a yearly one', () => {
+    const once = { date: '2026-12-24' };
+
+    expect(holidayOn([eve, once], '2026-12-24')).toBe(once);
+    expect(holidayOn([eve, once], '2027-12-24')).toBe(eve);
+    expect(holidayOn([eve], '2026-12-23')).toBeNull();
+  });
+
+  it('gives today the short hours', () => {
+    const today = scheduleToday(week, [eve], afterClose);
+
+    expect(today.find((r) => r.day === 'Thursday')?.hours).toBe('10am - 2pm');
+    expect(isOpenBySchedule(today, afterClose)).toBe(false);
+  });
+
+  it('skips a closed holiday when saying when it opens next', () => {
+    const christmas = { recurring: '12-25' };
+
+    expect(nextOpening(week, afterClose, [eve, christmas])).toBe('Sat 11am');
   });
 });

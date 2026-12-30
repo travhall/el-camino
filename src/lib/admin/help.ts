@@ -17,7 +17,7 @@ const HELP: Record<string, Help> = {
     lines: [
       'What needs you first, then what customers see right now.',
       'To do lists failed emails, orders to ship or hand over, and sizes that are back.',
-      'Open goes to the order. A failed email opens here: Send again, or Mark as handled to clear it without sending.',
+      'Orders and failed emails open here. For an email: Send again, or Mark as handled to clear it without sending.',
       'Tell them emails everyone waiting on that size.',
       'Close for today closes the shop on the site. Back to regular hours undoes that.',
     ],
@@ -45,7 +45,7 @@ const HELP: Record<string, Help> = {
   '/admin/orders/search': {
     title: 'Search',
     lines: [
-      'Looks through To ship, Pick up and Done by name, order number or item.',
+      'Looks through To ship, Pick up and Done by name, email, phone, order number or item.',
       'A row here does the same things as on its own list.',
     ],
   },
@@ -91,9 +91,23 @@ const HELP: Record<string, Help> = {
   '/admin/storefront/hours': {
     title: 'Hours and status',
     lines: [
-      'Open or closed right now, the hours for every week, and holidays.',
-      'Right now wins, then holidays, then the weekly hours.',
+      'Open or closed right now, weekly hours, holidays and short days.',
+      'Right now wins, then holidays, then weekly hours. Pickup times follow.',
       'A change can take a few minutes to reach visitors.',
+    ],
+  },
+  '/admin/activity': {
+    title: 'Activity',
+    lines: [
+      'Who changed what, newest first.',
+      'Customer names and emails are never written here.',
+    ],
+  },
+  '/admin/content/news-setup': {
+    title: 'News setup',
+    lines: [
+      'Picks where the news and policies on the site come from.',
+      'While it says WordPress, publishing here is not seen by visitors.',
     ],
   },
   '/admin/storefront/banner': {
@@ -120,7 +134,19 @@ const HELP: Record<string, Help> = {
   },
 };
 
+/** Any one post in the editor. */
+const EDITOR: Help = {
+  title: 'Writing a post',
+  lines: [
+    'What you type saves by itself; "Saved" shows when it has.',
+    'Publish puts it on the site. Until then only Preview shows it.',
+    'Add photos, clips, Products and events from the buttons under the text.',
+    'Move to Trash can be undone from the Posts list for a while.',
+  ],
+};
+
 export function helpFor(pathname: string): Help | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (/^\/admin\/content\/posts\/(?!preview)[^/]+$/.test(path)) return EDITOR;
   return HELP[path] ?? null;
 }

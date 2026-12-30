@@ -84,16 +84,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const customerName = recipient.displayName ?? 'Customer';
 
-    const items = (order.lineItems ?? [])
-      .filter((li: OrderLineItem) => li.catalogObjectId)
-      .map((li: OrderLineItem) => {
-        const variation = variationOf(li);
-        return {
-          name: li.name ?? 'Item',
-          ...(variation && { variation }),
-          qty: li.quantity ?? '1',
-        };
-      });
+    const items = (order.lineItems ?? []).map((li: OrderLineItem) => {
+      const variation = variationOf(li);
+      return {
+        name: li.name ?? 'Custom item',
+        ...(variation && { variation }),
+        qty: li.quantity ?? '1',
+      };
+    });
 
     // A page left open since before the first send must not send it again. If
     // the mark cannot be read, send: the question was already asked and answered
@@ -168,7 +166,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         ok: false,
         error: 'send_failed',
         detail: message,
-        message: `The email did not send. ${message}`,
+        message: `The email did not send. Try again, or call the customer. (${message})`,
       }),
       { status: 500 }
     );

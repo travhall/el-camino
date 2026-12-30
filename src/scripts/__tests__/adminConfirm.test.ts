@@ -304,3 +304,24 @@ describe('without a usable <dialog>', () => {
     expect(requestSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('buildConfirmSpec with tracking', () => {
+  const data = { confirm: 'Ship?' };
+
+  it('repeats the carrier and number back', () => {
+    const spec = buildConfirmSpec(data, undefined, {
+      number: ' 9400 ',
+      carrier: 'USPS',
+    });
+    expect(spec?.message).toBe('Ship? Tracking: USPS 9400.');
+    expect(spec?.warning).toBeNull();
+  });
+
+  it('warns when a number has no carrier', () => {
+    const spec = buildConfirmSpec(data, undefined, {
+      number: '9400',
+      carrier: '',
+    });
+    expect(spec?.warning).toBe('No carrier chosen for this tracking number.');
+  });
+});

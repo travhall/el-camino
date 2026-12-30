@@ -6,10 +6,11 @@
  * The describing functions are pure (they take `now` and the stored config), so
  * "open now, until 7pm" and the banner states are unit tested without a clock.
  */
+import type { AdminOrder } from '@/lib/admin/orders';
 import { squareClient } from '@/lib/square/client';
 import { checkBulkInventoryWithUnknown } from '@/lib/square/inventory';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
-import { isPaid, orderSummary, toldLabel } from '@/lib/admin/orders';
+import { isPaid } from '@/lib/admin/orders';
 import { loadOpenOrders } from '@/lib/admin/orderLists';
 import { readyEmails } from '@/lib/admin/readyEmails';
 import { getAllProductSummaries } from '@/lib/backInStock';
@@ -57,7 +58,16 @@ export function recentActions(
 
 /** Reads past a few sign-ins to find five real actions; never rejects. */
 export function loadActivity(): Promise<Band<Activity[]>> {
-  return settle(async () => recentActions(await listActivity(40)));
+  return settle(async () => {
+    const entries = await listActivity(40);
+    const distinct = entries.filter((entry, i) => {
+      const before = entries[i - 1];
+      return (
+        !before || before.summary !== entry.summary || before.who !== entry.who
+      );
+    });
+    return recentActions(distinct);
+  });
 }
 
 // ── The number on Orders ──────────────────────────────────────────────────────
@@ -124,17 +134,12 @@ export interface EmailToDo {
   tracking: string;
 }
 
+/** The whole order, so its row on Today can finish it. */
 export interface OrderToDo {
   kind: 'ship' | 'pickup';
-  orderId: string;
-  name: string;
-  summary: string;
-  /** ISO time it was ordered. */
-  since: string;
-  /** ISO time a pick up is due; empty when the customer set none. */
-  readyBy: string;
-  /** "Told Mon" or "Reminded Tue"; empty before the ready email. */
-  told: string;
+  order: AdminOrder;
+  readySentAt?: string;
+  remindedAt?: string;
 }
 
 export interface RestockToDo {
@@ -182,12 +187,9 @@ async function orderToDo(): Promise<OrderToDo[]> {
     const mark = told.get(o.orderId);
     return {
       kind: o.type === 'PICKUP' ? 'pickup' : 'ship',
-      orderId: o.orderId,
-      name: o.customerName,
-      summary: orderSummary(o),
-      since: o.createdAtIso,
-      readyBy: o.pickupAtIso,
-      told: toldLabel(mark?.sentAt, mark?.remindedAt),
+      order: o,
+      readySentAt: mark?.sentAt,
+      remindedAt: mark?.remindedAt,
     };
   });
 }
@@ -305,7 +307,7 @@ export function describeStorefront(
     };
   }
 
-  if (resolved.source === 'holiday') {
+  if (resolved.source === 'holiday' && resolved.status === 'closed') {
     return {
       ...base,
       text: `Closed today (holiday: ${resolved.label})`,
@@ -315,7 +317,12 @@ export function describeStorefront(
     };
   }
 
-  const entry = hours.find((h) => h.day === clock.weekday);
+  // A short day has its own hours in place of the weekday's
+  const short = resolved.source === 'holiday' ? resolved : null;
+  const entry = short
+    ? { isOpen: true, open: short.open, close: short.close }
+    : hours.find((h) => h.day === clock.weekday);
+  const why = short ? `(short day: ${short.label})` : '(regular hours)';
   if (!entry?.isOpen || !entry.open || !entry.close) {
     return {
       ...base,
@@ -330,7 +337,7 @@ export function describeStorefront(
   if (clock.minutes < opens) {
     return {
       ...base,
-      text: `Closed now, opens at ${formatTime(entry.open)} (regular hours)`,
+      text: `Closed now, opens at ${formatTime(entry.open)} ${why}`,
       isOpen: false,
       override: false,
       canCloseToday: true,
@@ -339,7 +346,7 @@ export function describeStorefront(
   if (clock.minutes >= closes) {
     return {
       ...base,
-      text: `Closed now, was open until ${formatTime(entry.close)} (regular hours)`,
+      text: `Closed now, was open until ${formatTime(entry.close)} ${why}`,
       isOpen: false,
       override: false,
       canCloseToday: false,
@@ -347,7 +354,7 @@ export function describeStorefront(
   }
   return {
     ...base,
-    text: `Open now, until ${formatTime(entry.close)} (regular hours)`,
+    text: `Open now, until ${formatTime(entry.close)} ${why}`,
     isOpen: true,
     override: false,
     canCloseToday: true,

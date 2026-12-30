@@ -283,6 +283,25 @@ describe('POST /api/admin/send-pickup-reminder', () => {
     error.mockRestore();
   });
 
+  it('lists a custom charge, which has no catalog id', async () => {
+    const result = orderWithPickup();
+    result.order.lineItems = [
+      { quantity: '1' },
+      { name: 'Deck regrip', quantity: '1' },
+    ] as unknown as typeof result.order.lineItems;
+    vi.mocked(squareClient.orders.get).mockResolvedValue(
+      result as unknown as GetOrderResult
+    );
+    vi.mocked(sendPickupReminderEmail).mockResolvedValue(undefined);
+
+    await POST(makeContext({ orderId: 'order-1' }));
+
+    expect(vi.mocked(sendPickupReminderEmail).mock.calls[0][0].items).toEqual([
+      { name: 'Custom item', qty: '1' },
+      { name: 'Deck regrip', qty: '1' },
+    ]);
+  });
+
   it('passes each variation on, leaving out "Regular"', async () => {
     const result = orderWithPickup();
     result.order.lineItems = [

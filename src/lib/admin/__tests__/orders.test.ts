@@ -11,6 +11,7 @@ import {
   isPaid,
   toAdminOrder,
   orderSummary,
+  lateLabel,
   searchOrders,
   ageLabel,
   readyLabel,
@@ -403,6 +404,8 @@ const listed = (over: Record<string, unknown>) =>
   ({
     shortId: 'AAAA1111',
     customerName: 'Ada Shipper',
+    customerEmail: '',
+    customerPhone: '',
     items: [{ name: 'Test Deck', variation: '8.25', qty: '1' }],
     ...over,
   }) as unknown as import('@/lib/admin/orders').AdminOrder;
@@ -452,8 +455,43 @@ describe('searchOrders', () => {
     expect(found('wheels')).toHaveLength(2);
   });
 
+  it('matches the email or phone on the order', () => {
+    const cory = listed({
+      customerName: 'Cory',
+      customerEmail: 'cory@example.com',
+      customerPhone: '+16145551234',
+    });
+    const one = [{ label: 'Done', orders: [cory] }];
+    expect(searchOrders(one, 'cory@ex')).toHaveLength(1);
+    expect(searchOrders(one, '614-555-1234')).toHaveLength(1);
+  });
+
   it('finds nothing for an empty search', () => {
     expect(found('  ')).toEqual([]);
+  });
+});
+
+describe('lateLabel', () => {
+  const now = new Date('2026-12-26T18:00:00.000Z');
+  const shipment = (createdAtIso: string) =>
+    listed({ type: 'SHIPMENT', createdAtIso });
+
+  it('flags a shipment that has waited three days', () => {
+    expect(lateLabel(shipment('2026-12-23T17:00:00Z'), now)).toBe(
+      'Waiting 3 days'
+    );
+    expect(lateLabel(shipment('2026-12-24T17:00:00Z'), now)).toBe('');
+    expect(lateLabel(shipment(''), now)).toBe('');
+  });
+
+  it('flags a pick up past its time', () => {
+    const pickup = (pickupAtIso: string) =>
+      listed({ type: 'PICKUP', pickupAtIso });
+    expect(lateLabel(pickup('2026-12-26T17:00:00Z'), now)).toBe(
+      'Past pick up time'
+    );
+    expect(lateLabel(pickup('2026-12-26T19:00:00Z'), now)).toBe('');
+    expect(lateLabel(pickup(''), now)).toBe('');
   });
 });
 

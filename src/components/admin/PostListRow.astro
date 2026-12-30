@@ -33,6 +33,14 @@ const status = STATUS[row.status];
 const live = row.status !== 'Draft';
 const changed = row.status === 'Published · unpublished changes';
 
+// Gold behind the post featured on home, wherever the card has no photo
+const surface = row.bigCard
+  ? 'bg-(--surface-featured)'
+  : 'bg-(--surface-secondary)';
+const hover = row.bigCard
+  ? 'group-hover:bg-(--surface-featured-hover)'
+  : 'group-hover:bg-(--surface-tertiary)';
+
 const fact = 'bg-(--surface-primary) px-2 py-0.5';
 const warn =
   'bg-(--status-warning-bg) px-2 py-0.5 text-(--status-warning-text)';
@@ -66,13 +74,16 @@ const actions = [
 ];
 ---
 
-<div class="flex gap-1">
+<div data-featured={row.bigCard ? '' : undefined} class="flex gap-1">
   <a
     href={`/admin/content/posts/${row.id}`}
     class="group flex min-w-0 flex-1 gap-1"
   >
     <span
-      class="relative flex min-h-28 w-20 shrink-0 items-center justify-center bg-(--surface-secondary) text-xs text-(--content-meta) sm:w-32"
+      class:list={[
+        'relative flex min-h-28 w-20 shrink-0 items-center justify-center text-xs text-(--content-meta) sm:w-32',
+        surface,
+      ]}
     >
       {
         row.cover ? (
@@ -87,11 +98,16 @@ const actions = [
         )
       }
     </span>
+    {/* From 640px: what it is on the left, where it stands on the right. */}
     <span
-      class="flex min-w-0 flex-1 flex-col justify-center gap-1.5 bg-(--surface-secondary) px-3 py-3 group-hover:bg-(--surface-tertiary) sm:px-4"
+      class:list={[
+        'flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[1fr_auto] sm:gap-x-4 sm:px-4',
+        surface,
+        hover,
+      ]}
     >
       <span
-        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
+        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta) sm:col-start-2 sm:row-start-1 sm:flex-col sm:items-end sm:self-start"
       >
         <span
           class:list={[
@@ -104,46 +120,67 @@ const actions = [
         <span>{row.date}</span>
       </span>
       <span
-        class="font-semibold wrap-anywhere text-(--content-heading) sm:text-lg"
+        class="flex min-w-0 flex-col gap-1.5 sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:justify-center"
       >
-        {row.title}
-      </span>
-      <span
-        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
-      >
-        <span>{row.section}</span>
-        <span class="contents font-semibold text-(--content-heading)">
-          {row.bigCard && <span class={fact}>★ Featured on home</span>}
-          {
-            row.event?.day && (
-              <span
-                class:list={[
-                  fact,
-                  row.event.past && 'font-normal text-(--content-meta)',
-                ]}
-              >
-                Event {row.event.day}
-                {row.event.past && ' · over'}
-              </span>
-            )
-          }
-          {
-            row.missing > 0 && (
-              <span class={warn}>
-                {`⚠ ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
-              </span>
-            )
-          }
-          {row.noCover && <span class={warn}>No cover image</span>}
+        <span
+          class="font-semibold wrap-anywhere text-(--content-heading) sm:text-lg"
+        >
+          {row.title}
+        </span>
+        <span
+          class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
+        >
+          {row.section && <span>Category: {row.section}</span>}
+          <span class="contents font-semibold text-(--content-heading)">
+            {
+              row.event?.day && (
+                <span
+                  class:list={[
+                    fact,
+                    row.event.past && 'font-normal text-(--content-meta)',
+                  ]}
+                >
+                  Event {row.event.day}
+                  {row.event.past && ' · over'}
+                </span>
+              )
+            }
+            {
+              row.missing > 0 && (
+                <span class={warn}>
+                  {`⚠ ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
+                </span>
+              )
+            }
+            {row.noCover && <span class={warn}>No cover image</span>}
+          </span>
         </span>
       </span>
+      {
+        row.bigCard && (
+          <span
+            class:list={[
+              fact,
+              'self-end text-sm font-semibold whitespace-nowrap text-(--content-heading) sm:col-start-2 sm:row-start-2 sm:justify-self-end',
+            ]}
+          >
+            ★ Featured on home
+          </span>
+        )
+      }
     </span>
   </a>
 
   <details data-row-menu class="relative flex shrink-0">
     <summary
       aria-label={`More for ${row.title}`}
-      class="flex w-11 cursor-pointer list-none items-center justify-center bg-(--surface-secondary) text-xl text-(--content-heading) hover:bg-(--surface-tertiary) [&::-webkit-details-marker]:hidden"
+      class:list={[
+        'flex w-11 cursor-pointer list-none items-center justify-center text-xl text-(--content-heading) [&::-webkit-details-marker]:hidden',
+        surface,
+        row.bigCard
+          ? 'hover:bg-(--surface-featured-hover)'
+          : 'hover:bg-(--surface-tertiary)',
+      ]}
     >
       ⋯
     </summary>

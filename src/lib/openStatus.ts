@@ -1,11 +1,13 @@
 // src/lib/openStatus.ts
-// Pure open/closed helpers for the status badge. No imports, so the browser
-// scripts in OpenStatusBadge.astro and the Shop page can use them
+// Pure open/closed helpers for the status badge. No server imports, so the
+// browser scripts in OpenStatusBadge.astro and the Shop page can use them
 // (shopHours.ts pulls in Blobs).
 //
 // Everything is evaluated on the SHOP's clock (America/Chicago), never the
 // visitor's: someone in Pacific time planning a trip to Eau Claire has to see
 // whether the shop is open there, not at their own wall clock.
+
+import { formatTime } from '@/lib/admin/storefront';
 
 export const SHOP_TIMEZONE = 'America/Chicago';
 
@@ -33,6 +35,67 @@ export interface ShopClock {
   date: string;
   /** "MM-DD" at the shop (recurring holidays). */
   monthDay: string;
+}
+
+/** A holiday: closed all day, or a short day when it has `open` and `close`. */
+export interface HolidayHours {
+  label?: string;
+  /** "YYYY-MM-DD", one time. */
+  date?: string;
+  /** "MM-DD", every year. */
+  recurring?: string;
+  /** "HH:MM" 24h; both set on a short day. */
+  open?: string;
+  close?: string;
+}
+
+/** The holiday on "YYYY-MM-DD". A one-time entry beats a yearly one. */
+export function holidayOn<T extends HolidayHours>(
+  holidays: T[],
+  date: string
+): T | null {
+  return (
+    holidays.find((h) => h.date === date) ??
+    holidays.find((h) => h.recurring === date.slice(5)) ??
+    null
+  );
+}
+
+/** The week's row for one date, with that date's holiday applied. */
+function rowFor(
+  rows: HoursRow[],
+  holidays: HolidayHours[],
+  weekday: string,
+  date: string
+): HoursRow | undefined {
+  const holiday = holidayOn(holidays, date);
+  if (!holiday) return rows.find((r) => r.day === weekday);
+  const short = !!holiday.open && !!holiday.close;
+  return {
+    day: weekday,
+    isOpen: short,
+    hours: short
+      ? `${formatTime(holiday.open!)} - ${formatTime(holiday.close!)}`
+      : 'Closed',
+  };
+}
+
+/** The week with today's row swapped for what today's holiday says. */
+export function scheduleToday(
+  rows: HoursRow[],
+  holidays: HolidayHours[],
+  now: Date
+): HoursRow[] {
+  const { weekday, date } = shopClock(now);
+  const today = rowFor(rows, holidays, weekday, date);
+  return rows.map((row) => (row.day === weekday ? (today ?? row) : row));
+}
+
+/** "YYYY-MM-DD", `days` after `date`. */
+function addDays(date: string, days: number): string {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
 }
 
 const RANGE = /(\d+)(?::(\d+))?(am|pm)\s*-\s*(\d+)(?::(\d+))?(am|pm)/i;
@@ -117,7 +180,11 @@ export function closesAt(rows: HoursRow[], now: Date): string | null {
  * When does the shop next open? "11am" later today, "tomorrow 11am", or
  * "Wed 11am". Null when no open day parses within the next week.
  */
-export function nextOpening(rows: HoursRow[], now: Date): string | null {
+export function nextOpening(
+  rows: HoursRow[],
+  now: Date,
+  holidays: HolidayHours[] = []
+): string | null {
   const clock = shopClock(now);
   const todayIndex = WEEKDAYS.indexOf(
     clock.weekday as (typeof WEEKDAYS)[number]
@@ -125,7 +192,7 @@ export function nextOpening(rows: HoursRow[], now: Date): string | null {
   if (todayIndex < 0) return null;
   for (let offset = 0; offset <= 7; offset++) {
     const dayName = WEEKDAYS[(todayIndex + offset) % 7];
-    const row = rows.find((r) => r.day === dayName);
+    const row = rowFor(rows, holidays, dayName, addDays(clock.date, offset));
     if (!row?.isOpen) continue;
     const range = parseRange(row.hours);
     if (!range) continue;

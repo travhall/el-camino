@@ -4,12 +4,15 @@
 // a holiday list (specific dates or annually recurring month-day entries).
 
 import { getStore } from '@netlify/blobs';
+import { holidayOn } from '@/lib/openStatus';
 
 export interface HolidayEntry {
   id: string;
   label: string;
   date?: string; // "YYYY-MM-DD" — matches that date only
   recurring?: string; // "MM-DD" — matches that month/day every year
+  open?: string; // "HH:MM"; with `close`, a short day instead of closed
+  close?: string; // "HH:MM"
 }
 
 export interface ShopStatusConfig {
@@ -21,6 +24,13 @@ export interface ShopStatusConfig {
 export type ResolvedShopStatus =
   | { source: 'override'; status: 'open' | 'closed' }
   | { source: 'holiday'; status: 'closed'; label: string }
+  | {
+      source: 'holiday';
+      status: 'short';
+      label: string;
+      open: string;
+      close: string;
+    }
   | { source: 'auto' };
 
 const DEFAULT_CONFIG: ShopStatusConfig = { mode: 'auto', holidays: [] };
@@ -66,15 +76,12 @@ export function resolveShopStatus(
     // "until" has expired — fall through to holiday / auto
   }
 
-  // Holiday check
-  const monthDay = todayStr.slice(5); // "MM-DD"
-  for (const h of config.holidays) {
-    if (
-      (h.date && h.date === todayStr) ||
-      (h.recurring && h.recurring === monthDay)
-    ) {
-      return { source: 'holiday', status: 'closed', label: h.label };
-    }
+  const holiday = holidayOn(config.holidays, todayStr);
+  if (holiday) {
+    const { label, open, close } = holiday;
+    return open && close
+      ? { source: 'holiday', status: 'short', label, open, close }
+      : { source: 'holiday', status: 'closed', label };
   }
 
   return { source: 'auto' };

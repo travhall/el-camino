@@ -61,7 +61,7 @@ export function inputClasses(
   const { size = 'md', block = true } = options;
   return [
     block ? 'w-full' : '',
-    'border border-(--border-primary) bg-(--surface-primary) text-(--content-body) rounded-sm text-sm',
+    'border border-(--border-primary) bg-(--surface-primary) text-(--content-body) rounded-sm text-base lg:text-sm',
     size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2',
     // 44 px touch target on phone and tablet, as for buttons. `max-lg` rather
     // than `lg:min-h-0`, so a caller's own `min-h-*` still holds on desktop.

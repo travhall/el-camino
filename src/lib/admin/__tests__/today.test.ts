@@ -471,24 +471,12 @@ describe('loadToDo', () => {
       ])
     );
 
-    expect(value((await loadToDo()).orders)).toEqual([
-      {
-        kind: 'ship',
-        orderId: 'SHIP0001',
-        name: 'Ada',
-        summary: 'Test Deck',
-        since: '2026-11-20T15:00:00Z',
-        readyBy: '',
-        told: '',
-      },
+    expect(value((await loadToDo()).orders)).toMatchObject([
+      { kind: 'ship', order: { orderId: 'SHIP0001', customerName: 'Ada' } },
       {
         kind: 'pickup',
-        orderId: 'PICK0001',
-        name: 'Pat',
-        summary: 'Test Deck',
-        since: '2026-11-20T15:00:00Z',
-        readyBy: '2026-11-23T20:00:00Z',
-        told: 'Told Nov 22',
+        order: { orderId: 'PICK0001', customerName: 'Pat' },
+        readySentAt: '2020-11-22T18:00:00Z',
       },
     ]);
   });

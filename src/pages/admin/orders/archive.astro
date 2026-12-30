@@ -161,12 +161,20 @@ function hiddenDate(iso: string) {
           ))}
         </div>
 
-        <p
+        <div
           id="no-results"
           class="hidden text-sm text-(--content-meta) text-center py-8"
         >
-          No orders match your search.
-        </p>
+          <p class="pb-2">No orders match your search.</p>
+          <Button
+            href="/admin/orders/search"
+            variant="secondary"
+            data-search-all
+            hidden
+          >
+            Search all orders
+          </Button>
+        </div>
       </div>
     )
   }

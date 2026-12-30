@@ -85,7 +85,7 @@ const nonce = Astro.locals.nonce;
               <label class="block text-sm font-medium text-(--content-heading) mb-2">
                 Quick Start Template
               </label>
-              <select id="template-select" class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)">
+              <select aria-label="Quick start template" id="template-select" class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)">
                 <option value="">Custom Event</option>
                 {eventTemplates.map(template => (
                   <option value={JSON.stringify(template)}>{template.name}</option>

@@ -201,14 +201,14 @@ const nonce = Astro.locals.nonce;
             type="button"
             id="admin-confirm-cancel"
             autofocus
-            class="font-sans font-semibold border-2 rounded-sm border-(--border-primary) text-(--content-body) hover:bg-(--surface-secondary) focus-visible:ring outline-0 focus-visible:ring-offset-2 text-sm py-1.5 px-4"
+            class="font-sans font-semibold border-2 rounded-sm border-(--border-primary) text-(--content-body) hover:bg-(--surface-secondary) focus-visible:ring outline-0 focus-visible:ring-offset-2 text-sm py-1.5 px-4 min-h-11"
           >
             Cancel
           </button>
           <button
             type="button"
             id="admin-confirm-ok"
-            class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4"
+            class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 min-h-11"
           >
             Confirm
           </button>
@@ -228,7 +228,7 @@ const nonce = Astro.locals.nonce;
     >
       <span
         id="admin-toast-message"
-        class="flex-1 text-(--content-body) truncate min-w-0"></span>
+        class="flex-1 text-(--content-body) wrap-break-word min-w-0"></span>
       <div class="flex items-center gap-3 shrink-0">
         <button
           id="admin-toast-action"

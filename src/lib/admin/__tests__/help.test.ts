@@ -24,6 +24,10 @@ describe('helpFor', () => {
     for (const line of help.lines) expect(line.length).toBeLessThan(140);
   });
 
+  it('helps with any post in the editor', () => {
+    expect(helpFor('/admin/content/posts/abc')?.title).toBe('Writing a post');
+  });
+
   it('ignores a trailing slash', () => {
     expect(helpFor('/admin/shop/')).toEqual(helpFor('/admin/shop'));
   });
@@ -32,7 +36,7 @@ describe('helpFor', () => {
     for (const path of [
       '/admin/login',
       '/admin/content/styleguide',
-      '/admin/content/posts/abc',
+      '/admin/content/posts/preview/abc',
     ]) {
       expect(helpFor(path), path).toBeNull();
     }

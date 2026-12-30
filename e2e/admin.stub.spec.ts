@@ -311,9 +311,11 @@ test.describe('admin: signed in', () => {
       await clearEmailIssues(page, baseURL!);
     });
 
-    /** The failed-email rows on Today (order rows are not <details>). */
+    /** The failed-email rows on Today. */
     const failedRow = (page: Page) =>
-      page.locator('details[data-todo-row]').filter({ hasText: 'Ada Shipper' });
+      page
+        .locator('details[data-todo-row]:not(.order-row)')
+        .filter({ hasText: 'Ada Shipper' });
 
     const openFailed = (row: Locator) => row.locator('summary').first().click();
 
@@ -1012,20 +1014,18 @@ test.describe('admin: signed in', () => {
       await expect(page.locator('#cwv-metrics')).toHaveCount(0);
     });
 
-    test('Open goes to the order on its list, already open', async ({
+    test('an order opens on Today with the actions of its list', async ({
       page,
     }) => {
-      for (const [who, list, id] of [
-        ['Ada Shipper', 'shipping', 'ORDERSHIPAAAA1111'],
-        ['Pat Pickup', 'pickups', 'ORDERPICKBBBB2222'],
+      await page.goto('/admin');
+      await page.waitForLoadState('load');
+      for (const [who, action] of [
+        ['Ada Shipper', 'Mark shipped and email'],
+        ['Pat Pickup', 'Mark as picked up'],
       ]) {
-        await page.goto('/admin');
-        await page.getByRole('link', { name: `Open ${who}'s order` }).click();
-        await expect(page).toHaveURL(
-          new RegExp(`/admin/orders/${list}\\?open=${id}#order-${id}$`)
-        );
-        await expect(page.locator(`#order-${id}`)).toHaveAttribute('open', '');
-        await expect(page.locator('.order-row[open]')).toHaveCount(1);
+        const row = page.locator('.order-row').filter({ hasText: who });
+        await row.locator('summary').click();
+        await expect(row.getByRole('button', { name: action })).toBeVisible();
       }
     });
 
@@ -1273,6 +1273,38 @@ test.describe('admin: signed in', () => {
           await expect(
             page.locator('#holiday-list').getByText('E2E long gone')
           ).toHaveCount(0);
+        });
+
+        test('a short day is listed with its hours, and Undo keeps them', async ({
+          page,
+        }) => {
+          const date = `${new Date().getFullYear() + 1}-04-02`;
+          await page.goto('/admin/storefront/hours');
+          await page.waitForLoadState('load');
+          await page.locator('#add-holiday summary').click();
+          await page.getByLabel('Holiday name').fill('E2E short');
+          await page.getByLabel('Date', { exact: true }).fill(date);
+          await page.getByLabel('Short day').check();
+          await page.getByLabel('Opens', { exact: true }).fill('10:00');
+          await page.getByLabel('Closes', { exact: true }).fill('14:00');
+          await page.getByRole('button', { name: 'Add holiday' }).click();
+          await expect(page).toHaveURL(/saved=holiday/);
+          await page.waitForLoadState('load');
+
+          const row = page
+            .locator('#holiday-list li')
+            .filter({ hasText: 'E2E short' });
+          await expect(row).toContainText('10am to 2pm');
+
+          await row.getByRole('button', { name: 'Remove E2E short' }).click();
+          await page.getByRole('button', { name: 'Undo' }).click();
+          await expect(row).toContainText('10am to 2pm');
+          await page.reload();
+          await expect(row).toContainText('10am to 2pm');
+
+          await row.getByRole('button', { name: 'Remove E2E short' }).click();
+          await expect(row).toHaveCount(0);
+          await expect(page.getByText('Removed E2E short')).toBeVisible();
         });
 
         const addOneDay = (page: Page, baseURL: string, label: string) =>
@@ -1563,7 +1595,7 @@ test.describe('admin: signed in', () => {
       await page.locator('#admin-confirm-ok').click();
 
       const error = ada.getByRole('alert');
-      await expect(error).toContainText('Square rejected the update');
+      await expect(error).toContainText('Square would not save this');
       await expect(error).toContainText('Stub refused this update');
       await expect(ada).toHaveAttribute('open');
       await expect(tracking).toHaveValue(typed);
@@ -1640,9 +1672,6 @@ test.describe('admin: signed in', () => {
         });
         await expect(group.locator('.order-row')).toContainText([customer]);
       }
-      await expect(
-        page.getByText(/Done covers the 50 most recent/)
-      ).toBeVisible();
     });
 
     test('a copy button copies, says so, and puts its label back', async ({
@@ -2059,23 +2088,20 @@ test.describe('admin: signed in', () => {
         await expect(page.locator('#order-noun')).toHaveText('shipment');
       });
 
-      test('an open order dims the rest of the list', async ({ page }) => {
+      test('an open order is outlined and the rest stay readable', async ({
+        page,
+      }) => {
         await page.goto('/admin/orders/shipping');
         const ada = adaRow(page);
         const hana = page
           .locator('.order-row')
           .filter({ hasText: 'Hana Hideable' });
-        await expect(hana).toHaveCSS('opacity', '1');
 
         await openRow(ada);
         await page.mouse.move(0, 0);
-        await expect(ada).toHaveCSS('opacity', '1');
-        await expect(hana).toHaveCSS('opacity', '0.6');
-
-        // The open order filtered away: nothing is left to step back for
-        await page.locator('#order-search').fill('Hana');
-        await page.mouse.move(0, 0);
+        await expect(ada).toHaveCSS('outline-style', 'solid');
         await expect(hana).toHaveCSS('opacity', '1');
+        await expect(hana).toHaveCSS('outline-style', 'none');
       });
 
       test('the page behind a confirm dialog does not scroll', async ({

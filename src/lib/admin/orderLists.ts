@@ -7,8 +7,15 @@ import { filterDismissed } from '@/lib/admin/dismissedOrders';
 import { isPaid, toAdminOrder, type AdminOrder } from '@/lib/admin/orders';
 import { listFailedEmails } from '@/lib/email/failedEmails';
 
-/** Done shows, and search looks through, this many of the newest. */
+/** Done shows this many of the newest. */
 export const COMPLETED_LIMIT = 50;
+
+/**
+ * Search reaches further back than Done, a page at a time. The page cap keeps
+ * one search inside a function's time limit.
+ */
+export const SEARCH_PAGE_SIZE = 500;
+export const SEARCH_MAX_PAGES = 4;
 
 const OPEN = {
   shipping: {
@@ -48,8 +55,7 @@ export async function loadOpenOrders(
   );
 }
 
-/** The newest finished orders. Throws when Square cannot be read. */
-export async function loadCompletedOrders(): Promise<AdminOrder[]> {
+async function readCompleted(limit: number, cursor?: string) {
   const result = await squareClient.orders.search({
     locationIds: locationIds(),
     query: {
@@ -61,11 +67,39 @@ export async function loadCompletedOrders(): Promise<AdminOrder[]> {
       },
       sort: { sortField: 'CREATED_AT', sortOrder: 'DESC' },
     },
-    limit: COMPLETED_LIMIT,
+    limit,
+    ...(cursor && { cursor }),
   });
-  return (result.orders ?? []).flatMap(
-    (order) => toAdminOrder(order, 'completed') ?? []
-  );
+  return {
+    orders: (result.orders ?? []).flatMap(
+      (order) => toAdminOrder(order, 'completed') ?? []
+    ),
+    cursor: result.cursor,
+  };
+}
+
+/** The newest finished orders. Throws when Square cannot be read. */
+export async function loadCompletedOrders(): Promise<AdminOrder[]> {
+  return (await readCompleted(COMPLETED_LIMIT)).orders;
+}
+
+/**
+ * Finished orders for a search, newest first. `truncated` says there are older
+ * ones it did not reach. Throws when Square cannot be read.
+ */
+export async function loadCompletedForSearch(): Promise<{
+  orders: AdminOrder[];
+  truncated: boolean;
+}> {
+  const orders: AdminOrder[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
+    const result = await readCompleted(SEARCH_PAGE_SIZE, cursor);
+    orders.push(...result.orders);
+    cursor = result.cursor;
+    if (!cursor) break;
+  }
+  return { orders, truncated: Boolean(cursor) };
 }
 
 /**

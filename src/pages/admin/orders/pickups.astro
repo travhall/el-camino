@@ -1,11 +1,13 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
+import Button from "@/components/admin/Button.astro";
 import OrderEntry from "@/components/admin/OrderEntry.astro";
 import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
 import EmptyState from "@/components/admin/EmptyState.astro";
 import Flash from "@/components/admin/Flash.astro";
 import type { AdminOrder } from "@/lib/admin/orders";
 import { failedOrderIds, loadOpenOrders } from "@/lib/admin/orderLists";
+import { countDismissed } from "@/lib/admin/dismissedOrders";
 import { readyEmails } from "@/lib/admin/readyEmails";
 
 const params = Astro.url.searchParams;
@@ -32,6 +34,8 @@ if (completedId) orders = orders.filter((o) => o.orderId !== completedId);
 const failedEmails = await failedOrderIds();
 const told = await readyEmails(orders.map((o) => o.orderId));
 const count = orders.length;
+// A hidden order is easy to forget; the count is extra, so no error for it
+const hidden = await countDismissed().catch(() => 0);
 ---
 
 <AdminLayout
@@ -73,15 +77,26 @@ const count = orders.length;
           emailFailed={failedEmails.has(order.orderId)}
           readySentAt={told.get(order.orderId)?.sentAt}
           remindedAt={told.get(order.orderId)?.remindedAt}
-          open={order.orderId === params.get("open")}
+         
         />
       ))}
     </div>
 
-    <p id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
-      No orders match your search.
-    </p>
+    <div id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
+      <p class="pb-2">No orders match your search.</p>
+      <Button href="/admin/orders/search" variant="secondary" data-search-all hidden>
+        Search all orders
+      </Button>
+    </div>
   </div>
+
+  {hidden > 0 && (
+    <p class="pt-3 text-center text-sm">
+      <a href="/admin/orders/archive" class="inline-flex min-h-11 items-center text-(--content-meta) underline underline-offset-2">
+        {hidden} hidden {hidden === 1 ? "order" : "orders"}
+      </a>
+    </p>
+  )}
 </AdminLayout>
 
 <script>

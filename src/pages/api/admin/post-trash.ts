@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         summary: `Moved ${named(post.draft)} to the trash`,
       });
       const behind = indexed ? '' : '&unlisted=1';
-      return reply(200, `${POSTS_PAGE}?trashed=1${behind}`, {
+      return reply(200, `${POSTS_PAGE}?trashed=1&id=${post.id}${behind}`, {
         ok: true,
         etag: result.etag,
         indexed,

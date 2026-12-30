@@ -1,25 +1,49 @@
 import { getShopHoursRaw } from '@/lib/shopHours';
 import type { ShopHoursEntry } from '@/lib/shopHours';
+import { getShopStatusConfig, resolveShopStatus } from '@/lib/shopStatus';
+import type { ShopStatusConfig } from '@/lib/shopStatus';
+import { shopClock } from '@/lib/openStatus';
 
 // Store timezone for business hours calculations
 const STORE_TIMEZONE = 'America/Chicago';
 
+// How far ahead to look, so a long closure still gets a real opening day.
+const SEARCH_DAYS = 90;
+
+/** "HH:MM" as a fractional hour, for simple comparison. */
+function toHour(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h + m / 60;
+}
+
 /**
- * Return open/close hours (as 0–23 integers) for a JS day-of-week (0=Sun…6=Sat)
- * from the live admin-managed hours, or null if the store is closed that day.
- * DAYS_OF_WEEK in shopHours is Mon(0)…Sun(6), so we convert with (jsDay + 6) % 7.
+ * The hours the shop keeps on the day `date` falls on, or null if it is closed:
+ * a forced open or closed, then a holiday or short day, then the weekly hours.
+ * A forced close with no end date only closes the day of ordering (`orderDay`):
+ * nobody knows when it will be lifted.
+ * DAYS_OF_WEEK in shopHours is Mon(0)…Sun(6), hence (jsDay + 6) % 7.
  */
-function storeHoursForDay(
-  jsDay: number,
-  hoursData: ShopHoursEntry[]
+function storeHoursOn(
+  date: Date,
+  orderDay: string,
+  hoursData: ShopHoursEntry[],
+  status: ShopStatusConfig
 ): { open: number; close: number } | null {
-  const idx = (jsDay + 6) % 7;
-  const entry = hoursData[idx];
+  const day = shopClock(date).date;
+  const forced =
+    status.mode === 'closed' && !status.until
+      ? { ...status, until: orderDay }
+      : status;
+  const resolved = resolveShopStatus(forced, day);
+  if (resolved.source !== 'auto') {
+    if (resolved.status === 'closed') return null;
+    if (resolved.status === 'short') {
+      return { open: toHour(resolved.open), close: toHour(resolved.close) };
+    }
+  }
+  const entry = hoursData[(storeTimeOf(date).jsDay + 6) % 7];
   if (!entry?.isOpen || !entry.open || !entry.close) return null;
-  const [oh, om] = entry.open.split(':').map(Number);
-  const [ch, cm] = entry.close.split(':').map(Number);
-  // Convert to fractional hours for simple comparison
-  return { open: oh + om / 60, close: ch + cm / 60 };
+  return { open: toHour(entry.open), close: toHour(entry.close) };
 }
 
 /**
@@ -64,48 +88,43 @@ function roundUpTo15(date: Date): Date {
 /**
  * Return the earliest time that is:
  *   (a) at least 2 hours from `from`, rounded up to the next 15-minute mark, AND
- *   (b) during store business hours (from the live admin-managed schedule).
+ *   (b) during store business hours (the live admin-managed schedule, with
+ *       holidays, short days and a forced close applied).
  *
  * When ordering during store hours, the window starts from the order time.
  * When ordering after close (or before open), the 2-hour window starts from
  * the next time the store opens — so open+2h rather than open.
  */
 export async function nextPickupTime(from: Date): Promise<Date> {
-  const hoursData = await getShopHoursRaw();
+  const [hoursData, status] = await Promise.all([
+    getShopHoursRaw(),
+    getShopStatusConfig(),
+  ]);
+  const orderDay = shopClock(from).date;
+  const isOpenAt = (date: Date) => {
+    const hours = storeHoursOn(date, orderDay, hoursData, status);
+    if (!hours) return false;
+    const { hour } = storeTimeOf(date);
+    return hour >= hours.open && hour < hours.close;
+  };
   const initialCandidate = roundUpTo15(
     new Date(from.getTime() + 2 * 60 * 60 * 1000)
   );
 
   // Fast path: order+2h already falls within business hours
-  const { jsDay: iDay, hour: iHour } = storeTimeOf(initialCandidate);
-  const iHours = storeHoursForDay(iDay, hoursData);
-  if (iHours && iHour >= iHours.open && iHour < iHours.close) {
-    return initialCandidate;
-  }
+  if (isOpenAt(initialCandidate)) return initialCandidate;
 
   // After-hours path: find the next time the store opens, then give a full
   // 2-hour window from that open time (e.g. opens 11 AM → ready at 1 PM).
   let candidate = initialCandidate;
-  for (let i = 0; i < 7 * 24 * 4; i++) {
-    const { jsDay, hour } = storeTimeOf(candidate);
-    const hours = storeHoursForDay(jsDay, hoursData);
-    if (hours && hour >= hours.open && hour < hours.close) {
-      const pickupCandidate = roundUpTo15(
+  for (let i = 0; i < SEARCH_DAYS * 24 * 4; i++) {
+    if (isOpenAt(candidate)) {
+      const pickup = roundUpTo15(
         new Date(candidate.getTime() + 2 * 60 * 60 * 1000)
       );
       // The +2h window can itself cross closing time on a short operating
       // day (or past midnight) — only return it if it's still within hours.
-      const { jsDay: pickupDay, hour: pickupHour } =
-        storeTimeOf(pickupCandidate);
-      const pickupHours = storeHoursForDay(pickupDay, hoursData);
-      if (
-        pickupHours &&
-        pickupHour >= pickupHours.open &&
-        pickupHour < pickupHours.close
-      ) {
-        return pickupCandidate;
-      }
-      // Pickup window would exceed close — keep searching for the next slot.
+      if (isOpenAt(pickup)) return pickup;
     }
     candidate = new Date(candidate.getTime() + 15 * 60 * 1000);
   }

@@ -16,6 +16,18 @@ import { getShopStatusConfig, saveShopStatusConfig } from '@/lib/shopStatus';
 
 const REDIRECT_BASE = '/admin/storefront/hours';
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** A short day's two times, or null unless both are times and in order. */
+function shortHours(open: unknown, close: unknown) {
+  if (typeof open !== 'string' || typeof close !== 'string') return null;
+  if (!TIME.test(open) || !TIME.test(close) || close <= open) return null;
+  return { open, close };
+}
+
+const kind = (h: { open?: string }) =>
+  h.open ? 'the short day' : 'the holiday closure';
+
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
     return unauthenticatedResult(
@@ -82,6 +94,12 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       label,
     };
 
+    if (body.get('hours') === 'short') {
+      const short = shortHours(body.get('open'), body.get('close'));
+      if (!short) return redirect(`${REDIRECT_BASE}?error=invalid-hours`);
+      Object.assign(entry, short);
+    }
+
     if (type === 'recurring') {
       if (!recurringVal || !parseMonthDay(recurringVal)) {
         return redirect(`${REDIRECT_BASE}?error=invalid-date`);
@@ -99,7 +117,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     await recordActivity(cookies, {
       action: 'shop-status.add-holiday',
       page: 'hours',
-      summary: `Added the holiday closure "${label}"`,
+      summary: `Added ${kind(entry)} "${label}"`,
     });
     return redirect(`${REDIRECT_BASE}?saved=holiday`);
   }
@@ -121,7 +139,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     await recordActivity(cookies, {
       action: 'shop-status.remove-holiday',
       page: 'hours',
-      summary: `Removed the holiday closure "${removed.label}"`,
+      summary: `Removed ${kind(removed)} "${removed.label}"`,
     });
     return actionResult(request, redirect, done, 200, { ok: true, removed });
   }
@@ -146,13 +164,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
     config.holidays = [
       ...config.holidays.filter((h) => h.id !== id),
-      { id, label, ...when },
+      { id, label, ...when, ...shortHours(get('open'), get('close')) },
     ];
     await saveShopStatusConfig(config);
     await recordActivity(cookies, {
       action: 'shop-status.restore-holiday',
       page: 'hours',
-      summary: `Put back the holiday closure "${label}"`,
+      summary: `Put back ${kind(shortHours(get('open'), get('close')) ?? {})} "${label}"`,
     });
     return actionResult(
       request,

@@ -51,12 +51,14 @@ const rows = summaries
 ---
 
 <AdminLayout title="Waiting" description="People waiting for a size to come back.">
-  {sent && (
+  {sent && !failed && (
     <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)">
-      {failed
-        ? `Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""}. ${failed} failed — check logs.`
-        : `Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""} successfully.`
-      }
+      {`Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""} successfully.`}
+    </div>
+  )}
+  {sent && failed && (
+    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
+      {`Sent ${sent}. ${failed} did not send, and those people are still waiting. Send again to reach them.`}
     </div>
   )}
   {removed && (
@@ -76,7 +78,7 @@ const rows = summaries
   )}
   {fetchError && (
     <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
-      Could not load subscriptions. Check Netlify Blobs configuration.
+      Could not load who is waiting. Reload in a minute.
     </div>
   )}
 
@@ -85,8 +87,8 @@ const rows = summaries
 
   {!fetchError && summaries.length === 0 && (
     <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center">
-      <p class="text-(--content-heading) font-semibold mb-1">No pending subscriptions</p>
-      <p class="text-(--content-meta) text-sm">Customers who request back-in-stock alerts will appear here.</p>
+      <p class="text-(--content-heading) font-semibold mb-1">Nobody is waiting on a size</p>
+      <p class="text-(--content-meta) text-sm">When a customer asks to hear about a sold out size, it shows here.</p>
     </div>
   )}
 
@@ -197,6 +199,11 @@ const rows = summaries
         card.style.opacity = "1";
         card.style.display = "";
         card.removeAttribute("aria-hidden");
+      } else {
+        showToast({
+          message: "Undo did not work. They are still removed; reload and check.",
+          durationMs: 12000,
+        });
       }
     } catch (err) {
       console.error("[bis] Undo failed:", err);
@@ -246,6 +253,7 @@ const rows = summaries
         card.style.display = "";
         card.style.opacity = "1";
         card.removeAttribute("aria-hidden");
+        showToast({ message: "Could not remove them. Nothing changed." });
       }
     });
   });

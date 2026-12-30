@@ -230,7 +230,8 @@ Astro.response.headers.set(
   </script>
 
   <script>
-    import { shopClock } from '@/lib/openStatus';
+    import { holidayOn, shopClock } from '@/lib/openStatus';
+    import { formatTime } from '@/lib/admin/storefront';
 
     // Show a contextual notice when an admin override changes today's status.
     // Runs on every page-load (see highlightToday above).
@@ -239,7 +240,7 @@ Astro.response.headers.set(
       if (!notice) return;
 
       // Dates in an override mean that day at the shop.
-      const { date: todayStr, monthDay } = shopClock(new Date());
+      const { date: todayStr } = shopClock(new Date());
 
       try {
         const res = await fetch('/api/shop-status');
@@ -261,15 +262,19 @@ Astro.response.headers.set(
             }
           }
         } else {
-          for (const h of override.holidays ?? []) {
-            if (
-              (h.date && h.date === todayStr) ||
-              (h.recurring && h.recurring === monthDay)
-            ) {
-              message = `Closed today — ${h.label}`;
-              heroMessage = message;
-              break;
-            }
+          const h = holidayOn<{
+            label: string;
+            date?: string;
+            recurring?: string;
+            open?: string;
+            close?: string;
+          }>(override.holidays ?? [], todayStr);
+          if (h) {
+            message =
+              h.open && h.close
+                ? `Short day today, ${formatTime(h.open)} to ${formatTime(h.close)} — ${h.label}`
+                : `Closed today — ${h.label}`;
+            heroMessage = message;
           }
         }
 

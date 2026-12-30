@@ -103,6 +103,33 @@ export function init(doc: Document = document): () => void {
     if (month && day) fillDays(day, Number(month.value));
   });
 
+  // ── Holiday: closed, or a short day with its own times ───────────────────
+  const shortOpen = doc.getElementById('short-open') as HTMLInputElement | null;
+  const shortClose = doc.getElementById(
+    'short-close'
+  ) as HTMLInputElement | null;
+  const syncShortDay = () => {
+    const short =
+      doc.querySelector<HTMLInputElement>('input[name="hours"]:checked')
+        ?.value === 'short';
+    doc.getElementById('short-hours-row')?.classList.toggle('hidden', !short);
+    if (!shortOpen || !shortClose) return;
+    shortOpen.required = shortClose.required = short;
+    const backwards =
+      short &&
+      !!shortOpen.value &&
+      !!shortClose.value &&
+      shortClose.value <= shortOpen.value;
+    shortClose.setCustomValidity(backwards ? CLOSE_BEFORE_OPEN_MESSAGE : '');
+  };
+  doc
+    .querySelectorAll<HTMLInputElement>('input[name="hours"]')
+    .forEach((radio) => on(radio, 'change', syncShortDay));
+  on(shortOpen, 'input', syncShortDay);
+  on(shortClose, 'input', syncShortDay);
+  // A browser puts a choice back on "back" without an event
+  syncShortDay();
+
   // ── Weekly hours ─────────────────────────────────────────────────────────
   const rows = () =>
     [...doc.querySelectorAll<HTMLElement>('.hours-row')].map((row) => ({
@@ -165,4 +192,28 @@ export function init(doc: Document = document): () => void {
   off.push(() => doc.removeEventListener('invalid', reveal, true));
 
   return () => off.forEach((fn) => fn());
+}
+
+/**
+ * "Closed" with no end date shuts the shop until someone changes it back, so
+ * that one save asks first. Runs on `window` in the capture phase, ahead of the
+ * confirm dialog's own listener on `document`.
+ */
+export function initClosedConfirm(win: Window = window): () => void {
+  const onSubmit = (event: Event) => {
+    const form = event.target as HTMLFormElement;
+    const mode = form.elements?.namedItem('mode') as RadioNodeList | null;
+    const until = form.elements?.namedItem('until') as HTMLInputElement | null;
+    if (!mode || !until) return;
+    if (mode.value === 'closed' && !until.value) {
+      form.dataset.confirm =
+        'Close the shop with no end date? The website will say Closed until you change it back.';
+      form.dataset.confirmAction = 'Close until I change it';
+    } else {
+      delete form.dataset.confirm;
+      delete form.dataset.confirmAction;
+    }
+  };
+  win.addEventListener('submit', onSubmit, true);
+  return () => win.removeEventListener('submit', onSubmit, true);
 }

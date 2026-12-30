@@ -2,16 +2,14 @@
 /**
  * Today's to-do list (plan 264): failed emails first, then orders to ship, pick
  * ups, and sizes people are waiting on that are back. A failed email is fixed in
- * its own row (src/scripts/adminEmailIssues.ts); an order opens on its list.
+ * its own row (src/scripts/adminEmailIssues.ts), and an order opens into the same
+ * slip and actions as on its list (OrderEntry).
  */
 import { Icon } from 'astro-icon/components';
 import Button from './Button.astro';
-import { ageLabel, readyLabel, shortId } from '@/lib/admin/orders';
-import {
-  EMAIL_TODO_LIMIT,
-  type loadToDo,
-  type OrderToDo,
-} from '@/lib/admin/today';
+import OrderEntry from './OrderEntry.astro';
+import { ageLabel, shortId } from '@/lib/admin/orders';
+import { EMAIL_TODO_LIMIT, type loadToDo } from '@/lib/admin/today';
 import {
   emailTypeLabel,
   explainEmailError,
@@ -34,22 +32,6 @@ const failures = [
   !orders.ok && 'Could not load orders.',
   !restock.ok && 'Could not check who is waiting.',
 ].filter(Boolean);
-
-const listPage = {
-  ship: '/admin/orders/shipping',
-  pickup: '/admin/orders/pickups',
-};
-const orderHref = (o: OrderToDo) =>
-  `${listPage[o.kind]}?open=${o.orderId}#order-${o.orderId}`;
-const orderLine = (o: OrderToDo) =>
-  [
-    o.readyBy ? `Ready by ${readyLabel(o.readyBy)}` : '',
-    o.summary,
-    o.readyBy ? '' : ageLabel(o.since),
-    o.told,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
 const people = (n: number) => `${n} ${n === 1 ? 'subscriber' : 'subscribers'}`;
 
@@ -161,22 +143,15 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
     {
       orders.ok &&
         orders.value.map((o) => (
-          <div data-todo-row class={ROW}>
-            <div class="min-w-0 wrap-anywhere">
-              <h3 class={TITLE}>
-                {o.kind === 'ship' ? 'Ship to ' : 'Pick up: '}
-                {o.name}
-              </h3>
-              <p class="text-sm text-(--content-meta)">{orderLine(o)}</p>
-            </div>
-            <Button
-              href={orderHref(o)}
-              variant="filled"
-              aria-label={`Open ${o.name}'s order`}
-            >
-              Open
-            </Button>
-          </div>
+          <OrderEntry
+            order={o.order}
+            kind={o.kind === 'ship' ? 'shipping' : 'pickup'}
+            readySentAt={o.readySentAt}
+            remindedAt={o.remindedAt}
+            prefix={o.kind === 'ship' ? 'Ship to ' : 'Pick up: '}
+            heading="h3"
+            todo
+          />
         ))
     }
 
@@ -249,7 +224,8 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
 
 <script>
   import { init } from '@/scripts/adminEmailIssues';
-  import { init as initCopy } from '@/scripts/adminCopy';
+  // Runs the order actions in place, and copy buttons with them
+  import { init as initOrders } from '@/scripts/adminOrderList';
   init();
-  initCopy();
+  initOrders();
 </script>

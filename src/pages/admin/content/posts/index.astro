@@ -98,11 +98,34 @@ const needsFix = (row: (typeof shown)[number]) =>
   row.missing > 0 || Boolean(row.noCover);
 const toFix = shown.filter(needsFix).length;
 const select = `${inputClasses()} min-h-11 text-base! sm:w-auto!`;
+// The one just trashed, so the notice can put it back
+const undo =
+  done === 'trashed'
+    ? trash.find((row) => row.id === params.get('id'))
+    : undefined;
 ---
 
 <AdminLayout title="Posts" description="News posts.">
   <div class="mx-auto max-w-3xl px-2 pb-8">
-    {done && <Flash tone="success">{DONE[done]}</Flash>}
+    {done && !undo && <Flash tone="success">{DONE[done]}</Flash>}
+    {
+      undo && (
+        <Flash tone="info">
+          <form
+            method="POST"
+            action="/api/admin/post-restore"
+            class="flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>{DONE.trashed}</span>
+            <input type="hidden" name="id" value={undo.id} />
+            <input type="hidden" name="etag" value={undo.etag} />
+            <Button type="submit" variant="filled" size="sm">
+              Undo
+            </Button>
+          </form>
+        </Flash>
+      )
+    }
     {
       params.has('unlisted') && (
         <Flash tone="warning">
@@ -140,7 +163,7 @@ const select = `${inputClasses()} min-h-11 text-base! sm:w-auto!`;
                 ]}
               >
                 {TABS[name]}{' '}
-                <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                <span class="ml-1.5 font-normal tabular-nums">
                   {counts[name]}
                 </span>
               </a>
@@ -182,9 +205,11 @@ const select = `${inputClasses()} min-h-11 text-base! sm:w-auto!`;
               <span>
                 ⚠ {toFix} {toFix === 1 ? 'post needs' : 'posts need'} a fix
               </span>
-              <span class="underline group-aria-pressed/fix:hidden">Show</span>
+              <span class="underline group-aria-pressed/fix:hidden">
+                Show only {toFix === 1 ? 'it' : 'these'}
+              </span>
               <span class="hidden underline group-aria-pressed/fix:inline">
-                Show all
+                Show all posts
               </span>
             </button>
           )}
@@ -212,8 +237,8 @@ const select = `${inputClasses()} min-h-11 text-base! sm:w-auto!`;
                       data-title={row.title}
                       data-edited={row.edited}
                       data-event={row.event?.date}
-                      data-needs={needsFix(row) && !row.blank}
-                      data-blank={row.blank && row.id}
+                      data-needs={needsFix(row) && !row.blank ? '' : undefined}
+                      data-blank={row.blank ? row.id : undefined}
                       hidden={row.blank}
                     >
                       <PostListRow row={row} etag={etags.get(row.id)!} />

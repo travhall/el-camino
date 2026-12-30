@@ -25,6 +25,13 @@ export interface ConfirmData {
   confirmAction?: string;
   confirmWarnIfEmpty?: string;
   confirmWarning?: string;
+  /** Set on a shipping form: repeat its tracking number and carrier. */
+  confirmTracking?: string;
+}
+
+export interface Tracking {
+  number: string;
+  carrier: string;
 }
 
 export interface ConfirmSpec {
@@ -40,16 +47,25 @@ export interface ConfirmSpec {
  */
 export function buildConfirmSpec(
   data: ConfirmData,
-  watchedValue: string | undefined
+  watchedValue: string | undefined,
+  tracking?: Tracking
 ): ConfirmSpec | null {
   if (!data.confirm) return null;
   const warn =
     !!data.confirmWarnIfEmpty &&
     !!data.confirmWarning &&
     (watchedValue ?? '').trim() === '';
+  const number = tracking?.number.trim();
+  const sent = number
+    ? ` Tracking: ${[tracking!.carrier, number].filter(Boolean).join(' ')}.`
+    : '';
+  const noCarrier =
+    number && !tracking!.carrier
+      ? 'No carrier chosen for this tracking number.'
+      : null;
   return {
-    message: data.confirm,
-    warning: warn ? data.confirmWarning! : null,
+    message: data.confirm + sent,
+    warning: warn ? data.confirmWarning! : noCarrier,
     actionLabel: data.confirmAction || 'Confirm',
   };
 }
@@ -163,9 +179,14 @@ function onSubmit(event: Event): void {
 
   const watched = form.dataset.confirmWarnIfEmpty;
   const field = watched ? form.elements.namedItem(watched) : null;
+  const valueOf = (name: string) =>
+    (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
   const spec = buildConfirmSpec(
     form.dataset,
-    field && 'value' in field ? String(field.value) : undefined
+    field && 'value' in field ? String(field.value) : undefined,
+    'confirmTracking' in form.dataset
+      ? { number: valueOf('trackingNumber'), carrier: valueOf('carrier') }
+      : undefined
   );
   if (!spec) return;
 

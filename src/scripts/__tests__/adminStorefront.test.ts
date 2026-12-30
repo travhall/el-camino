@@ -5,6 +5,7 @@ import {
   fillDays,
   refreshLiveStatus,
   CLOSE_BEFORE_OPEN_MESSAGE,
+  initClosedConfirm,
 } from '../adminStorefront';
 
 const row = (day: string, open: boolean, from = '11:00', to = '19:00') => `
@@ -269,5 +270,28 @@ describe('refreshLiveStatus', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await refreshLiveStatus();
     expect($('#storefront-live-status').textContent).toBe('Closed for Easter');
+  });
+});
+
+describe('initClosedConfirm', () => {
+  it('asks only when Closed has no end date', () => {
+    document.body.innerHTML = `<form>
+      <input type="radio" name="mode" value="auto" />
+      <input type="radio" name="mode" value="closed" checked />
+      <input type="date" name="until" />
+    </form>`;
+    const stop = initClosedConfirm(window);
+    const form = document.querySelector('form')!;
+    const submit = () =>
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    submit();
+    expect(form.dataset.confirm).toContain('no end date');
+
+    form.querySelector<HTMLInputElement>('[name="until"]')!.value =
+      '2026-12-31';
+    submit();
+    expect(form.dataset.confirm).toBeUndefined();
+    stop();
   });
 });

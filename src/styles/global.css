@@ -118,6 +118,9 @@
   --surface-primary: var(--color-elco-beeswax-100);
   --surface-secondary: var(--color-elco-beeswax-200);
   --surface-tertiary: var(--color-elco-beeswax-300);
+  /* A card that stands apart: the post featured on home, in the admin */
+  --surface-featured: var(--color-elco-honey-cream-200);
+  --surface-featured-hover: var(--color-elco-honey-cream-300);
   --border-primary: var(--surface-secondary);
   --border-secondary: var(--surface-primary);
   --border-tertiary: var(--surface-tertiary);
@@ -215,6 +218,8 @@
   --surface-primary: var(--color-elco-fig-leaf-900);
   --surface-secondary: var(--color-elco-fig-leaf-800);
   --surface-tertiary: var(--color-elco-fig-leaf-700);
+  --surface-featured: var(--color-elco-honey-cream-900);
+  --surface-featured-hover: var(--color-elco-honey-cream-800);
   /* --border-primary: var(--color-elco-fig-leaf-800);
   --border-secondary: var(--color-elco-fig-leaf-900);
   --border-tertiary: var(--surface-primary); */

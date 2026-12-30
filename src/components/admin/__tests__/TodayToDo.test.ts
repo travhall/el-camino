@@ -19,22 +19,40 @@ const email = {
   error: 'Resend failed: {"name":"validation_error","message":"Invalid `to`"}',
   tracking: 'USPS 9400',
 };
-const ship = {
-  kind: 'ship' as const,
+const order = {
   orderId: 'ORDERSHIPAAAA1111',
-  name: 'Ada Shipper',
-  summary: '2× Test Tee M',
-  since: new Date().toISOString(),
-  readyBy: '',
-  told: '',
+  shortId: 'AAAA1111',
+  createdAt: '',
+  createdAtIso: new Date().toISOString(),
+  completedAt: '',
+  completedAtIso: '',
+  customerName: 'Ada Shipper',
+  customerEmail: 'ada.shipper@example.com',
+  customerPhone: '+15125550100',
+  address: '1 Test St',
+  items: [{ name: 'Test Tee', variation: 'M', qty: '2' }],
+  note: '',
+  total: '$45.00',
+  totalCents: 4500,
+  pickupAt: '',
+  pickupAtIso: '',
+  trackingNumber: '',
+  carrier: '',
+  type: 'SHIPMENT' as const,
 };
+const ship = { kind: 'ship' as const, order };
 const pickup = {
-  ...ship,
   kind: 'pickup' as const,
-  orderId: 'ORDERPICKBBBB2222',
-  name: 'Pat Pickup',
-  readyBy: '2026-11-23T20:00:00.000Z',
-  told: 'Told Sat',
+  order: {
+    ...order,
+    orderId: 'ORDERPICKBBBB2222',
+    shortId: 'BBBB2222',
+    customerName: 'Pat Pickup',
+    pickupAt: 'Mon, Nov 23, 2:00 PM CST',
+    pickupAtIso: '2026-11-23T20:00:00.000Z',
+    type: 'PICKUP' as const,
+  },
+  readySentAt: '2026-11-21T18:00:00.000Z',
 };
 const restock = {
   kind: 'restock' as const,
@@ -96,28 +114,29 @@ describe('TodayToDo', () => {
     );
   });
 
-  it('opens an order on its own list', async () => {
+  it('can finish an order without leaving Today', async () => {
     const document = await render(
       data({ orders: { ok: true, value: [ship, pickup] } })
     );
-    const links = [...document.querySelectorAll('[data-todo-row] a')].map((a) =>
-      a.getAttribute('href')
+    const [shipRow, pickRow] = document.querySelectorAll(
+      'details[data-todo-row]'
     );
-    expect(links).toEqual([
-      '/admin/orders/shipping?open=ORDERSHIPAAAA1111#order-ORDERSHIPAAAA1111',
-      '/admin/orders/pickups?open=ORDERPICKBBBB2222#order-ORDERPICKBBBB2222',
-    ]);
-    const rows = document.querySelectorAll('[data-todo-row]');
-    expect(text(rows[0])).toContain('2× Test Tee M · today');
-    expect(text(rows[1])).toContain('Ready by');
-    expect(text(rows[1])).toContain('Told Sat');
+    expect(
+      shipRow.querySelector('form[data-order-action="shipped"]')
+    ).not.toBeNull();
+    expect(
+      pickRow.querySelector('form[data-order-action="pickedup"]')
+    ).not.toBeNull();
+    expect(text(pickRow.querySelector('summary')!)).toContain('Told');
   });
 
   it('keeps everything needed to fix a failed email inside its row', async () => {
     const document = await render(
       data({ emails: { ok: true, value: [email] } })
     );
-    const row = document.querySelector('details[data-todo-row]')!;
+    const row = document.querySelector(
+      'details[data-todo-row]:not(.order-row)'
+    )!;
     expect(row.hasAttribute('open')).toBe(false);
     expect(row.getAttribute('data-order-id')).toBe(email.orderId);
     expect(text(row)).toContain("email address isn't valid");

@@ -936,9 +936,10 @@ test('takes a post off the site, to the Trash and back', async ({ page }) => {
   await expect(page).toHaveURL(/\?unpublished=1$/);
   await page.waitForLoadState('load');
 
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Move to Trash' }).click();
   await page.locator('#admin-confirm-ok').click();
-  await expect(page).toHaveURL(/\?trashed=1$/);
+  await expect(page).toHaveURL(/\?trashed=1&id=[\w-]+$/);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   await page.waitForLoadState('load');
 
   const trash = page.getByRole('region', { name: 'Trash' });
@@ -960,7 +961,9 @@ test('a legal page has no settings and cannot be taken down', async ({
   await expect(body(page)).toContainText('from the stubbed WordPress');
   await expect(page.getByText('Post settings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unpublish' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move to Trash' })).toHaveCount(
+    0
+  );
 });
 
 /**
@@ -1869,4 +1872,28 @@ test('copies a post from the list, then throws the copy away', async ({
   await original.getByRole('button', { name: 'Move to Trash' }).click();
   await page.locator('#admin-confirm-ok').click();
   await expect(original).toHaveCount(0);
+});
+
+test('"needs a fix" shows only the posts that do, and puts the rest back', async ({
+  page,
+}) => {
+  // A title and no cover photo is something to fix
+  const path = await newPost(page);
+  made.add(path.split('/').pop()!);
+  await page.getByRole('textbox', { name: 'Title' }).fill(`${TITLE} no cover`);
+  await expect(page.getByText('Saved ✓')).toBeVisible();
+
+  await page.goto(LIST);
+  await page.waitForLoadState('load');
+  const rows = page.locator('li[data-search]:visible');
+  const all = await rows.count();
+  const button = page.locator('[data-post-fix]');
+  const toFix = Number((await button.innerText()).match(/\d+/)![0]);
+  expect(toFix).toBeLessThan(all);
+
+  await button.click();
+  await expect(rows).toHaveCount(toFix);
+  await expect(button).toContainText('Show all posts');
+  await button.click();
+  await expect(rows).toHaveCount(all);
 });

@@ -10,8 +10,12 @@ vi.mock('@/lib/square/client', () => ({
 vi.mock('@/lib/admin/dismissedOrders', () => ({ filterDismissed }));
 vi.mock('@/lib/email/failedEmails', () => ({ listFailedEmails }));
 
-const { loadOpenOrders, loadCompletedOrders, failedOrderIds } =
-  await import('../orderLists');
+const {
+  loadOpenOrders,
+  loadCompletedOrders,
+  loadCompletedForSearch,
+  failedOrderIds,
+} = await import('../orderLists');
 
 const order = (id: string, type: string, paid = true) => ({
   id,
@@ -71,6 +75,30 @@ describe('loadCompletedOrders', () => {
       limit: 50,
       query: { sort: { sortOrder: 'DESC' } },
     });
+  });
+});
+
+describe('loadCompletedForSearch', () => {
+  it('follows the cursor through older pages', async () => {
+    search
+      .mockResolvedValueOnce({
+        orders: [order('ORDER_NEW', 'PICKUP')],
+        cursor: 'next',
+      })
+      .mockResolvedValueOnce({ orders: [order('ORDER_OLD', 'SHIPMENT')] });
+    const found = await loadCompletedForSearch();
+    expect(found.orders.map((o) => o.orderId)).toEqual([
+      'ORDER_NEW',
+      'ORDER_OLD',
+    ]);
+    expect(found.truncated).toBe(false);
+    expect(search.mock.calls[1][0].cursor).toBe('next');
+  });
+
+  it('stops at the page cap and says there are older ones', async () => {
+    search.mockResolvedValue({ orders: [], cursor: 'more' });
+    expect((await loadCompletedForSearch()).truncated).toBe(true);
+    expect(search).toHaveBeenCalledTimes(4);
   });
 });
 

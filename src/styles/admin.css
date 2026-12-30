@@ -12,9 +12,41 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
-/* One order open: the others step back, so its lines do not run into the next
-   row. Not when search has filtered the open one away. */
-#orders-list:has(> .order-row[open]:not([style*='display: none']))
-  > .order-row:not([open]):not(:hover, :focus-within) {
-  opacity: 0.6;
+/* One order open: a line round it, so its slip does not run into the next
+   row. The others keep full contrast, they are still there to be read. */
+.order-row[open] {
+  outline: 2px solid var(--content-heading);
+}
+
+/* Below 1024px the bottom bar is fixed over the page: a field reached by
+   keyboard must scroll clear of it. */
+@media (width < 64rem) {
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The browser's placeholder grey is under 4.5:1 on the field colour. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--content-meta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform,
+  .animate-spin,
+  .animate-pulse {
+    transition: none;
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The footer's theme switch is shared with the public site, where it is
+   smaller. */
+footer button {
+  min-height: 2.75rem;
 }

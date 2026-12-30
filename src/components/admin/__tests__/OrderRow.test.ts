@@ -143,14 +143,27 @@ describe('OrderRow', () => {
     ).toContain('Email didn’t send');
   });
 
-  it('can arrive open, at its own anchor, for a link from Today', async () => {
-    const closed = (await render('shipping')).querySelector('.order-row')!;
-    expect(closed.id).toBe('order-ORDERSHIPAAAA1111');
-    expect(closed.hasAttribute('open')).toBe(false);
-    const open = (await render('shipping', {}, { open: true })).querySelector(
-      '.order-row'
-    )!;
-    expect(open.hasAttribute('open')).toBe(true);
+  it('arrives closed, and takes the name Today gives it', async () => {
+    const row = (
+      await render('shipping', {}, { prefix: 'Ship to ', heading: 'h3' })
+    ).querySelector('.order-row')!;
+    expect(row.hasAttribute('open')).toBe(false);
+    expect(row.querySelector('h3')!.textContent).toContain('Ship to');
+  });
+
+  it('flags a late order on its closed line', async () => {
+    const summary = (
+      await render('shipping', { createdAtIso: '2020-01-01T00:00:00Z' })
+    ).querySelector('summary')!;
+    expect(summary.textContent).toMatch(/Waiting \d+ days/);
+  });
+
+  it('can call or text the number on the order', async () => {
+    const row = await render('shipping', {
+      customerPhone: '+1 (512) 555-0100',
+    });
+    expect(row.querySelector('a[href="tel:+15125550100"]')).not.toBeNull();
+    expect(row.querySelector('a[href="sms:+15125550100"]')).not.toBeNull();
   });
 
   it('points an unsent email at Today, outside the tappable line', async () => {

@@ -650,7 +650,7 @@ describe('post-trash', () => {
 
     const res = await act(trash, 'p1', {}, 'text/html');
 
-    expect(res.headers.get('Location')).toBe(`${LIST}?trashed=1`);
+    expect(res.headers.get('Location')).toBe(`${LIST}?trashed=1&id=p1`);
     expect((await recordOf('p1')).trashedAt).not.toBeNull();
     expect(await listed()).toEqual([]);
     expect(purgePosts).toHaveBeenCalled();

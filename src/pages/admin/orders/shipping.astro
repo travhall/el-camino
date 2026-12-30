@@ -1,11 +1,13 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
+import Button from "@/components/admin/Button.astro";
 import OrderEntry from "@/components/admin/OrderEntry.astro";
 import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
 import EmptyState from "@/components/admin/EmptyState.astro";
 import Flash from "@/components/admin/Flash.astro";
 import type { AdminOrder } from "@/lib/admin/orders";
 import { failedOrderIds, loadOpenOrders } from "@/lib/admin/orderLists";
+import { countDismissed } from "@/lib/admin/dismissedOrders";
 
 const params = Astro.url.searchParams;
 const shipped = params.get("shipped");
@@ -30,6 +32,8 @@ try {
 if (shippedId) orders = orders.filter((o) => o.orderId !== shippedId);
 const failedEmails = await failedOrderIds();
 const count = orders.length;
+// A hidden order is easy to forget; the count is extra, so no error for it
+const hidden = await countDismissed().catch(() => 0);
 ---
 
 <AdminLayout
@@ -70,16 +74,35 @@ const count = orders.length;
   <div id="orders-body" class:list={[count === 0 && "hidden"]}>
     <OrdersToolbar count={count} one="shipment" many="shipments" adjective="pending" />
 
+    {count > 1 && (
+      <div class="flex justify-end pb-1">
+        <Button variant="secondary" class="copy-btn" data-copy-addresses>
+          Copy addresses
+        </Button>
+      </div>
+    )}
+
     <div id="orders-list" class="flex flex-col gap-1">
       {orders.map((order) => (
-        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} open={order.orderId === params.get("open")} />
+        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} />
       ))}
     </div>
 
-    <p id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
-      No orders match your search.
-    </p>
+    <div id="no-results" class="hidden text-sm text-(--content-meta) text-center py-8">
+      <p class="pb-2">No orders match your search.</p>
+      <Button href="/admin/orders/search" variant="secondary" data-search-all hidden>
+        Search all orders
+      </Button>
+    </div>
   </div>
+
+  {hidden > 0 && (
+    <p class="pt-3 text-center text-sm">
+      <a href="/admin/orders/archive" class="inline-flex min-h-11 items-center text-(--content-meta) underline underline-offset-2">
+        {hidden} hidden {hidden === 1 ? "order" : "orders"}
+      </a>
+    </p>
+  )}
 </AdminLayout>
 
 <script>

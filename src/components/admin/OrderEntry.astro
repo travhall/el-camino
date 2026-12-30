@@ -19,7 +19,10 @@ interface Props {
   /** When the "your order is ready" email went, and the latest reminder. */
   readySentAt?: string;
   remindedAt?: string;
-  open?: boolean;
+  /** Passed to the row, for Today: "Ship to", its heading level, its mark. */
+  prefix?: string;
+  heading?: 'h2' | 'h3';
+  todo?: boolean;
 }
 
 const {
@@ -28,7 +31,9 @@ const {
   emailFailed,
   readySentAt,
   remindedAt,
-  open: arriveOpen,
+  prefix,
+  heading,
+  todo,
 } = Astro.props;
 const readyOn = formatPickupAt(readySentAt);
 const email = pickupButton({
@@ -37,6 +42,10 @@ const email = pickupButton({
   readyOn,
   remindedOn: formatPickupAt(remindedAt),
 });
+
+// The solid button is the next step: tell them first, then hand it over. With
+// no email address on the order there is nobody to tell
+const emailNext = !readyOn && Boolean(order.customerEmail);
 
 const control = inputClasses({ size: 'sm', block: false });
 const open = kind !== 'completed';
@@ -51,7 +60,9 @@ const who = `${order.customerName}'s order #${order.shortId}`;
   emailFailed={emailFailed}
   readySentAt={readySentAt}
   remindedAt={remindedAt}
-  open={arriveOpen}
+  prefix={prefix}
+  heading={heading}
+  todo={todo}
 >
   {
     kind === 'shipping' && (
@@ -63,6 +74,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
         data-order-action="shipped"
         data-confirm={`Mark ${who} shipped and email the customer a shipping confirmation? This can't be undone.`}
         data-confirm-action="Mark as shipped"
+        data-confirm-tracking
         data-confirm-warn-if-empty="trackingNumber"
         data-confirm-warning="No tracking number. The email will not include tracking."
       >
@@ -95,21 +107,9 @@ const who = `${order.customerName}'s order #${order.shortId}`;
   {
     kind === 'pickup' && (
       <div slot="actions" class="flex flex-col gap-2">
-        <form
-          method="POST"
-          action="/api/admin/mark-pickedup"
-          data-order-action="pickedup"
-          data-confirm={`Mark ${who} as picked up? This completes the order in Square and can't be undone. No email is sent.`}
-          data-confirm-action="Mark as picked up"
-        >
-          <input type="hidden" name="orderId" value={order.orderId} />
-          <Button type="submit" class="w-full">
-            Mark as picked up
-          </Button>
-        </form>
         <Button
-          variant="secondary"
-          class="w-full"
+          variant={emailNext ? 'primary' : 'filled'}
+          fullWidth
           data-order-reminder
           data-order-id={order.orderId}
           data-kind={email.kind}
@@ -127,6 +127,23 @@ const who = `${order.customerName}'s order #${order.shortId}`;
         >
           {email.line}
         </p>
+        <form
+          method="POST"
+          action="/api/admin/mark-pickedup"
+          data-order-action="pickedup"
+          data-confirm={`Mark ${who} as picked up? This completes the order in Square and can't be undone. No email is sent.`}
+          data-confirm-action="Mark as picked up"
+        >
+          <input type="hidden" name="orderId" value={order.orderId} />
+          <Button
+            type="submit"
+            variant={emailNext ? 'filled' : 'primary'}
+            fullWidth
+            data-order-pickedup
+          >
+            Mark as picked up
+          </Button>
+        </form>
       </div>
     )
   }
@@ -212,7 +229,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
         <input type="hidden" name="from" value={listPage} />
         <button
           type="submit"
-          class="min-h-11 w-full cursor-pointer rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+          class="ml-auto block min-h-11 cursor-pointer px-4 rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
         >
           Hide from list
         </button>

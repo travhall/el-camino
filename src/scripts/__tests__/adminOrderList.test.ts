@@ -218,6 +218,33 @@ describe('adminOrderList in the page', () => {
     expect($('#no-results').classList.contains('hidden')).toBe(true);
   });
 
+  it('offers a search of every order when the typed filter finds none', () => {
+    $('#no-results').innerHTML = '<a data-search-all hidden></a>';
+    const search = $('#order-search') as HTMLInputElement;
+    search.value = 'old sam';
+    search.dispatchEvent(new Event('input'));
+    const link = $('[data-search-all]') as HTMLAnchorElement;
+    expect(link.hidden).toBe(false);
+    expect(link.getAttribute('href')).toBe('/admin/orders/search?q=old%20sam');
+    expect(link.textContent).toBe('Search all orders for “old sam”');
+
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    expect(link.hidden).toBe(true);
+  });
+
+  it('leaves a warning on the page when the shipping email fails', async () => {
+    reply(200, { ok: true, emailSent: false });
+    submit($('.ship-form'));
+    await flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const warning = $('[role="alert"]');
+    expect(warning.textContent).toContain(
+      "Ada, #AAAA1111 is marked shipped, but the customer's email did not send."
+    );
+    expect(warning.querySelector('a')?.getAttribute('href')).toBe('/admin');
+  });
+
   it('flips between oldest and newest with one button that names the order', () => {
     const sort = $('#order-sort');
     sort.click();

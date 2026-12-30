@@ -8,15 +8,17 @@ import OrdersSearch from '@/components/admin/OrdersSearch.astro';
 import Flash from '@/components/admin/Flash.astro';
 import { searchOrders, type OrderKind } from '@/lib/admin/orders';
 import {
-  COMPLETED_LIMIT,
   failedOrderIds,
-  loadCompletedOrders,
+  loadCompletedForSearch,
   loadOpenOrders,
 } from '@/lib/admin/orderLists';
 import { readyEmails } from '@/lib/admin/readyEmails';
 import { settle } from '@/lib/admin/today';
 
 const query = Astro.url.searchParams.get('q')?.trim() ?? '';
+// A one letter search matches hundreds; each result is a whole order slip
+const MAX_DONE_SHOWN = 100;
+let olderNotSearched = false;
 
 const LISTS = [
   {
@@ -29,7 +31,15 @@ const LISTS = [
     kind: 'pickup' as OrderKind,
     load: () => loadOpenOrders('pickup'),
   },
-  { label: 'Done', kind: 'completed' as OrderKind, load: loadCompletedOrders },
+  {
+    label: 'Done',
+    kind: 'completed' as OrderKind,
+    load: async () => {
+      const { orders, truncated } = await loadCompletedForSearch();
+      olderNotSearched = truncated;
+      return orders;
+    },
+  },
 ];
 
 const loaded = query
@@ -45,6 +55,12 @@ const groups = searchOrders(
   })),
   query
 );
+let moreDone = false;
+for (const group of groups) {
+  if (group.kind !== 'completed') continue;
+  moreDone = group.orders.length > MAX_DONE_SHOWN;
+  group.orders = group.orders.slice(0, MAX_DONE_SHOWN);
+}
 const broken = loaded.filter((l) => !l.band.ok).map((l) => l.label);
 const failedEmails = query ? await failedOrderIds() : new Set<string>();
 const told = await readyEmails(
@@ -78,7 +94,7 @@ const told = await readyEmails(
   {
     !query && (
       <p class="py-4 text-sm text-(--content-meta)">
-        Type a name, order number or item, then press Enter.
+        Type a name, email, phone, order number or item, then press Enter.
       </p>
     )
   }
@@ -112,9 +128,10 @@ const told = await readyEmails(
   }
 
   {
-    query && (
+    (moreDone || olderNotSearched) && (
       <p class="pt-4 text-center text-xs text-(--content-meta)">
-        Done covers the {COMPLETED_LIMIT} most recent.
+        {moreDone && `Showing the newest ${MAX_DONE_SHOWN} finished matches. `}
+        {olderNotSearched && 'Older orders are in Square Dashboard.'}
       </p>
     )
   }

@@ -8,6 +8,7 @@
  */
 import type { Address, Order } from 'square-legacy';
 import { itemLabel, variationOf } from '@/lib/square/lineItemLabel';
+import { matchesContact } from './contactSearch';
 
 export type OrderKind = 'shipping' | 'pickup' | 'completed';
 
@@ -217,6 +218,23 @@ export function ageLabel(iso: string | null, now: Date = new Date()): string {
   return formatShortDate(iso);
 }
 
+/** A shipment waiting this many days is flagged. */
+export const SHIP_LATE_DAYS = 3;
+
+/** What to flag on an open order that is running late; empty when it is not. */
+export function lateLabel(order: AdminOrder, now: Date = new Date()): string {
+  if (order.type === 'PICKUP') {
+    return order.pickupAtIso && new Date(order.pickupAtIso) < now
+      ? 'Past pick up time'
+      : '';
+  }
+  if (!order.createdAtIso) return '';
+  const days = Math.floor(
+    (now.getTime() - new Date(order.createdAtIso).getTime()) / 86_400_000
+  );
+  return days >= SHIP_LATE_DAYS ? `Waiting ${days} days` : '';
+}
+
 /** "Dec 20", in store time. */
 export function formatShortDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -276,7 +294,7 @@ export function orderSummary(order: AdminOrder): string {
 }
 
 /**
- * The orders in each group whose customer, number or items contain `query`.
+ * The orders in each group whose customer, number, items or contact contain `query`.
  * Groups with no match are left out; an empty query finds nothing.
  */
 export function searchOrders<G extends { orders: AdminOrder[] }>(
@@ -286,12 +304,14 @@ export function searchOrders<G extends { orders: AdminOrder[] }>(
   const q = query.trim().toLowerCase().replace(/^#/, '');
   if (!q) return [];
   return groups.flatMap((group) => {
-    const orders = group.orders.filter((o) =>
-      [
-        o.customerName,
-        o.shortId,
-        ...o.items.map((i) => itemLabel(i.name, i.variation)),
-      ].some((text) => text.toLowerCase().includes(q))
+    const orders = group.orders.filter(
+      (o) =>
+        [
+          o.customerName,
+          o.shortId,
+          ...o.items.map((i) => itemLabel(i.name, i.variation)),
+        ].some((text) => text.toLowerCase().includes(q)) ||
+        matchesContact(q, o.customerEmail, o.customerPhone)
     );
     return orders.length ? [{ ...group, orders }] : [];
   });
