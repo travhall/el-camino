@@ -20,9 +20,24 @@
 // Anything else is logged and answered with an empty object.
 //
 // Wire format is Square's REST JSON (snake_case); the SDK deserializes it.
+//
+// It also moves the local Netlify Blobs store to `.netlify/blobs-stub`, so a
+// stub run never reads or writes what `pnpm dev` has saved.
+import path, { dirname } from 'node:path';
 import { CATEGORIES, PRODUCTS, imageUrl } from './square-catalog.mjs';
 import { ORDERS, searchOrders } from './square-orders.mjs';
 import { PAGES, POSTS } from './wordpress-content.mjs';
+
+// @netlify/dev fixes the store at `.netlify/blobs-serve` and takes no option for
+// it, so the path is swapped where it is built. If a new version builds it
+// another way, nothing fails: check that `.netlify/blobs-stub` still appears.
+const join = path.join;
+path.join = (...parts) => {
+  const joined = join(...parts);
+  return joined.endsWith(join('.netlify', 'blobs-serve'))
+    ? join(dirname(joined), 'blobs-stub')
+    : joined;
+};
 
 const LOCATION_ID = process.env.PUBLIC_SQUARE_LOCATION_ID || 'LOC1';
 const money = (amount) => ({ amount, currency: 'USD' });

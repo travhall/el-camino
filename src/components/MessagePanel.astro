@@ -1,0 +1,42 @@
+---
+// A whole-page message (404, 500, order not found) in the grid look, the same
+// shape as the empty cart: one filled cell, then its ways out as a row of
+// buttons 4px below.
+type Props = {
+  title: string;
+  /** Large faint figure behind the words, such as "404". */
+  watermark?: string;
+};
+
+const { title, watermark } = Astro.props;
+---
+
+<section class="flex h-full min-h-[60dvh] flex-col gap-1 p-1">
+  <div
+    class="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-(--surface-secondary) p-8 text-center"
+  >
+    {
+      watermark && (
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-[clamp(10rem,40vw,32rem)] font-black leading-none text-(--content-heading) opacity-[0.04] select-none"
+        >
+          {watermark}
+        </span>
+      )
+    }
+    <div class="relative max-w-xl">
+      <h1
+        class="mb-6 font-display text-6xl font-black leading-[0.85] text-(--content-heading) lg:text-7xl xl:text-8xl"
+      >
+        {title}
+      </h1>
+      <div class="text-lg text-(--content-body)">
+        <slot />
+      </div>
+    </div>
+  </div>
+  <div class="grid gap-1 sm:auto-cols-fr sm:grid-flow-col">
+    <slot name="actions" />
+  </div>
+</section>

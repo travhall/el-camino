@@ -45,11 +45,13 @@ transformation must be added to that list too.
   admin password is a test value set in that config), runs in CI after the
   e2e gate. That config also sets made-up Cloudinary values; specs fake every
   Cloudinary request. The default config ignores these specs. Netlify Blobs
-  works in the stub dev server (a local store under `.netlify/`, which persists
-  between runs), so specs that write to it must clean up after themselves. The
+  works in the stub dev server (its own store, `.netlify/blobs-stub`, so a run
+  leaves what `pnpm dev` saved in `blobs-serve` alone; `square-stub.mjs` swaps
+  the path). It persists between runs, so specs that write to it must clean up
+  after themselves. The
   posts spec cannot remove all it makes (trashed posts and the imported legal
   pages stay), so records pile up there and have made local runs slow and flaky;
-  deleting `.netlify/blobs-serve` resets the store (it is only test data)
+  deleting `.netlify/blobs-stub` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lighthouse [page names]` — Lighthouse on a spread of staging pages
   (`scripts/lighthouse.mjs`; add new kinds of page to its `PAGES`). Netlify's

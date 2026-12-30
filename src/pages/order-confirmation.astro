@@ -6,6 +6,8 @@ import { MoneyUtils } from '@/lib/square/money';
 import type { Order } from 'square-legacy';
 import type { SquareMoneyObject } from '@/lib/square/types';
 import { Image } from 'astro:assets';
+import Button from '@/components/Button.astro';
+import MessagePanel from '@/components/MessagePanel.astro';
 import { EL_CAMINO_LOGO_DATA_URI } from '@/lib/constants/assets';
 import { getContactInfo } from '@/lib/contactInfo';
 import { resolveViewableOrderId } from '@/lib/checkout/resolveViewableOrderId';
@@ -301,72 +303,65 @@ const nonce = Astro.locals.nonce;
       }
     })();
   </script>
-  <section class="max-w-2xl mx-auto px-4 py-16">
-    {
-      error ? (
-        <div class="text-center">
+  {
+    error ? (
+      <MessagePanel title="Oops! Something went wrong">
+        <p>{error}</p>
+        <Button slot="actions" href="/" size="lg" classes="w-full">
+          Return to Home
+        </Button>
+      </MessagePanel>
+    ) : !orderDetails ? (
+      <MessagePanel title="Order Not Found">
+        <p>
+          We couldn't locate your order details. If you completed payment,
+          please check your email for a confirmation or contact us.
+        </p>
+        <Button slot="actions" href="/" size="lg" classes="w-full">
+          Return to Home
+        </Button>
+      </MessagePanel>
+    ) : (
+      <div data-order-id={orderDetails.id} class="flex flex-col gap-1 p-1">
+        {/* ── Header ─────────────────────────────────────────────────── */}
+        <div class="bg-(--surface-secondary) px-6 py-10 text-center">
           <h1 class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) my-4 lg:my-0">
-            Oops! Something went wrong
+            Thank You!
           </h1>
-          <p class="text-(--content-body) mb-8">{error}</p>
-          <a
-            href="/"
-            class="inline-block bg-(--ui-button-surface) text-(--ui-button-text) border-(--ui-button-border) hover:bg-(--ui-button-surface)/80 font-sans font-semibold transition-all duration-300 border-2 rounded-sm text-lg py-2 px-4"
-          >
-            Return to Home
-          </a>
-        </div>
-      ) : !orderDetails ? (
-        <div class="text-center">
-          <h1 class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) my-4 lg:my-0">
-            Order Not Found
-          </h1>
-          <p class="text-(--content-body) mb-4">
-            We couldn't locate your order details. If you completed payment,
-            please check your email for a confirmation or contact us.
+          <p class="text-(--content-body) mt-3">
+            Your order has been confirmed.
           </p>
-          <a
-            href="/"
-            class="inline-block bg-(--ui-button-surface) text-(--ui-button-text) border-(--ui-button-border) hover:bg-(--ui-button-surface)/80 font-sans font-semibold transition-all duration-300 border-2 rounded-sm text-lg py-2 px-4"
-          >
-            Return to Home
-          </a>
+          <p class="font-mono text-sm font-semibold text-(--content-emphasis) mt-1">
+            Order {shortId}
+          </p>
+          {contactEmail && (
+            <p class="text-xs text-(--content-meta) mt-1">
+              Confirmation sent to {contactEmail}
+            </p>
+          )}
         </div>
-      ) : (
-        <div data-order-id={orderDetails.id}>
-          {/* ── Header ─────────────────────────────────────────────────── */}
-          <div class="text-center mb-8">
-            <h1 class="font-display font-black text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl leading-[0.8] text-(--content-heading) my-4 lg:my-0">
-              Thank You!
-            </h1>
-            <p class="text-(--content-body) mt-3">
-              Your order has been confirmed.
-            </p>
-            <p class="font-mono text-sm font-semibold text-(--content-emphasis) mt-1">
-              Order {shortId}
-            </p>
-            {contactEmail && (
-              <p class="text-xs text-(--content-meta) mt-1">
-                Confirmation sent to {contactEmail}
-              </p>
-            )}
-          </div>
 
+        <div class="grid gap-1 lg:grid-cols-2">
           {/* ── Order Summary ───────────────────────────────────────────── */}
-          <div class="order-summary bg-(--surface-secondary) rounded-lg p-6 mb-6">
-            <h2 class="font-display text-2xl mb-4 text-(--content-heading)">
+          <div
+            class:list={[
+              'order-summary flex flex-col gap-1',
+              !(isPickup || isShipment) && 'lg:col-span-2',
+            ]}
+          >
+            <h2 class="bg-(--surface-secondary) p-4 font-display text-2xl text-(--content-heading)">
               Order Summary
             </h2>
 
             {/* Product line items */}
-            <div>
+            <div class="flex flex-col gap-1">
               {productLineItems.map((item) => {
                 const details = (item.uid && lineItemDetails[item.uid]) || {};
                 const onSale = item.uid ? isSaleItem(item, details) : false;
                 return (
-                  <div class="flex items-center py-4 border-b border-(--surface-tertiary)">
+                  <div class="flex gap-1">
                     {/* Item image */}
-                    <div class="w-16 h-16 mr-4 bg-(--surface-tertiary) rounded overflow-hidden shrink-0">
+                    <div class="w-24 min-h-24 shrink-0 overflow-hidden bg-(--surface-secondary)">
                       {item.uid && lineItemDetails[item.uid]?.image ? (
                         <Image
                           src={lineItemDetails[item.uid].image!}
@@ -389,7 +384,7 @@ const nonce = Astro.locals.nonce;
                     </div>
 
                     {/* Item details */}
-                    <div class="flex-1 flex justify-between gap-4 text-(--content-body)">
+                    <div class="flex flex-1 items-center justify-between gap-4 bg-(--surface-secondary) p-4 text-(--content-body)">
                       <div>
                         <div class="font-medium">{item.name}</div>
                         {item.uid &&
@@ -424,7 +419,7 @@ const nonce = Astro.locals.nonce;
             </div>
 
             {/* Totals breakdown */}
-            <div class="pt-4 space-y-2 text-(--content-body)">
+            <div class="flex-1 space-y-2 bg-(--surface-secondary) p-4 text-(--content-body)">
               {/* Shipping line item */}
               {shippingLineItem && (
                 <div class="flex justify-between text-sm">
@@ -458,7 +453,7 @@ const nonce = Astro.locals.nonce;
               )}
 
               {/* Total */}
-              <div class="flex justify-between font-bold text-(--content-emphasis) border-t border-(--surface-tertiary) pt-3 mt-1">
+              <div class="flex justify-between pt-1 font-bold text-(--content-emphasis)">
                 <span>Total</span>
                 <span class="font-display font-bold text-3xl">
                   {formatMoney(orderDetails.totalMoney)}
@@ -469,7 +464,7 @@ const nonce = Astro.locals.nonce;
 
           {/* ── Fulfillment Details ─────────────────────────────────────── */}
           {(isPickup || isShipment) && (
-            <div class="bg-(--surface-secondary) rounded-lg p-6 mb-6">
+            <div class="bg-(--surface-secondary) p-4">
               {isPickup ? (
                 <>
                   <h2 class="font-display text-2xl mb-4 text-(--content-heading)">
@@ -508,7 +503,7 @@ const nonce = Astro.locals.nonce;
                     )}
 
                     {customerNotes && (
-                      <div class="bg-(--surface-tertiary) rounded p-3">
+                      <div class="bg-(--surface-tertiary) p-3">
                         <p class="text-xs uppercase tracking-wider text-(--content-meta) mb-1">
                           Your Note
                         </p>
@@ -548,20 +543,14 @@ const nonce = Astro.locals.nonce;
               )}
             </div>
           )}
-
-          {/* ── Footer ─────────────────────────────────────────────────── */}
-          <div class="mt-2 text-center">
-            <a
-              href="/shop/all"
-              class="inline-block bg-(--ui-button-surface) text-(--ui-button-text) border-(--ui-button-border) hover:bg-(--ui-button-surface)/80 font-sans font-semibold transition-all duration-300 border-2 rounded-sm text-lg py-2 px-4"
-            >
-              Continue Shopping
-            </a>
-          </div>
         </div>
-      )
-    }
-  </section>
+
+        <Button href="/shop/all" size="lg" classes="w-full">
+          Continue Shopping
+        </Button>
+      </div>
+    )
+  }
 </Layout>
 
 <script>
