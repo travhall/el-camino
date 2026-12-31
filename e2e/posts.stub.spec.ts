@@ -49,6 +49,16 @@ async function openEditor(page: Page, path: string) {
   await expect(page.getByRole('textbox', { name: 'Post text' })).toBeVisible();
 }
 
+/** An insert button. On a phone it is under the bar's "Add". */
+async function insert(page: Page, name: string) {
+  const button = page.getByRole('button', { name, exact: true });
+  const more = page.locator('[data-command="more"]');
+  if (!(await button.isVisible()) && (await more.isVisible())) {
+    await more.click();
+  }
+  await button.click();
+}
+
 async function newPost(page: Page): Promise<string> {
   await page.goto(LIST);
   await page.waitForLoadState('load');
@@ -160,7 +170,9 @@ test('writes a post on a phone, publishes it and reads it', async ({
 }) => {
   await setSource(page, baseURL!, 'wordpress');
   postPath = await newPost(page);
-  await expect(page.getByText('Publishing is not live yet.')).toBeVisible();
+  await expect(
+    page.getByText('Publishing is not live yet.').filter({ visible: true })
+  ).toBeVisible();
 
   await saved(page, async () => {
     await titleBox(page).fill(TITLE);
@@ -182,28 +194,36 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(
     page.getByRole('navigation', { name: 'Admin sections' })
   ).toHaveCount(0);
-  for (const width of [360, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.getByRole('button', { name: 'Add video' }).click();
-    await expect(videoMenu).toBeVisible();
-    const bar = (await page.locator('[data-toolbar]').boundingBox())!;
-    expect(bar.y + bar.height).toBeCloseTo(844, 0);
-    // The page keeps this much room under itself, so no more than two rows.
-    await page.getByRole('button', { name: 'Add video' }).click();
-    const resting = (await page.locator('[data-toolbar]').boundingBox())!;
-    expect(resting.height, `bar at ${width}px`).toBeLessThanOrEqual(104);
-    await page.getByRole('button', { name: 'Add video' }).click();
-    const buttons = await page.locator('[data-toolbar] button').all();
-    expect(buttons).toHaveLength(15);
+  const toolbar = page.locator('[data-toolbar]');
+  const more = page.locator('[data-command="more"]');
+  const thumbs = async (width: number, count: number) => {
+    const buttons = await toolbar.locator('button:visible').all();
+    expect(buttons).toHaveLength(count);
     for (const button of buttons) {
-      const name = `${await button.getAttribute('aria-label')} at ${width}px`;
+      const name = `${await button.getAttribute('data-command')} at ${width}px`;
       const box = (await button.boundingBox())!;
       expect(box.width, name).toBeGreaterThanOrEqual(44);
       expect(box.height, name).toBeGreaterThanOrEqual(44);
       await expect(button, name).toBeInViewport({ ratio: 1 });
     }
+  };
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    // One row at rest: the five most used, and "Add".
+    const resting = (await toolbar.boundingBox())!;
+    expect(resting.y + resting.height).toBeCloseTo(844, 0);
+    expect(resting.height, `bar at ${width}px`).toBeLessThanOrEqual(64);
+    await thumbs(width, 6);
+
+    // "Add" opens the rest above it; nothing is lost on a phone.
+    await more.click();
+    await thumbs(width, 14);
+    await page.getByRole('button', { name: 'Add video' }).click();
+    await expect(videoMenu).toBeVisible();
     await page.getByRole('button', { name: 'Add video' }).click();
     await expect(videoMenu).toBeHidden();
+    await more.click();
+    await expect(toolbar.locator('button:visible')).toHaveCount(6);
   }
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute(
     'aria-pressed',
@@ -348,7 +368,7 @@ async function pick(
   files: Awaited<ReturnType<typeof png>>[]
 ) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: opener }).click();
+  await insert(page, opener);
   await (await chooser).setFiles(files);
 }
 
@@ -524,7 +544,7 @@ const arrive = (upload: Route) =>
 const clipCard = (page: Page) => page.locator('[data-editor] [data-video]');
 
 async function pickClip(page: Page) {
-  await page.getByRole('button', { name: 'Add video' }).click();
+  await insert(page, 'Add video');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload a clip' }).click();
   await (await chooser).setFiles(CLIP);
@@ -541,7 +561,7 @@ test('uploads a clip from the phone and publishes it', async ({
   await saved(page, () => titleBox(page).fill(`${TITLE} clip`));
 
   // Above "Paste a link", and both big enough for a thumb.
-  await page.getByRole('button', { name: 'Add video' }).click();
+  await insert(page, 'Add video');
   const upload = page.getByRole('button', { name: 'Upload a clip' });
   const link = page.getByRole('button', { name: 'Paste a link' });
   await thumbSized(upload, 'Upload a clip');
@@ -550,7 +570,7 @@ test('uploads a clip from the phone and publishes it', async ({
   expect((await upload.boundingBox())!.y).toBeLessThan(
     (await link.boundingBox())!.y
   );
-  await page.getByRole('button', { name: 'Add video' }).click();
+  await insert(page, 'Add video');
 
   await pickClip(page);
   const card = clipCard(page);
@@ -686,7 +706,7 @@ test('adds an event and publishes its card', async ({ page, baseURL }) => {
   const form = page.getByRole('dialog', { name: /event/i });
   const card = page.locator('[data-editor] [data-event]');
   const save = form.getByRole('button', { name: 'Save' });
-  await page.getByRole('button', { name: 'Add event' }).click();
+  await insert(page, 'Add event');
   await expect(form.getByLabel('Location')).toHaveValue('El Camino Skate Shop');
 
   // On the narrowest phones: thumb-sized, no zoom, nothing off the side.
@@ -1066,7 +1086,7 @@ test('offers an event back after the page was dropped with the form open', async
   await setSource(page, baseURL!, 'admin');
   const path = await newPost(page);
   const form = page.getByRole('dialog', { name: /event/i });
-  await page.getByRole('button', { name: 'Add event' }).click();
+  await insert(page, 'Add event');
   await form.getByLabel('Name').fill('Night ride');
   await form.getByLabel('Date').fill('2999-03-03');
 
@@ -1149,7 +1169,7 @@ test('sells a Product from an article, through Quick view', async ({
   await body(page).click();
   await page.keyboard.type('Grab one.');
 
-  await page.getByRole('button', { name: 'Add product' }).click();
+  await insert(page, 'Add product');
   await expect(picker(page)).toBeVisible();
   await picker(page).getByRole('searchbox').fill('Test Tee');
   const rows = offered(page).getByRole('listitem');
@@ -1429,14 +1449,14 @@ test('says where a post can be filed and what the boxes do', async ({
     'Skate Lessons',
   ]);
   await expect(
-    page.getByRole('checkbox', { name: 'Big card on the home page' })
+    page.getByRole('switch', { name: 'Big card on home' })
   ).toHaveAccessibleDescription(
-    'The newest ticked post gets it. With none ticked, the newest post does. The News page is not changed.'
+    'The newest post switched on gets it. With none, the newest post does.'
   );
   await expect(
-    page.getByRole('checkbox', { name: 'Event', exact: true })
+    page.getByRole('switch', { name: 'Event', exact: true })
   ).toHaveAccessibleDescription(
-    'Marks the post as an event on the News page. + Event ticks it for you.'
+    'Marks it as an event on News. Adding an event switches it on.'
   );
 });
 
@@ -1451,8 +1471,7 @@ test('keeps the formatting bar above the text on a computer', async ({
   const textBox = (await body(page).boundingBox())!;
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(textBox.y);
 
-  // A long post: the bar follows down the page, under what is stuck above it:
-  // the Publish row, or only the admin's top bar once that row is in the rail.
+  // A long post: the bar follows down the page, under the Publish row.
   await body(page).click();
   for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
   for (const width of [1440, 800]) {
@@ -1463,8 +1482,7 @@ test('keeps the formatting bar above the text on a computer', async ({
     );
     await expect
       .poll(async () => {
-        const above = width < 1024 ? '[data-editor-bar]' : 'header';
-        const top = await page.locator(above).first().boundingBox();
+        const top = await page.locator('[data-editor-bar]').boundingBox();
         const box = await bar.boundingBox();
         // Null while sideRail.ts is moving the row after a resize.
         if (!top || !box) return Infinity;
@@ -1509,25 +1527,21 @@ test('puts the controls beside the text on a wide screen', async ({ page }) => {
   await expect(rail).toBeHidden();
 
   await page.setViewportSize({ width: 1440, height: 700 });
-  for (const part of [
-    '[data-publish]',
-    '[data-cover]',
-    '[data-field=section]',
-  ]) {
+  // The Publish row stays where it is, over both columns.
+  await expect(rail.locator('[data-publish]')).toHaveCount(0);
+  for (const part of ['[data-cover]', '[data-field=section]']) {
     await expect(rail.locator(part)).toHaveCount(1);
   }
   const text = (await body(page).boundingBox())!;
   expect((await rail.boundingBox())!.x).toBeGreaterThan(text.x + text.width);
 
-  // And back where they were, the cover above the title again.
+  // And back where they were, under the text.
   await page.setViewportSize({ width: 390, height: 844 });
   // By its attribute: a hidden rail has no role, moved out of or not.
-  await expect(page.locator('[data-editor-rail] [data-publish]')).toHaveCount(
-    0
-  );
+  await expect(page.locator('[data-editor-rail] [data-cover]')).toHaveCount(0);
   const cover = (await page.locator('[data-cover]').boundingBox())!;
   const title = (await titleBox(page).boundingBox())!;
-  expect(cover.y).toBeLessThan(title.y);
+  expect(cover.y).toBeGreaterThan(title.y);
 });
 
 test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
@@ -1552,18 +1566,21 @@ test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
       await expect(page.locator(control)).toBeInViewport({ ratio: 1 });
     }
     // One row: what it says beside the buttons never makes it taller.
-    if (width < 1024) {
-      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(58);
-    }
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(58);
   }
 
-  // Why it cannot go out is shown where it can be read, not off the top.
+  // A title and no text: Publish is on, and says what is missing where it can
+  // be read, not off the top.
+  await expect(page.locator('[data-publish]')).toBeDisabled();
+  await titleBox(page).fill(`${TITLE} no text`);
+  await page.evaluate(() =>
+    window.scrollTo({ top: 1000, behavior: 'instant' })
+  );
   await page.locator('[data-publish]').click();
   await expect(page.locator('[data-problems]')).toBeInViewport({ ratio: 1 });
   await expect
     .poll(async () => {
-      // At this width the row is beside the text, under the top bar.
-      const under = (await page.locator('header').first().boundingBox())!;
+      const under = (await row.boundingBox())!;
       const box = (await page.locator('[data-problems]').boundingBox())!;
       return box.y - (under.y + under.height);
     })
@@ -1588,7 +1605,7 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
   const id = path.split('/').pop()!;
   await titleBox(page).fill(`${TITLE} layouts`);
   await body(page).click();
-  await page.getByRole('button', { name: 'Add product' }).click();
+  await insert(page, 'Add product');
   for (const name of ['Test Tee', 'Test Deck', 'Promo Tee']) {
     await picker(page).getByRole('searchbox').fill(name);
     await offered(page)
@@ -1708,7 +1725,7 @@ test('edits a post with its photo, link and video', async ({
     pick(page, 'Add photo', [await png('inside.png', '#c00')])
   );
 
-  await page.getByRole('button', { name: 'Add video' }).click();
+  await insert(page, 'Add video');
   await page.getByRole('button', { name: 'Paste a link' }).click();
   const video = page.getByRole('dialog', { name: 'Add a video' });
   await video.getByLabel('Address').fill('https://youtu.be/dQw4w9WgXcQ');
@@ -1762,7 +1779,7 @@ test('finds posts by view, word and event date', async ({ page, baseURL }) => {
   const id = path.split('/').pop()!;
   await saved(page, () => titleBox(page).fill(title));
   await body(page).click();
-  await page.getByRole('button', { name: 'Add event' }).click();
+  await insert(page, 'Add event');
   const form = page.getByRole('dialog', { name: /event/i });
   await form.getByLabel('Name', { exact: true }).fill('Stub Jam');
   await form.getByLabel('Date').fill('2099-01-09');

@@ -76,6 +76,8 @@ export interface PostData {
   missing?: string[];
   /** No published post is ticked for the big card. */
   noPick?: boolean;
+  /** The last publish did not reach the list: publishing again mends it. */
+  unlisted?: boolean;
 }
 
 /** How long leaving the page waits for a save. */
@@ -278,16 +280,54 @@ export function init({
     if (text) notice.scrollIntoView?.({ block: 'nearest' });
   }
 
+  /** A publish is being readied or sent. */
+  let sending = false;
+  /** Publishing now would put nothing new on the site. */
+  let idle = false;
+  const preview = root.querySelector<HTMLAnchorElement>('a[data-preview]');
+  const draftPreview = preview?.getAttribute('href') ?? '';
+  const arm = () => {
+    publish.disabled = sending || idle;
+  };
+
+  /** With nothing changed there is nothing to preview, only the page to see. */
+  function offerView(view: boolean) {
+    if (!preview?.dataset.view) return;
+    preview.textContent = view ? 'View on site' : 'Preview';
+    preview.setAttribute('href', view ? preview.dataset.view : draftPreview);
+    if (view) preview.target = '_blank';
+    else preview.removeAttribute('target');
+  }
+
   function drawStatus(shown: PostContent) {
+    const changed = published === null || written(shown) !== written(published);
+    idle =
+      published === null
+        ? publishProblems(shown).blocking.length > 1
+        : !changed && !unsure && !data.unlisted;
+    arm();
+    for (const control of root!.querySelectorAll<HTMLElement>(
+      '[data-when-changed]'
+    )) {
+      control.hidden = published === null || !changed;
+    }
+    offerView(published !== null && !changed);
     const status = root!.querySelector('[data-post-status]');
     if (!status) return;
-    status.textContent = postStatus(
-      published !== null,
-      published !== null && written(shown) !== written(published)
-    );
+    const [lead, tail] = postStatus(published !== null, changed).split(' · ');
+    // Two parts, so a phone can show only the second.
+    const part = (name: string, text: string) => {
+      const span = document.createElement('span');
+      span.className = `post-editor-${name}`;
+      span.textContent = text;
+      return span;
+    };
+    if (tail) {
+      status.replaceChildren(part('lead', `${lead} · `), part('tail', tail));
+    } else {
+      status.textContent = lead;
+    }
     status.toggleAttribute('data-live', published !== null);
-    const copy = root!.querySelector('[data-post-status-copy]');
-    if (copy) copy.textContent = status.textContent;
   }
   drawStatus(content);
 
@@ -723,6 +763,8 @@ export function init({
   const lock = (on: boolean) => {
     for (const control of whileSending) control.disabled = on;
     events.lock(on);
+    sending = on;
+    arm();
   };
 
   function list(found: string[]) {
@@ -748,9 +790,11 @@ export function init({
         `${notPublished()} Restore or discard the unsaved text first.`
       );
     }
-    publish.disabled = true;
+    sending = true;
+    arm();
     const notReady = await settle();
-    publish.disabled = false;
+    sending = false;
+    arm();
     if (notReady) return tell(`${notPublished()} ${notReady}`);
     // One may have been picked while that saved.
     if (held(`${notPublished()} `)) return;
@@ -867,8 +911,9 @@ export function init({
     });
   }
 
-  const preview = root.querySelector<HTMLAnchorElement>('a[data-preview]');
   preview?.addEventListener('click', async (event) => {
+    // "View on site" is an ordinary link.
+    if (preview.target) return;
     event.preventDefault();
     tell('');
     if (held()) return;
@@ -882,7 +927,7 @@ export function init({
       if (notReady) tell(notReady);
       return;
     }
-    const href = preview.getAttribute('href')!;
+    const href = draftPreview;
     if (!tab) return go(href);
     tab.location.replace(href);
     tab.focus();

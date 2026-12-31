@@ -50,6 +50,8 @@ interface Props {
    * with tabs has it (Posts).
    */
   inlineBar?: boolean;
+  /** No title on screen: the page draws its own top row (the post editor). */
+  hideTitle?: boolean;
 }
 
 const {
@@ -58,6 +60,7 @@ const {
   hideBottomNav = false,
   titleBar = true,
   inlineBar = false,
+  hideTitle = false,
 } = Astro.props;
 
 // "Page - Section - El Camino Admin"; the section's pages show as tabs under
@@ -166,7 +169,7 @@ const nonce = Astro.locals.nonce;
 
     <!-- Page Header -->
     {
-      !wideRow && (
+      !wideRow && !hideTitle && (
         <div
           class:list={[
             'admin-title mt-5 mb-3 px-3',
@@ -209,10 +212,15 @@ const nonce = Astro.locals.nonce;
 
     <!-- Main Content -->
     <main
-      class="p-1 lg:p-4 relative min-h-[calc(100vh-100px)]"
+      class:list={[
+        'px-1 pb-1 relative min-h-[calc(100vh-100px)]',
+        // A page with no title brings its own top row, under the bar's own gap.
+        !hideTitle && 'pt-1 lg:p-4',
+      ]}
       id="main-content"
       tabindex="-1"
     >
+      {hideTitle && <h1 class="sr-only">{title}</h1>}
       <!-- Page Content -->
       <div class:list={[(wideRow || titleBar) && 'mx-auto max-w-340']}>
         <slot />

@@ -14,35 +14,57 @@ interface Props {
 
 const { videoUploads } = Astro.props;
 
+// `extra`: not on a phone's one row, so it sits under "Add" there.
 const FORMATTING = [
   { command: 'bold', label: 'Bold', icon: 'uil:bold' },
   { command: 'italic', label: 'Italic', icon: 'uil:italic' },
   { command: 'heading', label: 'Heading', text: 'H2' },
-  { command: 'subheading', label: 'Subheading', text: 'H3' },
+  { command: 'subheading', label: 'Subheading', text: 'H3', extra: true },
   { command: 'link', label: 'Link', icon: 'uil:link' },
   { command: 'bulletList', label: 'Bullet list', icon: 'uil:list-ul' },
-  { command: 'orderedList', label: 'Numbered list', icon: 'uil:list-ol-alt' },
-  { command: 'quote', label: 'Quote', text: '“ ”' },
+  {
+    command: 'orderedList',
+    label: 'Numbered list',
+    icon: 'uil:list-ol-alt',
+    extra: true,
+  },
+  { command: 'quote', label: 'Quote', text: '“ ”', extra: true },
 ];
 
 const INSERTS = [
-  { command: 'divider', label: 'Add divider', text: '+ Divider' },
-  { command: 'photo', label: 'Add photo', text: '+ Photo' },
-  { command: 'video', label: 'Add video', text: '+ Video', menu: true },
-  { command: 'product', label: 'Add product', text: '+ Product' },
-  { command: 'event', label: 'Add event', text: '+ Event' },
+  { command: 'photo', label: 'Add photo', text: 'Photo', icon: 'uil:image' },
+  {
+    command: 'video',
+    label: 'Add video',
+    text: 'Video',
+    icon: 'uil:video',
+    menu: true,
+  },
+  {
+    command: 'product',
+    label: 'Add product',
+    text: 'Product',
+    icon: 'uil:tag-alt',
+  },
+  {
+    command: 'event',
+    label: 'Add event',
+    text: 'Event',
+    icon: 'uil:calendar-alt',
+  },
+  {
+    command: 'divider',
+    label: 'Add divider',
+    text: 'Divider',
+    icon: 'uil:minus',
+  },
 ];
 
 const button =
-  'flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold whitespace-nowrap aria-pressed:bg-(--ui-button-surface) aria-pressed:text-(--ui-button-text)';
+  'post-toolbar-button flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap';
 ---
 
-<div
-  data-toolbar
-  role="toolbar"
-  aria-label="Formatting"
-  class="fixed inset-x-0 bottom-0 z-40 border-t border-(--border-primary) bg-(--surface-secondary) px-1 py-0.5"
->
+<div data-toolbar role="toolbar" aria-label="Formatting" class="post-toolbar">
   {/* The phone's own picker: camera or library, several at once. */}
   <input type="file" data-photo-file accept="image/*" multiple hidden />
   {
@@ -54,7 +76,7 @@ const button =
   <div
     id="video-menu"
     data-video-menu
-    class="flex flex-col items-center"
+    class="post-toolbar-menu flex-col"
     hidden
   >
     {
@@ -76,15 +98,16 @@ const button =
       Paste a link
     </button>
   </div>
-  <div class="flex flex-wrap justify-center">
+  <div class="post-toolbar-row">
     {
-      FORMATTING.map(({ command, label, icon, text }) => (
+      FORMATTING.map(({ command, label, icon, text, extra }) => (
         <button
           type="button"
           data-command={command}
+          data-extra={extra ? '' : undefined}
           aria-label={label}
           title={label}
-          class:list={[button, 'flex-1 sm:max-w-14']}
+          class={button}
         >
           {icon ? (
             <Icon name={icon} class="size-5" aria-hidden="true" />
@@ -94,23 +117,34 @@ const button =
         </button>
       ))
     }
-  </div>
-  <div class="flex flex-wrap justify-center gap-1">
+    <span class="post-toolbar-fill" aria-hidden="true"></span>
     {
-      INSERTS.map(({ command, label, text, menu }) => (
+      INSERTS.map(({ command, label, text, icon, menu }) => (
         <button
           type="button"
           data-command={command}
           data-insert
+          data-extra
           aria-label={label}
+          title={label}
           aria-expanded={menu ? 'false' : undefined}
           aria-controls={menu ? 'video-menu' : undefined}
-          class:list={[button, 'px-2 sm:px-3']}
+          class:list={[button, 'px-3']}
         >
-          {text}
+          <Icon name={icon} class="size-5" aria-hidden="true" />
+          <span>{text}</span>
         </button>
       ))
     }
+    <button
+      type="button"
+      data-command="more"
+      aria-expanded="false"
+      class:list={[button, 'post-toolbar-more']}
+    >
+      <Icon name="uil:plus" class="size-5" aria-hidden="true" />
+      Add
+    </button>
   </div>
 </div>
 

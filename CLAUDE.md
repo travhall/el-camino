@@ -164,10 +164,18 @@ transformation must be added to that list too.
   anything inside a `data-live` block must work from listeners on the document.
 - The Posts list is cards from 640px (`PostListRow.astro`, a line on a phone),
   and its tabs and search share the title row (`inlineBar` on `AdminLayout`).
-  In the editor, from 1024px `src/scripts/postEditor/sideRail.ts` moves every
-  `data-rail` element (Publish row, cover, settings, actions) into the column
-  beside the text and back again below it, so a new control there needs that
-  attribute, and nothing may rely on where those elements sit in the page.
+  In the editor the publish row (state, Preview, Publish) is its own band under
+  the top bar at every width, then the dark formatting bar (dark so it is not
+  read as nav), then one filled sheet holding the title and text. It runs the
+  width of the window. Publish is off with nothing to publish (`drawStatus` in
+  `postEditor/index.ts`), "Discard changes" shows only with changes, and a
+  published, unchanged post offers "View on site" for Preview. From 1024px
+  `src/scripts/postEditor/sideRail.ts` moves every `data-rail` element (WordPress
+  note, cover, settings, actions) into the column beside the sheet and back under
+  it below that, so a new control there needs that attribute, and nothing may
+  rely on where those elements sit in the page. Below 640px the bar is one row
+  and "Add" opens the rest (`data-extra`), so an e2e on a phone uses `insert()`
+  in `posts.stub.spec.ts`.
 - The order pages (`src/pages/admin/orders/{shipping,pickups,archive,search}.astro`)
   share `OrderEntry` (a row plus that list's actions, so the search offers the
   same ones), `OrderRow` (a `<details class="order-row">`, closed until tapped),

@@ -3,6 +3,7 @@
 // these fields by their data attributes. Legal pages have none of them.
 import { inputClasses } from '@/lib/admin/ui';
 import Button from '@/components/admin/Button.astro';
+import Switch from '@/components/admin/Switch.astro';
 import { SECTIONS, type PostContent, type Tag } from '@/lib/posts/types';
 
 interface Props {
@@ -12,22 +13,21 @@ interface Props {
 }
 
 const { content, tags } = Astro.props;
-const label = 'mb-1 block text-sm font-semibold';
+const label = 'mb-1 block text-sm text-(--content-meta)';
 // Under 16px an iPhone zooms in.
 const input = `${inputClasses()} text-base!`;
-const note = 'mb-2 pl-8 text-sm text-(--content-meta)';
-const check = 'flex min-h-11 items-center gap-3';
+// A switch and what it does, the whole row the target.
+const row =
+  'flex min-h-16 cursor-pointer items-center justify-between gap-3 bg-(--surface-secondary) py-2 pr-2 pl-4';
 ---
 
 <section
   data-rail
   aria-labelledby="post-settings-title"
-  class="mt-8 border border-(--border-primary) bg-(--surface-secondary) p-4"
+  class="flex flex-col gap-1"
 >
-  <h2 id="post-settings-title" class="mb-3 text-lg font-semibold">
-    Post settings
-  </h2>
-  <div class="flex flex-col gap-4">
+  <h2 id="post-settings-title" class="sr-only">Post settings</h2>
+  <div class="flex flex-col gap-3 bg-(--surface-secondary) p-4">
     <label>
       <span class={label}>Section</span>
       <select data-field="section" class={input}>
@@ -42,39 +42,9 @@ const check = 'flex min-h-11 items-center gap-3';
     </label>
 
     <div>
-      <label class={check}>
-        <input
-          type="checkbox"
-          data-field="event"
-          checked={content.event}
-          aria-describedby="post-event-note"
-          class="size-5"
-        />
-        Event
-      </label>
-      <p id="post-event-note" class={note}>
-        Marks the post as an event on the News page. + Event ticks it for you.
-      </p>
-      <label class={check}>
-        <input
-          type="checkbox"
-          data-field="featured"
-          checked={content.featured}
-          aria-describedby="post-featured-note"
-          class="size-5"
-        />
-        Big card on the home page
-      </label>
-      <p id="post-featured-note" class={note}>
-        The newest ticked post gets it. With none ticked, the newest post does.
-        The News page is not changed.
-      </p>
-    </div>
-
-    <div>
       <label class={label} for="post-tag">Tags</label>
-      <ul data-tag-list class="mb-2 flex flex-wrap gap-2"></ul>
-      <div class="flex gap-2">
+      <ul data-tag-list class="mb-1 flex flex-wrap gap-1"></ul>
+      <div class="flex gap-1">
         <input
           id="post-tag"
           data-tag-input
@@ -83,7 +53,7 @@ const check = 'flex min-h-11 items-center gap-3';
           enterkeyhint="done"
           class={input}
         />
-        <Button data-tag-add variant="secondary">Add</Button>
+        <Button data-tag-add variant="filled">Add</Button>
       </div>
       <datalist id="post-tags">
         {tags.map((tag) => <option value={tag.name} data-slug={tag.slug} />)}
@@ -102,4 +72,35 @@ const check = 'flex min-h-11 items-center gap-3';
       />
     </label>
   </div>
+
+  <label class={row}>
+    <span class="min-w-0">
+      <span id="post-event-label" class="block font-semibold">Event</span>
+      <span id="post-event-note" class="block text-sm text-(--content-meta)">
+        Marks it as an event on News. Adding an event switches it on.
+      </span>
+    </span>
+    <Switch
+      data-field="event"
+      checked={content.event}
+      aria-labelledby="post-event-label"
+      aria-describedby="post-event-note"
+    />
+  </label>
+  <label class={row}>
+    <span class="min-w-0">
+      <span id="post-featured-label" class="block font-semibold">
+        Big card on home
+      </span>
+      <span id="post-featured-note" class="block text-sm text-(--content-meta)">
+        The newest post switched on gets it. With none, the newest post does.
+      </span>
+    </span>
+    <Switch
+      data-field="featured"
+      checked={content.featured}
+      aria-labelledby="post-featured-label"
+      aria-describedby="post-featured-note"
+    />
+  </label>
 </section>

@@ -4,87 +4,216 @@
  */
 /* The height of the Publish row. The bar above it is --admin-header. */
 :root {
-  --editor-bar: 3.5625rem;
+  --editor-bar: 3.5rem;
 }
 
+/* Its own row under the top bar: where the post stands, and publishing it. */
 .post-editor-bar {
   position: sticky;
   top: var(--admin-header);
   z-index: 40;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: var(--editor-bar);
-  margin-bottom: 0.75rem;
-  padding: 0.375rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  align-items: stretch;
+  gap: 4px;
+  height: var(--editor-bar);
+  padding-bottom: 4px;
   background: var(--surface-primary);
+}
+
+.post-editor-bar > a,
+.post-editor-bar > button,
+.post-editor-bar > form > button {
+  height: auto;
+}
+
+/* Nothing to publish: flat, so it does not ask to be pressed. */
+.post-editor-bar > [data-publish]:disabled {
+  opacity: 1;
+  border-color: transparent;
+  background: var(--surface-tertiary);
+  color: var(--content-meta);
 }
 
 .post-editor-states {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.75rem;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  padding: 0 0.625rem;
+  background: var(--surface-tertiary);
   font-size: 0.75rem;
-  line-height: 1.1rem;
+  line-height: 1.05rem;
 }
 
-/* Draft or Published: a label of its own, so it is not read with "Saved". */
+/* Draft or Published: said on its own, so it is not read with "Saved". */
 .post-editor-status {
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border-tertiary);
-  background: var(--surface-secondary);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.05;
   color: var(--content-heading);
 }
 
 .post-editor-status[data-live] {
-  border-color: var(--status-success-border);
-  background: var(--status-success-bg);
   color: var(--status-success-text);
+}
+
+/* A phone has no room for both halves: green already says "published". */
+@media (max-width: 639px) {
+  .post-editor-lead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .post-editor-tail {
+    display: block;
+  }
+
+  .post-editor-tail::first-letter {
+    text-transform: uppercase;
+  }
 }
 
 @media (min-width: 640px) {
   .post-editor-states {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 0 1rem;
     font-size: 0.875rem;
   }
+
+  .post-editor-status {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .post-editor-status {
+    font-size: 1.5rem;
+    white-space: nowrap;
+  }
+}
+
+/* "Published ✓": one line where there is room, so the post stays in sight. */
+@media (min-width: 640px) {
+  [data-published] {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding-right: 3.5rem;
+  }
+
+  [data-published] p {
+    margin: 0;
+  }
+
+  [data-published-close] {
+    position: absolute;
+    top: 50%;
+    right: 0.25rem;
+    margin: 0;
+    translate: 0 -50%;
+  }
+}
+
+.post-editor-note {
+  background: var(--status-warning-bg);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  color: var(--status-warning-text);
+}
+
+/* What is being written: one filled sheet, the text in a column down it. */
+.post-editor-sheet {
+  background: var(--surface-secondary);
+  padding: 1.25rem 1rem 2.5rem;
+}
+
+.post-editor-page {
+  max-width: 42.5rem;
+  margin-inline: auto;
 }
 
 .post-editor-rail {
   display: none;
 }
 
+.post-editor-main > [data-cover],
+.post-editor-main > section,
+.post-editor-actions {
+  margin-top: 4px;
+}
+
+.post-editor-main > [data-cover] {
+  margin-top: 1.25rem;
+}
+
+.post-editor-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-cover] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* With no photo yet, the whole block is the button. */
+[data-cover]:has([data-cover-image][hidden]) [data-cover-pick] {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-tertiary);
+}
+
+[data-cover] > div > * {
+  flex: 1;
+}
+
 /*
- * From 1024px: the text in the middle of its column, the controls in one beside
- * it (sideRail.ts moves them there) that stays in view.
+ * From 1024px: the sheet beside a column for the cover and settings
+ * (sideRail.ts moves them there), which stays in view.
  */
 @media (min-width: 1024px) {
   .post-editor {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
     align-items: start;
-    gap: 1rem;
+    gap: 4px;
   }
 
   .post-editor-main {
-    width: 100%;
-    max-width: 48rem;
     min-width: 0;
-    margin-inline: auto;
+  }
+
+  .post-editor-sheet {
+    min-height: calc(100vh - var(--admin-header) - var(--editor-bar) - 3.5rem);
+    padding: 2.5rem 1.5rem 6rem;
   }
 
   .post-editor-rail {
     position: sticky;
-    top: var(--admin-header);
+    top: calc(var(--admin-header) + var(--editor-bar));
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-height: calc(100vh - var(--admin-header));
+    max-height: calc(100vh - var(--admin-header) - var(--editor-bar));
     overflow-y: auto;
     padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .post-editor-rail > [hidden] {
+    display: none;
   }
 
   .post-editor-rail > * {
@@ -92,46 +221,112 @@
     margin: 0;
   }
 
-  .post-editor-rail .post-editor-bar {
-    position: static;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    padding: 0;
-    border: 0;
-  }
-
-  .post-editor-rail .post-editor-states {
-    flex: none;
-    justify-content: space-between;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
-    background: var(--surface-secondary);
-  }
-
-  .post-editor-rail [data-cover],
-  .post-editor-rail > div:last-child {
-    padding: 0.75rem;
-    background: var(--surface-secondary);
-  }
-
-  .post-editor-rail [data-cover] button {
-    background: var(--surface-primary);
-  }
-
   .post-editor-rail [data-cover] img {
     height: auto;
     aspect-ratio: 16 / 9;
   }
+}
 
-  .post-editor-rail > section {
-    border: 0;
+/*
+ * The formatting bar: a dark strip, so it is not read as more of the nav. On a
+ * touch screen it is fixed above the keyboard.
+ */
+.post-toolbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 4px;
+  background: var(--content-heading);
+  color: var(--surface-primary);
+  container-type: inline-size;
+}
+
+.post-toolbar-row,
+.post-toolbar-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-toolbar-menu {
+  flex-wrap: nowrap;
+}
+
+.post-toolbar-menu[hidden] {
+  display: none;
+}
+
+.post-toolbar-button:hover {
+  background: color-mix(in oklch, var(--surface-primary) 18%, transparent);
+}
+
+.post-toolbar-button:focus-visible {
+  outline: 2px solid var(--surface-primary);
+  outline-offset: -2px;
+}
+
+.post-toolbar-button[aria-pressed='true'],
+.post-toolbar-button[aria-expanded='true'] {
+  background: var(--surface-primary);
+  color: var(--content-heading);
+}
+
+.post-toolbar-fill {
+  flex: 1;
+}
+
+.post-toolbar-more {
+  display: none;
+}
+
+/* Too narrow for one row: two on purpose, the text's look then what to add. */
+@container (max-width: 56rem) {
+  .post-toolbar-fill {
+    flex-basis: 100%;
+  }
+}
+
+/* A phone: one row, and "Add" for the rest, which opens above it. */
+@media (max-width: 639px) {
+  .post-toolbar-row .post-toolbar-button {
+    flex: 1;
+  }
+
+  .post-toolbar-row .post-toolbar-more {
+    display: flex;
+    flex: 2;
+    background: var(--ui-button-surface);
+    color: var(--ui-button-text);
+  }
+
+  .post-toolbar [data-extra] {
+    display: none;
+    order: -2;
+  }
+
+  .post-toolbar[data-more-open] [data-extra] {
+    display: flex;
+    flex: 1 1 30%;
+  }
+
+  .post-toolbar-fill {
+    display: none;
+    flex-basis: 100%;
+    order: -1;
+    border-bottom: 1px solid
+      color-mix(in oklch, var(--surface-primary) 30%, transparent);
+  }
+
+  .post-toolbar[data-more-open] .post-toolbar-fill {
+    display: block;
   }
 }
 
 /*
  * What is scrolled to (a message, the cursor) is not left under a bar: the two
- * at the top, and on a phone the formatting bar at the bottom.
+ * at the top, and on a touch screen the formatting bar at the bottom.
  */
 html:has([data-post-editor]) {
   scroll-padding-top: calc(var(--admin-header) + var(--editor-bar) + 0.5rem);
@@ -144,14 +339,19 @@ html:has([data-post-editor]) {
   resize: none;
   field-sizing: content;
   font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.15;
+  font-size: 2.375rem;
+  font-weight: 800;
+  line-height: 1.1;
   color: var(--content-heading);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--border-tertiary);
-  padding: 0.5rem 0;
+  padding: 0.25rem 0;
+}
+
+@media (min-width: 1024px) {
+  .post-editor-title {
+    font-size: 3.25rem;
+  }
 }
 
 [data-editor] .ProseMirror {
@@ -341,7 +541,7 @@ html:has([data-post-editor]) {
   align-items: center;
   column-gap: 0.75rem;
   margin: 0;
-  background: var(--surface-secondary);
+  background: var(--surface-primary);
 }
 
 @media (min-width: 640px) {
@@ -660,22 +860,20 @@ html:has([data-post-editor]) {
   cursor: pointer;
 }
 
-/* Room for the two rows of the fixed formatting bar under the footer. */
+/* Room for the fixed formatting bar under the footer. */
 body:has([data-toolbar]) {
   padding-bottom: 6.5rem;
 }
 
-/* With the Publish row in the rail, only the formatting bar is over the text. */
-@media (min-width: 1024px) {
-  html:has([data-post-editor]) {
-    --editor-bar: 0px;
+@media (max-width: 639px) {
+  body:has([data-toolbar]) {
+    padding-bottom: 4rem;
   }
 }
 
 /*
  * A computer has no keyboard rising over the page, so the bar sits above the
- * text, where it is seen, and stays at the top of the window in a long post.
- * These rules are unlayered, so they win over the bar's own utility classes.
+ * sheet, where it is seen, and stays at the top of the window in a long post.
  */
 @media (min-width: 768px) and (pointer: fine) {
   [data-toolbar] {
@@ -684,20 +882,12 @@ body:has([data-toolbar]) {
     bottom: auto !important; /* toolbar.ts sets it for phone keyboards */
     display: flex;
     flex-direction: column;
-    margin-bottom: 0.75rem;
-    border: 1px solid var(--border-primary);
+    border-bottom: 4px solid var(--surface-primary);
   }
 
   /* Under the buttons, so that opening it moves none of them. */
   [data-toolbar] [data-video-menu] {
     order: 1;
-  }
-
-  [data-toolbar] [data-insert] {
-    margin: 0.25rem;
-    padding: 0 0.875rem;
-    border: 1px solid var(--content-meta);
-    background: var(--surface-primary);
   }
 
   body:has([data-toolbar]) {

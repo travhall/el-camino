@@ -695,15 +695,19 @@ describe('publishing', () => {
     expect(asked().confirmWarnIfEmpty).toBeUndefined();
   });
 
-  it('shows what is missing instead of asking', async () => {
-    open({
-      draft: content({ title: '', doc: { type: 'doc', content: [] } }),
-    });
+  it.each([
+    ['a title', content({ title: '' }), 'Add a title'],
+    [
+      'text',
+      content({ doc: { type: 'doc', content: [] } }),
+      'Write something first',
+    ],
+  ])('shows %s is missing instead of asking', async (_what, draft, said) => {
+    open({ draft });
 
     await click('[data-publish]');
 
-    expect($('[data-problems]').textContent).toContain('Add a title');
-    expect($('[data-problems]').textContent).toContain('Write something first');
+    expect($('[data-problems]').textContent).toContain(said);
     expect(asked().confirm).toBeUndefined();
     expect(calls('/api/admin/post-publish')).toEqual([]);
   });
@@ -1096,6 +1100,78 @@ describe('whether the post is on the site', () => {
 
     title('A post');
     expect(status()).toBe('Published');
+  });
+
+  const publishButton = () => $<HTMLButtonElement>('[data-publish]');
+  const preview = () => $<HTMLAnchorElement>('a[data-preview]');
+
+  it('offers Publish only when there is something to publish', () => {
+    open({ published: content() });
+    expect(publishButton().disabled).toBe(true);
+
+    title('Changed');
+    expect(publishButton().disabled).toBe(false);
+
+    title('A post');
+    expect(publishButton().disabled).toBe(true);
+  });
+
+  it('keeps Publish off until a new draft has something in it', () => {
+    open({
+      draft: content({ title: '', doc: { type: 'doc', content: [] } }),
+    });
+    expect(publishButton().disabled).toBe(true);
+
+    title('Named');
+    expect(publishButton().disabled).toBe(false);
+  });
+
+  it('links to the page on the site until there are changes to preview', async () => {
+    document.body.innerHTML = PAGE;
+    const root = document.querySelector<HTMLElement>('[data-post-editor]')!;
+    root.dataset.post = JSON.stringify({
+      id: ID,
+      etag: 'e1',
+      kind: 'post',
+      content: content(),
+      published: content(),
+    });
+    root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
+      'A post';
+    preview().dataset.view = '/news/a-post';
+    stop = init({ go, reload, openTab });
+
+    expect(preview().textContent).toBe('View on site');
+    expect(preview().getAttribute('href')).toBe('/news/a-post');
+    // happy-dom would otherwise go and fetch the page.
+    preview().addEventListener('click', (event) => event.preventDefault());
+    await click('a[data-preview]');
+    expect(openTab).not.toHaveBeenCalled();
+
+    title('Changed');
+    expect(preview().textContent).toBe('Preview');
+    expect(preview().getAttribute('href')).toBe(
+      '/admin/content/posts/preview/p1'
+    );
+    expect(preview().hasAttribute('target')).toBe(false);
+  });
+
+  it('can publish again when the list was not updated', () => {
+    document.body.innerHTML = PAGE;
+    const root = document.querySelector<HTMLElement>('[data-post-editor]')!;
+    root.dataset.post = JSON.stringify({
+      id: ID,
+      etag: 'e1',
+      kind: 'post',
+      content: content(),
+      published: content(),
+      unlisted: true,
+    });
+    root.querySelector<HTMLTextAreaElement>('[data-field="title"]')!.value =
+      'A post';
+    stop = init({ go, reload, openTab });
+
+    expect(publishButton().disabled).toBe(false);
   });
 
   it('says so for a draft already ahead when opened', () => {

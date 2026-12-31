@@ -74,7 +74,18 @@ function showVideoMenu(bar: HTMLElement, open: boolean) {
     ?.setAttribute('aria-expanded', String(open));
 }
 
+/** On a phone, "Add" opens what does not fit on the bar's one row. */
+function showMore(bar: HTMLElement, open: boolean) {
+  bar.toggleAttribute('data-more-open', open);
+  bar
+    .querySelector('[data-command="more"]')
+    ?.setAttribute('aria-expanded', String(open));
+}
+
 const COMMANDS: Record<string, Command> = {
+  more: {
+    run: (_, bar) => showMore(bar, !bar.hasAttribute('data-more-open')),
+  },
   bold: {
     run: (editor) => editor.chain().focus().toggleBold().run(),
     active: (editor) => editor.isActive('bold'),
@@ -135,12 +146,18 @@ export function initToolbar(bar: HTMLElement, editor: Editor): void {
     // Taking focus would close the keyboard and lose the selection.
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => {
-      if (button.dataset.command !== 'video') showVideoMenu(bar, false);
+      const name = button.dataset.command!;
+      if (name !== 'video') showVideoMenu(bar, false);
+      // "Video" has choices of its own, so what holds it stays open.
+      if (name !== 'video' && name !== 'more') showMore(bar, false);
       command.run(editor, bar);
     });
   }
   // Back in the text: the menu is in the way.
-  editor.on('selectionUpdate', () => showVideoMenu(bar, false));
+  editor.on('selectionUpdate', () => {
+    showVideoMenu(bar, false);
+    showMore(bar, false);
+  });
 
   const update = () => {
     for (const button of buttons) {
