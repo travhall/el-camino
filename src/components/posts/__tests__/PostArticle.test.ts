@@ -165,4 +165,16 @@ describe('PostArticle picture', () => {
     expect(chosen.querySelector('img')).not.toBeNull();
     expect((await pictured()).querySelector('img')).toBeNull();
   });
+
+  // Chrome does not count an `opacity: 0` picture as painted until the fade
+  // is under way, which cost 0.3s of LCP. From 0.001 it fades the same.
+  it('fades the cover in from just above zero', async () => {
+    const cover = (await pictured({ width: 900, height: 1200 })).querySelector(
+      'img'
+    )!;
+
+    expect(cover.classList).toContain('opacity-[0.001]');
+    expect(cover.classList).toContain('transition-opacity');
+    expect(cover.classList).not.toContain('opacity-0');
+  });
 });
