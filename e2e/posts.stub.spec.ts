@@ -1866,6 +1866,9 @@ test('copies a post from the list, then throws the copy away', async ({
   await copy.getByRole('button', { name: 'Move to Trash' }).click();
   await page.locator('#admin-confirm-ok').click();
   await expect(page).toHaveURL(/trashed=1/);
+  // The URL changes before the page's scripts run: without this the next
+  // Move to Trash can post without asking.
+  await page.waitForLoadState('load');
   await expect(copy).toHaveCount(0);
 
   await original.locator('summary').click();

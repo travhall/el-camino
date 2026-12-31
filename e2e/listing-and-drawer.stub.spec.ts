@@ -262,6 +262,7 @@ test.describe('Card action', () => {
     page,
   }) => {
     await page.goto('/shop/all');
+    await settled(page);
     const card = page
       .locator('#filterable-product-grid .product-card')
       .filter({ has: page.locator('button.quick-view-trigger') })
