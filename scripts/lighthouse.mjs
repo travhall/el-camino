@@ -46,8 +46,8 @@ export const PAGES = [
   ['pdp-gift', '/product/gift-card'],
   ['news', '/news'],
   ['post', '/news/alien-workshops-photosynthesis'],
-  ['post-video', '/news/test-videos-and-social-posts-safe-to-delete'],
-  ['post-items', '/news/test-list-of-products-safe-to-delete'],
+  ['post-video', '/news/classic-vid-h-streets-hokus-pokus-1990'],
+  ['post-items', '/news/get-the-latest-from-spitfire'],
   ['the-shop', '/the-shop'],
   ['cart', '/cart'],
 ];
