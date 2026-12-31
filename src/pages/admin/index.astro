@@ -16,13 +16,27 @@ import TodayActivity from '@/components/admin/TodayActivity.astro';
 import TodayOnSite from '@/components/admin/TodayOnSite.astro';
 import { adminSections, sectionHref } from '@/lib/admin/navigation';
 import { loadActivity, loadStorefront, loadToDo } from '@/lib/admin/today';
+import { bannerSaved, saleSaved, statusSaved } from '@/lib/admin/savedMessages';
 
 const toDo = loadToDo();
 const storefront = loadStorefront();
 const activity = loadActivity();
 
 const params = Astro.url.searchParams;
-const statusSaved = params.get('saved') === 'override';
+const saved = params.get('saved');
+// Say what customers see now; only a save waits for the reads to say it.
+const site = saved ? await storefront : null;
+const done = !saved
+  ? null
+  : !site?.ok
+    ? { tone: 'success' as const, text: 'Saved.' }
+    : saved === 'sale'
+      ? saleSaved(site.value.saleShown)
+      : saved === 'banner'
+        ? bannerSaved(site.value.banner)
+        : saved === 'override'
+          ? statusSaved(site.value.status.text)
+          : null;
 // "Tell them" on a restock row posts to the Waiting route and comes back here.
 const sent = params.get('sent');
 const failed = params.get('failed');
@@ -34,55 +48,63 @@ const dev = adminSections.find((s) => s.quiet);
 <AdminLayout
   title="Today"
   description="What needs you, and what customers see right now."
+  titleBar
 >
-  {statusSaved && <Flash tone="success">Shop status updated.</Flash>}
-  {
-    sent && !failed && (
-      <Flash tone="success">
-        Sent {sent} back in stock {sent === '1' ? 'email' : 'emails'}.
-      </Flash>
-    )
-  }
-  {
-    sent && failed && (
-      <Flash tone="danger">
-        Sent {sent} back in stock emails. {failed} did not send; those people
-        are still waiting.
-      </Flash>
-    )
-  }
-  {
-    sendError === 'stock' && (
-      <Flash tone="warning">
-        Nothing sent. Square shows no stock for that size.
-      </Flash>
-    )
-  }
-  {
-    sendError === 'none' && (
-      <Flash tone="info">Nobody is waiting on that size any more.</Flash>
-    )
-  }
+  <NewPostButton slot="actions" responsive />
 
-  <div class="mb-4 px-1">
-    <NewPostButton />
+  <div class="mx-auto max-w-340">
+    {done && <Flash tone={done.tone}>{done.text}</Flash>}
+    {
+      sent && !failed && (
+        <Flash tone="success">
+          Sent {sent} back in stock {sent === '1' ? 'email' : 'emails'}.
+        </Flash>
+      )
+    }
+    {
+      sent && failed && (
+        <Flash tone="danger">
+          Sent {sent} back in stock emails. {failed} did not send; those people
+          are still waiting.
+        </Flash>
+      )
+    }
+    {
+      sendError === 'stock' && (
+        <Flash tone="warning">
+          Nothing sent. Square shows no stock for that size.
+        </Flash>
+      )
+    }
+    {
+      sendError === 'none' && (
+        <Flash tone="info">Nobody is waiting on that size any more.</Flash>
+      )
+    }
+
+    {/* To do beside what is live, from tablet width. */}
+    <div
+      class="grid items-start gap-1 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]"
+    >
+      <TodayToDo data={toDo} />
+      <div class="min-w-0">
+        <TodayOnSite data={storefront} />
+        <TodayActivity data={activity} />
+      </div>
+    </div>
+
+    {
+      dev && (
+        <p class="mt-4 px-1 text-sm text-(--content-meta)">
+          Developer tools:{' '}
+          <a
+            href={sectionHref(dev)}
+            class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
+          >
+            {dev.items.map((i) => i.label).join(', ')}
+          </a>
+        </p>
+      )
+    }
   </div>
-
-  <TodayToDo data={toDo} />
-  <TodayOnSite data={storefront} />
-  <TodayActivity data={activity} />
-
-  {
-    dev && (
-      <p class="mt-4 px-1 text-sm text-(--content-meta)">
-        Developer tools:{' '}
-        <a
-          href={sectionHref(dev)}
-          class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
-        >
-          {dev.items.map((i) => i.label).join(', ')}
-        </a>
-      </p>
-    )
-  }
 </AdminLayout>

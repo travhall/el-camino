@@ -65,7 +65,11 @@ const ranAt =
           “To check” below.
         </Flash>
       ) : (
-        <Flash tone="success">Done.</Flash>
+        <Flash tone="success">
+          {Astro.url.searchParams.get('saved') === 'import'
+            ? 'Imported from WordPress. Nothing needs checking.'
+            : `Switched. Visitors now read posts from ${fromAdmin ? 'this admin' : 'WordPress'}.`}
+        </Flash>
       ))
   }
   {error && <Flash tone="danger">{error}</Flash>}

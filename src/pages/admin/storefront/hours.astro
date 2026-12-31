@@ -3,6 +3,7 @@
 // "When are we open?" in one place (plan 248): what customers see right now,
 // the weekly hours, a short override ("closed for a few days"), and holiday
 // closures. Each form posts to its existing route (hours, shop-status).
+import { statusSaved } from '@/lib/admin/savedMessages';
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
 import Button from '@/components/admin/Button.astro';
@@ -55,7 +56,7 @@ const holidayError = [
 const HEADING = 'px-1 pb-2 text-sm font-semibold text-(--content-meta)';
 const LABEL = 'text-sm font-semibold text-(--content-heading)';
 const CHIP =
-  'flex min-h-11 items-center justify-center rounded-sm bg-(--surface-secondary) px-2 text-center text-sm font-semibold text-(--content-body) peer-checked:bg-(--content-heading) peer-checked:text-(--surface-primary) peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-(--content-body)';
+  'flex min-h-11 items-center justify-center bg-(--surface-secondary) px-2 text-center text-sm font-semibold text-(--content-body) peer-checked:bg-(--content-heading) peer-checked:text-(--surface-primary) peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-(--content-body)';
 const RADIO =
   'flex min-h-11 cursor-pointer items-center gap-2 text-sm text-(--content-body)';
 
@@ -76,24 +77,47 @@ function shortWhen(h: { open?: string; close?: string }) {
   title="Hours and status"
   description="When the shop is open, and what the website says about it."
 >
-  {saved === '1' && <Flash tone="success">Hours saved successfully.</Flash>}
-  {saved === 'override' && <Flash tone="success">Status saved.</Flash>}
-  {saved === 'holiday' && <Flash tone="success">Holiday added.</Flash>}
-  {removed === 'holiday' && <Flash tone="neutral">Holiday removed.</Flash>}
+  {
+    saved === '1' && (
+      <Flash tone="success">
+        Hours saved. Customers now see: “{view.text}”
+      </Flash>
+    )
+  }
+  {
+    saved === 'override' && (
+      <Flash tone="success">{statusSaved(view.text).text}</Flash>
+    )
+  }
+  {
+    saved === 'holiday' && (
+      <Flash tone="success">
+        Holiday saved. The site will follow it on that date.
+      </Flash>
+    )
+  }
+  {
+    removed === 'holiday' && (
+      <Flash tone="neutral">
+        Holiday removed. That date follows the weekly hours.
+      </Flash>
+    )
+  }
   {
     error === 'missing-label' && (
-      <Flash tone="danger">Please enter a holiday name.</Flash>
+      <Flash tone="danger">Holiday not added. Give it a name.</Flash>
     )
   }
   {
     error === 'invalid-date' && (
-      <Flash tone="danger">Please choose a valid date.</Flash>
+      <Flash tone="danger">Holiday not added. Choose a valid date.</Flash>
     )
   }
   {
     error === 'invalid-hours' && (
       <Flash tone="danger">
-        A short day needs an opening time and a later closing time.
+        Holiday not added. A short day needs an opening time and a later closing
+        time.
       </Flash>
     )
   }
@@ -190,7 +214,7 @@ function shortWhen(h: { open?: string; close?: string }) {
           </p>
         </div>
 
-        <div class="bg-(--surface-secondary) px-3 py-3">
+        <div class="admin-save bg-(--surface-secondary) px-3 py-3">
           <Button type="submit" fullWidth>Save status</Button>
         </div>
       </form>
@@ -277,7 +301,7 @@ function shortWhen(h: { open?: string; close?: string }) {
           })
         }
 
-        <div class="bg-(--surface-secondary) px-3 py-3">
+        <div class="admin-save bg-(--surface-secondary) px-3 py-3">
           <Button type="submit" fullWidth>Save hours</Button>
         </div>
       </form>

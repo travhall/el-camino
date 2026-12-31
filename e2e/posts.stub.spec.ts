@@ -39,7 +39,7 @@ async function setSource(page: Page, baseURL: string, source: string) {
     headers: { Origin: new URL(baseURL).origin },
     maxRedirects: 0,
   });
-  expect(response.headers()['location']).toContain('saved=1');
+  expect(response.headers()['location']).toContain('saved=switch');
 }
 
 /** The editor, once its script is wired. */
@@ -139,7 +139,7 @@ test.afterAll(async ({ browser, baseURL }) => {
 test('imports from the stubbed WordPress', async ({ page }) => {
   await page.goto('/admin/content/news-setup');
   await page.getByRole('button', { name: 'Import from WordPress' }).click();
-  await expect(page).toHaveURL(/saved=1$/);
+  await expect(page).toHaveURL(/saved=import$/);
 
   await page.goto(POLICIES);
   for (const name of [
@@ -948,7 +948,9 @@ test('takes a post off the site, to the Trash and back', async ({ page }) => {
     .getByRole('button', { name: `Restore ${TITLE} from the phone` })
     .click();
   await expect(page).toHaveURL(/\?restored=1$/);
-  await expect(page.locator(`a[href="${postPath}"]`)).toContainText('Draft');
+  await expect(page.locator(`a[href="${postPath}"]`).first()).toContainText(
+    'Draft'
+  );
 });
 
 test('a legal page has no settings and cannot be taken down', async ({
@@ -1449,8 +1451,8 @@ test('keeps the formatting bar above the text on a computer', async ({
   const textBox = (await body(page).boundingBox())!;
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(textBox.y);
 
-  // A long post: the bar follows down the page, under the Publish row, which
-  // is under the admin's top bar (taller or shorter with the window).
+  // A long post: the bar follows down the page, under what is stuck above it:
+  // the Publish row, or only the admin's top bar once that row is in the rail.
   await body(page).click();
   for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
   for (const width of [1440, 800]) {
@@ -1461,8 +1463,11 @@ test('keeps the formatting bar above the text on a computer', async ({
     );
     await expect
       .poll(async () => {
-        const top = (await page.locator('[data-editor-bar]').boundingBox())!;
-        const box = (await bar.boundingBox())!;
+        const above = width < 1024 ? '[data-editor-bar]' : 'header';
+        const top = await page.locator(above).first().boundingBox();
+        const box = await bar.boundingBox();
+        // Null while sideRail.ts is moving the row after a resize.
+        if (!top || !box) return Infinity;
         return Math.abs(box.y - (top.y + top.height));
       })
       .toBeLessThan(1);
@@ -1496,6 +1501,35 @@ test('keeps the cursor out from under the bars on a computer', async ({
   expect(lowest).toBeGreaterThanOrEqual(0);
 });
 
+test('puts the controls beside the text on a wide screen', async ({ page }) => {
+  await newPost(page);
+  const rail = page.getByRole('complementary', {
+    name: 'Publishing and post settings',
+  });
+  await expect(rail).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 700 });
+  for (const part of [
+    '[data-publish]',
+    '[data-cover]',
+    '[data-field=section]',
+  ]) {
+    await expect(rail.locator(part)).toHaveCount(1);
+  }
+  const text = (await body(page).boundingBox())!;
+  expect((await rail.boundingBox())!.x).toBeGreaterThan(text.x + text.width);
+
+  // And back where they were, the cover above the title again.
+  await page.setViewportSize({ width: 390, height: 844 });
+  // By its attribute: a hidden rail has no role, moved out of or not.
+  await expect(page.locator('[data-editor-rail] [data-publish]')).toHaveCount(
+    0
+  );
+  const cover = (await page.locator('[data-cover]').boundingBox())!;
+  const title = (await titleBox(page).boundingBox())!;
+  expect(cover.y).toBeLessThan(title.y);
+});
+
 test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
   await newPost(page);
   await body(page).click();
@@ -1518,7 +1552,9 @@ test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
       await expect(page.locator(control)).toBeInViewport({ ratio: 1 });
     }
     // One row: what it says beside the buttons never makes it taller.
-    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(58);
+    if (width < 1024) {
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(58);
+    }
   }
 
   // Why it cannot go out is shown where it can be read, not off the top.
@@ -1526,7 +1562,8 @@ test('keeps Preview and Publish in reach in a long post', async ({ page }) => {
   await expect(page.locator('[data-problems]')).toBeInViewport({ ratio: 1 });
   await expect
     .poll(async () => {
-      const under = (await row.boundingBox())!;
+      // At this width the row is beside the text, under the top bar.
+      const under = (await page.locator('header').first().boundingBox())!;
       const box = (await page.locator('[data-problems]').boundingBox())!;
       return box.y - (under.y + under.height);
     })
@@ -1630,7 +1667,7 @@ test('edits a post with its photo, link and video', async ({
   const id = path.split('/').pop()!;
 
   // Nothing typed yet: no row to see in the list.
-  const listed = page.locator(`a[href="${path}"]`);
+  const listed = page.locator(`a[href="${path}"]`).first();
   await page.goto(LIST);
   await expect(listed).toBeHidden();
   // Unless this phone still holds text that never got through.
@@ -1734,7 +1771,7 @@ test('finds posts by view, word and event date', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(LIST);
   const tabs = page.getByRole('navigation', { name: 'Show' });
-  const row = page.locator(`a[href="${path}"]`);
+  const row = page.locator(`a[href="${path}"]`).first();
   for (const name of ['All', 'Published', 'Not published', 'Events']) {
     await thumbSized(
       tabs.getByRole('link', { name: new RegExp(`^${name} \\d+$`) }),
@@ -1747,7 +1784,10 @@ test('finds posts by view, word and event date', async ({ page, baseURL }) => {
   await expect(row).toHaveCount(0);
   await tabs.getByRole('link', { name: 'Events' }).click();
   await expect(
-    page.getByRole('region', { name: 'Upcoming' }).locator(`a[href="${path}"]`)
+    page
+      .getByRole('region', { name: 'Upcoming' })
+      .locator(`a[href="${path}"]`)
+      .first()
   ).toBeVisible();
   await page.screenshot({
     path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/list-events.png`,

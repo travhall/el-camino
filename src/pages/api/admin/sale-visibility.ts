@@ -3,10 +3,11 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { homePage } from '@/lib/admin/returnPage';
 import { recordActivity } from '@/lib/admin/activityLog';
 import { setSalePageVisible } from '@/lib/saleVisibility';
 
-const REDIRECT_BASE = '/admin/storefront/navigation';
+const REDIRECT_BASE = '/admin/shop';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
@@ -24,5 +25,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     summary: `Turned the Sale link ${visible ? 'on' : 'off'}`,
   });
 
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(`${homePage(body.get('from')) ?? REDIRECT_BASE}?saved=sale`);
 };

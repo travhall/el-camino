@@ -68,8 +68,10 @@ afterEach(() => {
 
 describe('the news setup page', () => {
   it('says Done when the last import had no problems', async () => {
-    const { flashes } = await render('?saved=1');
-    expect(flashes('success')).toEqual(['Done.']);
+    const { flashes } = await render('?saved=import');
+    expect(flashes('success')).toEqual([
+      'Imported from WordPress. Nothing needs checking.',
+    ]);
     expect(flashes('warning')).toEqual([]);
   });
 

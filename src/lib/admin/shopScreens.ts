@@ -1,61 +1,33 @@
 /**
- * The rows of the Shop page: each screen under it and what it is set to now.
- * A source that cannot be read says so in its own row and leaves the rest.
+ * What the Shop page shows. Each source loads on its own and never rejects, so
+ * one that cannot be read says so in its own block and leaves the rest.
  */
-
-import { loadStorefront } from '@/lib/admin/today';
-import type { BannerView } from '@/lib/admin/today';
-import { adminSections } from '@/lib/admin/navigation';
-import { formatMonthDay } from '@/lib/shopStatus';
+import { loadStorefront, settle } from '@/lib/admin/today';
+import { getAnnouncementBanner } from '@/lib/announcementBanner';
+import { getContactInfo } from '@/lib/contactInfo';
+import { formatTime, getShopHoursRaw } from '@/lib/shopHours';
+import type { ShopHoursEntry } from '@/lib/shopHours';
 import { getSocialLinks } from '@/lib/socialLinks';
-import { getSalePageVisible } from '@/lib/saleVisibility';
 
-export interface ShopRow {
-  href: string;
-  label: string;
-  value: string;
+/** One line a day, as the page lists them. */
+export function weekRows(hours: ShopHoursEntry[]) {
+  return hours.map(({ day, isOpen, open, close }) => ({
+    day,
+    hours:
+      isOpen && open && close
+        ? `${formatTime(open)} to ${formatTime(close)}`
+        : 'Closed',
+  }));
 }
 
-const COULD_NOT_LOAD = 'Could not load';
-
-const read = (work: () => Promise<string>) =>
-  work().catch(() => COULD_NOT_LOAD);
-
-function bannerValue({ state, text, expiresAt }: BannerView): string {
-  if (state === 'live') return `On: “${text}”`;
-  if (state === 'expired' && expiresAt) {
-    return `Ended ${formatMonthDay(expiresAt.slice(5))}`;
-  }
-  return 'Off';
-}
-
-const shown = (visible: boolean) => (visible ? 'shown' : 'hidden');
-
-export async function loadShopRows(): Promise<ShopRow[]> {
-  const storefront = loadStorefront();
-  const [hours, banner, info, menu] = await Promise.all([
-    storefront.then((s) => (s.ok ? s.value.status.text : COULD_NOT_LOAD)),
-    storefront.then((s) =>
-      s.ok ? bannerValue(s.value.banner) : COULD_NOT_LOAD
-    ),
-    read(async () => {
-      const count = (await getSocialLinks()).length;
-      const profiles = count === 1 ? 'profile' : 'profiles';
-      return `Address, phone, email and ${count} social ${profiles}`;
-    }),
-    read(async () => `Sale ${shown(await getSalePageVisible())}`),
+export async function loadShopScreen() {
+  const [storefront, week, banner, contact, socials] = await Promise.all([
+    loadStorefront(),
+    settle(async () => weekRows(await getShopHoursRaw())),
+    // Read whole: saving the form on this page writes every field of it
+    settle(getAnnouncementBanner),
+    settle(getContactInfo),
+    settle(async () => (await getSocialLinks()).length),
   ]);
-
-  const values: Record<string, string> = {
-    '/admin/storefront/hours': hours,
-    '/admin/storefront/banner': banner,
-    '/admin/storefront/info': info,
-    '/admin/storefront/navigation': menu,
-    '/admin/storefront/policies': 'Privacy, returns, shipping and terms',
-    '/admin/help/square': 'Names, photos, prices, stock and sales',
-  };
-  return adminSections
-    .find((s) => s.id === 'storefront')!
-    .items.filter((item) => item.hidden)
-    .map(({ href, label }) => ({ href, label, value: values[href] }));
+  return { storefront, week, banner, contact, socials };
 }

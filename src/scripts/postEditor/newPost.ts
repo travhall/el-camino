@@ -27,10 +27,15 @@ export async function createDraft(content?: PostContent): Promise<string> {
 }
 
 export function init(go = (url: string) => window.location.assign(url)): void {
-  const error = document.querySelector<HTMLElement>('[data-new-post-error]');
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     'button[data-new-post]'
   )) {
+    // A page can offer the button twice (top bar and title row): each says
+    // what went wrong beside itself.
+    const error =
+      button.parentElement?.querySelector<HTMLElement>(
+        '[data-new-post-error]'
+      ) ?? document.querySelector<HTMLElement>('[data-new-post-error]');
     // Stays off while the new page loads; on again if it is come back to.
     window.addEventListener('pageshow', () => (button.disabled = false));
     button.addEventListener('click', async () => {

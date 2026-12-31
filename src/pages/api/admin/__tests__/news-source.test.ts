@@ -82,7 +82,7 @@ describe('POST /api/admin/news-source', () => {
     ['wordpress', 'Switched news back to WordPress'],
   ])('switches to %s, purges and records it', async (source, summary) => {
     const res = await call(form(source));
-    expect(res.headers.get('Location')).toBe(`${PAGE}?saved=1`);
+    expect(res.headers.get('Location')).toBe(`${PAGE}?saved=switch`);
     expect(setNewsSource).toHaveBeenCalledWith(source);
     expect(purgePosts).toHaveBeenCalled();
     expect(recordActivity).toHaveBeenCalledWith(expect.anything(), {
@@ -139,7 +139,7 @@ describe('POST /api/admin/news-source', () => {
   it('switches back to WordPress without reading the store', async () => {
     vi.mocked(readIndex).mockResolvedValue([]);
     const res = await call(form('wordpress'));
-    expect(res.headers.get('Location')).toBe(`${PAGE}?saved=1`);
+    expect(res.headers.get('Location')).toBe(`${PAGE}?saved=switch`);
     expect(setNewsSource).toHaveBeenCalledWith('wordpress');
     expect(readIndex).not.toHaveBeenCalled();
   });

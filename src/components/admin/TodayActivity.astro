@@ -6,6 +6,7 @@
 // a failure stays inside this card.
 import type { Band } from '@/lib/admin/today';
 import type { Activity } from '@/lib/admin/activityLog';
+import { BAND_HEADING } from '@/lib/admin/ui';
 
 interface Props {
   data: Promise<Band<Activity[]>>;
@@ -23,13 +24,8 @@ const when = (iso: string) =>
   });
 ---
 
-<section class="mt-4" aria-labelledby="today-activity">
-  <h2
-    id="today-activity"
-    class="px-1 pb-2 text-sm font-semibold text-(--content-meta)"
-  >
-    Recent activity
-  </h2>
+<section data-live="activity" class="mt-4" aria-labelledby="today-activity">
+  <h2 id="today-activity" class={BAND_HEADING}>Recent activity</h2>
 
   <div class="flex flex-col gap-1">
     {
@@ -45,7 +41,7 @@ const when = (iso: string) =>
         <ul class="flex flex-col gap-1" data-today-activity>
           {band.value.map((entry) => (
             <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-(--surface-secondary) px-3 py-2.5">
-              <span class="shrink-0 text-xs text-(--content-meta) sm:w-36">
+              <span class="shrink-0 text-xs text-(--content-meta)">
                 {when(entry.at)}
               </span>
               <span class="shrink-0 text-sm font-semibold text-(--content-heading)">
@@ -61,7 +57,8 @@ const when = (iso: string) =>
     }
     <a
       href="/admin/activity"
-      class="flex min-h-11 items-center justify-center rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-heading) outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+      data-sheet="Recent activity"
+      class="flex min-h-11 items-center justify-center bg-(--surface-secondary) text-sm font-semibold text-(--content-heading) outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
     >
       See all activity
     </a>

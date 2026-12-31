@@ -58,14 +58,50 @@ function fill(form: HTMLFormElement, [name, value]: Edit): void {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+const keyOf = (doc: Document) =>
+  PREFIX + (doc.defaultView?.location.pathname ?? '');
+
+const keepable = (doc: Document) => [
+  ...doc.querySelectorAll<HTMLFormElement>('form[data-keep]'),
+];
+
+/** Whether anything in the form, or any form, differs from the server's. */
+export function hasEdits(doc: Document, only?: HTMLFormElement): boolean {
+  return (only ? [only] : [...doc.querySelectorAll('form')]).some((form) =>
+    controls(form).some((control) => editOf(control) !== null)
+  );
+}
+
+/** Set aside what is typed, before the page reloads; `except` is being saved. */
+export function stash(
+  doc: Document,
+  except: EventTarget | null = null,
+  storage: Storage = sessionStorage
+): void {
+  const next: Kept = {};
+  for (const form of keepable(doc)) {
+    if (form === except) continue;
+    const edits = controls(form)
+      .map(editOf)
+      .filter((e): e is Edit => e !== null);
+    if (edits.length > 0) next[form.dataset.keep!] = edits;
+  }
+  try {
+    if (Object.keys(next).length > 0) {
+      storage.setItem(keyOf(doc), JSON.stringify(next));
+    } else {
+      storage.removeItem(keyOf(doc));
+    }
+  } catch {
+    // Storage blocked: the save still goes through
+  }
+}
+
 export function init(
   doc: Document = document,
   storage: Storage = sessionStorage
 ): () => void {
-  const key = PREFIX + (doc.defaultView?.location.pathname ?? '');
-  const forms = () => [
-    ...doc.querySelectorAll<HTMLFormElement>('form[data-keep]'),
-  ];
+  const key = keyOf(doc);
 
   let kept: Kept = {};
   try {
@@ -76,7 +112,7 @@ export function init(
   }
 
   const restored: string[] = [];
-  for (const form of forms()) {
+  for (const form of keepable(doc)) {
     const name = form.dataset.keep!;
     if (!kept[name]) continue;
     for (const edit of kept[name]) fill(form, edit);
@@ -92,23 +128,7 @@ export function init(
   const onSubmit = (event: Event) => {
     // A script that handles the submit in place keeps the page, edits and all
     if (event.defaultPrevented) return;
-    const next: Kept = {};
-    for (const form of forms()) {
-      if (form === event.target) continue;
-      const edits = controls(form)
-        .map(editOf)
-        .filter((e): e is Edit => e !== null);
-      if (edits.length > 0) next[form.dataset.keep!] = edits;
-    }
-    try {
-      if (Object.keys(next).length > 0) {
-        storage.setItem(key, JSON.stringify(next));
-      } else {
-        storage.removeItem(key);
-      }
-    } catch {
-      // Storage blocked: the save still goes through
-    }
+    stash(doc, event.target, storage);
   };
   doc.addEventListener('submit', onSubmit);
 

@@ -55,7 +55,7 @@ const nonce = Astro.locals.nonce;
 >
   <div class="max-w-6xl mx-auto">
     <!-- Header -->
-    <div class="bg-(--surface-secondary) p-6 rounded-sm mb-8">
+    <div class="bg-(--surface-secondary) p-6 mb-8">
       <h1 class="font-display font-bold text-3xl text-(--content-heading) mb-3">
         Event Generator
       </h1>
@@ -65,7 +65,7 @@ const nonce = Astro.locals.nonce;
     </div>
 
     {error && (
-      <div class="bg-(--state-error-surface) text-(--state-error-text) p-6 rounded-sm mb-8">
+      <div class="bg-(--state-error-surface) text-(--state-error-text) p-6 mb-8">
         <h2 class="text-xl font-semibold mb-2">Error Loading Products</h2>
         <p>{error}</p>
       </div>
@@ -74,7 +74,7 @@ const nonce = Astro.locals.nonce;
     {success && (
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <!-- Event Builder Form -->
-        <div class="bg-(--surface-secondary) p-6 rounded-sm">
+        <div class="bg-(--surface-secondary) p-6">
           <h2 class="font-display font-semibold text-xl text-(--content-heading) mb-4">
             Event Builder
           </h2>
@@ -85,7 +85,7 @@ const nonce = Astro.locals.nonce;
               <label class="block text-sm font-medium text-(--content-heading) mb-2">
                 Quick Start Template
               </label>
-              <select aria-label="Quick start template" id="template-select" class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)">
+              <select aria-label="Quick start template" id="template-select" class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)">
                 <option value="">Custom Event</option>
                 {eventTemplates.map(template => (
                   <option value={JSON.stringify(template)}>{template.name}</option>
@@ -103,7 +103,7 @@ const nonce = Astro.locals.nonce;
                 id="event-title"
                 required
                 placeholder="Saturday Skate Session"
-                class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
               />
             </div>
 
@@ -117,7 +117,7 @@ const nonce = Astro.locals.nonce;
                   type="date"
                   id="event-date"
                   required
-                  class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
                 />
               </div>
               <div>
@@ -128,7 +128,7 @@ const nonce = Astro.locals.nonce;
                   type="text"
                   id="event-time"
                   placeholder="2:00 PM - 6:00 PM"
-                  class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
                 />
               </div>
             </div>
@@ -142,7 +142,7 @@ const nonce = Astro.locals.nonce;
                 type="text"
                 id="event-location"
                 placeholder="El Camino Skate Shop"
-                class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
               />
             </div>
 
@@ -156,7 +156,7 @@ const nonce = Astro.locals.nonce;
                 required
                 rows="3"
                 placeholder="Join us for our weekly community skate session. All skill levels welcome!"
-                class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
               ></textarea>
             </div>
 
@@ -180,7 +180,7 @@ const nonce = Astro.locals.nonce;
                   type="url"
                   id="rsvp-url"
                   placeholder="https://eventbrite.com/event/123"
-                  class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
                 />
               </div>
             </div>
@@ -194,7 +194,7 @@ const nonce = Astro.locals.nonce;
                 type="url"
                 id="event-image"
                 placeholder="https://example.com/event-image.jpg"
-                class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
               />
             </div>
 
@@ -203,17 +203,17 @@ const nonce = Astro.locals.nonce;
               <label class="block text-sm font-medium text-(--content-heading) mb-2">
                 Featured Products (optional)
               </label>
-              <div class="border border-(--ui-input-border) rounded bg-(--ui-input-surface) max-h-48 overflow-y-auto">
+              <div class="border border-(--ui-input-border) bg-(--ui-input-surface) max-h-48 overflow-y-auto">
                 <div class="p-3">
                   <input
                     type="text"
                     id="product-search"
                     placeholder="Search products by name or SKU..."
-                    class="w-full px-3 py-2 border border-(--ui-input-border) rounded bg-(--surface-primary) text-(--ui-input-text) mb-3"
+                    class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--surface-primary) text-(--ui-input-text) mb-3"
                   />
                   <div id="product-list" class="space-y-2 max-h-32 overflow-y-auto">
                     {allProducts.slice(0, 20).map(product => (
-                      <label class="flex items-center cursor-pointer p-2 hover:bg-(--surface-tertiary) rounded product-item">
+                      <label class="flex items-center cursor-pointer p-2 hover:bg-(--surface-tertiary) product-item">
                         <input
                           type="checkbox"
                           class="product-checkbox elco-checkbox mr-3"
@@ -237,7 +237,7 @@ const nonce = Astro.locals.nonce;
               <label class="block text-sm font-medium text-(--content-heading) mb-2">
                 Selected Products
               </label>
-              <div id="selected-products-list" class="flex flex-wrap gap-2 p-3 border border-(--ui-input-border) rounded bg-(--ui-input-surface)">
+              <div id="selected-products-list" class="flex flex-wrap gap-2 p-3 border border-(--ui-input-border) bg-(--ui-input-surface)">
               </div>
             </div>
 
@@ -246,7 +246,7 @@ const nonce = Astro.locals.nonce;
               <button
                 type="button"
                 id="generate-event-code"
-                class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-base py-3 px-4"
+                class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-base py-3 px-4"
               >
                 Generate WordPress Code
               </button>
@@ -255,17 +255,17 @@ const nonce = Astro.locals.nonce;
         </div>
 
         <!-- Generated Code Output -->
-        <div class="bg-(--surface-secondary) p-6 rounded-sm">
+        <div class="bg-(--surface-secondary) p-6">
           <h2 class="font-display font-semibold text-xl text-(--content-heading) mb-4">
             Generated WordPress Code
           </h2>
 
           <div id="code-output" class="hidden">
             <div class="relative mb-4">
-              <pre id="generated-event-code" class="bg-(--surface-tertiary) p-4 rounded text-sm font-mono overflow-x-auto border max-h-96 overflow-y-auto"></pre>
+              <pre id="generated-event-code" class="bg-(--surface-tertiary) p-4 text-sm font-mono overflow-x-auto border max-h-96 overflow-y-auto"></pre>
               <button
                 id="copy-event-code"
-                class="absolute top-2 right-2 px-3 py-1 bg-(--ui-accent) text-white text-sm rounded hover:bg-(--ui-accent-hover) font-semibold"
+                class="absolute top-2 right-2 px-3 py-1 bg-(--ui-accent) text-white text-sm hover:bg-(--ui-accent-hover) font-semibold"
               >
                 Copy
               </button>
@@ -290,7 +290,7 @@ const nonce = Astro.locals.nonce;
           <!-- Example Output -->
           <div class="mt-6">
             <h3 class="font-medium text-(--content-heading) mb-3">Example Output:</h3>
-            <pre class="bg-(--surface-tertiary) p-3 rounded text-xs font-mono overflow-x-auto border"><code>&lt;div class="wp-block-event"&gt;
+            <pre class="bg-(--surface-tertiary) p-3 text-xs font-mono overflow-x-auto border"><code>&lt;div class="wp-block-event"&gt;
      &lt;!-- data-title="Saturday Skate Session" --&gt;
      &lt;!-- data-date="2025-09-15" --&gt;
      &lt;!-- data-time="2:00 PM - 6:00 PM" --&gt;
@@ -306,12 +306,12 @@ const nonce = Astro.locals.nonce;
   </div>
 
   <!-- Available Attributes Reference -->
-  <div class="bg-(--surface-secondary) p-6 rounded-sm mt-8">
+  <div class="bg-(--surface-secondary) p-6 mt-8">
     <h2 class="font-display font-semibold text-xl text-(--content-heading) mb-4">
       Available Event Attributes
     </h2>
     
-    <div class="mb-4 p-4 bg-(--ui-accent)/5 border border-(--ui-accent)/20 rounded-sm">
+    <div class="mb-4 p-4 bg-(--ui-accent)/5 border border-(--ui-accent)/20">
       <p class="text-sm text-(--content-body)">
         <strong>WordPress.com Format:</strong> This tool generates HTML comment format for maximum WordPress.com compatibility. 
         The system also supports direct data attributes if needed.
@@ -322,20 +322,20 @@ const nonce = Astro.locals.nonce;
       <div>
         <h4 class="font-semibold text-(--content-heading) mb-2">Required Attributes:</h4>
         <ul class="space-y-1 text-(--content-body)">
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-title</code> - Event title</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-date</code> - Date (YYYY-MM-DD format)</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-description</code> - Event description</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-title</code> - Event title</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-date</code> - Date (YYYY-MM-DD format)</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-description</code> - Event description</li>
         </ul>
       </div>
       <div>
         <h4 class="font-semibold text-(--content-heading) mb-2">Optional Attributes:</h4>
         <ul class="space-y-1 text-(--content-body)">
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-time</code> - Time range</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-location</code> - Event location</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-rsvp-url</code> - Registration link</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-featured-products</code> - Product SKUs (comma-separated)</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-image</code> - Event image URL</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1 rounded">data-registration-required</code> - "true" or "false"</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-time</code> - Time range</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-location</code> - Event location</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-rsvp-url</code> - Registration link</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-featured-products</code> - Product SKUs (comma-separated)</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-image</code> - Event image URL</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-registration-required</code> - "true" or "false"</li>
         </ul>
       </div>
     </div>
@@ -436,7 +436,7 @@ const nonce = Astro.locals.nonce;
     display.classList.remove('hidden');
     
     const productTags = Array.from(selectedProducts).map(product => `
-      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 rounded text-sm">
+      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 text-sm">
         ${product.sku}
         <button class="remove-product hover:text-(--status-danger-strong)" data-sku="${product.sku}">×</button>
       </span>

@@ -1,0 +1,51 @@
+---
+// Close for today, or back to the regular hours. On Today and Shop; each comes
+// back to the page it was pressed on. Both ask first (plan 243).
+import Button from './Button.astro';
+import type { StorefrontView } from '@/lib/admin/today';
+
+interface Props {
+  status: StorefrontView;
+  from: '/admin' | '/admin/shop';
+}
+
+const { status, from } = Astro.props;
+---
+
+<div class="flex flex-wrap gap-1">
+  {
+    status.canCloseToday && (
+      <form
+        method="POST"
+        action="/api/admin/shop-status"
+        data-confirm="Close the shop for today? The website will say Closed until tomorrow. To undo it, choose Follow hours under Shop, then Hours and status."
+        data-confirm-action="Close for today"
+      >
+        <input type="hidden" name="action" value="save-override" />
+        <input type="hidden" name="mode" value="closed" />
+        <input type="hidden" name="until" value={status.today} />
+        <input type="hidden" name="from" value={from} />
+        <Button type="submit" variant="filled">
+          Close for today
+        </Button>
+      </form>
+    )
+  }
+  {
+    status.override && (
+      <form
+        method="POST"
+        action="/api/admin/shop-status"
+        data-confirm="Go back to the regular schedule? The website will follow your weekly hours again."
+        data-confirm-action="Use regular hours"
+      >
+        <input type="hidden" name="action" value="save-override" />
+        <input type="hidden" name="mode" value="auto" />
+        <input type="hidden" name="from" value={from} />
+        <Button type="submit" variant="filled">
+          Back to regular hours
+        </Button>
+      </form>
+    )
+  }
+</div>

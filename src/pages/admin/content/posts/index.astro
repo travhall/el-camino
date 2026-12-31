@@ -12,7 +12,7 @@ import { groups, listing, viewOf, VIEWS, type View } from '@/lib/posts/listing';
 import { getPost, listStored, purgeOldTrash } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
 import PostListRow from '@/components/admin/PostListRow.astro';
-import { buttonClasses, inputClasses } from '@/lib/admin/ui';
+import { inputClasses } from '@/lib/admin/ui';
 
 const params = Astro.url.searchParams;
 const etags = new Map<string, string>();
@@ -50,8 +50,8 @@ try {
 }
 
 const DONE: Record<string, string> = {
-  trashed: 'Moved to the Trash.',
-  restored: 'Restored, as a draft.',
+  trashed: 'Moved to the Trash. It can be restored for 30 days.',
+  restored: 'Restored as a draft. It is not on the site.',
 };
 const done = Object.keys(DONE).find((name) => params.has(name));
 const ERRORS: Record<string, string> = {
@@ -97,7 +97,7 @@ const counts = Object.fromEntries(
 const needsFix = (row: (typeof shown)[number]) =>
   row.missing > 0 || Boolean(row.noCover);
 const toFix = shown.filter(needsFix).length;
-const select = `${inputClasses()} min-h-11 text-base! sm:w-auto!`;
+const select = `${inputClasses()} min-h-11 text-base! sm:w-auto! lg:min-h-14`;
 // The one just trashed, so the notice can put it back
 const undo =
   done === 'trashed'
@@ -105,8 +105,87 @@ const undo =
     : undefined;
 ---
 
-<AdminLayout title="Posts" description="News posts.">
-  <div class="mx-auto max-w-3xl px-2 pb-8">
+<AdminLayout title="Posts" description="News posts." inlineBar>
+  <NewPostButton slot="actions" responsive />
+
+  {
+    rows && (
+      <Fragment slot="toolbar">
+        <nav
+          aria-label="Show"
+          class="grid w-full grid-cols-4 gap-1 lg:flex lg:w-auto"
+        >
+          {VIEWS.map((name) => (
+            <a
+              href={name === 'all' ? '?' : `?view=${name}`}
+              aria-current={name === view ? 'page' : undefined}
+              class:list={[
+                'flex min-h-12 flex-col items-center justify-center px-1 font-display text-lg leading-none font-bold text-center focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) sm:flex-row sm:gap-1.5 sm:text-xl lg:min-h-14 lg:px-4 lg:text-[1.375rem]',
+                name === view
+                  ? 'bg-(--content-heading) text-(--surface-primary)'
+                  : 'bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary)',
+              ]}
+            >
+              {TABS[name]}{' '}
+              <span class="min-w-5 bg-(--ui-button-surface) px-1.5 text-center font-sans text-xs leading-5 font-bold text-(--ui-button-text) tabular-nums">
+                {counts[name]}
+              </span>
+            </a>
+          ))}
+        </nav>
+        {/* One row from 640px; on a phone the search has its own. */}
+        <div class="grid w-full grid-cols-2 gap-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] lg:w-auto lg:flex-1">
+          {/* Under 16px an iPhone zooms in on it. */}
+          <input
+            type="search"
+            data-post-search
+            aria-label="Search"
+            placeholder="Search posts"
+            enterkeyhint="search"
+            class={`${inputClasses()} col-span-2 min-h-11 text-base! sm:col-span-1 lg:min-h-14`}
+          />
+          <select data-post-section aria-label="Section" class={select}>
+            <option value="">All sections</option>
+            {sectionNames.map((name) => (
+              <option>{name}</option>
+            ))}
+          </select>
+          <select data-post-sort aria-label="Sort" class={select}>
+            <option value="">
+              {view === 'events' ? 'Soonest first' : 'Newest first'}
+            </option>
+            <option value="edited">Last edited</option>
+            <option value="event">Event date</option>
+            <option value="title">Title A to Z</option>
+          </select>
+        </div>
+        <div class="hidden lg:flex">
+          <NewPostButton responsive />
+        </div>
+        {/* A row of its own, under the title row. */}
+        {toFix > 0 && (
+          <button
+            type="button"
+            data-post-fix
+            aria-pressed="false"
+            class="group/fix flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 bg-(--status-warning-bg) px-3 text-left text-sm font-semibold text-(--status-warning-text) aria-pressed:ring-2 aria-pressed:ring-(--status-warning-strong) aria-pressed:ring-inset"
+          >
+            <span>
+              ⚠ {toFix} {toFix === 1 ? 'post needs' : 'posts need'} a fix
+            </span>
+            <span class="underline group-aria-pressed/fix:hidden">
+              Show only {toFix === 1 ? 'it' : 'these'}
+            </span>
+            <span class="hidden underline group-aria-pressed/fix:inline">
+              Show all posts
+            </span>
+          </button>
+        )}
+      </Fragment>
+    )
+  }
+
+  <div class="pb-8 lg:pt-0">
     {done && !undo && <Flash tone="success">{DONE[done]}</Flash>}
     {
       undo && (
@@ -135,10 +214,6 @@ const undo =
     }
     {error && <Flash tone="danger">{error}</Flash>}
 
-    <div class="mb-5">
-      <NewPostButton />
-    </div>
-
     {
       !rows ? (
         <Flash tone="danger">
@@ -146,80 +221,14 @@ const undo =
         </Flash>
       ) : (
         <>
-          <nav
-            aria-label="Show"
-            class="mb-1 grid grid-cols-2 gap-1 sm:grid-cols-4"
-          >
-            {VIEWS.map((name) => (
-              <a
-                href={name === 'all' ? '?' : `?view=${name}`}
-                aria-current={name === view ? 'page' : undefined}
-                class:list={[
-                  buttonClasses({
-                    variant: name === view ? 'primary' : 'secondary',
-                    size: 'sm',
-                  }),
-                  'min-h-11 justify-center px-1!',
-                ]}
-              >
-                {TABS[name]}{' '}
-                <span class="ml-1.5 font-normal tabular-nums">
-                  {counts[name]}
-                </span>
-              </a>
-            ))}
-          </nav>
-          {/* One row from 640px; on a phone the search has its own. */}
-          <div class="mb-1 grid grid-cols-2 gap-1 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-            {/* Under 16px an iPhone zooms in on it. */}
-            <input
-              type="search"
-              data-post-search
-              aria-label="Search"
-              placeholder="Search by title, section or tag"
-              enterkeyhint="search"
-              class={`${inputClasses()} col-span-2 min-h-11 text-base! sm:col-span-1`}
-            />
-            <select data-post-section aria-label="Section" class={select}>
-              <option value="">All sections</option>
-              {sectionNames.map((name) => (
-                <option>{name}</option>
-              ))}
-            </select>
-            <select data-post-sort aria-label="Sort" class={select}>
-              <option value="">
-                {view === 'events' ? 'Soonest first' : 'Newest first'}
-              </option>
-              <option value="edited">Last edited</option>
-              <option value="event">Event date</option>
-              <option value="title">Title A to Z</option>
-            </select>
-          </div>
-          {toFix > 0 && (
-            <button
-              type="button"
-              data-post-fix
-              aria-pressed="false"
-              class="group/fix mb-1 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-sm bg-(--status-warning-bg) px-3 text-left text-sm font-semibold text-(--status-warning-text) aria-pressed:ring-2 aria-pressed:ring-(--status-warning-strong) aria-pressed:ring-inset"
-            >
-              <span>
-                ⚠ {toFix} {toFix === 1 ? 'post needs' : 'posts need'} a fix
-              </span>
-              <span class="underline group-aria-pressed/fix:hidden">
-                Show only {toFix === 1 ? 'it' : 'these'}
-              </span>
-              <span class="hidden underline group-aria-pressed/fix:inline">
-                Show all posts
-              </span>
-            </button>
-          )}
-          <div class="mb-5" />
-          <p data-no-match role="status" class="mb-8 text-sm" hidden>
+          <p data-no-match role="status" class="mb-8 px-2 text-sm" hidden>
             Nothing here matches. Try another word, or look under All.
           </p>
           {sections.map(({ name, list }) => (
-            <section aria-label={name} class="mb-8">
-              <h2 class={heading}>{name}</h2>
+            <section aria-label={name} class="mb-6">
+              <h2 class:list={[heading, view === 'all' && 'sr-only']}>
+                {name}
+              </h2>
               {list.every((row) => row.blank) && (
                 <div data-no-posts>
                   <EmptyState title={EMPTY[name][0]} hint={EMPTY[name][1]} />
@@ -227,7 +236,7 @@ const undo =
               )}
               {list.length > 0 && (
                 <ul
-                  class="flex flex-col gap-1"
+                  class="flex flex-col gap-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))]"
                   hidden={list.every((row) => row.blank)}
                 >
                   {list.map((row) => (
@@ -258,7 +267,7 @@ const undo =
                 <p class="mb-2 text-sm text-(--content-meta)">
                   Deleted for good after 30 days.
                 </p>
-                <ul class="divide-y divide-(--border-primary) rounded-sm border border-(--border-primary)">
+                <ul class="divide-y divide-(--border-primary) border border-(--border-primary)">
                   {trash.map((row) => (
                     <li class="flex items-center justify-between gap-3 px-3 py-2">
                       <span class="min-w-0 wrap-anywhere">{row.title}</span>

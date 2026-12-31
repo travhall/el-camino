@@ -46,7 +46,7 @@ const when = (iso: string) =>
 
   {
     !failed && entries.length === 0 && (
-      <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm">
+      <div class="bg-(--surface-secondary) border border-(--border-primary)">
         <EmptyState
           title="Nothing recorded yet"
           hint="Changes to the shop settings and orders will appear here from now on."
@@ -60,7 +60,7 @@ const when = (iso: string) =>
       <>
         <ul
           id="activity-list"
-          class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm divide-y divide-(--border-primary)"
+          class="bg-(--surface-secondary) border border-(--border-primary) divide-y divide-(--border-primary)"
         >
           {entries.map((entry) => (
             <li class="activity-row flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5">

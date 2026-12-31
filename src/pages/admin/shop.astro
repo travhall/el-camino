@@ -1,28 +1,301 @@
 ---
 // src/pages/admin/shop.astro
-// The shop's settings, one row each with what it is set to (plan 264).
-import AdminLayout from '@/layouts/AdminLayout.astro';
+// The shop's settings (plan 264): what each is set to, with the everyday changes
+// made here. The banner is written here from `lg` up and on its own page below.
 import { Icon } from 'astro-icon/components';
-import { loadShopRows } from '@/lib/admin/shopScreens';
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import Field from '@/components/admin/Field.astro';
+import Flash from '@/components/admin/Flash.astro';
+import ShopStatusActions from '@/components/admin/ShopStatusActions.astro';
+import Switch from '@/components/admin/Switch.astro';
+import { loadShopScreen } from '@/lib/admin/shopScreens';
+import { bannerSaved, saleSaved, statusSaved } from '@/lib/admin/savedMessages';
+import { EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
+import { BAND_HEADING } from '@/lib/admin/ui';
+import { formatMonthDay } from '@/lib/shopStatus';
+import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
 
-const rows = await loadShopRows();
+const { storefront, week, banner, contact, socials } = await loadShopScreen();
+
+const saved = Astro.url.searchParams.get('saved');
+const emptyMessage = Astro.url.searchParams.get('error') === 'empty-message';
+
+const status = storefront.ok ? storefront.value.status : null;
+const shownBanner = storefront.ok ? storefront.value.banner : null;
+
+// Say what customers see now.
+const done = !['sale', 'banner', 'override'].includes(saved ?? '')
+  ? null
+  : !storefront.ok
+    ? { tone: 'success' as const, text: 'Saved.' }
+    : saved === 'sale'
+      ? saleSaved(storefront.value.saleShown)
+      : saved === 'banner'
+        ? bannerSaved(storefront.value.banner)
+        : statusSaved(storefront.value.status.text);
+const saleShown = storefront.ok ? storefront.value.saleShown : null;
+
+const bannerSays = !shownBanner
+  ? 'Could not load'
+  : shownBanner.state === 'live'
+    ? `On: “${shownBanner.text}”`
+    : shownBanner.state === 'expired' && shownBanner.expiresAt
+      ? `Ended ${formatMonthDay(shownBanner.expiresAt.slice(5))}`
+      : shownBanner.text
+        ? 'Off'
+        : 'Off, nothing written yet';
+// Nothing to switch without a message, or once it has expired
+const canSwitch =
+  shownBanner !== null &&
+  Boolean(shownBanner.text) &&
+  shownBanner.state !== 'expired';
+
+const ROW =
+  'flex min-h-16 items-center justify-between gap-3 bg-(--surface-secondary) px-3 py-2.5';
+const TITLE =
+  'block text-base font-semibold leading-tight text-(--content-heading)';
+const META = 'block text-sm text-(--content-meta) wrap-break-word';
+const LINK = `${ROW} outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`;
+const FAILED =
+  'bg-(--status-danger-bg) px-3 py-3 text-sm text-(--status-danger-text)';
+// Below `md` the rows name themselves, so the block headings are not drawn
+const HEADING = [BAND_HEADING, 'max-md:sr-only'];
 ---
 
-<AdminLayout title="Shop">
-  <ul class="flex max-w-2xl flex-col gap-1">
+<AdminLayout title="Shop" titleBar>
+  <div class="mx-auto max-w-340">
+    {done && <Flash tone={done.tone}>{done.text}</Flash>}
     {
-      rows.map((row) => (
-        <li>
+      emptyMessage && (
+        <Flash tone="danger">
+          <strong>Banner not saved.</strong> {EMPTY_BANNER_MESSAGE}
+        </Flash>
+      )
+    }
+    <p
+      id="unsaved-notice"
+      role="status"
+      hidden
+      class="mb-1 bg-(--status-warning-bg) px-3 py-3 text-sm text-(--status-warning-text)"
+    >
+    </p>
+
+    <div
+      data-live="shop"
+      class="grid items-start gap-1 md:grid-cols-2 md:max-lg:grid-rows-[auto_1fr] lg:grid-cols-3"
+    >
+      <section aria-labelledby="shop-hours" class="flex min-w-0 flex-col gap-1">
+        <h2 id="shop-hours" class:list={HEADING}>Hours and status</h2>
+        <div class={ROW}>
           <a
-            href={row.href}
-            class="flex min-h-14 items-center justify-between gap-3 bg-(--surface-secondary) px-3 py-2.5 outline-0 hover:bg-(--surface-tertiary) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+            href="/admin/storefront/hours"
+            data-sheet="Hours and status"
+            class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
           >
             <span class="min-w-0">
-              <span class="block font-semibold text-(--content-heading)">
-                {row.label}
+              <span class:list={[TITLE, 'md:hidden']}>Hours and status</span>
+              <span
+                id="shop-status"
+                class:list={[
+                  META,
+                  'md:text-base md:font-semibold md:text-(--content-heading)',
+                ]}
+              >
+                {status ? status.text : 'Could not load'}
               </span>
-              <span class="block text-sm text-(--content-meta) wrap-break-word">
-                {row.value}
+            </span>
+            <Icon
+              name="uil:angle-right"
+              class="h-5 w-5 shrink-0 text-(--content-meta) md:hidden"
+              aria-hidden="true"
+            />
+          </a>
+          {
+            status && (
+              <div class="max-md:hidden">
+                <ShopStatusActions status={status} from="/admin/shop" />
+              </div>
+            )
+          }
+        </div>
+        {
+          !week.ok ? (
+            <p class:list={[FAILED, 'max-md:hidden']}>
+              Could not load the weekly hours. Reload to try again.
+            </p>
+          ) : (
+            <dl class="bg-(--surface-secondary) px-3 py-2 text-sm max-md:hidden">
+              {week.value.map((row) => (
+                <div class="flex justify-between gap-3 py-1.5">
+                  <dt>{row.day}</dt>
+                  <dd>{row.hours}</dd>
+                </div>
+              ))}
+            </dl>
+          )
+        }
+        <Button
+          href="/admin/storefront/hours"
+          data-sheet
+          variant="filled"
+          class="min-h-12 max-md:hidden"
+        >
+          Edit hours and holidays
+        </Button>
+      </section>
+
+      <section
+        aria-labelledby="shop-banner"
+        class="flex min-w-0 flex-col gap-1"
+      >
+        <h2 id="shop-banner" class:list={HEADING}>Announcement banner</h2>
+
+        {
+          /* Phone and tablet: the switch here, the words on the banner's page */
+        }
+        <div class="flex flex-col gap-1 lg:hidden">
+          <div class={ROW}>
+            <a
+              href="/admin/storefront/banner"
+              data-sheet="Announcement banner"
+              class="flex min-h-11 min-w-0 flex-1 flex-col justify-center"
+            >
+              <span class:list={[TITLE, 'md:hidden']}>Announcement banner</span>
+              <span class:list={[TITLE, 'max-md:hidden']}>Banner text</span>
+              <span class={META}>{bannerSays}</span>
+            </a>
+            {
+              canSwitch && (
+                <form
+                  method="POST"
+                  action="/api/admin/banner"
+                  data-autosave
+                  class="flex items-center gap-2"
+                >
+                  <input type="hidden" name="from" value="/admin/shop" />
+                  <input type="hidden" name="only" value="active" />
+                  <label class="flex min-h-11 items-center">
+                    <Switch
+                      name="active"
+                      checked={shownBanner.active}
+                      aria-label="Show banner"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" data-autosave-button>
+                    Save
+                  </Button>
+                </form>
+              )
+            }
+            <a
+              href="/admin/storefront/banner"
+              data-sheet="Announcement banner"
+              aria-label="Write the banner"
+              class="flex min-h-11 min-w-6 items-center justify-end"
+            >
+              <Icon
+                name="uil:angle-right"
+                class="h-5 w-5 text-(--content-meta)"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+        </div>
+
+        {
+          !banner.ok ? (
+            <p class:list={[FAILED, 'max-lg:hidden']}>
+              Could not load the banner. Reload to try again.
+            </p>
+          ) : (
+            <form
+              method="POST"
+              action="/api/admin/banner"
+              data-keep="Banner"
+              class="flex flex-col gap-1 max-lg:hidden"
+            >
+              <input type="hidden" name="from" value="/admin/shop" />
+              <input
+                type="hidden"
+                name="linkUrl"
+                value={banner.value.linkUrl ?? ''}
+              />
+              <div class="flex flex-col gap-3 bg-(--surface-secondary) px-3 py-3">
+                <Field
+                  as="textarea"
+                  layout="stacked"
+                  id="shop-banner-text"
+                  label="Message"
+                  name="text"
+                  value={banner.value.text}
+                  rows={3}
+                  maxlength={MAX_BANNER_CHARS}
+                />
+                <Field
+                  layout="stacked"
+                  id="shop-banner-expires"
+                  label="Stops showing on (optional)"
+                  type="date"
+                  name="expiresAt"
+                  value={banner.value.expiresAt ?? ''}
+                  block={false}
+                />
+              </div>
+              <label class:list={[ROW, 'cursor-pointer select-none']}>
+                <span class="min-w-0">
+                  <span class={TITLE}>Show banner</span>
+                  <span class={META}>{bannerSays}</span>
+                </span>
+                <Switch name="active" checked={banner.value.active} />
+              </label>
+              <Button type="submit" class="min-h-12">
+                Save banner
+              </Button>
+            </form>
+          )
+        }
+        <a
+          href="/admin/storefront/banner"
+          data-sheet="Announcement banner"
+          class="flex min-h-11 items-center px-3 text-sm font-semibold underline underline-offset-2 max-lg:hidden"
+        >
+          Preview and link
+        </a>
+      </section>
+
+      <div
+        class="flex min-w-0 flex-col gap-1 md:max-lg:col-start-2 md:max-lg:row-span-2 md:max-lg:row-start-1 lg:gap-6"
+      >
+        <section aria-labelledby="shop-info" class="flex flex-col gap-1">
+          <h2 id="shop-info" class:list={HEADING}>Shop info</h2>
+          <a href="/admin/storefront/info" data-sheet="Shop info" class={LINK}>
+            <span class="min-w-0">
+              <span class:list={[TITLE, 'md:sr-only']}>Shop info</span>
+              {
+                contact.ok ? (
+                  <>
+                    <span class="block text-sm max-md:hidden">
+                      {contact.value.street}, {contact.value.city}
+                    </span>
+                    <span class="block text-sm max-md:hidden">
+                      {contact.value.phone}
+                    </span>
+                    <span class="block text-sm wrap-anywhere max-md:hidden">
+                      {contact.value.email}
+                    </span>
+                  </>
+                ) : (
+                  <span class={META}>Could not load the contact details</span>
+                )
+              }
+              <span class={META}>
+                <span class="md:hidden">Address, phone, email and </span>
+                {
+                  socials.ok
+                    ? `${socials.value} social ${socials.value === 1 ? 'profile' : 'profiles'}`
+                    : 'social profiles'
+                }
               </span>
             </span>
             <Icon
@@ -31,8 +304,75 @@ const rows = await loadShopRows();
               aria-hidden="true"
             />
           </a>
-        </li>
-      ))
-    }
-  </ul>
+        </section>
+
+        <section aria-labelledby="shop-pages" class="flex flex-col gap-1">
+          <h2 id="shop-pages" class={BAND_HEADING}>Pages and help</h2>
+          {
+            saleShown === null ? (
+              <p class={FAILED}>Could not load the Sale link setting.</p>
+            ) : (
+              <form
+                method="POST"
+                action="/api/admin/sale-visibility"
+                data-autosave
+                class={ROW}
+              >
+                <input type="hidden" name="from" value="/admin/shop" />
+                <label class="flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-3 select-none">
+                  <span class="min-w-0">
+                    <span class={TITLE}>Sale page link</span>
+                    <span class={META}>
+                      {saleShown ? 'Shown' : 'Hidden'} in the site menu
+                    </span>
+                  </span>
+                  <Switch
+                    name="salePageVisible"
+                    checked={saleShown}
+                    aria-label="Show Sale link"
+                  />
+                </label>
+                <Button type="submit" size="sm" data-autosave-button>
+                  Save
+                </Button>
+              </form>
+            )
+          }
+          {
+            [
+              [
+                '/admin/storefront/policies',
+                'Policies',
+                'Privacy, returns, shipping and terms',
+              ],
+              [
+                '/admin/help/square',
+                'Adding products in Square',
+                'Names, photos, prices, stock and sales',
+              ],
+            ].map(([href, label, value]) => (
+              <a href={href} data-sheet={label} class={LINK}>
+                <span class="min-w-0">
+                  <span class={TITLE}>{label}</span>
+                  <span class={META}>{value}</span>
+                </span>
+                <Icon
+                  name="uil:angle-right"
+                  class="h-5 w-5 shrink-0 text-(--content-meta)"
+                  aria-hidden="true"
+                />
+              </a>
+            ))
+          }
+        </section>
+      </div>
+    </div>
+  </div>
 </AdminLayout>
+
+<script>
+  import { init as initAutoSave } from '@/scripts/adminAutoSave';
+  import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
+  initAutoSave();
+  initKeepEdits();
+</script>

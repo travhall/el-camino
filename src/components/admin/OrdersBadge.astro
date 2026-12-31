@@ -1,18 +1,25 @@
 ---
-// How many orders are waiting. Hidden until src/scripts/adminBadge.ts knows.
+// How many orders are waiting: the last number seen (orderCounts.ts), which
+// src/scripts/adminBadge.ts then brings up to date.
+import { COUNTS_COOKIE, parseCounts } from '@/lib/admin/orderCounts';
+
 interface Props {
   class?: string;
+  /** One list's number; left out, both together. */
+  of?: 'shipping' | 'pickup';
 }
-const { class: className } = Astro.props;
+const { class: className, of = '' } = Astro.props;
+const seen = parseCounts(Astro.cookies.get(COUNTS_COOKIE)?.value);
+const count = seen?.[of || 'count'] ?? 0;
 ---
 
 <span
-  data-orders-badge
-  hidden
+  data-orders-badge={of}
+  hidden={count < 1}
   class:list={[
-    'min-w-5 px-1.5 rounded-full text-xs font-bold leading-5 text-center bg-(--ui-button-surface) text-(--ui-button-text)',
+    'min-w-5 px-1.5 text-xs font-bold leading-5 text-center bg-(--ui-button-surface) text-(--ui-button-text)',
     className,
   ]}
 >
-  <span data-count></span><span class="sr-only"> waiting</span>
+  <span data-count>{count || ''}</span><span class="sr-only"> waiting</span>
 </span>

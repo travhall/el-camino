@@ -57,7 +57,7 @@ describe('POST /api/admin/import-wordpress', () => {
   });
 
   it('imports, keeps the report, purges and records it', async () => {
-    expect(await location()).toBe(`${PAGE}?saved=1`);
+    expect(await location()).toBe(`${PAGE}?saved=import`);
     expect(saveImportReport).toHaveBeenCalledWith(report);
     expect(purgePosts).toHaveBeenCalled();
     expect(recordActivity).toHaveBeenCalledWith(expect.anything(), {

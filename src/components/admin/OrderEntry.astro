@@ -218,6 +218,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
     open && (
       <form
         slot="foot"
+        class="ml-auto"
         method="POST"
         action="/api/admin/dismiss-order"
         data-order-action="hide"
@@ -229,7 +230,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
         <input type="hidden" name="from" value={listPage} />
         <button
           type="submit"
-          class="ml-auto block min-h-11 cursor-pointer px-4 rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+          class="block h-full min-h-11 cursor-pointer px-4 bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
         >
           Hide from list
         </button>

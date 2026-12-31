@@ -12,12 +12,14 @@ import { getAnnouncementBanner } from '@/lib/announcementBanner';
 import { bannerStatus, EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
 import { storeClock } from '@/lib/admin/today';
 import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
+import { bannerSaved } from '@/lib/admin/savedMessages';
 
 const saved = Astro.url.searchParams.has('saved');
 const emptyMessage = Astro.url.searchParams.get('error') === 'empty-message';
 const banner = await getAnnouncementBanner();
 const today = storeClock(new Date()).date;
 const status = bannerStatus(banner, today);
+const done = saved ? bannerSaved({ ...banner, state: status.state }) : null;
 
 const STATE_CLASS = {
   live: 'text-(--status-success-text)',
@@ -30,7 +32,7 @@ const STATE_CLASS = {
   title="Announcement banner"
   description="Show a message across the top of the site, for sales, events or closures."
 >
-  {saved && <Flash tone="success">Banner saved successfully.</Flash>}
+  {done && <Flash tone={done.tone}>{done.text}</Flash>}
   {
     emptyMessage && (
       <Flash tone="danger">
@@ -116,7 +118,7 @@ const STATE_CLASS = {
         hint="It stops on this date. Leave blank to keep showing it until you switch it off."
       />
 
-      <div class="bg-(--surface-secondary) px-3 py-3">
+      <div class="admin-save bg-(--surface-secondary) px-3 py-3">
         <Button type="submit" fullWidth>Save banner</Button>
       </div>
     </form>

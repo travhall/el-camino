@@ -4,7 +4,7 @@
 // so and leaves the others.
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import OrderEntry from '@/components/admin/OrderEntry.astro';
-import OrdersSearch from '@/components/admin/OrdersSearch.astro';
+import OrdersBar from '@/components/admin/OrdersBar.astro';
 import Flash from '@/components/admin/Flash.astro';
 import { searchOrders, type OrderKind } from '@/lib/admin/orders';
 import {
@@ -69,6 +69,8 @@ const told = await readyEmails(
 ---
 
 <AdminLayout title="Search">
+  <OrdersBar slot="toolbar" value={query} />
+
   <div
     role="status"
     aria-live="polite"
@@ -86,10 +88,6 @@ const told = await readyEmails(
       </Flash>
     )
   }
-
-  <div class="flex gap-1">
-    <OrdersSearch value={query} />
-  </div>
 
   {
     !query && (

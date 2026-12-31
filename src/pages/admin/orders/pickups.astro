@@ -1,5 +1,6 @@
 ---
 import AdminLayout from "@/layouts/AdminLayout.astro";
+import OrdersBar from "@/components/admin/OrdersBar.astro";
 import Button from "@/components/admin/Button.astro";
 import OrderEntry from "@/components/admin/OrderEntry.astro";
 import OrdersToolbar from "@/components/admin/OrdersToolbar.astro";
@@ -42,10 +43,12 @@ const hidden = await countDismissed().catch(() => 0);
   title="Pick up"
   description="Mark orders as picked up and notify customers that their order is ready."
 >
+  <OrdersBar slot="toolbar" sort="oldest" />
+
   <!-- Screen-reader live region for copy-to-clipboard feedback -->
   <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="copy-status"></div>
 
-  {completed && <Flash tone="success">Order marked as picked up.</Flash>}
+  {completed && <Flash tone="success">Order marked as picked up. No email was sent.</Flash>}
   {dismissedOne && (
     <Flash tone="info">
       Order hidden from this list. Square was not changed. You can bring it back from <a href="/admin/orders/archive" class="underline font-semibold">Done → Hidden orders</a>.
@@ -55,20 +58,21 @@ const hidden = await countDismissed().catch(() => 0);
   {errorType === "fetch" && <Flash tone="danger">Could not retrieve that order from Square. Try again.</Flash>}
   {errorType === "update" && (
     <Flash tone="danger">
-      <strong>Square rejected the update.</strong>
+      <strong>Not saved. Square rejected the update, so the order is unchanged.</strong>
       {errorDetail && <span class="block mt-1 font-mono text-xs">{errorDetail}</span>}
     </Flash>
   )}
-  {fetchError && <Flash tone="danger">Could not load orders from Square. Check credentials and refresh.</Flash>}
+  {fetchError && <Flash tone="danger">Could not load orders from Square. Reload in a minute.</Flash>}
 
   <!-- Shown when the list is empty, or when the last card is acted on -->
-  <div id="orders-empty" class:list={["bg-(--surface-secondary) border border-(--border-primary) rounded-sm", (count > 0 || fetchError) && "hidden"]}>
+  <div id="orders-empty" class:list={["bg-(--surface-secondary) border border-(--border-primary)", (count > 0 || fetchError) && "hidden"]}>
     <EmptyState title="No pending pick ups" hint="All pickup orders have been collected." />
   </div>
 
   <div id="orders-body" class:list={[count === 0 && "hidden"]}>
     <OrdersToolbar count={count} one="pick up" many="pick ups" adjective="pending" />
 
+<div class="order-panes">
     <div id="orders-list" class="flex flex-col gap-1">
       {orders.map((order) => (
         <OrderEntry
@@ -88,6 +92,7 @@ const hidden = await countDismissed().catch(() => 0);
         Search all orders
       </Button>
     </div>
+</div>
   </div>
 
   {hidden > 0 && (
@@ -101,5 +106,7 @@ const hidden = await countDismissed().catch(() => 0);
 
 <script>
   import { init } from "@/scripts/adminOrderList";
+  import { init as initPane } from "@/scripts/adminOrderPane";
   init();
+  initPane();
 </script>

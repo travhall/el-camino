@@ -1,10 +1,8 @@
 ---
 // src/components/admin/OrdersToolbar.astro (plans 246, 264)
-// Above an order list: Done's All / Shipped / Picked up filter, the search box,
-// one sort button and the count. Typing filters the list in place; Enter
-// searches every list (/admin/orders/search). src/scripts/adminOrderList.ts
+// Above an order list: Done's All / Shipped / Picked up filter and the count
+// (search and sort are OrdersBar). src/scripts/adminOrderList.ts
 // wires it by id and keeps the count and its noun ("1 shipment") true.
-import OrdersSearch from './OrdersSearch.astro';
 
 interface Props {
   count: number;
@@ -13,22 +11,13 @@ interface Props {
   many: string;
   /** After the number, before the noun: "pending". */
   adjective?: string;
-  defaultSort?: 'oldest' | 'newest';
   /** Done only: all / shipped / picked up. */
   typeFilter?: boolean;
   /** After the noun, and kept while filtering: what the list leaves out. */
   note?: string;
 }
 
-const {
-  count,
-  one,
-  many,
-  adjective,
-  note,
-  defaultSort = 'oldest',
-  typeFilter = false,
-} = Astro.props;
+const { count, one, many, adjective, note, typeFilter = false } = Astro.props;
 
 const TYPES = [
   { value: 'all', label: 'All' },
@@ -36,7 +25,7 @@ const TYPES = [
   { value: 'PICKUP', label: 'Picked up' },
 ];
 const CHIP =
-  'min-h-11 cursor-pointer rounded-sm bg-(--surface-secondary) px-4 text-sm font-semibold text-(--content-body) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) aria-pressed:bg-(--content-heading) aria-pressed:text-(--surface-primary)';
+  'min-h-11 cursor-pointer bg-(--surface-secondary) px-4 text-sm font-semibold text-(--content-body) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) aria-pressed:bg-(--content-heading) aria-pressed:text-(--surface-primary)';
 ---
 
 {
@@ -60,18 +49,7 @@ const CHIP =
     </div>
   )
 }
-<div class="flex gap-1">
-  <OrdersSearch />
-  <button
-    type="button"
-    id="order-sort"
-    data-sort={defaultSort}
-    class={`${CHIP} shrink-0`}
-  >
-    {defaultSort === 'oldest' ? 'Oldest first' : 'Newest first'}
-  </button>
-</div>
-<p class="py-2 text-sm text-(--content-meta)">
+<p class="px-2 pb-1 lg:px-0 text-sm text-(--content-meta)">
   <span id="order-count">{count}</span>{' '}{
     adjective ? `${adjective} ` : ''
   }<span id="order-noun" data-one={one} data-many={many}

@@ -1,9 +1,10 @@
 ---
 // src/components/admin/AdminHeader.astro
-// Top bar. From `lg`: logo, the four places (src/lib/admin/navigation.ts), then
-// Help, View site and Sign out. On a phone the places are the bottom bar
-// (BottomNav), so this holds only the logo, "?" and a "More" disclosure
-// (src/scripts/adminMenu.ts). No hover menus.
+// Top bar, square blocks 4px apart. From `lg`: logo, the four places
+// (src/lib/admin/navigation.ts), then Help, View site and Sign out. Below that
+// the places are the bottom bar (BottomNav), so this holds the page's name, "?"
+// and a "More" disclosure (src/scripts/adminMenu.ts). No hover menus. Its
+// height is --admin-header (admin.css), which sticky rows sit under.
 import { Icon } from 'astro-icon/components';
 import OrdersBadge from './OrdersBadge.astro';
 import {
@@ -15,46 +16,66 @@ import {
 interface Props {
   /** Show the "?" (the layout has help for this screen). */
   hasHelp?: boolean;
+  /** Shown in place of the logo below `lg`. The page's h1 is in the layout. */
+  barTitle?: string;
 }
 
-const { hasHelp = false } = Astro.props;
+const { hasHelp = false, barTitle } = Astro.props;
 const current = activeSection(Astro.url.pathname);
 const mainSections = adminSections.filter((s) => !s.quiet);
 
 const FOCUS =
   'outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
+const BLOCK = 'flex min-h-12 items-center bg-(--surface-secondary) lg:min-h-14';
 const PLACE =
-  'flex items-center gap-2 px-3 py-2 text-sm font-semibold border-b-2 transition-colors';
+  'flex min-h-14 items-center gap-2 px-5 font-display text-2xl font-extrabold transition-colors';
 const UTILITY =
-  'flex w-full min-h-11 items-center gap-2 px-3 text-sm font-semibold text-(--content-body) hover:text-(--ui-nav-hover) lg:w-auto lg:min-h-9';
+  'flex w-full min-h-11 items-center gap-2 px-3 text-sm font-semibold text-(--content-body) hover:bg-(--surface-tertiary) lg:w-auto lg:min-h-14 lg:bg-(--surface-secondary) lg:px-4';
 const ICON_BUTTON =
-  '-my-0.5 flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-semibold text-(--content-body) hover:text-(--ui-nav-hover) lg:my-0 lg:min-h-9 lg:px-3';
+  'flex min-h-12 min-w-12 items-center justify-center bg-(--surface-secondary) text-sm font-semibold text-(--content-body) hover:bg-(--surface-tertiary) lg:min-h-14 lg:px-4';
 ---
 
 <a
   href="#main-content"
-  class="skip-link font-bold bg-(--surface-secondary) border border-(--border-primary) rounded absolute left-2 -top-16 focus-visible:top-2 focus:z-9999 p-2 z-50 transition-all"
+  class="skip-link font-bold bg-(--surface-secondary) border border-(--border-primary) absolute left-2 -top-16 focus-visible:top-2 focus:z-9999 p-2 z-50 transition-all"
   >Skip to main content</a
 >
 
-<header
-  class="sticky top-0 z-50 border-4 border-(--border-secondary) bg-(--surface-secondary)"
->
-  <div class="relative flex items-center gap-x-4 px-3">
+<header class="sticky top-0 z-50 bg-(--surface-primary) p-1">
+  <div class="relative flex items-stretch gap-1">
     <a
       href="/admin"
-      class="flex self-center hover:opacity-60 transition-opacity rounded-sm focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-secondary) outline-none"
+      class:list={[
+        BLOCK,
+        FOCUS,
+        'px-3 hover:bg-(--surface-tertiary)',
+        barTitle && 'max-lg:hidden',
+      ]}
       aria-label="Admin Home Link"
     >
       <Icon
         name="Logo"
-        class="w-36 xl:w-44 h-auto py-3 text-(--content-heading)"
+        class="w-36 h-auto text-(--content-heading)"
         title="Go to Admin Dashboard"
       />
     </a>
 
+    {
+      barTitle && (
+        <p
+          aria-hidden="true"
+          data-bar-title
+          class="flex min-h-12 min-w-0 flex-1 items-center px-3 lg:hidden"
+        >
+          <span class="line-clamp-2 font-display text-2xl leading-none font-extrabold text-(--content-heading)">
+            {barTitle}
+          </span>
+        </p>
+      )
+    }
+
     <nav aria-label="Admin navigation" class="hidden lg:block">
-      <ul class="flex items-center">
+      <ul class="flex gap-1">
         {
           mainSections.map((section) => (
             <li>
@@ -65,8 +86,8 @@ const ICON_BUTTON =
                   PLACE,
                   FOCUS,
                   current?.id === section.id
-                    ? 'border-(--content-heading) text-(--content-heading)'
-                    : 'border-transparent text-(--ui-nav-text) hover:text-(--ui-nav-hover)',
+                    ? 'bg-(--content-heading) text-(--surface-primary)'
+                    : 'bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary)',
                 ]}
               >
                 {section.label}
@@ -78,7 +99,23 @@ const ICON_BUTTON =
       </ul>
     </nav>
 
-    <div class="ml-auto flex items-center gap-1">
+    <div
+      class:list={[
+        'flex-1 bg-(--surface-secondary)',
+        barTitle && 'max-lg:hidden',
+      ]}
+    >
+    </div>
+
+    {
+      Astro.slots.has('action') && (
+        <div class="flex lg:hidden">
+          <slot name="action" />
+        </div>
+      )
+    }
+
+    <div class="flex items-stretch gap-1">
       {
         hasHelp && (
           <button
@@ -110,7 +147,7 @@ const ICON_BUTTON =
 
       <ul
         id="admin-menu"
-        class="hidden absolute right-0 top-full z-50 w-56 border border-(--border-primary) bg-(--surface-secondary) py-1 shadow-lg lg:static lg:flex lg:w-auto lg:items-center lg:border-0 lg:py-0 lg:shadow-none"
+        class="hidden absolute right-0 top-full z-50 w-56 border border-(--border-primary) bg-(--surface-secondary) py-1 shadow-lg lg:static lg:flex lg:w-auto lg:gap-1 lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none"
       >
         <li class="lg:hidden">
           <a href="/admin/activity" class:list={[UTILITY, FOCUS]}>

@@ -9,6 +9,7 @@ import {
   actionResult,
   unauthenticatedResult,
 } from '@/lib/admin/actionResponse';
+import { homePage } from '@/lib/admin/returnPage';
 import { recordActivity } from '@/lib/admin/activityLog';
 import type { HolidayEntry } from '@/lib/shopStatus';
 import { parseMonthDay, toMonthDay } from '@/lib/admin/storefront';
@@ -64,9 +65,9 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
           ? 'Went back to the regular hours'
           : `Forced the shop ${config.mode}${config.until ? ` until ${config.until}` : ''}`,
     });
-    // Today's "Close shop for today" posts here too and comes back to Today.
-    // Only that one page is allowed, never a value from the form.
-    const to = body.get('from') === '/admin' ? '/admin' : REDIRECT_BASE;
+    // Today and Shop post "Close for today" here and come back. Only those
+    // pages are allowed, never a value from the form.
+    const to = homePage(body.get('from')) ?? REDIRECT_BASE;
     return redirect(`${to}?saved=override`);
   }
 

@@ -2,21 +2,14 @@
  * The post editor (`/admin/content/posts/<id>`). The text itself is styled by
  * post-body.css, so it reads as it will on the site.
  */
-/* The height of the admin's top bar (AdminHeader), and of the Publish row. */
+/* The height of the Publish row. The bar above it is --admin-header. */
 :root {
-  --editor-header: 3rem;
   --editor-bar: 3.5625rem;
-}
-
-@media (min-width: 1280px) {
-  :root {
-    --editor-header: 3.25rem;
-  }
 }
 
 .post-editor-bar {
   position: sticky;
-  top: var(--editor-header);
+  top: var(--admin-header);
   z-index: 40;
   display: flex;
   align-items: center;
@@ -43,7 +36,6 @@
 .post-editor-status {
   padding: 0.125rem 0.625rem;
   border: 1px solid var(--border-tertiary);
-  border-radius: 9999px;
   background: var(--surface-secondary);
   font-weight: 700;
   color: var(--content-heading);
@@ -61,12 +53,88 @@
   }
 }
 
+.post-editor-rail {
+  display: none;
+}
+
+/*
+ * From 1024px: the text in the middle of its column, the controls in one beside
+ * it (sideRail.ts moves them there) that stays in view.
+ */
+@media (min-width: 1024px) {
+  .post-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .post-editor-main {
+    width: 100%;
+    max-width: 48rem;
+    min-width: 0;
+    margin-inline: auto;
+  }
+
+  .post-editor-rail {
+    position: sticky;
+    top: var(--admin-header);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: calc(100vh - var(--admin-header));
+    overflow-y: auto;
+    padding-bottom: 4px;
+  }
+
+  .post-editor-rail > * {
+    flex: none;
+    margin: 0;
+  }
+
+  .post-editor-rail .post-editor-bar {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+  }
+
+  .post-editor-rail .post-editor-states {
+    flex: none;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface-secondary);
+  }
+
+  .post-editor-rail [data-cover],
+  .post-editor-rail > div:last-child {
+    padding: 0.75rem;
+    background: var(--surface-secondary);
+  }
+
+  .post-editor-rail [data-cover] button {
+    background: var(--surface-primary);
+  }
+
+  .post-editor-rail [data-cover] img {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .post-editor-rail > section {
+    border: 0;
+  }
+}
+
 /*
  * What is scrolled to (a message, the cursor) is not left under a bar: the two
  * at the top, and on a phone the formatting bar at the bottom.
  */
 html:has([data-post-editor]) {
-  scroll-padding-top: calc(var(--editor-header) + var(--editor-bar) + 0.5rem);
+  scroll-padding-top: calc(var(--admin-header) + var(--editor-bar) + 0.5rem);
   scroll-padding-bottom: 7rem;
 }
 
@@ -83,7 +151,6 @@ html:has([data-post-editor]) {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--border-tertiary);
-  border-radius: 0;
   padding: 0.5rem 0;
 }
 
@@ -112,7 +179,6 @@ html:has([data-post-editor]) {
   margin: 1rem 0;
   padding: 1.25rem 1rem;
   border: 2px dashed var(--border-tertiary);
-  border-radius: 0.25rem;
   font-size: 0.875rem;
   text-align: center;
   color: var(--content-meta);
@@ -131,7 +197,6 @@ html:has([data-post-editor]) {
   margin: 0 auto 0.75rem;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 0.25rem;
 }
 
 /* The whole photo, small enough that its fields stay in sight. */
@@ -406,7 +471,6 @@ html:has([data-post-editor]) {
 .post-picker-categories button {
   min-height: 2.75rem;
   padding: 0 0.875rem;
-  border-radius: 0.25rem;
   background: var(--surface-secondary);
   font-size: 0.875rem;
   font-weight: 600;
@@ -464,7 +528,6 @@ html:has([data-post-editor]) {
   flex-direction: column;
   padding: 0.25rem;
   border: 2px solid transparent;
-  border-radius: 0.25rem;
   background: var(--surface-secondary);
   font-size: 0.875rem;
   line-height: 1.25;
@@ -529,7 +592,6 @@ html:has([data-post-editor]) {
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  border-radius: 9999px;
   background: var(--ui-button-surface);
   color: var(--ui-button-text);
 }
@@ -558,7 +620,6 @@ html:has([data-post-editor]) {
   display: flex;
   flex: none;
   align-items: center;
-  border-radius: 0.25rem;
   background: var(--surface-primary);
 }
 
@@ -595,7 +656,6 @@ html:has([data-post-editor]) {
   min-height: 2.75rem;
   padding: 0 0.875rem;
   border: 1px solid var(--border-tertiary);
-  border-radius: 9999px;
   font-size: 0.875rem;
   cursor: pointer;
 }
@@ -603,6 +663,13 @@ html:has([data-post-editor]) {
 /* Room for the two rows of the fixed formatting bar under the footer. */
 body:has([data-toolbar]) {
   padding-bottom: 6.5rem;
+}
+
+/* With the Publish row in the rail, only the formatting bar is over the text. */
+@media (min-width: 1024px) {
+  html:has([data-post-editor]) {
+    --editor-bar: 0px;
+  }
 }
 
 /*
@@ -613,13 +680,12 @@ body:has([data-toolbar]) {
 @media (min-width: 768px) and (pointer: fine) {
   [data-toolbar] {
     position: sticky;
-    top: calc(var(--editor-header) + var(--editor-bar)); /* under Publish */
+    top: calc(var(--admin-header) + var(--editor-bar)); /* under Publish */
     bottom: auto !important; /* toolbar.ts sets it for phone keyboards */
     display: flex;
     flex-direction: column;
     margin-bottom: 0.75rem;
     border: 1px solid var(--border-primary);
-    border-radius: 0.25rem;
   }
 
   /* Under the buttons, so that opening it moves none of them. */
@@ -643,7 +709,7 @@ body:has([data-toolbar]) {
    * room to spare, as where the browser stops the cursor varies by platform.
    */
   html:has([data-post-editor]) {
-    scroll-padding-top: calc(var(--editor-header) + var(--editor-bar) + 8.5rem);
+    scroll-padding-top: calc(var(--admin-header) + var(--editor-bar) + 8.5rem);
     scroll-padding-bottom: 0;
   }
 }

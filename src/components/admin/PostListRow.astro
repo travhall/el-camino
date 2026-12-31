@@ -42,6 +42,11 @@ const hover = row.bigCard
   : 'group-hover:bg-(--surface-tertiary)';
 
 const fact = 'bg-(--surface-primary) px-2 py-0.5';
+const button = `flex min-h-11 cursor-pointer items-center justify-center font-semibold text-(--content-heading) ${
+  row.bigCard
+    ? 'hover:bg-(--surface-featured-hover) sm:bg-(--surface-primary)'
+    : 'hover:bg-(--surface-tertiary) sm:bg-(--surface-tertiary)'
+}`;
 const warn =
   'bg-(--status-warning-bg) px-2 py-0.5 text-(--status-warning-text)';
 const item =
@@ -74,21 +79,25 @@ const actions = [
 ];
 ---
 
-<div data-featured={row.bigCard ? '' : undefined} class="flex gap-1">
+{/* A line on a phone; from 640px a card, its cover on top. */}
+<div
+  data-featured={row.bigCard ? '' : undefined}
+  class="flex gap-1 sm:h-full sm:flex-col sm:gap-0"
+>
   <a
     href={`/admin/content/posts/${row.id}`}
-    class="group flex min-w-0 flex-1 gap-1"
+    class="group flex min-w-0 flex-1 gap-1 sm:flex-col sm:gap-0"
   >
     <span
       class:list={[
-        'relative flex min-h-28 w-20 shrink-0 items-center justify-center text-xs text-(--content-meta) sm:w-32',
+        'relative flex min-h-28 w-20 shrink-0 items-center justify-center text-xs text-(--content-meta) sm:aspect-video sm:min-h-0 sm:w-full',
         surface,
       ]}
     >
       {
         row.cover ? (
           <img
-            src={toNetlifyImageCDN(mediaPath(row.cover), 256)}
+            src={toNetlifyImageCDN(mediaPath(row.cover), 640)}
             alt=""
             loading="lazy"
             class="absolute inset-0 h-full w-full object-cover"
@@ -98,20 +107,19 @@ const actions = [
         )
       }
     </span>
-    {/* From 640px: what it is on the left, where it stands on the right. */}
     <span
       class:list={[
-        'flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[1fr_auto] sm:gap-x-4 sm:px-4',
+        'flex min-w-0 flex-1 flex-col gap-2 px-3 py-3',
         surface,
         hover,
       ]}
     >
       <span
-        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta) sm:col-start-2 sm:row-start-1 sm:flex-col sm:items-end sm:self-start"
+        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta) sm:justify-between"
       >
         <span
           class:list={[
-            'border-2 px-2.5 text-center text-xs font-bold sm:min-w-34',
+            'border-2 px-2.5 text-center text-xs font-bold',
             status.style,
           ]}
         >
@@ -120,40 +128,36 @@ const actions = [
         <span>{row.date}</span>
       </span>
       <span
-        class="flex min-w-0 flex-col gap-1.5 sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:justify-center"
+        class="font-semibold wrap-anywhere text-(--content-heading) sm:font-display sm:text-2xl sm:leading-none sm:font-extrabold"
       >
-        <span
-          class="font-semibold wrap-anywhere text-(--content-heading) sm:text-lg"
-        >
-          {row.title}
-        </span>
-        <span
-          class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
-        >
-          {row.section && <span>Category: {row.section}</span>}
-          <span class="contents font-semibold text-(--content-heading)">
-            {
-              row.event?.day && (
-                <span
-                  class:list={[
-                    fact,
-                    row.event.past && 'font-normal text-(--content-meta)',
-                  ]}
-                >
-                  Event {row.event.day}
-                  {row.event.past && ' · over'}
-                </span>
-              )
-            }
-            {
-              row.missing > 0 && (
-                <span class={warn}>
-                  {`⚠ ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
-                </span>
-              )
-            }
-            {row.noCover && <span class={warn}>No cover image</span>}
-          </span>
+        {row.title}
+      </span>
+      <span
+        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
+      >
+        {row.section && <span>Category: {row.section}</span>}
+        <span class="contents font-semibold text-(--content-heading)">
+          {
+            row.event?.day && (
+              <span
+                class:list={[
+                  fact,
+                  row.event.past && 'font-normal text-(--content-meta)',
+                ]}
+              >
+                Event {row.event.day}
+                {row.event.past && ' · over'}
+              </span>
+            )
+          }
+          {
+            row.missing > 0 && (
+              <span class={warn}>
+                {`⚠ ${row.missing} product${row.missing > 1 ? 's' : ''} missing`}
+              </span>
+            )
+          }
+          {row.noCover && <span class={warn}>No cover image</span>}
         </span>
       </span>
       {
@@ -161,7 +165,7 @@ const actions = [
           <span
             class:list={[
               fact,
-              'self-end text-sm font-semibold whitespace-nowrap text-(--content-heading) sm:col-start-2 sm:row-start-2 sm:justify-self-end',
+              'self-end text-sm font-semibold whitespace-nowrap text-(--content-heading) sm:hidden',
             ]}
           >
             ★ Featured on home
@@ -171,50 +175,64 @@ const actions = [
     </span>
   </a>
 
-  <details data-row-menu class="relative flex shrink-0">
-    <summary
-      aria-label={`More for ${row.title}`}
-      class:list={[
-        'flex w-11 cursor-pointer list-none items-center justify-center text-xl text-(--content-heading) [&::-webkit-details-marker]:hidden',
-        surface,
-        row.bigCard
-          ? 'hover:bg-(--surface-featured-hover)'
-          : 'hover:bg-(--surface-tertiary)',
-      ]}
+  <div class:list={['flex shrink-0 sm:items-center sm:gap-1 sm:p-2', surface]}>
+    {
+      /* The card is the link; this says so to the eye and is skipped by keys. */
+    }
+    <a
+      href={`/admin/content/posts/${row.id}`}
+      tabindex="-1"
+      aria-hidden="true"
+      class={`${button} max-sm:hidden px-4`}
     >
-      ⋯
-    </summary>
-    <div
-      class="absolute top-full right-0 z-20 flex w-52 flex-col border-4 border-(--surface-tertiary) bg-(--surface-primary) text-(--content-heading)"
-    >
-      {
-        row.slug && (
-          <a href={`/news/${row.slug}`} class={item}>
-            View on site
-          </a>
-        )
-      }
-      <form method="POST" action="/api/admin/post-duplicate">
-        <input type="hidden" name="id" value={row.id} />
-        <input type="hidden" name="etag" value={etag} />
-        <button type="submit" class={item}>Duplicate</button>
-      </form>
-      {
-        actions.map(({ to, label, ask }) => (
-          <form
-            method="POST"
-            action={`/api/admin/${to}`}
-            data-confirm={ask}
-            data-confirm-action={label}
-          >
-            <input type="hidden" name="id" value={row.id} />
-            <input type="hidden" name="etag" value={etag} />
-            <button type="submit" class={item}>
-              {label}
-            </button>
-          </form>
-        ))
-      }
-    </div>
-  </details>
+      Edit
+    </a>
+    <details data-row-menu class="relative flex">
+      <summary
+        aria-label={`More for ${row.title}`}
+        class={`${button} w-11 list-none text-xl [&::-webkit-details-marker]:hidden`}
+      >
+        ⋯
+      </summary>
+      <div
+        class="absolute top-full right-0 z-20 flex w-52 sm:right-auto sm:left-0 flex-col border-4 border-(--surface-tertiary) bg-(--surface-primary) text-(--content-heading)"
+      >
+        {
+          row.slug && (
+            <a href={`/news/${row.slug}`} class={item}>
+              View on site
+            </a>
+          )
+        }
+        <form method="POST" action="/api/admin/post-duplicate">
+          <input type="hidden" name="id" value={row.id} />
+          <input type="hidden" name="etag" value={etag} />
+          <button type="submit" class={item}>Duplicate</button>
+        </form>
+        {
+          actions.map(({ to, label, ask }) => (
+            <form
+              method="POST"
+              action={`/api/admin/${to}`}
+              data-confirm={ask}
+              data-confirm-action={label}
+            >
+              <input type="hidden" name="id" value={row.id} />
+              <input type="hidden" name="etag" value={etag} />
+              <button type="submit" class={item}>
+                {label}
+              </button>
+            </form>
+          ))
+        }
+      </div>
+    </details>
+    {
+      row.bigCard && (
+        <span class="ml-auto pr-2 text-sm font-semibold whitespace-nowrap text-(--content-heading) max-sm:hidden">
+          ★ Featured on home
+        </span>
+      )
+    }
+  </div>
 </div>

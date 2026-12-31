@@ -19,7 +19,7 @@ const HELP: Record<string, Help> = {
       'To do lists failed emails, orders to ship or hand over, and sizes that are back.',
       'Orders and failed emails open here. For an email: Send again, or Mark as handled to clear it without sending.',
       'Tell them emails everyone waiting on that size.',
-      'Close for today closes the shop on the site. Back to regular hours undoes that.',
+      'Close for today closes the shop on the site, after asking. The switches change the site at once.',
     ],
   },
   '/admin/orders/shipping': {
@@ -83,8 +83,8 @@ const HELP: Record<string, Help> = {
   '/admin/shop': {
     title: 'Shop',
     lines: [
-      'What customers see: hours, banner, contact details and the site menu.',
-      'A change is live once you save it.',
+      'What customers see: hours, banner, contact details and the Sale link.',
+      'The switches change the site at once. Anything typed needs its Save button.',
       'Products, prices and stock are changed in Square.',
     ],
   },
@@ -123,13 +123,6 @@ const HELP: Record<string, Help> = {
     lines: [
       'Name, address, phone and email show in the site footer. All are required.',
       'Each social profile saves on its own. Remove can be undone for a few seconds.',
-    ],
-  },
-  '/admin/storefront/navigation': {
-    title: 'Site menu',
-    lines: [
-      'Shows or hides Sale and The Shop in the site menu.',
-      'Hiding a page does not delete it. Turn it back on any time.',
     ],
   },
 };

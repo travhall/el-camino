@@ -1,11 +1,15 @@
 ---
 // src/components/admin/TodayOnSite.astro (plans 247, 264)
-// "On the site": is the shop open, and is the announcement banner showing. Two
-// small Blobs reads, so this answers quickly. Closing for today posts the
+// "On the site": is the shop open, is the announcement banner showing, and is
+// the Sale link in the menu. A few Blobs reads, so this answers quickly. The two
+// switches save as they are flipped (adminAutoSave) and come back here. Closing for today posts the
 // existing override and comes back to Today (it asks first: plan 243).
 import Button from './Button.astro';
+import Switch from './Switch.astro';
+import ShopStatusActions from './ShopStatusActions.astro';
 import type { Band, Storefront } from '@/lib/admin/today';
 import { formatMonthDay } from '@/lib/shopStatus';
+import { BAND_HEADING } from '@/lib/admin/ui';
 
 interface Props {
   data: Promise<Band<Storefront>>;
@@ -17,17 +21,10 @@ const day = (iso: string) => formatMonthDay(iso.slice(5));
 const ROW =
   'flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-(--surface-secondary) px-3 py-2.5';
 const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
-const LINK =
-  'inline-flex min-h-11 min-w-11 items-center text-sm font-semibold underline underline-offset-2 text-(--content-body)';
 ---
 
-<section class="mt-4" aria-labelledby="today-site">
-  <h2
-    id="today-site"
-    class="px-1 pb-2 text-sm font-semibold text-(--content-meta)"
-  >
-    On the site
-  </h2>
+<section class="max-md:mt-4" aria-labelledby="today-site" data-live="site">
+  <h2 id="today-site" class={BAND_HEADING}>On the site</h2>
 
   {
     !band.ok ? (
@@ -37,50 +34,14 @@ const LINK =
     ) : (
       <div class="flex flex-col gap-1">
         <div class={ROW}>
-          <div class="min-w-0">
-            <p id="today-shop-status" class={TITLE}>
-              {band.value.status.text}
-            </p>
-            <a href="/admin/storefront/hours" class={LINK}>
-              Hours and status
-            </a>
-          </div>
+          <p id="today-shop-status" class:list={['min-w-0', TITLE]}>
+            {band.value.status.text}
+          </p>
           <div class="flex flex-wrap gap-1">
-            {band.value.status.canCloseToday && (
-              <form
-                method="POST"
-                action="/api/admin/shop-status"
-                data-confirm="Close the shop for today? The website will say Closed until tomorrow. To undo it, choose Follow hours under Shop, then Hours and status."
-                data-confirm-action="Close for today"
-              >
-                <input type="hidden" name="action" value="save-override" />
-                <input type="hidden" name="mode" value="closed" />
-                <input
-                  type="hidden"
-                  name="until"
-                  value={band.value.status.today}
-                />
-                <input type="hidden" name="from" value="/admin" />
-                <Button type="submit" variant="filled">
-                  Close for today
-                </Button>
-              </form>
-            )}
-            {band.value.status.override && (
-              <form
-                method="POST"
-                action="/api/admin/shop-status"
-                data-confirm="Go back to the regular schedule? The website will follow your weekly hours again."
-                data-confirm-action="Use regular hours"
-              >
-                <input type="hidden" name="action" value="save-override" />
-                <input type="hidden" name="mode" value="auto" />
-                <input type="hidden" name="from" value="/admin" />
-                <Button type="submit" variant="filled">
-                  Back to regular hours
-                </Button>
-              </form>
-            )}
+            <Button href="/admin/storefront/hours" variant="filled" data-sheet>
+              Hours and status
+            </Button>
+            <ShopStatusActions status={band.value.status} from="/admin" />
           </div>
         </div>
 
@@ -92,23 +53,78 @@ const LINK =
               {band.value.banner.state === 'expired' &&
                 `Banner expired${band.value.banner.expiresAt ? ` on ${day(band.value.banner.expiresAt)}` : ''}`}
             </p>
-            {band.value.banner.state !== 'off' && (
+            {band.value.banner.text && (
               <p class="text-sm text-(--content-meta)">
                 “{band.value.banner.text}”
               </p>
             )}
             {band.value.banner.state === 'live' &&
               band.value.banner.expiresAt && (
-                <p class="text-sm text-(--content-meta)">
+                <p class="mt-1 inline-block bg-(--status-warning-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-warning-text)">
                   Stops showing on {day(band.value.banner.expiresAt)}
                 </p>
               )}
           </div>
-          <Button href="/admin/storefront/banner" variant="filled">
-            {band.value.banner.state === 'off' ? 'Set a banner' : 'Edit banner'}
-          </Button>
+          <div class="flex items-center gap-3">
+            <Button href="/admin/storefront/banner" variant="filled" data-sheet>
+              {band.value.banner.text ? 'Edit banner' : 'Set a banner'}
+            </Button>
+            {/* Nothing to switch without a message, or once it has expired. */}
+            {band.value.banner.text &&
+              band.value.banner.state !== 'expired' && (
+                <form
+                  method="POST"
+                  action="/api/admin/banner"
+                  data-autosave
+                  class="flex items-center gap-2"
+                >
+                  <input type="hidden" name="from" value="/admin" />
+                  <input type="hidden" name="only" value="active" />
+                  <label class="flex min-h-11 items-center">
+                    <Switch
+                      name="active"
+                      checked={band.value.banner.active}
+                      aria-label="Show banner"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" data-autosave-button>
+                    Save
+                  </Button>
+                </form>
+              )}
+          </div>
         </div>
+
+        <form
+          method="POST"
+          action="/api/admin/sale-visibility"
+          data-autosave
+          class={ROW}
+        >
+          <input type="hidden" name="from" value="/admin" />
+          <label class="flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-3 select-none">
+            <span class="min-w-0">
+              <span class:list={['block', TITLE]}>Sale page link</span>
+              <span class="block text-sm text-(--content-meta)">
+                {band.value.saleShown ? 'Shown' : 'Hidden'} in the site menu
+              </span>
+            </span>
+            <Switch
+              name="salePageVisible"
+              checked={band.value.saleShown}
+              aria-label="Show Sale link"
+            />
+          </label>
+          <Button type="submit" size="sm" data-autosave-button>
+            Save
+          </Button>
+        </form>
       </div>
     )
   }
 </section>
+
+<script>
+  import { init } from '@/scripts/adminAutoSave';
+  init();
+</script>

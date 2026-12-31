@@ -20,6 +20,9 @@ vi.mock('@/lib/shopHours', async (orig) => ({
   ...(await orig<typeof import('@/lib/shopHours')>()),
   getShopHoursRaw: vi.fn(),
 }));
+vi.mock('@/lib/saleVisibility', () => ({
+  getSalePageVisible: vi.fn(async () => true),
+}));
 vi.mock('@/lib/admin/activityLog', () => ({ listActivity: vi.fn() }));
 vi.mock('@/lib/announcementBanner', async (orig) => ({
   ...(await orig<typeof import('@/lib/announcementBanner')>()),
@@ -217,6 +220,7 @@ describe('describeBanner', () => {
   it('is live when active with text and not expired', () => {
     expect(describeBanner(banner(), '2026-11-23')).toEqual({
       state: 'live',
+      active: true,
       text: 'Closed for the holiday',
       expiresAt: null,
     });
@@ -579,7 +583,8 @@ describe('loadStorefront', () => {
       ok: true,
       value: {
         status: { text: 'Open now, until 7pm (regular hours)' },
-        banner: { state: 'live', text: 'Sale Saturday' },
+        banner: { state: 'live', active: true, text: 'Sale Saturday' },
+        saleShown: true,
       },
     });
   });

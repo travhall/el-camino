@@ -52,32 +52,32 @@ const rows = summaries
 
 <AdminLayout title="Waiting" description="People waiting for a size to come back.">
   {sent && !failed && (
-    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) rounded-sm text-sm text-(--status-success-text)">
-      {`Sent ${sent} notification${Number(sent) !== 1 ? "s" : ""} successfully.`}
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-success-bg) border border-(--status-success-border) text-sm text-(--status-success-text)">
+      {`Sent ${sent} back in stock ${sent === "1" ? "email" : "emails"}.`}
     </div>
   )}
   {sent && failed && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
+    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) text-sm text-(--status-danger-text)">
       {`Sent ${sent}. ${failed} did not send, and those people are still waiting. Send again to reach them.`}
     </div>
   )}
   {removed && (
-    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-neutral-bg) border border-(--status-neutral-border) rounded-sm text-sm text-(--status-neutral-text)">
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-neutral-bg) border border-(--status-neutral-border) text-sm text-(--status-neutral-text)">
       Removed {removed} subscriber{Number(removed) !== 1 ? "s" : ""} without sending notifications.
     </div>
   )}
   {errorType === "stock" && (
-    <div role="alert" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
+    <div role="alert" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) text-sm text-(--status-warning-text)">
       Nothing sent. Square shows no stock for that size.
     </div>
   )}
   {errorType === "none" && (
-    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) rounded-sm text-sm text-(--status-warning-text)">
+    <div role="status" class="bis-banner mb-4 px-4 py-3 bg-(--status-warning-bg) border border-(--status-warning-border) text-sm text-(--status-warning-text)">
       Nobody is waiting on that size any more.
     </div>
   )}
   {fetchError && (
-    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) rounded-sm text-sm text-(--status-danger-text)">
+    <div role="alert" class="mb-4 px-4 py-3 bg-(--status-danger-bg) border border-(--status-danger-border) text-sm text-(--status-danger-text)">
       Could not load who is waiting. Reload in a minute.
     </div>
   )}
@@ -86,7 +86,7 @@ const rows = summaries
   <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="copy-status"></div>
 
   {!fetchError && summaries.length === 0 && (
-    <div class="bg-(--surface-secondary) border border-(--border-primary) rounded-sm p-10 text-center">
+    <div class="bg-(--surface-secondary) border border-(--border-primary) p-10 text-center">
       <p class="text-(--content-heading) font-semibold mb-1">Nobody is waiting on a size</p>
       <p class="text-(--content-meta) text-sm">When a customer asks to hear about a sold out size, it shows here.</p>
     </div>
@@ -97,20 +97,20 @@ const rows = summaries
       <p class="pb-2 text-sm text-(--content-meta)">
         {summaries.length} {summaries.length === 1 ? "size" : "sizes"} with people waiting
       </p>
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-1 md:grid md:grid-cols-2 md:items-start xl:grid-cols-3">
         {rows.map((product) => (
           <details
             class="bis-card group"
             data-product-id={product.productId}
             data-variation-id={product.variationId}
           >
-            <summary class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden">
+            <summary class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) md:cursor-default md:grid-cols-[minmax(0,1fr)_auto] md:group-open:bg-(--surface-tertiary) md:group-open:text-(--content-heading) [&::-webkit-details-marker]:hidden">
               <span class="min-w-0 wrap-anywhere">
                 <h2 class="text-base font-semibold leading-tight">{product.productTitle}</h2>
                 <span class="block text-sm opacity-80">{product.count} waiting</span>
               </span>
               <span class="bis-stock text-right text-sm font-semibold">{product.stockLabel}</span>
-              <Icon name="uil:angle-down" class="h-5 w-5 transition-transform group-open:rotate-180" aria-hidden="true" />
+              <Icon name="uil:angle-down" class="h-5 w-5 transition-transform group-open:rotate-180 md:hidden" aria-hidden="true" />
             </summary>
             <div class="mt-1 flex flex-col gap-1">
               <ol class="flex flex-col gap-1">
@@ -148,7 +148,7 @@ const rows = summaries
               </div>
               <button
                 type="button"
-                class="bis-discontinue-btn min-h-11 w-full cursor-pointer rounded-sm bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+                class="bis-discontinue-btn min-h-11 w-full cursor-pointer bg-(--surface-secondary) text-sm font-semibold text-(--content-meta) outline-0 hover:bg-(--status-danger-bg) hover:text-(--status-danger-text) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
                 data-product-id={product.productId}
                 data-variation-id={product.variationId}
                 aria-label={`Stop waiting: ${product.productTitle}`}
@@ -165,6 +165,25 @@ const rows = summaries
 <script>
   import { showToast } from "@/scripts/adminToast";
   import { init as initCopy } from "@/scripts/adminCopy";
+
+  // ─── Cards, not an accordion, from tablet width ───────────────────────────
+  // A phone keeps the rows closed to save space; there is room beyond that.
+  const wide = window.matchMedia("(min-width: 48rem)");
+  const cards = document.querySelectorAll<HTMLDetailsElement>(".bis-card");
+  const lay = () =>
+    cards.forEach((card) => {
+      card.open = wide.matches;
+      const summary = card.querySelector("summary");
+      if (wide.matches) summary?.setAttribute("tabindex", "-1");
+      else summary?.removeAttribute("tabindex");
+    });
+  cards.forEach((card) =>
+    card.querySelector("summary")?.addEventListener("click", (event) => {
+      if (wide.matches) event.preventDefault();
+    }),
+  );
+  wide.addEventListener("change", lay);
+  lay();
 
   // ─── Click-to-copy emails ─────────────────────────────────────────────────
   initCopy();

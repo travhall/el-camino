@@ -57,6 +57,34 @@ describe('the orders badge', () => {
     await vi.waitFor(() => expect(badges()[0].hidden).toBe(true));
   });
 
+  it('remembers the numbers for the next page, until it cannot count', async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(() =>
+        answer({ ok: true, count: 5, shipping: 3, pickup: 2 })
+      )
+      .mockImplementationOnce(() => Promise.reject(new Error('left the page')))
+      .mockImplementationOnce(() => answer({ ok: false }, false));
+    const written: string[] = [];
+    vi.spyOn(document, 'cookie', 'set').mockImplementation((value) => {
+      written.push(value);
+    });
+    vi.stubGlobal('fetch', fetch);
+    stop = init();
+    await vi.waitFor(() => expect(written).toHaveLength(1));
+    expect(written[0]).toContain('admin-orders=5.3.2;');
+
+    // No answer at all: the number drawn stays, and so does the memory of it.
+    document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(badges()[0].hidden).toBe(false);
+    expect(written).toHaveLength(1);
+
+    document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
+    await vi.waitFor(() => expect(written).toHaveLength(2));
+    expect(written[1]).toContain('max-age=0');
+  });
+
   it('asks nothing on a page with no badge', () => {
     document.body.innerHTML = '';
     const fetch = vi.fn();

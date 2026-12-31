@@ -53,7 +53,7 @@ const nonce = Astro.locals.nonce;
   <div class="relative">
 
     {error && (
-      <div class="bg-(--state-error-surface) text-(--state-error-text) p-6 rounded-sm mb-8">
+      <div class="bg-(--state-error-surface) text-(--state-error-text) p-6 mb-8">
         <h2 class="text-xl font-semibold mb-2">Error Loading Products</h2>
         <p>{error}</p>
       </div>
@@ -62,7 +62,7 @@ const nonce = Astro.locals.nonce;
     {success && (
       <div>
         <!-- Search and Controls Bar -->
-        <div class="bg-(--surface-secondary) p-4 rounded-sm mb-6">
+        <div class="bg-(--surface-secondary) p-4 mb-6">
           <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
             <!-- Search Bar -->
             <div class="flex-1 max-w-md">
@@ -71,7 +71,7 @@ const nonce = Astro.locals.nonce;
                   type="text"
                   id="search-input"
                   placeholder="Search SKUs, products, or brands..."
-                  class="w-full px-4 py-2 pr-10 text-sm border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text) focus:ring-2 focus:ring-(--ui-accent) focus:border-(--ui-accent)"
+                  class="w-full px-4 py-2 pr-10 text-sm border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text) focus:ring-2 focus:ring-(--ui-accent) focus:border-(--ui-accent)"
                 />
                 <button
                   id="clear-search"
@@ -89,7 +89,7 @@ const nonce = Astro.locals.nonce;
               <select
                 aria-label="Sort products"
                 id="sort-select"
-                class="px-3 py-2 text-sm border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+                class="px-3 py-2 text-sm border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
               >
                 <option value="name">Sort by Name</option>
                 <option value="price-low">Price: Low to High</option>
@@ -102,7 +102,7 @@ const nonce = Astro.locals.nonce;
               <div class="flex gap-2">
                 <button
                   id="open-examples"
-                  class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-secondary-text) bg-(--ui-button-secondary-surface) border-(--ui-button-secondary-border) hover:bg-(--ui-button-secondary-surface)/75 focus-visible:ring-(--ui-button-secondary-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center gap-2"
+                  class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-secondary-text) bg-(--ui-button-secondary-surface) border-(--ui-button-secondary-border) hover:bg-(--ui-button-secondary-surface)/75 focus-visible:ring-(--ui-button-secondary-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center gap-2"
                 >
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -111,7 +111,7 @@ const nonce = Astro.locals.nonce;
                 </button>
                 <button
                   id="open-showcase-builder"
-                  class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed"
+                  class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed"
                   disabled
                 >
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -128,7 +128,7 @@ const nonce = Astro.locals.nonce;
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
           <!-- Filters Sidebar -->
           <div class="lg:col-span-1">
-            <div class="bg-(--surface-secondary) p-4 rounded-sm">
+            <div class="bg-(--surface-secondary) p-4">
               <div class="flex items-center justify-between mb-4">
                 <h3 class="font-semibold text-(--content-heading)">Filters</h3>
                 <button
@@ -201,7 +201,7 @@ const nonce = Astro.locals.nonce;
                 <h4 class="font-medium text-(--content-heading) mb-2">Export</h4>
                 <button
                   id="export-filtered"
-                  class="w-full text-left px-3 py-2 text-sm bg-(--surface-tertiary) hover:bg-(--ui-accent) hover:text-white rounded transition-colors"
+                  class="w-full text-left px-3 py-2 text-sm bg-(--surface-tertiary) hover:bg-(--ui-accent) hover:text-white transition-colors"
                 >
                   Export as CSV
                 </button>
@@ -223,7 +223,7 @@ const nonce = Astro.locals.nonce;
             <!-- Results Container -->
             <div id="results-container">
               <!-- Table View -->
-              <div id="table-view" class="bg-(--surface-secondary) rounded-sm overflow-hidden">
+              <div id="table-view" class="bg-(--surface-secondary) overflow-hidden">
                 <div class="overflow-x-auto">
                   <table class="w-full">
                     <thead class="bg-(--surface-tertiary)">
@@ -295,7 +295,7 @@ const nonce = Astro.locals.nonce;
         <button
           id="close-examples"
           type="button"
-          class="p-2 border-(--border-secondary) hover:border-(--ui-nav-border) border-2 rounded-sm transition-colors"
+          class="p-2 border-(--border-secondary) hover:border-(--ui-nav-border) border-2 transition-colors"
           aria-label="Close examples"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -309,7 +309,7 @@ const nonce = Astro.locals.nonce;
         <div class="grid grid-cols-1 gap-6 text-sm">
           <div>
             <div class="text-(--content-meta) mb-3 font-medium">Basic Grid Layout:</div>
-            <pre class="bg-(--surface-tertiary) p-3 rounded text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
+            <pre class="bg-(--surface-tertiary) p-3 text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
 &lt;!-- data-product-skus="SPITFIRE-CLASSIC-SOCKS,THRASHER-THORNS-HOODY-MEDIUM-BLACK" --&gt;
 &lt;!-- data-title="Staff Picks" --&gt;
 &lt;!-- data-layout="grid" --&gt;
@@ -318,7 +318,7 @@ const nonce = Astro.locals.nonce;
           </div>
           <div>
             <div class="text-(--content-meta) mb-3 font-medium">Carousel Layout:</div>
-            <pre class="bg-(--surface-tertiary) p-3 rounded text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
+            <pre class="bg-(--surface-tertiary) p-3 text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
 &lt;!-- data-product-skus="KROOKED-DECK-838,REAL-DECK-825,BAKER-DECK-838" --&gt;
 &lt;!-- data-title="Featured Decks" --&gt;
 &lt;!-- data-layout="carousel" --&gt;
@@ -327,7 +327,7 @@ const nonce = Astro.locals.nonce;
           </div>
           <div>
             <div class="text-(--content-meta) mb-3 font-medium">List Layout:</div>
-            <pre class="bg-(--surface-tertiary) p-3 rounded text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
+            <pre class="bg-(--surface-tertiary) p-3 text-xs overflow-x-auto font-mono"><code>&lt;div class="wp-block-product-showcase"&gt;
 &lt;!-- data-product-skus="BRONZE-BULL-CREWNECK-LARGE-BLACK,BRONZE-TRIBAL-T-SHIRT-XL" --&gt;
 &lt;!-- data-title="Bronze Brand Spotlight" --&gt;
 &lt;!-- data-description="Check out the latest from Bronze" --&gt;
@@ -335,7 +335,7 @@ const nonce = Astro.locals.nonce;
 &lt;/div&gt;</code></pre>
           </div>
         </div>
-        <div class="mt-6 p-4 bg-(--ui-accent)/10 rounded text-xs">
+        <div class="mt-6 p-4 bg-(--ui-accent)/10 text-xs">
           <strong>Available Attributes:</strong> <code>data-product-skus</code> (comma-separated), <code>data-title</code>, <code>data-description</code>, <code>data-layout</code> (grid/carousel/list), <code>data-columns</code> (1-6, only for grid layout).
         </div>
       </div>
@@ -372,7 +372,7 @@ const nonce = Astro.locals.nonce;
         <button
           id="close-showcase-builder"
           type="button"
-          class="p-2 border-(--border-secondary) hover:border-(--ui-nav-border) border-2 rounded-sm transition-colors"
+          class="p-2 border-(--border-secondary) hover:border-(--ui-nav-border) border-2 transition-colors"
           aria-label="Close showcase builder"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -390,7 +390,7 @@ const nonce = Astro.locals.nonce;
             type="text"
             id="showcase-title"
             placeholder="Featured Products"
-            class="w-full px-3 py-2 text-sm border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+            class="w-full px-3 py-2 text-sm border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
           />
         </div>
 
@@ -401,7 +401,7 @@ const nonce = Astro.locals.nonce;
             id="showcase-description"
             placeholder="Optional description..."
             rows="3"
-            class="w-full px-3 py-2 text-sm border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-(--ui-input-text)"
+            class="w-full px-3 py-2 text-sm border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
           ></textarea>
         </div>
 
@@ -424,7 +424,7 @@ const nonce = Astro.locals.nonce;
         <!-- Columns (for grid layout) -->
         <div id="columns-control">
           <label class="block text-sm font-medium text-(--content-heading) mb-2">Columns</label>
-          <select aria-label="Columns" id="showcase-columns" class="w-full px-3 py-2 text-sm border border-(--ui-input-border) rounded bg-(--ui-input-surface)">
+          <select aria-label="Columns" id="showcase-columns" class="w-full px-3 py-2 text-sm border border-(--ui-input-border) bg-(--ui-input-surface)">
             <option value="2">2 Columns</option>
             <option value="3" selected>3 Columns</option>
             <option value="4">4 Columns</option>
@@ -436,7 +436,7 @@ const nonce = Astro.locals.nonce;
           <label class="block text-sm font-medium text-(--content-heading) mb-2">
             Selected Products (<span id="selected-count">0</span>)
           </label>
-          <div id="selected-products" class="min-h-20 p-3 border border-(--ui-input-border) rounded bg-(--ui-input-surface) text-sm">
+          <div id="selected-products" class="min-h-20 p-3 border border-(--ui-input-border) bg-(--ui-input-surface) text-sm">
             <p class="text-(--content-meta) italic">Products will appear here as you select them</p>
           </div>
         </div>
@@ -445,10 +445,10 @@ const nonce = Astro.locals.nonce;
         <div id="code-output" style="display: none;">
           <label class="block text-sm font-medium text-(--content-heading) mb-2">WordPress Code</label>
           <div class="relative">
-            <pre id="generated-code" class="bg-(--surface-tertiary) p-3 rounded text-xs font-mono overflow-x-auto border max-h-48"></pre>
+            <pre id="generated-code" class="bg-(--surface-tertiary) p-3 text-xs font-mono overflow-x-auto border max-h-48"></pre>
             <button
               id="copy-code"
-              class="absolute top-2 right-2 px-2 py-1 bg-(--ui-accent) text-white text-xs rounded hover:bg-(--ui-accent-hover) font-semibold"
+              class="absolute top-2 right-2 px-2 py-1 bg-(--ui-accent) text-white text-xs hover:bg-(--ui-accent-hover) font-semibold"
             >
               Copy
             </button>
@@ -461,7 +461,7 @@ const nonce = Astro.locals.nonce;
         <div class="space-y-2">
           <button
             id="generate-code"
-            class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center justify-center gap-2"
+            class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4 flex items-center justify-center gap-2"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
@@ -470,7 +470,7 @@ const nonce = Astro.locals.nonce;
           </button>
           <button
             id="clear-selection"
-            class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-secondary-text) bg-(--ui-button-secondary-surface) border-(--ui-button-secondary-border) hover:bg-(--ui-button-secondary-surface)/75 focus-visible:ring-(--ui-button-secondary-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4"
+            class="w-full font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-secondary-text) bg-(--ui-button-secondary-surface) border-(--ui-button-secondary-border) hover:bg-(--ui-button-secondary-surface)/75 focus-visible:ring-(--ui-button-secondary-ring) text-sm py-2 px-3 lg:text-base lg:py-2 lg:px-4"
           >
             Clear Selection
           </button>
@@ -829,7 +829,7 @@ const nonce = Astro.locals.nonce;
           />
         </td>
         <td class="px-4 py-3">
-          <code class="bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 rounded text-sm font-mono font-semibold">
+          <code class="bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 text-sm font-mono font-semibold">
             ${sku.humanReadableSku}
           </code>
         </td>
@@ -900,7 +900,7 @@ const nonce = Astro.locals.nonce;
     }
 
     const productTags = Array.from(selectedProducts).map(product => `
-      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 rounded text-xs mr-2 mb-2">
+      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 text-xs mr-2 mb-2">
         ${product.sku}
         <button class="remove-product hover:text-(--status-danger-strong)" data-sku="${product.sku}">×</button>
       </span>

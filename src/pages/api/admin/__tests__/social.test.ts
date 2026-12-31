@@ -108,7 +108,7 @@ describe('POST /api/admin/social', () => {
       expect(res.headers.get('Location')).toContain('error=duplicate');
     });
 
-    it('saves the new link and redirects with saved=1 on success', async () => {
+    it('saves the new link and redirects with saved=social on success', async () => {
       const res = await POST(
         makeContext({
           action: 'add',
@@ -124,18 +124,18 @@ describe('POST /api/admin/social', () => {
         }),
       ]);
       expect(res.status).toBe(302);
-      expect(res.headers.get('Location')).toContain('saved=1');
+      expect(res.headers.get('Location')).toContain('saved=social');
     });
   });
 
   describe('action=remove', () => {
-    it('removes the platform and redirects with saved=1', async () => {
+    it('removes the platform and redirects with saved=social', async () => {
       const res = await POST(
         makeContext({ action: 'remove', platform: 'instagram' })
       );
       expect(saveSocialLinks).toHaveBeenCalledWith([]);
       expect(res.status).toBe(302);
-      expect(res.headers.get('Location')).toContain('saved=1');
+      expect(res.headers.get('Location')).toContain('saved=social');
     });
   });
 
@@ -152,7 +152,7 @@ describe('POST /api/admin/social', () => {
       expect(res.headers.get('Location')).toContain('error=invalid-url');
     });
 
-    it('updates the url for the matching platform and redirects with saved=1', async () => {
+    it('updates the url for the matching platform and redirects with saved=social', async () => {
       const res = await POST(
         makeContext({
           action: 'update-url',
@@ -167,7 +167,7 @@ describe('POST /api/admin/social', () => {
         }),
       ]);
       expect(res.status).toBe(302);
-      expect(res.headers.get('Location')).toContain('saved=1');
+      expect(res.headers.get('Location')).toContain('saved=social');
     });
   });
 });

@@ -41,7 +41,6 @@ const ADMIN_PAGES = [
   '/admin/storefront/hours',
   '/admin/storefront/banner',
   '/admin/storefront/info',
-  '/admin/storefront/navigation',
   '/admin/storefront/policies',
   '/admin/content/posts',
   '/admin/content/sku-reference',
@@ -187,8 +186,8 @@ test.describe('admin: signed in', () => {
     await page.goto('/admin/orders/shipping');
     const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
     await expect(ada).toBeVisible();
-    await expect(ada).not.toHaveAttribute('open');
-    await expect(ada.getByRole('button')).toHaveCount(0);
+    // Beside the list, the first order is already open
+    await expect(ada).toHaveAttribute('open');
     await expect(ada).toContainText('Leave on the porch');
     await expect(ada).toContainText('Test Tee — Black, M');
     await expect(ada).toContainText('Test Deck — 8.25');
@@ -201,6 +200,35 @@ test.describe('admin: signed in', () => {
 
     await page.getByLabel('Search orders').fill('ada');
     await expect(ada).toBeVisible();
+  });
+
+  test('on a phone an order takes the whole screen, and Back returns', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/admin/orders/shipping');
+    await page.waitForLoadState('load');
+    const ada = page.locator('.order-row').filter({ hasText: 'Ada Shipper' });
+    await expect(ada).not.toHaveAttribute('open');
+
+    await openRow(ada);
+    const sheet = page.getByRole('dialog', { name: 'Order for Ada Shipper' });
+    await expect(
+      sheet.getByRole('button', { name: 'Mark shipped and email' })
+    ).toBeInViewport();
+    await expect(page.locator('body > header')).toBeHidden();
+
+    await sheet.getByRole('button', { name: 'Back to orders' }).click();
+    await expect(ada).not.toHaveAttribute('open');
+    await expect(page.locator('body > header')).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
+
+    // The browser's own Back closes it too
+    await openRow(ada);
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(ada).not.toHaveAttribute('open');
+    await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
   });
 
   test('pickups lists the pickup order with its action', async ({ page }) => {
@@ -640,7 +668,8 @@ test.describe('admin: signed in', () => {
         '/admin/settings/hours': '/admin/storefront/hours',
         '/admin/settings/contact': '/admin/storefront/info',
         '/admin/settings/social': '/admin/storefront/info',
-        '/admin/settings/navigation': '/admin/storefront/navigation',
+        '/admin/settings/navigation': '/admin/shop',
+        '/admin/storefront/navigation': '/admin/shop',
         '/admin/notifications/shop-status': '/admin/storefront/hours',
         '/admin/notifications/banner': '/admin/storefront/banner',
         '/admin/notifications/back-in-stock': '/admin/orders/back-in-stock',
@@ -796,16 +825,6 @@ test.describe('admin: signed in', () => {
       await expect(row).toHaveAttribute('open', '');
     });
 
-    test('Site menu has one switch, for Sale', async ({ page }) => {
-      await page.goto('/admin/storefront/navigation');
-      await expect(page).toHaveTitle('Site menu - Shop - El Camino Admin');
-      await expect(page.getByRole('main').getByRole('switch')).toHaveCount(1);
-      const box = (await page
-        .getByRole('switch', { name: 'Show Sale link in navigation' })
-        .boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-    });
-
     test('the admin can be added to a phone home screen, and only the admin', async ({
       page,
       request,
@@ -919,7 +938,7 @@ test.describe('admin: signed in', () => {
         .fill('https://www.linkedin.com/company/e2e');
       await page.getByRole('button', { name: 'Add profile' }).click();
 
-      await expect(page).toHaveURL(/saved=1/);
+      await expect(page).toHaveURL(/saved=social/);
       await expect(name).toHaveValue('Typed but not saved');
       await expect(page.locator('#unsaved-notice')).toContainText(
         'Not saved yet: Shop details.'
@@ -1114,6 +1133,24 @@ test.describe('admin: signed in', () => {
         ).toBeVisible();
       });
 
+      test('the Sale switch saves as it is flipped and stays on Today', async ({
+        page,
+      }) => {
+        await page.goto('/admin');
+        await page.waitForLoadState('load');
+        const sale = page.getByRole('switch', { name: 'Show Sale link' });
+        const was = await sale.isChecked();
+
+        await sale.click();
+        await expect(page.getByText(/^Sale link is (on|off)\./)).toBeVisible();
+        await expect(sale).toBeChecked({ checked: !was });
+
+        await page.waitForLoadState('load');
+        await sale.click();
+        await expect(page.getByText(/^Sale link is (on|off)\./)).toBeVisible();
+        await expect(sale).toBeChecked({ checked: was });
+      });
+
       test('Close for today asks first, then closes and comes back to Today; Back to regular hours undoes it', async ({
         page,
         baseURL,
@@ -1146,7 +1183,7 @@ test.describe('admin: signed in', () => {
         // run, and a click before the confirm dialog is wired would post unasked.
         await page.waitForLoadState('load');
         await expect(
-          page.getByRole('status').filter({ hasText: 'Shop status updated' })
+          page.getByRole('status').filter({ hasText: 'Customers now see' })
         ).toBeVisible();
         await expect(status).toContainText(/^Forced closed until /);
         // Closing for today is not an open-ended closure
@@ -1434,7 +1471,8 @@ test.describe('admin: signed in', () => {
         'aria-current',
         'page'
       );
-      for (const name of ['To ship', 'Waiting', 'Done']) {
+      // To ship and Pick up say how many are waiting
+      for (const name of [/^To ship/, /^Waiting$/, /^Done$/]) {
         await expect(tabs.getByRole('link', { name })).toBeVisible();
       }
       await expect(
@@ -1442,7 +1480,7 @@ test.describe('admin: signed in', () => {
       ).toHaveCount(0);
 
       // Waiting keeps its back-in-stock URL and belongs to Orders
-      await tabs.getByRole('link', { name: 'Waiting' }).click();
+      await tabs.getByRole('link', { name: 'Waiting', exact: true }).click();
       await expect(page).toHaveURL(/\/admin\/orders\/back-in-stock$/);
       await expect(
         page
@@ -1451,16 +1489,19 @@ test.describe('admin: signed in', () => {
       ).toHaveAttribute('aria-current', 'true');
     });
 
-    test('Today has no tabs; Recent activity is reached from it and links back', async ({
+    test('Today has no tabs; Recent activity opens over it', async ({
       page,
     }) => {
       await page.goto('/admin');
       await expect(
         page.getByRole('navigation', { name: /pages$/ })
       ).toHaveCount(0);
+      await page.waitForLoadState('load');
       await page.getByRole('link', { name: 'See all activity' }).click();
-      await expect(page).toHaveURL(/\/admin\/activity$/);
-      await page.locator('[data-back]').click();
+      const sheet = page.getByRole('dialog', { name: 'Recent activity' });
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
       await expect(page).toHaveURL(/\/admin$/);
     });
 
@@ -1543,29 +1584,106 @@ test.describe('admin: signed in', () => {
       await expect(page.getByRole('button', { name: 'Help' })).toHaveCount(0);
     });
 
-    test('Shop lists its screens with what each is set to, and each links back', async ({
+    test('Shop shows what is set, leads to each screen, and each links back', async ({
       page,
     }) => {
       await page.goto('/admin/shop');
       const main = page.getByRole('main');
-      for (const name of [
-        /Hours and status/,
-        /Announcement banner/,
-        /Shop info/,
-        /Site menu/,
-        /Adding products in Square/,
-      ]) {
-        await expect(main.getByRole('link', { name })).toBeVisible();
-      }
-      const hours = main.getByRole('link', { name: /Hours and status/ });
-      await expect(hours).toContainText(/Open|Closed|Forced/);
-      await expect(main.getByRole('link', { name: /Site menu/ })).toContainText(
-        /Sale (shown|hidden)/
+      await expect(page.locator('#shop-status')).toContainText(
+        /Open|Closed|Forced/
       );
-      await hours.click();
-      await expect(page).toHaveURL(/\/admin\/storefront\/hours$/);
-      await page.locator('[data-back]').click();
+      for (const href of [
+        '/admin/storefront/hours',
+        '/admin/storefront/info',
+        '/admin/storefront/policies',
+        '/admin/help/square',
+      ]) {
+        await expect(main.locator(`a[href="${href}"]:visible`)).not.toHaveCount(
+          0
+        );
+      }
+    });
+
+    // Reads only: the banner and the rest are shared with tests running beside
+    // this one. The redraw after a save is in adminSheet's unit tests.
+    test('a settings screen opens in a sheet over Shop', async ({ page }) => {
+      await page.goto('/admin/shop');
+      await page.waitForLoadState('load');
+      const sheet = page.getByRole('dialog', { name: 'Shop info' });
+      const inside = page.frameLocator('#admin-sheet iframe');
+
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: /Shop info/ })
+        .click();
+      await expect(sheet).toBeVisible();
+      await expect(inside.getByLabel('Business name')).toBeVisible();
+      // The sheet has the title and the way out, so the page draws neither
+      await expect(inside.getByRole('link', { name: 'Shop' })).toBeHidden();
       await expect(page).toHaveURL(/\/admin\/shop$/);
+
+      await sheet.getByRole('button', { name: 'Close' }).click();
+      await expect(sheet).toBeHidden();
+    });
+
+    test('the Sale switch on Shop saves as it is flipped', async ({ page }) => {
+      await page.goto('/admin/shop');
+      await page.waitForLoadState('load');
+      const sale = page.getByRole('switch', { name: 'Show Sale link' });
+      const was = await sale.isChecked();
+      // Gone if the page is loaded again
+      await page.evaluate(() => (document.body.dataset.stayed = 'yes'));
+
+      await sale.click();
+      await expect(page.getByText(/^Sale link is (on|off)\./)).toBeVisible();
+      await expect(sale).toBeChecked({ checked: !was });
+      await expect(page.locator('body')).toHaveAttribute('data-stayed', 'yes');
+
+      const saved = page.waitForResponse(/sale-visibility|saved=sale/);
+      await sale.click();
+      await saved;
+      await expect(sale).toBeChecked({ checked: was });
+      await expect(page.locator('body')).toHaveAttribute('data-stayed', 'yes');
+    });
+
+    test('the banner is written and switched on from Shop', async ({
+      page,
+      baseURL,
+    }) => {
+      const clear = () =>
+        page.request.post('/api/admin/banner', {
+          form: { text: '' },
+          headers: { Origin: new URL(baseURL!).origin },
+          maxRedirects: 0,
+        });
+      await page.goto('/admin/shop');
+      await page.waitForLoadState('load');
+      const main = page.getByRole('main');
+      await main.getByLabel('Message').fill('Jam Saturday');
+      await main.locator('form[data-keep] [role="switch"]').check();
+      await main.getByRole('button', { name: 'Save banner' }).click();
+
+      await expect(page.getByText('Banner is on.')).toBeVisible();
+      await expect(main.getByLabel('Message')).toHaveValue('Jam Saturday');
+      await expect(main.locator('form[data-keep]')).toContainText(
+        'On: “Jam Saturday”'
+      );
+      await clear();
+    });
+
+    test('on a phone Shop is a list of rows', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto('/admin/shop');
+      const main = page.getByRole('main');
+      await expect(
+        main.getByRole('link', { name: /Hours and status/ })
+      ).toBeVisible();
+      await expect(
+        main.getByRole('link', { name: 'Edit hours and holidays' })
+      ).toBeHidden();
+      await expect(
+        main.getByRole('button', { name: 'Save banner' })
+      ).toBeHidden();
     });
   });
 
@@ -1627,7 +1745,6 @@ test.describe('admin: signed in', () => {
       );
       await expect(pat).toHaveCount(0);
       await expect(page.getByText('No pending pick ups')).toBeVisible();
-      await expect(page.locator('#order-search')).toBeHidden();
     });
 
     test('Done filters by type and keeps its newest-first order', async ({
@@ -2083,7 +2200,7 @@ test.describe('admin: signed in', () => {
         await expect(page.locator('#order-noun')).toHaveText('shipment');
       });
 
-      test('an open order is outlined and the rest stay readable', async ({
+      test('the open order is filled and the rest stay readable', async ({
         page,
       }) => {
         await page.goto('/admin/orders/shipping');
@@ -2094,15 +2211,19 @@ test.describe('admin: signed in', () => {
 
         await openRow(ada);
         await page.mouse.move(0, 0);
-        await expect(ada).toHaveCSS('outline-style', 'solid');
+        const fill = (row: Locator) =>
+          row
+            .locator('summary')
+            .evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(await fill(ada)).not.toBe(await fill(hana));
         await expect(hana).toHaveCSS('opacity', '1');
-        await expect(hana).toHaveCSS('outline-style', 'none');
       });
 
       test('the page behind a confirm dialog does not scroll', async ({
         page,
       }) => {
-        await page.setViewportSize({ width: 390, height: 500 });
+        // Short enough to scroll, wide enough that no order covers the screen
+        await page.setViewportSize({ width: 800, height: 500 });
         await page.goto('/admin/orders/shipping');
         const ada = adaRow(page);
         await openRow(ada);

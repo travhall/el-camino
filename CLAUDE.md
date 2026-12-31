@@ -123,7 +123,13 @@ transformation must be added to that list too.
   `src/lib/admin/help.ts` holds the "?" text for a screen (it replaced the Help
   pages): change it when a button changes. A screen with its own bottom bar
   passes `hideBottomNav` to `AdminLayout`. The number on Orders is fetched after
-  load from `/api/admin/order-count`, so Square never holds up a page.
+  load from `/api/admin/order-count`, so Square never holds up a page; the last
+  one is kept in the `admin-orders` cookie (`orderCounts.ts`) and drawn by the
+  server, so it does not blink on each page.
+- The admin has square corners: no `rounded-*` there (spinners excepted). Its top
+  bar is sticky and `--admin-header` tall (`admin.css`), which sticky rows sit
+  under. Below 1024px the bar shows the page's name in place of the logo and the
+  real `h1` is screen-reader only; a screen with `hideBottomNav` keeps the logo.
 - Admin pages use the kit in `src/components/admin/` (`Button`, `Field`, `Flash`,
   `EmptyState`, plus the toast in `AdminLayout`), not pasted class strings; bare
   controls use `buttonClasses()` / `inputClasses()` from `src/lib/admin/ui.ts`. Show
@@ -132,6 +138,30 @@ transformation must be added to that list too.
   `type="button"` next to a spread that may carry `type="submit"`: both are
   emitted and the browser keeps the first (this silently broke every Save button
   once). The Content pages still have local buttons.
+- Shop (`src/pages/admin/shop.astro`, data in `shopScreens.ts`) shows what each
+  setting is and takes the everyday changes: close for today, the Sale link (its
+  only switch besides Today's; there is no Site menu page) and, from 1024px, the
+  banner form. Its posts carry `from=/admin/shop`, and Today's `from=/admin`
+  (`homePage` in `returnPage.ts`), so the save comes back; a banner switch also
+  sends `only=active`, or the whole banner is overwritten by the form.
+- Hours and status, Banner, Shop info, Policies, the Square guide and Recent
+  activity open over Today and Shop in a sheet: a link with `data-sheet` loads
+  the ordinary page in a same-origin frame named `admin-sheet`
+  (`src/scripts/adminSheet.ts`), where `AdminLayout` adds `html.in-sheet` and
+  `admin.css` hides the header, title and bottom bar. So a screen needs no
+  second copy, and works at its own address too. Netlify's `X-Frame-Options:
+  DENY` does not reach SSR responses; if admin pages ever get that header the
+  sheet falls back to visiting the page.
+- The switches on Today and Shop save in place (`src/scripts/adminAutoSave.ts`):
+  the answer's `[data-live]` blocks replace the ones on screen and its flash
+  shows as a toast; closing a sheet after a save redraws the same blocks. So
+  anything inside a `data-live` block must work from listeners on the document.
+- The Posts list is cards from 640px (`PostListRow.astro`, a line on a phone),
+  and its tabs and search share the title row (`inlineBar` on `AdminLayout`).
+  In the editor, from 1024px `src/scripts/postEditor/sideRail.ts` moves every
+  `data-rail` element (Publish row, cover, settings, actions) into the column
+  beside the text and back again below it, so a new control there needs that
+  attribute, and nothing may rely on where those elements sit in the page.
 - The order pages (`src/pages/admin/orders/{shipping,pickups,archive,search}.astro`)
   share `OrderEntry` (a row plus that list's actions, so the search offers the
   same ones), `OrderRow` (a `<details class="order-row">`, closed until tapped),
@@ -139,7 +169,13 @@ transformation must be added to that list too.
   `src/lib/admin/orders.ts` (mapping and search, tested) and
   `src/scripts/adminOrderList.ts`. An e2e must open a row (click its `summary`)
   before using anything inside. The search box is a plain GET form: typing
-  filters the list, Enter searches all of them. Their actions (mark shipped, picked up,
+  filters the list, Enter searches all of them. Orders has one title row drawn
+  by the layout (name, tabs, the page's `toolbar` slot with `OrdersBar`). To
+  ship, Pick up and Done put the open order beside the list from 768px and over
+  the whole screen below it (`src/scripts/adminOrderPane.ts`, `.has-pane` in
+  `admin.css`): the rows are still `<details>`, one is always open when wide
+  (so an e2e must not expect them closed), and without the script or on Today
+  and search they open under the row. Their actions (mark shipped, picked up,
   hide, send ready email) run in place with `fetch`: `mark-shipped`,
   `mark-pickedup` and `dismiss-order` answer JSON when the request has
   `Accept: application/json` (`src/lib/admin/actionResponse.ts`) and still
@@ -150,6 +186,8 @@ transformation must be added to that list too.
   `admin-ready-emails` Blobs store (`src/lib/admin/readyEmails.ts`) so the row
   says so; marking the order picked up removes it.
   Line items without a catalog id (custom charges) are listed as "Custom item".
+  Waiting's sizes are closed rows on a phone and open cards from 768px (the
+  page script opens them and holds them open).
 - Today (`src/pages/admin/index.astro`) is built from bands whose data starts
   before the page renders and is read in `src/lib/admin/today.ts`, which never
   rejects: a source that fails is `{ ok: false }` and shows a plain message in

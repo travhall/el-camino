@@ -113,7 +113,9 @@ const when = (at: string) =>
 ---
 
 <AdminLayout title={isPage ? 'Edit page' : 'Edit post'} hideBottomNav>
-  <div class="mx-auto max-w-3xl px-2 pb-8">
+  <div
+    class="mx-auto max-w-3xl px-2 pb-8 lg:has-[[data-post-editor]]:max-w-348 lg:has-[[data-post-editor]]:px-0"
+  >
     {
       !post ? (
         <p role="alert" class={flashClasses('danger')}>
@@ -163,7 +165,9 @@ const when = (at: string) =>
             </p>
           )}
 
+          {/* From 1024px the controls move to a column of their own. */}
           <div
+            class="post-editor"
             data-post-editor
             data-post={JSON.stringify({
               id: post.id,
@@ -175,235 +179,242 @@ const when = (at: string) =>
               noPick,
             })}
           >
-            {/* Stays under the admin's top bar, however long the post. */}
-            <div data-editor-bar class="post-editor-bar">
-              <a
-                data-back
-                href={isPage ? '/admin/storefront/policies' : LIST}
-                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
-              >
-                <span aria-hidden="true">‹&nbsp;</span>
-                <span class="max-sm:sr-only">
-                  {isPage ? 'Policies' : 'Posts'}
-                </span>
-              </a>
-              <div class="post-editor-states">
-                <p
-                  data-post-status
-                  data-live={live ? '' : undefined}
-                  class="post-editor-status max-sm:sr-only"
-                >
-                  {statusOf(post)}
-                </p>
-                <p
-                  data-save-state
-                  role="status"
-                  class="text-(--content-meta)"
-                />
+            <div class="post-editor-main">
+              {/* Stays under the admin's top bar, however long the post. */}
+              <div data-editor-bar data-rail class="post-editor-bar">
                 <a
-                  data-signed-out
-                  href="/admin/login?from=/admin"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex min-h-11 items-center font-semibold underline"
-                  hidden
+                  data-back
+                  href={isPage ? '/admin/storefront/policies' : LIST}
+                  class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
                 >
-                  Sign in
+                  <span aria-hidden="true">‹&nbsp;</span>
+                  <span class="max-sm:sr-only">
+                    {isPage ? 'Policies' : 'Posts'}
+                  </span>
                 </a>
+                <div class="post-editor-states">
+                  <p
+                    data-post-status
+                    data-live={live ? '' : undefined}
+                    class="post-editor-status max-sm:sr-only"
+                  >
+                    {statusOf(post)}
+                  </p>
+                  <p
+                    data-save-state
+                    role="status"
+                    class="text-(--content-meta)"
+                  />
+                  <a
+                    data-signed-out
+                    href="/admin/login?from=/admin"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex min-h-11 items-center font-semibold underline"
+                    hidden
+                  >
+                    Sign in
+                  </a>
+                </div>
+                <a
+                  data-preview
+                  href={`${LIST}/preview/${post.id}`}
+                  class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
+                >
+                  Preview
+                </a>
+                <Button data-publish class="shrink-0 max-sm:px-3!">
+                  {live ? 'Publish changes' : 'Publish'}
+                </Button>
+                <button type="button" data-publish-confirmed hidden />
               </div>
-              <a
-                data-preview
-                href={`${LIST}/preview/${post.id}`}
-                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
+
+              {/* No room for it in that row on a phone. */}
+              <p
+                data-post-status-copy
+                aria-hidden="true"
+                class="mb-3 text-sm font-semibold sm:hidden"
               >
-                Preview
-              </a>
-              <Button data-publish class="shrink-0 max-sm:px-3!">
-                {live ? 'Publish changes' : 'Publish'}
-              </Button>
-              <button type="button" data-publish-confirmed hidden />
-            </div>
+                {statusOf(post)}
+              </p>
 
-            {/* No room for it in that row on a phone. */}
-            <p
-              data-post-status-copy
-              aria-hidden="true"
-              class="mb-3 text-sm font-semibold sm:hidden"
-            >
-              {statusOf(post)}
-            </p>
+              <p
+                data-notice
+                role="alert"
+                class={flashClasses('warning')}
+                hidden
+              />
+              <ul
+                data-problems
+                role="alert"
+                class={flashClasses('danger')}
+                hidden
+              />
 
-            <p
-              data-notice
-              role="alert"
-              class={flashClasses('warning')}
-              hidden
-            />
-            <ul
-              data-problems
-              role="alert"
-              class={flashClasses('danger')}
-              hidden
-            />
-
-            <div data-conflict class={flashClasses('warning')} hidden>
-              <p data-conflict-text class="mb-2" />
-              <div class="flex flex-wrap gap-2">
-                <Button data-open-newer variant="secondary">
-                  Open the newer one
-                </Button>
-                <Button data-keep-copy variant="secondary" hidden={isPage}>
-                  Keep mine as a copy
-                </Button>
-                <Button data-copy-text variant="secondary" hidden={!isPage}>
-                  Copy my text
-                </Button>
-              </div>
-            </div>
-
-            <div data-recovered class={flashClasses('info')} hidden>
-              <p data-recovered-text class="mb-2" />
-              <div class="flex flex-wrap gap-2">
-                <Button data-restore variant="secondary">
-                  Restore unsaved text
-                </Button>
-                <Button data-keep-recovered variant="secondary" hidden />
-                <Button
-                  data-discard-recovered
-                  variant="quiet-danger"
-                  data-confirm="Throw away the unsaved text kept on this phone?"
-                  data-confirm-action="Discard"
-                >
-                  Discard
-                </Button>
-              </div>
-            </div>
-
-            <div data-event-kept class={flashClasses('info')} hidden>
-              <p data-event-kept-text class="mb-2" />
-              <div class="flex flex-wrap gap-2">
-                <Button data-event-kept-open variant="secondary">
-                  Open it
-                </Button>
-                <Button
-                  data-event-kept-drop
-                  variant="quiet-danger"
-                  data-confirm="Throw away the event you had not saved?"
-                  data-confirm-action="Throw away"
-                >
-                  Throw away
-                </Button>
-              </div>
-            </div>
-
-            {!isPage && <PostCover cover={post.draft.cover} />}
-            <textarea
-              data-field="title"
-              aria-label="Title"
-              placeholder="Title"
-              rows="2"
-              maxlength="300"
-              autocomplete="off"
-              class="post-editor-title"
-              set:text={post.draft.title}
-            />
-            {/* Before the text: on a computer it sits there, on a phone it is fixed to the bottom. */}
-            <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
-            <div data-editor />
-
-            {!isPage && <PostSettings content={post.draft} tags={tags} />}
-
-            <div class="mt-8 flex flex-col gap-4">
-              {live && (
-                <form
-                  data-post-action
-                  method="POST"
-                  action="/api/admin/post-discard"
-                  data-confirm="Discard your changes and go back to what is on the site?"
-                  data-confirm-action="Discard changes"
-                >
-                  <input type="hidden" name="id" value={post.id} />
-                  <input type="hidden" name="etag" value={etag} />
-                  <Button type="submit" variant="secondary">
-                    Discard changes
+              <div data-conflict class={flashClasses('warning')} hidden>
+                <p data-conflict-text class="mb-2" />
+                <div class="flex flex-wrap gap-2">
+                  <Button data-open-newer variant="secondary">
+                    Open the newer one
                   </Button>
-                </form>
-              )}
+                  <Button data-keep-copy variant="secondary" hidden={isPage}>
+                    Keep mine as a copy
+                  </Button>
+                  <Button data-copy-text variant="secondary" hidden={!isPage}>
+                    Copy my text
+                  </Button>
+                </div>
+              </div>
 
-              {versions.length > 0 && (
-                <details>
-                  <summary class="min-h-11 cursor-pointer py-3 font-semibold">
-                    Versions
-                  </summary>
-                  <ul class="divide-y divide-(--border-primary)">
-                    {versions.map((version) => (
-                      <li class="flex items-center justify-between gap-3 py-2">
-                        <span class="min-w-0 text-sm wrap-anywhere">
-                          {when(version.at)}
-                          <span class="block text-(--content-meta)">
-                            {version.title || 'Untitled'}
-                          </span>
-                        </span>
-                        <form
-                          data-post-action
-                          method="POST"
-                          action="/api/admin/post-version-restore"
-                          data-confirm="Put this version back in the editor? It replaces the changes you have not published."
-                          data-confirm-action="Restore version"
-                        >
-                          <input type="hidden" name="id" value={post.id} />
-                          <input type="hidden" name="etag" value={etag} />
-                          <input type="hidden" name="at" value={version.at} />
-                          <Button
-                            type="submit"
-                            variant="secondary"
-                            size="sm"
-                            aria-label={`Restore version from ${when(version.at)}`}
-                          >
-                            Restore
-                          </Button>
-                        </form>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              <div data-recovered class={flashClasses('info')} hidden>
+                <p data-recovered-text class="mb-2" />
+                <div class="flex flex-wrap gap-2">
+                  <Button data-restore variant="secondary">
+                    Restore unsaved text
+                  </Button>
+                  <Button data-keep-recovered variant="secondary" hidden />
+                  <Button
+                    data-discard-recovered
+                    variant="quiet-danger"
+                    data-confirm="Throw away the unsaved text kept on this phone?"
+                    data-confirm-action="Discard"
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
 
-              {!isPage && (
-                <div class="flex flex-wrap gap-3">
-                  {live && (
-                    <form
-                      data-post-action
-                      method="POST"
-                      action="/api/admin/post-unpublish"
-                      data-confirm="Take this post off the site? It stays here as a draft."
-                      data-confirm-action="Unpublish"
-                    >
-                      <input type="hidden" name="id" value={post.id} />
-                      <input type="hidden" name="etag" value={etag} />
-                      <Button type="submit" variant="secondary">
-                        Unpublish
-                      </Button>
-                    </form>
-                  )}
+              <div data-event-kept class={flashClasses('info')} hidden>
+                <p data-event-kept-text class="mb-2" />
+                <div class="flex flex-wrap gap-2">
+                  <Button data-event-kept-open variant="secondary">
+                    Open it
+                  </Button>
+                  <Button
+                    data-event-kept-drop
+                    variant="quiet-danger"
+                    data-confirm="Throw away the event you had not saved?"
+                    data-confirm-action="Throw away"
+                  >
+                    Throw away
+                  </Button>
+                </div>
+              </div>
+
+              {!isPage && <PostCover cover={post.draft.cover} />}
+              <textarea
+                data-field="title"
+                aria-label="Title"
+                placeholder="Title"
+                rows="2"
+                maxlength="300"
+                autocomplete="off"
+                class="post-editor-title"
+                set:text={post.draft.title}
+              />
+              {/* Before the text: on a computer it sits there, on a phone it is fixed to the bottom. */}
+              <PostEditorBar videoUploads={Boolean(cloudinaryConfig())} />
+              <div data-editor />
+
+              {!isPage && <PostSettings content={post.draft} tags={tags} />}
+
+              <div data-rail class="mt-8 flex flex-col gap-4">
+                {live && (
                   <form
                     data-post-action
                     method="POST"
-                    action="/api/admin/post-trash"
-                    data-confirm="Move this post to the Trash? It can be restored for 30 days."
-                    data-confirm-action="Move to Trash"
+                    action="/api/admin/post-discard"
+                    data-confirm="Discard your changes and go back to what is on the site?"
+                    data-confirm-action="Discard changes"
                   >
                     <input type="hidden" name="id" value={post.id} />
                     <input type="hidden" name="etag" value={etag} />
-                    <Button type="submit" variant="quiet-danger">
-                      Move to Trash
+                    <Button type="submit" variant="secondary">
+                      Discard changes
                     </Button>
                   </form>
-                </div>
-              )}
-            </div>
+                )}
 
-            <PostEventForm />
+                {versions.length > 0 && (
+                  <details>
+                    <summary class="min-h-11 cursor-pointer py-3 font-semibold">
+                      Versions
+                    </summary>
+                    <ul class="divide-y divide-(--border-primary)">
+                      {versions.map((version) => (
+                        <li class="flex items-center justify-between gap-3 py-2">
+                          <span class="min-w-0 text-sm wrap-anywhere">
+                            {when(version.at)}
+                            <span class="block text-(--content-meta)">
+                              {version.title || 'Untitled'}
+                            </span>
+                          </span>
+                          <form
+                            data-post-action
+                            method="POST"
+                            action="/api/admin/post-version-restore"
+                            data-confirm="Put this version back in the editor? It replaces the changes you have not published."
+                            data-confirm-action="Restore version"
+                          >
+                            <input type="hidden" name="id" value={post.id} />
+                            <input type="hidden" name="etag" value={etag} />
+                            <input type="hidden" name="at" value={version.at} />
+                            <Button
+                              type="submit"
+                              variant="secondary"
+                              size="sm"
+                              aria-label={`Restore version from ${when(version.at)}`}
+                            >
+                              Restore
+                            </Button>
+                          </form>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+
+                {!isPage && (
+                  <div class="flex flex-wrap gap-3">
+                    {live && (
+                      <form
+                        data-post-action
+                        method="POST"
+                        action="/api/admin/post-unpublish"
+                        data-confirm="Take this post off the site? It stays here as a draft."
+                        data-confirm-action="Unpublish"
+                      >
+                        <input type="hidden" name="id" value={post.id} />
+                        <input type="hidden" name="etag" value={etag} />
+                        <Button type="submit" variant="secondary">
+                          Unpublish
+                        </Button>
+                      </form>
+                    )}
+                    <form
+                      data-post-action
+                      method="POST"
+                      action="/api/admin/post-trash"
+                      data-confirm="Move this post to the Trash? It can be restored for 30 days."
+                      data-confirm-action="Move to Trash"
+                    >
+                      <input type="hidden" name="id" value={post.id} />
+                      <input type="hidden" name="etag" value={etag} />
+                      <Button type="submit" variant="quiet-danger">
+                        Move to Trash
+                      </Button>
+                    </form>
+                  </div>
+                )}
+              </div>
+
+              <PostEventForm />
+            </div>
+            <aside
+              data-editor-rail
+              aria-label="Publishing and post settings"
+              class="post-editor-rail"
+            />
           </div>
         </>
       )
@@ -413,5 +424,7 @@ const when = (at: string) =>
 
 <script>
   import { init } from '@/scripts/postEditor';
+  import { init as sideRail } from '@/scripts/postEditor/sideRail';
+  sideRail();
   init();
 </script>

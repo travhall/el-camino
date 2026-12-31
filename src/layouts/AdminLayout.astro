@@ -18,6 +18,7 @@ import {
   tabs,
 } from '@/lib/admin/navigation';
 import { helpFor } from '@/lib/admin/help';
+import { buttonClasses } from '@/lib/admin/ui';
 
 // Auth guard — redirect to login if session cookie is absent, expired, or tampered.
 // Middleware also enforces this for /admin/*; this layout-level check is a defense
@@ -39,9 +40,25 @@ interface Props {
   description?: string;
   /** For a screen with its own bar along the bottom (the post editor). */
   hideBottomNav?: boolean;
+  /**
+   * The desktop title large, with the page's `actions` slot beside
+   * it. Below `lg` the same actions sit in the top bar.
+   */
+  titleBar?: boolean;
+  /**
+   * The desktop title in one row with the page's `toolbar` slot, as a section
+   * with tabs has it (Posts).
+   */
+  inlineBar?: boolean;
 }
 
-const { title, description = '', hideBottomNav = false } = Astro.props;
+const {
+  title,
+  description = '',
+  hideBottomNav = false,
+  titleBar = false,
+  inlineBar = false,
+} = Astro.props;
 
 // "Page - Section - El Camino Admin"; the section's pages show as tabs under
 // the header when it has more than one (src/lib/admin/navigation.ts).
@@ -56,6 +73,15 @@ const back =
     ? { href: sectionHref(section), label: section.label }
     : undefined;
 const help = helpFor(Astro.url.pathname);
+
+// A section with tabs (Orders) shares one title row: its name, the tabs and the
+// page's `toolbar` slot. The h1 still says which tab, for screen readers.
+const tabbed = section && tabs(section).length > 1 ? section : undefined;
+const wideRow = Boolean(tabbed) || inlineBar;
+
+// Below `lg` the top bar names the page. A screen without the bottom bar keeps
+// the logo there, as its way home.
+const barTitle = hideBottomNav ? undefined : (tabbed?.label ?? title);
 
 const nonce = Astro.locals.nonce;
 ---
@@ -81,6 +107,10 @@ const nonce = Astro.locals.nonce;
         const theme = storedTheme ?? (systemPrefersDark ? 'dark' : 'light');
         document.documentElement.classList.add(theme);
         document.documentElement.setAttribute('data-theme', theme);
+        // Loaded in the sheet (adminSheet.ts): drawn without the page around it
+        if (window.name === 'admin-sheet') {
+          document.documentElement.classList.add('in-sheet');
+        }
       })();
     </script>
 
@@ -107,28 +137,72 @@ const nonce = Astro.locals.nonce;
     ]}
   >
     <!-- Admin Header with Logo and Navigation -->
-    <AdminHeader hasHelp={Boolean(help)} />
+    <AdminHeader hasHelp={Boolean(help)} barTitle={barTitle}>
+      <Fragment slot="action"><slot name="actions" /></Fragment>
+    </AdminHeader>
 
-    {section && tabs(section).length > 1 && <SectionNav section={section} />}
+    {
+      wideRow && (
+        <div class="admin-title orders-bar flex flex-wrap items-stretch gap-1 px-1 pt-1 lg:mx-auto lg:max-w-348 lg:px-4 lg:pt-3">
+          {back && (
+            <a
+              href={back.href}
+              data-back
+              class="inline-flex min-h-11 w-full items-center gap-1 px-2 text-sm font-semibold text-(--content-body)"
+            >
+              <Icon name="uil:angle-left" class="h-5 w-5" aria-hidden="true" />
+              {back.label}
+            </a>
+          )}
+          <h1 class="max-lg:sr-only lg:flex lg:min-h-14 lg:items-center lg:pr-4 lg:font-display lg:text-[2.75rem] lg:leading-none lg:font-extrabold text-(--content-heading)">
+            {tabbed?.label ?? title}
+            {tabbed && <span class="sr-only">: {title}</span>}
+          </h1>
+          {tabbed && <SectionNav section={tabbed} />}
+          <slot name="toolbar" />
+        </div>
+      )
+    }
 
     <!-- Page Header -->
-    <div class="mt-5 mb-3 px-3">
-      {
-        back && (
-          <a
-            href={back.href}
-            data-back
-            class="-mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-(--content-body)"
+    {
+      !wideRow && (
+        <div
+          class:list={[
+            'admin-title mt-5 mb-3 px-3',
+            barTitle && !back && 'max-lg:m-0',
+            titleBar &&
+              'lg:mx-auto lg:mt-3 lg:mb-0 lg:flex lg:w-full lg:max-w-348 lg:items-stretch lg:justify-between lg:gap-1 lg:px-4',
+          ]}
+        >
+          {back && (
+            <a
+              href={back.href}
+              data-back
+              class="-mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-(--content-body)"
+            >
+              <Icon name="uil:angle-left" class="h-5 w-5" aria-hidden="true" />
+              {back.label}
+            </a>
+          )}
+          <h1
+            class:list={[
+              'text-2xl sm:text-3xl font-bold text-(--content-heading)',
+              barTitle && 'max-lg:sr-only',
+              titleBar &&
+                'lg:flex lg:min-h-14 lg:items-center lg:pr-4 lg:font-display lg:text-[2.75rem] lg:leading-none lg:font-extrabold',
+            ]}
           >
-            <Icon name="uil:angle-left" class="h-5 w-5" aria-hidden="true" />
-            {back.label}
-          </a>
-        )
-      }
-      <h1 class="text-2xl sm:text-3xl font-bold text-(--content-heading)">
-        {title}
-      </h1>
-    </div>
+            {title}
+          </h1>
+          {titleBar && (
+            <div class="hidden lg:flex">
+              <slot name="actions" />
+            </div>
+          )}
+        </div>
+      )
+    }
 
     <!-- Main Content -->
     <main
@@ -137,7 +211,9 @@ const nonce = Astro.locals.nonce;
       tabindex="-1"
     >
       <!-- Page Content -->
-      <slot />
+      <div class:list={[wideRow && 'mx-auto max-w-340']}>
+        <slot />
+      </div>
     </main>
     <AdminFooter />
     {!hideBottomNav && <BottomNav />}
@@ -147,7 +223,7 @@ const nonce = Astro.locals.nonce;
         <dialog
           id="admin-help"
           aria-labelledby="admin-help-title"
-          class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
+          class="m-auto w-[calc(100%-2rem)] max-w-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
         >
           <div class="p-5">
             <h2
@@ -162,7 +238,7 @@ const nonce = Astro.locals.nonce;
               ))}
             </ul>
             <form method="dialog" class="mt-5 flex justify-end">
-              <button class="min-h-11 rounded-sm border-2 border-(--border-primary) px-4 text-sm font-semibold hover:bg-(--surface-secondary)">
+              <button class="min-h-11 border-2 border-(--border-primary) px-4 text-sm font-semibold hover:bg-(--surface-secondary)">
                 Close
               </button>
             </form>
@@ -170,6 +246,41 @@ const nonce = Astro.locals.nonce;
         </dialog>
       )
     }
+
+    <!--
+      A settings screen over the one it was opened from, filled by
+      src/scripts/adminSheet.ts from a link with data-sheet.
+    -->
+    <dialog
+      id="admin-sheet"
+      aria-labelledby="admin-sheet-title"
+      class="admin-sheet"
+    >
+      <div class="flex shrink-0 items-stretch gap-1 p-1">
+        <h2
+          id="admin-sheet-title"
+          class="flex min-h-12 min-w-0 flex-1 items-center px-3 font-display text-2xl font-extrabold leading-tight text-(--content-heading)"
+        >
+        </h2>
+        <button
+          type="button"
+          id="admin-sheet-help"
+          hidden
+          class={buttonClasses({ variant: 'filled' })}
+        >
+          Help
+        </button>
+        <button
+          type="button"
+          id="admin-sheet-close"
+          autofocus
+          class={buttonClasses({ variant: 'filled' })}
+        >
+          Close
+        </button>
+      </div>
+      <div id="admin-sheet-body" class="relative min-h-0 flex-1"></div>
+    </dialog>
 
     <!-- Page-level panels (rendered outside main to avoid stacking context issues) -->
     <slot name="panels" />
@@ -183,7 +294,7 @@ const nonce = Astro.locals.nonce;
     <dialog
       id="admin-confirm"
       aria-labelledby="admin-confirm-message"
-      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
+      class="m-auto w-[calc(100%-2rem)] max-w-md border border-(--border-primary) bg-(--surface-primary) p-0 text-(--content-body) shadow-lg"
     >
       <div class="p-5">
         <p
@@ -193,7 +304,7 @@ const nonce = Astro.locals.nonce;
         </p>
         <p
           id="admin-confirm-warning"
-          class="hidden mt-3 rounded-sm border border-(--status-warning-border) bg-(--status-warning-bg) px-3 py-2 text-sm text-(--status-warning-text)"
+          class="hidden mt-3 border border-(--status-warning-border) bg-(--status-warning-bg) px-3 py-2 text-sm text-(--status-warning-text)"
         >
         </p>
         <div class="mt-5 flex flex-wrap justify-end gap-2">
@@ -201,14 +312,14 @@ const nonce = Astro.locals.nonce;
             type="button"
             id="admin-confirm-cancel"
             autofocus
-            class="font-sans font-semibold border-2 rounded-sm border-(--border-primary) text-(--content-body) hover:bg-(--surface-secondary) focus-visible:ring outline-0 focus-visible:ring-offset-2 text-sm py-1.5 px-4 min-h-11"
+            class="font-sans font-semibold border-2 border-(--border-primary) text-(--content-body) hover:bg-(--surface-secondary) focus-visible:ring outline-0 focus-visible:ring-offset-2 text-sm py-1.5 px-4 min-h-11"
           >
             Cancel
           </button>
           <button
             type="button"
             id="admin-confirm-ok"
-            class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 min-h-11"
+            class="font-sans font-semibold transition-all ease-in-out duration-300 border-2 focus-visible:ring outline-0 focus-visible:ring-offset-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring) text-sm py-1.5 px-4 min-h-11"
           >
             Confirm
           </button>
@@ -224,22 +335,22 @@ const nonce = Astro.locals.nonce;
       id="admin-toast"
       role="status"
       style="display:none;opacity:0"
-      class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-3 px-4 py-3 bg-(--surface-secondary) border border-(--border-primary) rounded-md shadow-lg text-sm min-w-72 max-w-sm w-[calc(100%-2rem)] transition-opacity duration-200"
+      class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-3 px-4 py-3 bg-(--content-heading) text-(--surface-primary) shadow-lg text-sm min-w-72 max-w-sm w-[calc(100%-2rem)] transition-opacity duration-200"
     >
       <span
         id="admin-toast-message"
-        class="flex-1 text-(--content-body) wrap-break-word min-w-0"></span>
+        class="flex-1 font-semibold wrap-break-word min-w-0"></span>
       <div class="flex items-center gap-3 shrink-0">
         <button
           id="admin-toast-action"
           type="button"
-          class="font-semibold underline underline-offset-2 text-(--content-emphasis) hover:opacity-75 transition-opacity cursor-pointer min-h-11 px-1"
+          class="font-semibold underline underline-offset-2 hover:opacity-75 transition-opacity cursor-pointer min-h-11 px-1"
         >
         </button>
         <button
           id="admin-toast-close"
           type="button"
-          class="text-(--content-meta) hover:text-(--content-body) transition-colors leading-none min-h-11 min-w-8"
+          class="opacity-75 hover:opacity-100 transition-opacity leading-none min-h-11 min-w-8"
           aria-label="Dismiss"
         >
           ✕
@@ -247,7 +358,7 @@ const nonce = Astro.locals.nonce;
       </div>
       <div
         id="admin-toast-progress"
-        class="absolute bottom-0 left-0 h-0.5 bg-(--content-emphasis) opacity-40 rounded-b-md"
+        class="absolute bottom-0 left-0 h-0.5 bg-(--surface-primary) opacity-40"
         style="width:100%"
       >
       </div>
@@ -258,10 +369,12 @@ const nonce = Astro.locals.nonce;
       import { init as initToast } from '@/scripts/adminToast';
       import { init as initBadge } from '@/scripts/adminBadge';
       import { init as initHelp } from '@/scripts/adminHelp';
+      import { init as initSheet } from '@/scripts/adminSheet';
       initConfirm();
       initToast();
       initBadge();
       initHelp();
+      initSheet();
     </script>
   </body>
 </html>

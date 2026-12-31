@@ -73,10 +73,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     const platform = ((body.get('platform') as string) ?? '').trim();
     const index = links.findIndex((l) => l.platform === platform);
     if (index === -1) {
-      return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 404, {
-        ok: false,
-        message: 'That profile was already removed.',
-      });
+      return actionResult(
+        request,
+        redirect,
+        `${REDIRECT_BASE}?saved=social`,
+        404,
+        {
+          ok: false,
+          message: 'That profile was already removed.',
+        }
+      );
     }
     await saveSocialLinks(links.filter((l) => l.platform !== platform));
     await recordActivity(cookies, {
@@ -84,10 +90,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       page: 'info',
       summary: `Removed the ${platform} link`,
     });
-    return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 200, {
-      ok: true,
-      removed: { platform, url: links[index].url, index },
-    });
+    return actionResult(
+      request,
+      redirect,
+      `${REDIRECT_BASE}?saved=social`,
+      200,
+      {
+        ok: true,
+        removed: { platform, url: links[index].url, index },
+      }
+    );
   } else if (action === 'restore') {
     const platform = ((body.get('platform') as string) ?? '').trim();
     const url = ((body.get('url') as string) ?? '').trim();
@@ -109,9 +121,15 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       page: 'info',
       summary: `Put back the ${platform} link`,
     });
-    return actionResult(request, redirect, `${REDIRECT_BASE}?saved=1`, 200, {
-      ok: true,
-    });
+    return actionResult(
+      request,
+      redirect,
+      `${REDIRECT_BASE}?saved=social`,
+      200,
+      {
+        ok: true,
+      }
+    );
   } else if (action === 'update-url') {
     const platform = ((body.get('platform') as string) ?? '').trim();
     const url = ((body.get('url') as string) ?? '').trim();
@@ -133,5 +151,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     return new Response('Unknown action', { status: 400 });
   }
 
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(`${REDIRECT_BASE}?saved=social`);
 };

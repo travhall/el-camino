@@ -12,7 +12,6 @@ const WITH_HELP = [
   '/admin/storefront/hours',
   '/admin/storefront/banner',
   '/admin/storefront/info',
-  '/admin/storefront/navigation',
 ];
 
 describe('helpFor', () => {

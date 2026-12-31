@@ -44,7 +44,7 @@ describe('describeSuccess', () => {
 
   it('describes the other actions, and keeps the card for a reminder', () => {
     expect(describeSuccess('pickedup', ctx, null).message).toBe(
-      'Marked picked up: Ada Shipper, #AB12CD34.'
+      'Marked picked up: Ada Shipper, #AB12CD34. No email sent.'
     );
     expect(describeSuccess('hide', ctx, null).message).toContain(
       'Hidden: Ada Shipper, #AB12CD34.'

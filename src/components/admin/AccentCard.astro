@@ -1,7 +1,7 @@
 ---
 // src/components/admin/AccentCard.astro
 // Shared outer treatment for admin status/callout cards: a neutral border,
-// rounded corners, and a tone-colored top accent rule. Replaces the ad hoc
+// square corners, and a tone-colored top accent rule. Replaces the ad hoc
 // `border-l-4 border-l-{color}` pattern that was copy-pasted across admin
 // pages.
 import type { HTMLAttributes } from 'astro/types';
@@ -32,7 +32,7 @@ const TONE_BORDER: Record<AccentTone, string> = {
 
 <Element
   class:list={[
-    'border border-(--border-primary) border-t-4 rounded-sm overflow-hidden',
+    'border border-(--border-primary) border-t-4 overflow-hidden',
     TONE_BORDER[tone],
     className,
   ]}

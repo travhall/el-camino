@@ -1,12 +1,9 @@
 ---
 // src/components/admin/SectionNav.astro
-// Tabs for the pages of the active section (plan 244). Generalizes the old
-// OrdersSubNav: AdminLayout renders it from the section tree, so a page does not
-// choose its own tab. aria-current="page" (not role="tab") because these are
-// page-level links, not in-page tab panels. On a narrow screen the row scrolls
-// sideways rather than wrapping.
-// src/scripts/adminSectionNav.ts scrolls the current tab into view and fades
-// the edge that has more tabs behind it.
+// Tabs for the pages of the active section (plan 244), drawn by AdminLayout in
+// the section's title row: equal cells across a phone, beside the name from
+// `lg`. aria-current="page" (not role="tab") because these are page links.
+import OrdersBadge from './OrdersBadge.astro';
 import type { NavSection } from '@/lib/admin/navigation';
 import { activeItem, tabs } from '@/lib/admin/navigation';
 
@@ -16,59 +13,34 @@ interface Props {
 
 const { section } = Astro.props;
 const current = activeItem(Astro.url.pathname);
+
+/** Tabs that say how many are waiting. */
+const COUNTS: Record<string, 'shipping' | 'pickup'> = {
+  '/admin/orders/shipping': 'shipping',
+  '/admin/orders/pickups': 'pickup',
+};
 ---
 
-<nav
-  aria-label={`${section.label} pages`}
-  class="px-3 mt-4 border-b border-(--border-primary)"
->
-  <ul class="flex gap-1 overflow-x-auto" data-section-tabs>
+<nav aria-label={`${section.label} pages`} class="w-full lg:w-auto">
+  <ul class="grid h-full grid-flow-col auto-cols-fr gap-1 lg:flex">
     {
       tabs(section).map((item) => (
-        <li class="shrink-0">
+        <li>
           <a
             href={item.href}
             aria-current={current?.href === item.href ? 'page' : undefined}
             class:list={[
-              'block px-4 py-3 md:py-2 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
+              'flex h-full min-h-12 items-center justify-center gap-1.5 px-1 lg:min-h-14 lg:px-4 font-display text-xl lg:text-[1.375rem] leading-none font-bold whitespace-nowrap outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
               current?.href === item.href
-                ? 'border-(--content-heading) text-(--content-heading)'
-                : 'border-transparent text-(--content-meta) hover:text-(--content-body)',
+                ? 'bg-(--content-heading) text-(--surface-primary)'
+                : 'bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary)',
             ]}
           >
             {item.label}
+            {COUNTS[item.href] && <OrdersBadge of={COUNTS[item.href]} />}
           </a>
         </li>
       ))
     }
   </ul>
 </nav>
-
-<script>
-  import { init } from '@/scripts/adminSectionNav';
-  init();
-  document.addEventListener('astro:after-swap', () => init());
-</script>
-
-<style>
-  /* The fade is a mask, so it works on any background in either theme. */
-  [data-section-tabs] {
-    --fade-start: 0px;
-    --fade-end: 0px;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--fade-start),
-      #000 calc(100% - var(--fade-end)),
-      transparent
-    );
-  }
-
-  [data-section-tabs][data-more-start] {
-    --fade-start: 2.5rem;
-  }
-
-  [data-section-tabs][data-more-end] {
-    --fade-end: 2.5rem;
-  }
-</style>

@@ -21,6 +21,7 @@ import { formatMonthDay } from '@/lib/shopStatus';
 import { getShopHoursRaw, formatTime } from '@/lib/shopHours';
 import type { ShopHoursEntry } from '@/lib/shopHours';
 import { getAnnouncementBanner } from '@/lib/announcementBanner';
+import { getSalePageVisible } from '@/lib/saleVisibility';
 import { bannerStatus } from '@/lib/admin/storefront';
 import type { AnnouncementBanner } from '@/lib/announcementBanner';
 import { listActivity } from '@/lib/admin/activityLog';
@@ -363,6 +364,8 @@ export function describeStorefront(
 
 export interface BannerView {
   state: 'live' | 'expired' | 'off';
+  /** The switch itself: on with no message, or expired, shows nothing. */
+  active: boolean;
   text: string;
   /** "YYYY-MM-DD" it stops showing, when set. */
   expiresAt: string | null;
@@ -374,6 +377,7 @@ export function describeBanner(
 ): BannerView {
   return {
     state: bannerStatus(banner, today).state,
+    active: banner.active,
     text: banner.text.trim(),
     expiresAt: banner.expiresAt,
   };
@@ -382,19 +386,26 @@ export function describeBanner(
 export interface Storefront {
   status: StorefrontView;
   banner: BannerView;
+  /** Whether the Sale link is in the site's menu. */
+  saleShown: boolean;
 }
 
-/** Two Blobs reads; never rejects. */
+/** A few Blobs reads; never rejects. */
 export async function loadStorefront(
   now: Date = new Date()
 ): Promise<Band<Storefront>> {
   return settle(async () => {
-    const [config, hours, banner] = await Promise.all([
+    const [config, hours, banner, saleShown] = await Promise.all([
       getShopStatusConfig(),
       getShopHoursRaw(),
       getAnnouncementBanner(),
+      getSalePageVisible(),
     ]);
     const status = describeStorefront(config, hours, now);
-    return { status, banner: describeBanner(banner, status.today) };
+    return {
+      status,
+      banner: describeBanner(banner, status.today),
+      saleShown,
+    };
   });
 }

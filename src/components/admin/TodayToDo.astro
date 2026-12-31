@@ -14,6 +14,7 @@ import {
   emailTypeLabel,
   explainEmailError,
 } from '@/lib/email/failedEmailDisplay';
+import { BAND_HEADING } from '@/lib/admin/ui';
 
 interface Props {
   data: ReturnType<typeof loadToDo>;
@@ -41,12 +42,7 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
 ---
 
 <section aria-labelledby="today-todo">
-  <h2
-    id="today-todo"
-    class="px-1 pb-2 text-sm font-semibold text-(--content-meta)"
-  >
-    To do
-  </h2>
+  <h2 id="today-todo" class={BAND_HEADING}>To do</h2>
 
   <div
     role="status"

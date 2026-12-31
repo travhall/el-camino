@@ -24,3 +24,13 @@ export function returnPage(
     ? (from as OrderPage)
     : fallback;
 }
+
+/**
+ * Today and Shop carry switches and buttons that post to the settings routes.
+ * The page named by `from` when it is one of them, else null.
+ */
+export function homePage(
+  value: FormDataEntryValue | null | undefined
+): '/admin' | '/admin/shop' | null {
+  return value === '/admin' || value === '/admin/shop' ? value : null;
+}

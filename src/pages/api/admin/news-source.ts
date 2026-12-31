@@ -67,5 +67,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         : 'Switched news back to WordPress',
   });
 
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(`${REDIRECT_BASE}?saved=switch`);
 };

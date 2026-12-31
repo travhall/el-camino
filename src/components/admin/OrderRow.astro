@@ -138,170 +138,205 @@ const copies = [
     <span class="text-sm font-semibold whitespace-nowrap">{when}</span>
     <Icon
       name="uil:angle-down"
-      class="h-5 w-5 transition-transform group-open:rotate-180"
+      class="order-chevron h-5 w-5 transition-transform group-open:rotate-180"
       aria-hidden="true"
     />
   </summary>
 
-  <div
-    class="mt-1 flex flex-col gap-1 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
-  >
-    <div class="flex min-w-0 flex-col gap-1">
-      {
-        emailFailed && (
-          <a
-            href="/admin"
-            class="flex min-h-12 items-center bg-(--status-danger-bg) px-3 text-sm font-semibold text-(--status-danger-text) underline underline-offset-2"
-          >
-            Email didn’t send. Send it again on Today.
-          </a>
-        )
-      }
-      {
-        order.items.length === 0 && (
-          <p class:list={[CELL, 'px-3 py-3 text-sm italic']}>No items</p>
-        )
-      }
-      {
-        order.items.map((item) => (
-          <div
-            data-line
-            class="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-1"
-          >
-            <span
-              class:list={[
-                'flex min-h-12 items-center justify-center text-lg font-bold',
-                Number(item.qty) > 1
-                  ? 'bg-(--content-heading) text-(--surface-primary)'
-                  : CELL,
-              ]}
-            >
-              {item.qty}
-            </span>
-            <span
-              class:list={[
-                CELL,
-                'flex items-center px-3 py-2 text-sm wrap-anywhere',
-                !item.variation && 'col-span-2',
-              ]}
-            >
-              {item.name}
-            </span>
-            {item.variation && (
-              <span
-                class:list={[
-                  CELL,
-                  'flex min-w-16 max-w-40 items-center justify-center px-2 text-center font-bold wrap-anywhere',
-                ]}
-              >
-                {item.variation}
-              </span>
-            )}
-          </div>
-        ))
-      }
-      {
-        order.note && (
-          <p class="bg-(--status-warning-bg) px-3 py-3 text-sm text-(--status-warning-text) wrap-anywhere">
-            “{order.note}”
-          </p>
-        )
-      }
-    </div>
-
-    <div class="flex min-w-0 flex-col gap-1 lg:row-span-2">
-      {
-        order.pickupAt && (
-          <p class:list={[CELL, 'px-3 py-3 text-sm font-semibold']}>
-            Ready by {order.pickupAt}
-          </p>
-        )
-      }
-      {
-        order.address === NO_ADDRESS && (
-          <p class:list={[CELL, 'px-3 py-3 text-sm']}>{order.address}</p>
-        )
-      }
-      {
-        copies.map(({ text, what }) => (
-          <button
-            type="button"
-            class={COPY_ROW}
-            data-copy={text}
-            aria-label={`Copy ${what} for ${order.customerName}`}
-          >
-            <span data-copy-label class="min-w-0 wrap-anywhere">
-              {text}
-            </span>
-            <span class="shrink-0 font-semibold" aria-hidden="true">
-              Copy
-            </span>
-          </button>
-        ))
-      }
-      {
-        phone && (
-          <div class="grid grid-cols-2 gap-1">
-            {[
-              ['tel', 'Call'],
-              ['sms', 'Text'],
-            ].map(([scheme, label]) => (
-              <a
-                href={`${scheme}:${phone}`}
-                aria-label={`${label} ${order.customerName}`}
-                class={`flex min-h-12 items-center justify-center text-sm font-semibold ${CELL} hover:bg-(--surface-tertiary) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`}
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-        )
-      }
-      {
-        Astro.slots.has('actions') && (
-          <div class:list={[CELL, 'p-3']}>
-            <slot name="actions" />
-          </div>
-        )
-      }
-      <p
-        data-order-error
-        role="alert"
-        class="hidden bg-(--status-danger-bg) px-3 py-2 text-sm text-(--status-danger-text)"
-      >
-      </p>
-    </div>
-
-    <div class="flex min-w-0 flex-col gap-1 lg:col-start-1">
-      <div class="flex gap-1">
-        <p
-          class:list={[
-            CELL,
-            'flex min-h-11 flex-1 items-center px-3 py-2 text-sm text-(--content-meta)',
-          ]}
-        >
-          {
-            kind === 'completed' && order.completedAt && (
-              <>
-                {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked up'}{' '}
-                {order.completedAt} ·{' '}
-              </>
-            )
-          }Ordered {order.createdAt} · {order.total}
-        </p>
+  {
+    /* Beside the list from tablet width, the whole screen on a phone, under the
+  row without JavaScript (src/scripts/adminOrderPane.ts, admin.css) */
+  }
+  <div class="order-detail">
+    <div class="order-detail-inner">
+      <div class="order-detail-head gap-1">
         <button
           type="button"
-          class:list={[
-            CELL,
-            'copy-btn min-h-11 shrink-0 px-3 font-mono text-xs font-semibold text-(--content-meta)',
-          ]}
-          data-copy={order.shortId}
-          aria-label={`Copy order ID ${order.shortId}`}
+          data-order-close
+          aria-label="Back to orders"
+          class="order-close min-h-14 min-w-14 cursor-pointer items-center justify-center bg-(--surface-secondary) text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
         >
-          <span data-copy-label>#{order.shortId}</span>
+          <Icon name="uil:angle-left" class="h-6 w-6" aria-hidden="true" />
         </button>
+        <p
+          class="flex min-h-14 min-w-0 flex-1 flex-wrap items-center gap-x-3 bg-(--surface-secondary) px-3 py-2 text-(--content-heading)"
+        >
+          <span
+            class="font-display text-2xl leading-none font-extrabold wrap-anywhere"
+          >
+            {order.customerName}
+          </span>
+          {
+            late && (
+              <span class="bg-(--status-warning-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-warning-text)">
+                {late}
+              </span>
+            )
+          }
+        </p>
       </div>
-      <slot name="foot" />
+      <div
+        class="order-detail-body mt-1 flex flex-col gap-1 lg:grid lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[auto_1fr] lg:items-start"
+      >
+        <div class="flex min-w-0 flex-col gap-1">
+          {
+            emailFailed && (
+              <a
+                href="/admin"
+                class="flex min-h-12 items-center bg-(--status-danger-bg) px-3 text-sm font-semibold text-(--status-danger-text) underline underline-offset-2"
+              >
+                Email didn’t send. Send it again on Today.
+              </a>
+            )
+          }
+          {
+            order.items.length === 0 && (
+              <p class:list={[CELL, 'px-3 py-3 text-sm italic']}>No items</p>
+            )
+          }
+          {
+            order.items.map((item) => (
+              <div
+                data-line
+                class="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-1"
+              >
+                <span
+                  class:list={[
+                    'flex min-h-12 items-center justify-center text-lg font-bold',
+                    Number(item.qty) > 1
+                      ? 'bg-(--content-heading) text-(--surface-primary)'
+                      : CELL,
+                  ]}
+                >
+                  {item.qty}
+                </span>
+                <span
+                  class:list={[
+                    CELL,
+                    'flex items-center px-3 py-2 text-sm wrap-anywhere',
+                    !item.variation && 'col-span-2',
+                  ]}
+                >
+                  {item.name}
+                </span>
+                {item.variation && (
+                  <span
+                    class:list={[
+                      CELL,
+                      'flex min-w-16 max-w-40 items-center justify-center px-2 text-center font-bold wrap-anywhere',
+                    ]}
+                  >
+                    {item.variation}
+                  </span>
+                )}
+              </div>
+            ))
+          }
+          {
+            order.note && (
+              <p class="bg-(--status-warning-bg) px-3 py-3 text-sm text-(--status-warning-text) wrap-anywhere">
+                “{order.note}”
+              </p>
+            )
+          }
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-1 lg:row-span-2">
+          {
+            order.pickupAt && (
+              <p class:list={[CELL, 'px-3 py-3 text-sm font-semibold']}>
+                Ready by {order.pickupAt}
+              </p>
+            )
+          }
+          {
+            order.address === NO_ADDRESS && (
+              <p class:list={[CELL, 'px-3 py-3 text-sm']}>{order.address}</p>
+            )
+          }
+          {
+            copies.map(({ text, what }) => (
+              <button
+                type="button"
+                class={COPY_ROW}
+                data-copy={text}
+                aria-label={`Copy ${what} for ${order.customerName}`}
+              >
+                <span data-copy-label class="min-w-0 wrap-anywhere">
+                  {text}
+                </span>
+                <span class="shrink-0 font-semibold" aria-hidden="true">
+                  Copy
+                </span>
+              </button>
+            ))
+          }
+          {
+            phone && (
+              <div class="grid grid-cols-2 gap-1">
+                {[
+                  ['tel', 'Call'],
+                  ['sms', 'Text'],
+                ].map(([scheme, label]) => (
+                  <a
+                    href={`${scheme}:${phone}`}
+                    aria-label={`${label} ${order.customerName}`}
+                    class={`flex min-h-12 items-center justify-center text-sm font-semibold ${CELL} hover:bg-(--surface-tertiary) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+            )
+          }
+          {
+            Astro.slots.has('actions') && (
+              <div class:list={[CELL, 'order-actions p-3']}>
+                <slot name="actions" />
+              </div>
+            )
+          }
+          <p
+            data-order-error
+            role="alert"
+            class="hidden bg-(--status-danger-bg) px-3 py-2 text-sm text-(--status-danger-text)"
+          >
+          </p>
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-1 lg:col-start-1">
+          {/* The order's own line: when, its number, and Hide */}
+          <div class="flex flex-wrap gap-1">
+            <p
+              class:list={[
+                CELL,
+                'flex min-h-11 flex-1 items-center px-3 py-2 text-sm text-(--content-meta)',
+              ]}
+            >
+              {
+                kind === 'completed' && order.completedAt && (
+                  <>
+                    {order.type === 'SHIPMENT' ? 'Shipped' : 'Picked up'}{' '}
+                    {order.completedAt} ·{' '}
+                  </>
+                )
+              }Ordered {order.createdAt} · {order.total}
+            </p>
+            <button
+              type="button"
+              class:list={[
+                CELL,
+                'copy-btn min-h-11 shrink-0 px-3 font-mono text-xs font-semibold text-(--content-meta)',
+              ]}
+              data-copy={order.shortId}
+              aria-label={`Copy order ID ${order.shortId}`}
+            >
+              <span data-copy-label>#{order.shortId}</span>
+            </button>
+            <slot name="foot" />
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </details>

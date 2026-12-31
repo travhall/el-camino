@@ -38,5 +38,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     console.error('[import] Could not keep the report:', error, problems);
     return redirect(`${REDIRECT_BASE}?error=report`);
   }
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(`${REDIRECT_BASE}?saved=import`);
 };

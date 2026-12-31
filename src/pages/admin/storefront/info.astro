@@ -13,7 +13,12 @@ import { flashClasses, inputClasses } from '@/lib/admin/ui';
 import { getContactInfo } from '@/lib/contactInfo';
 import { getSocialLinks, KNOWN_PLATFORMS } from '@/lib/socialLinks';
 
-const saved = Astro.url.searchParams.has('saved');
+const saved = Astro.url.searchParams.get('saved');
+const LIVE = 'The site shows the change within a couple of minutes.';
+const SAVED: Record<string, string> = {
+  contact: `Contact details saved. ${LIVE}`,
+  social: `Social profiles saved. ${LIVE}`,
+};
 const error = Astro.url.searchParams.get('error');
 const [contact, links] = await Promise.all([
   getContactInfo(),
@@ -23,8 +28,10 @@ const [contact, links] = await Promise.all([
 const titleCase = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
 const errorMessages: Record<string, string> = {
-  'missing-fields': 'Platform and URL are required.',
-  duplicate: 'That platform is already listed. Edit the existing URL instead.',
+  'missing-fields': 'Not added. Choose a platform and enter its address.',
+  'invalid-url': 'Not saved. Enter a full web address, starting with https://.',
+  duplicate:
+    'Not added. That platform is already listed; change its address instead.',
 };
 const HEADING = 'px-1 pb-2 text-sm font-semibold text-(--content-meta)';
 const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
@@ -34,11 +41,15 @@ const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
   title="Shop info"
   description="The shop's name, address, phone, email and social profiles. They appear in the site footer and on The Shop page within a couple of minutes."
 >
-  {saved && <Flash tone="success">Saved.</Flash>}
+  {
+    saved !== null && (
+      <Flash tone="success">{SAVED[saved] ?? `Saved. ${LIVE}`}</Flash>
+    )
+  }
   {
     error && (
       <Flash tone="danger">
-        {errorMessages[error] ?? 'Something went wrong.'}
+        {errorMessages[error] ?? 'That was not saved. Try again.'}
       </Flash>
     )
   }
@@ -141,7 +152,7 @@ const BLOCK = 'bg-(--surface-secondary) px-3 py-3';
         required
       />
 
-      <div class={BLOCK}>
+      <div class={`admin-save ${BLOCK}`}>
         <Button type="submit" fullWidth>Save shop info</Button>
       </div>
     </form>

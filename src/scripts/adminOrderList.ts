@@ -81,7 +81,7 @@ export function describeSuccess(
       };
     case 'pickedup':
       return {
-        message: `Marked picked up: ${who(ctx)}.`,
+        message: `Marked picked up: ${who(ctx)}. No email sent.`,
         removeCard: true,
         durationMs: 6000,
       };

@@ -58,7 +58,7 @@ describe('POST /api/admin/contact', () => {
     expect(res.headers.get('Location')).toContain('/admin/login');
   });
 
-  it('saves contact info and redirects with saved=1 on success', async () => {
+  it('saves contact info and redirects with saved=contact on success', async () => {
     vi.mocked(saveContactInfo).mockResolvedValue(undefined);
     const res = await POST(makeContext(validFields));
     expect(saveContactInfo).toHaveBeenCalledWith(
@@ -72,7 +72,7 @@ describe('POST /api/admin/contact', () => {
       })
     );
     expect(res.status).toBe(302);
-    expect(res.headers.get('Location')).toContain('saved=1');
+    expect(res.headers.get('Location')).toContain('saved=contact');
   });
 
   it('builds phoneRaw with the +1 country code for a 10-digit number', async () => {

@@ -2,14 +2,35 @@
 // "New post", on Today and on the post list. Starts an empty draft and opens it
 // in the editor.
 import Button from '@/components/admin/Button.astro';
+
+interface Props {
+  /** For the top bar and title row: "+ Post" below `lg`, taller from there. */
+  responsive?: boolean;
+  slot?: string;
+}
+
+const { responsive = false } = Astro.props;
 ---
 
-<div>
-  <Button data-new-post>New post</Button>
+<div class:list={[responsive && 'flex']}>
+  {
+    responsive ? (
+      <Button data-new-post aria-label="New post" class="min-h-12 lg:px-8">
+        <span class="lg:hidden">+ Post</span>
+        <span class="max-lg:hidden">New post</span>
+      </Button>
+    ) : (
+      <Button data-new-post>New post</Button>
+    )
+  }
   <p
     data-new-post-error
     role="alert"
-    class="mt-2 text-sm text-(--status-danger-strong)"
+    class:list={[
+      'mt-2 text-sm text-(--status-danger-strong)',
+      responsive &&
+        'absolute top-full right-0 z-10 bg-(--status-danger-bg) px-3 py-2',
+    ]}
     hidden
   >
   </p>

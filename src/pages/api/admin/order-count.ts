@@ -23,7 +23,12 @@ export const GET: APIRoute = async ({ request, cookies, redirect }) => {
       loadOrderQueue('shipping'),
       loadOrderQueue('pickup'),
     ]);
-    return json(200, { ok: true, count: ship.count + pickup.count });
+    return json(200, {
+      ok: true,
+      count: ship.count + pickup.count,
+      shipping: ship.count,
+      pickup: pickup.count,
+    });
   } catch (err) {
     console.error('[order-count] Could not count orders:', err);
     return json(503, { ok: false });

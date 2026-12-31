@@ -1,5 +1,16 @@
 /* Admin-wide rules, imported by AdminLayout. */
 
+/* The top bar's height (AdminHeader): a block and 4px either side of it. */
+:root {
+  --admin-header: 3.5rem;
+}
+
+@media (width >= 64rem) {
+  :root {
+    --admin-header: 4rem;
+  }
+}
+
 /* A dialog holds the page: nothing scrolls behind it, and what is behind is
    dark and soft enough not to read through. Only `html` is locked: locking
    `body` too would make it a scroll box and unstick the sticky headers. */
@@ -49,4 +60,235 @@ textarea::placeholder {
    smaller. */
 footer button {
   min-height: 2.75rem;
+}
+
+/* The order lists: the open order sits beside the list from tablet width and
+   takes the whole screen on a phone. `.has-pane` is added by
+   src/scripts/adminOrderPane.ts; without it an order opens under its row. */
+.order-detail-head {
+  display: none;
+}
+
+#orders-list.has-pane .order-detail-head {
+  display: flex;
+}
+
+#orders-list.has-pane .order-detail-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* The filled row says which is open; a line round it would cross the pane */
+#orders-list.has-pane .order-row[open] {
+  outline: 0;
+}
+
+@media (min-width: 48rem) {
+  #orders-body {
+    --list-col: 40%;
+  }
+
+  /* The pane is measured against the list and what follows it, so those stay
+     on screen under the last row */
+  .order-panes:has(.has-pane) {
+    position: relative;
+    min-height: calc(100dvh - var(--admin-header) - 0.5rem);
+  }
+
+  #orders-list.has-pane ~ #no-results,
+  #orders-list.has-pane ~ .pane-col {
+    width: var(--list-col);
+  }
+
+  #orders-list.has-pane > .order-row > summary {
+    width: var(--list-col);
+  }
+
+  #orders-list.has-pane .order-detail {
+    position: absolute;
+    inset: 0 0 0 calc(var(--list-col) + 0.25rem);
+  }
+
+  /* The open row reaches into the frame's line, so the two read as one */
+  #orders-list.has-pane > .order-row[open] > summary {
+    width: calc(var(--list-col) + 0.25rem);
+  }
+
+  #orders-list.has-pane .order-detail-inner {
+    border: 4px solid var(--content-heading);
+    padding: 0.25rem;
+    position: sticky;
+    top: calc(var(--admin-header) + 0.25rem);
+    max-height: calc(100dvh - var(--admin-header) - 0.5rem);
+    overflow-y: auto;
+  }
+
+  #orders-list.has-pane .order-close,
+  #orders-list.has-pane .order-chevron {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  #orders-list.has-pane .order-chevron {
+    rotate: -90deg;
+    transform: none;
+  }
+
+  #orders-list.has-pane .order-detail {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem;
+    background: var(--surface-primary);
+  }
+
+  #orders-list.has-pane .order-detail-inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  #orders-list.has-pane .order-close {
+    display: flex;
+  }
+
+  #orders-list.has-pane .order-detail-body {
+    flex: 1;
+  }
+
+  /* One column, so the actions can be put last and held to the bottom */
+  #orders-list.has-pane .order-detail-body > div,
+  #orders-list.has-pane .order-detail-body > div:nth-child(2) {
+    display: contents;
+  }
+
+  #orders-list.has-pane .order-actions {
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+  }
+
+  /* Behind the open order: out of the tab order and the screen reader */
+  html:has(#orders-list.has-pane .order-row[open]) {
+    overflow: hidden;
+  }
+
+  html:has(#orders-list.has-pane .order-row[open])
+    :is(
+      body > header,
+      nav[aria-label='Admin sections'],
+      .orders-bar,
+      .order-row > summary
+    ) {
+    visibility: hidden;
+  }
+}
+
+/* The sheet (adminSheet.ts): up from the bottom on a phone, in from the right
+   from 768px, over a scrim. */
+.admin-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 92dvh;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  background: var(--surface-primary);
+  color: var(--content-body);
+  translate: 0 100%;
+  transition:
+    translate 0.25s ease,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+
+.admin-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  translate: 0 0;
+}
+
+@starting-style {
+  .admin-sheet[open] {
+    translate: 0 100%;
+  }
+}
+
+.admin-sheet::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+@media (min-width: 768px) {
+  .admin-sheet {
+    inset: 0 0 0 auto;
+    width: 36rem;
+    height: 100dvh;
+    max-height: 100dvh;
+    translate: 100% 0;
+  }
+
+  @starting-style {
+    .admin-sheet[open] {
+      translate: 100% 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sheet {
+    transition: none;
+  }
+}
+
+.admin-sheet-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+html:has(.admin-sheet[open]) {
+  overflow: hidden;
+}
+
+/* The page inside the sheet: the sheet already has the title and the way out. */
+html.in-sheet body {
+  padding-bottom: 0;
+}
+
+html.in-sheet body > header,
+html.in-sheet body > footer,
+html.in-sheet body > nav,
+html.in-sheet .admin-title {
+  display: none;
+}
+
+html.in-sheet #main-content {
+  min-height: 0;
+  padding: 0.25rem;
+}
+
+/* Save stays at the bottom of the sheet while its form is on screen, and a
+   focused field scrolls clear of it. */
+html.in-sheet {
+  scroll-padding-bottom: 6rem;
+}
+
+html.in-sheet .admin-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  border-top: 4px solid var(--border-secondary);
+}
+
+/* Above the pinned Save */
+html.in-sheet #admin-toast {
+  bottom: 6rem;
 }

@@ -12,14 +12,14 @@ interface Props {
 const { cover } = Astro.props;
 ---
 
-<div data-cover class="mb-3">
+<div data-cover data-rail class="mb-3">
   <img
     data-cover-image
     src={cover ? mediaPath(cover.mediaId) : undefined}
     width={cover?.width}
     height={cover?.height}
     alt="Cover photo"
-    class="mb-2 h-40 w-full rounded-sm object-cover"
+    class="mb-2 h-40 w-full object-cover"
     hidden={!cover}
   />
   <p data-cover-status role="status" class="mb-2 text-sm" hidden></p>

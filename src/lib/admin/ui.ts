@@ -12,7 +12,7 @@ export type ButtonSize = 'sm' | 'md';
 // 44 px minimum touch target below `lg` (phone and tablet); desktop keeps the
 // compact height.
 const BUTTON_BASE =
-  'inline-flex items-center justify-center font-sans transition-all ease-in-out duration-300 rounded-sm focus-visible:ring outline-0 focus-visible:ring-offset-2 whitespace-nowrap min-h-11 lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center font-sans transition-all ease-in-out duration-300 focus-visible:ring outline-0 focus-visible:ring-offset-2 whitespace-nowrap min-h-11 lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary:
@@ -61,7 +61,7 @@ export function inputClasses(
   const { size = 'md', block = true } = options;
   return [
     block ? 'w-full' : '',
-    'border border-(--border-primary) bg-(--surface-primary) text-(--content-body) rounded-sm text-base lg:text-sm',
+    'border border-(--border-primary) bg-(--surface-primary) text-(--content-body) text-base lg:text-sm',
     size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2',
     // 44 px touch target on phone and tablet, as for buttons. `max-lg` rather
     // than `lg:min-h-0`, so a caller's own `min-h-*` still holds on desktop.
@@ -88,7 +88,7 @@ const FLASH_TONE: Record<FlashTone, string> = {
 };
 
 export function flashClasses(tone: FlashTone): string {
-  return `mb-4 px-4 py-3 border rounded-sm text-sm ${FLASH_TONE[tone]}`;
+  return `mb-4 px-4 py-3 border text-sm ${FLASH_TONE[tone]}`;
 }
 
 /**
@@ -98,3 +98,7 @@ export function flashClasses(tone: FlashTone): string {
 export function flashRole(tone: FlashTone): 'alert' | 'status' {
   return tone === 'danger' || tone === 'warning' ? 'alert' : 'status';
 }
+
+/** The filled heading over a block of rows. */
+export const BAND_HEADING =
+  'mb-1 flex min-h-11 items-center bg-(--surface-tertiary) px-4 font-display text-2xl leading-none font-extrabold text-(--content-heading)';

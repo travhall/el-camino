@@ -12,6 +12,7 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 
 vi.mock('@/lib/announcementBanner', () => ({
+  getAnnouncementBanner: vi.fn(),
   saveAnnouncementBanner: vi.fn(),
   sanitizeLinkUrl: vi.fn((url: string) => url.trim()),
 }));
@@ -21,7 +22,10 @@ vi.mock('@/lib/admin/activityLog', () => ({ recordActivity: vi.fn() }));
 import { POST } from '../banner';
 import { recordActivity } from '@/lib/admin/activityLog';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
-import { saveAnnouncementBanner } from '@/lib/announcementBanner';
+import {
+  getAnnouncementBanner,
+  saveAnnouncementBanner,
+} from '@/lib/announcementBanner';
 
 const URL_BASE = 'https://example.com/api/admin/banner';
 
@@ -127,5 +131,63 @@ describe('POST /api/admin/banner, on with no message', () => {
       '/admin/storefront/banner?saved=1'
     );
     expect(saveAnnouncementBanner).toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/admin/banner from Today', () => {
+  const saved = {
+    text: 'Jam Saturday',
+    active: false,
+    expiresAt: '2027-01-10',
+    linkUrl: '/news',
+  };
+
+  it('switches the saved banner and changes nothing else', async () => {
+    vi.mocked(getAnnouncementBanner).mockResolvedValue(saved);
+    const res = await POST(
+      makeContext({ from: '/admin', only: 'active', active: 'on' })
+    );
+    expect(saveAnnouncementBanner).toHaveBeenCalledWith({
+      ...saved,
+      active: true,
+    });
+    expect(res.headers.get('Location')).toBe('/admin?saved=banner');
+    expect(recordActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        summary: 'Turned the announcement banner on',
+      })
+    );
+  });
+
+  it('will not switch on a banner with no message', async () => {
+    vi.mocked(getAnnouncementBanner).mockResolvedValue({ ...saved, text: '' });
+    const res = await POST(
+      makeContext({ from: '/admin', only: 'active', active: 'on' })
+    );
+    expect(saveAnnouncementBanner).not.toHaveBeenCalled();
+    expect(res.headers.get('Location')).toContain('error=empty-message');
+  });
+});
+
+describe('POST /api/admin/banner from Shop', () => {
+  it('saves the whole form and comes back to Shop', async () => {
+    const res = await POST(
+      makeContext({ from: '/admin/shop', text: 'Jam', linkUrl: '/news' })
+    );
+    expect(saveAnnouncementBanner).toHaveBeenCalledWith({
+      text: 'Jam',
+      active: false,
+      expiresAt: null,
+      linkUrl: '/news',
+    });
+    expect(res.headers.get('Location')).toBe('/admin/shop?saved=banner');
+  });
+
+  it('comes back to Shop when switched on with no message', async () => {
+    const res = await POST(
+      makeContext({ from: '/admin/shop', text: '', active: 'on' })
+    );
+    expect(res.headers.get('Location')).toBe('/admin/shop?error=empty-message');
   });
 });

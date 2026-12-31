@@ -28,7 +28,12 @@ describe('GET /api/admin/order-count', () => {
     }));
     const res = await call();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, count: 5 });
+    expect(await res.json()).toEqual({
+      ok: true,
+      count: 5,
+      shipping: 3,
+      pickup: 2,
+    });
   });
 
   it('gives no number rather than a wrong one when a list fails', async () => {

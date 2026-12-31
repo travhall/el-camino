@@ -3,8 +3,10 @@
 
 import type { APIRoute } from 'astro';
 import { isAdminAuthenticated, parseAdminFormData } from '@/lib/admin/auth';
+import { homePage } from '@/lib/admin/returnPage';
 import { recordActivity } from '@/lib/admin/activityLog';
 import {
+  getAnnouncementBanner,
   saveAnnouncementBanner,
   sanitizeLinkUrl,
   type AnnouncementBanner,
@@ -21,13 +23,32 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const body = await parseAdminFormData(request);
   if (!body) return new Response('Invalid form data', { status: 400 });
 
-  const text = ((body.get('text') as string) ?? '').trim();
   const active = body.get('active') === 'on';
+
+  const home = homePage(body.get('from'));
+  const back = home ?? REDIRECT_BASE;
+
+  // A switch on Today or Shop turns the saved banner on or off, nothing else.
+  if (home && body.get('only') === 'active') {
+    const current = await getAnnouncementBanner();
+    if (bannerError({ text: current.text, active })) {
+      return redirect(`${back}?error=empty-message`);
+    }
+    await saveAnnouncementBanner({ ...current, active });
+    await recordActivity(cookies, {
+      action: 'banner.save',
+      page: 'banner',
+      summary: `Turned the announcement banner ${active ? 'on' : 'off'}`,
+    });
+    return redirect(`${home}?saved=banner`);
+  }
+
+  const text = ((body.get('text') as string) ?? '').trim();
   const expiresRaw = ((body.get('expiresAt') as string) ?? '').trim();
   const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(expiresRaw) ? expiresRaw : null;
 
   if (bannerError({ text, active })) {
-    return redirect(`${REDIRECT_BASE}?error=empty-message`);
+    return redirect(`${back}?error=empty-message`);
   }
 
   const linkUrl = sanitizeLinkUrl((body.get('linkUrl') as string) ?? '');
@@ -40,5 +61,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     summary: `Saved the announcement banner (${active ? 'on' : 'off'})`,
   });
 
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(home ? `${home}?saved=banner` : `${back}?saved=1`);
 };

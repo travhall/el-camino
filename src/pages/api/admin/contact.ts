@@ -38,5 +38,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     page: 'info',
     summary: 'Saved the shop contact details',
   });
-  return redirect(`${REDIRECT_BASE}?saved=1`);
+  return redirect(`${REDIRECT_BASE}?saved=contact`);
 };

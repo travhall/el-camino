@@ -53,7 +53,14 @@ describe('POST /api/admin/sale-visibility', () => {
     const res = await POST(makeContext({ salePageVisible: 'on' }));
     expect(setSalePageVisible).toHaveBeenCalledWith(true);
     expect(res.status).toBe(302);
-    expect(res.headers.get('Location')).toContain('saved=1');
+    expect(res.headers.get('Location')).toBe('/admin/shop?saved=sale');
+  });
+
+  it('comes back to Today when flipped there, and nowhere else', async () => {
+    const today = await POST(makeContext({ from: '/admin' }));
+    expect(today.headers.get('Location')).toBe('/admin?saved=sale');
+    const other = await POST(makeContext({ from: '//evil.example' }));
+    expect(other.headers.get('Location')).toBe('/admin/shop?saved=sale');
   });
 
   it('sets sale page visible=false when checkbox is absent', async () => {
