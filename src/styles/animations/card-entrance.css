@@ -1,0 +1,124 @@
+/* The one entrance every card grid uses (shop listings, News, home): cards fade,
+   grow and rise in a wave. The feel and timing are the production site's. It is
+   a CSS animation on the state a shown card already has, so it runs the same on
+   first load, on a client-side navigation, on scrolling to a card and after
+   filtering, and a card never waits for a script.
+
+   A card's place comes from `--i` (set by the server, then by
+   src/lib/ui/revealCards.ts) and its grid's `--cols`. A product card with no
+   `--i` has no entrance. */
+
+:root {
+  --card-entrance-duration: 0.5s;
+  --card-entrance-ease: ease;
+  --card-exit-duration: 0.15s;
+  --card-rise: 10px;
+  --card-scale: 0.95;
+  /* Shop listings: a wave across the row, the rows together */
+  --card-row-step: 0ms;
+  --card-column-step: 100ms;
+  /* No card waits longer than this, however long the batch */
+  --card-delay-max: 600ms;
+  --card-entrance-wait: 0ms;
+}
+
+/* Home: the lead card, then one card after another */
+.article-grid {
+  --card-entrance-wait: 200ms;
+  --card-entrance-ease: ease-out;
+  --card-row-step: 50ms;
+  --card-column-step: 0ms;
+}
+
+.article-grid .article-card-wrapper:first-child {
+  --card-entrance-duration: 0.75s;
+  --card-entrance-wait: 0ms;
+}
+
+/* News: row by row */
+#filterable-article-grid {
+  --card-row-step: 150ms;
+  --card-column-step: 60ms;
+}
+
+/* Reached by a link: the old page is still fading out over this one */
+:root[data-arrived] {
+  --card-entrance-wait: 150ms;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --card-entrance-duration: 0.2s;
+    --card-row-step: 30ms;
+    --card-column-step: 30ms;
+  }
+
+  /* The phone menu takes longer to slide away */
+  :root[data-arrived] {
+    --card-entrance-wait: 250ms;
+  }
+
+  .article-grid {
+    --card-row-step: 30ms;
+    --card-column-step: 0ms;
+  }
+
+  .article-grid .article-card-wrapper:first-child {
+    --card-entrance-duration: 0.4s;
+  }
+
+  #filterable-article-grid {
+    --card-row-step: 90ms;
+    --card-column-step: 36ms;
+  }
+}
+
+/* From 0.001, not 0: Chrome leaves an `opacity: 0` element out of LCP until it
+   shows. */
+@keyframes card-entrance {
+  from {
+    opacity: 0.001;
+    transform: scale(var(--card-scale)) translate3d(0, var(--card-rise), 0);
+  }
+}
+
+/* `backwards`, not `both`: a forwards fill would pin opacity 1 and stop the
+   filter exit below from fading the card out. */
+.product-card-wrapper.opacity-100[style*='--i'],
+.article-card-wrapper.opacity-100,
+.article-grid .article-card-wrapper {
+  animation: card-entrance var(--card-entrance-duration)
+    var(--card-entrance-ease) backwards;
+  animation-delay: calc(
+    var(--card-entrance-wait) +
+      min(
+        round(down, var(--i, 0) / var(--cols, 1), 1) * var(--card-row-step) +
+          mod(var(--i, 0), var(--cols, 1)) * var(--card-column-step),
+        var(--card-delay-max)
+      )
+  );
+}
+
+/* Waiting to be scrolled to, or filtered away */
+.product-card-wrapper.opacity-0,
+.article-card-wrapper.opacity-0 {
+  opacity: 0;
+  transform: scale(var(--card-scale)) translate3d(0, var(--card-rise), 0);
+  transition:
+    opacity var(--card-exit-duration) ease,
+    transform var(--card-exit-duration) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-card-wrapper.opacity-100[style*='--i'],
+  .article-card-wrapper.opacity-100,
+  .article-grid .article-card-wrapper {
+    animation: none;
+  }
+
+  .product-card-wrapper.opacity-0,
+  .article-card-wrapper.opacity-0 {
+    transform: none;
+    transition: none;
+  }
+}

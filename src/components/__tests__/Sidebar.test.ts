@@ -61,3 +61,20 @@ describe('Sidebar category names', () => {
     for (const img of imgs) expect(img).toMatch(/\salt(=""|\s)/);
   });
 });
+
+describe('Sidebar entrance', () => {
+  it('is not held hidden: the shared entrance leaves no fill behind', async () => {
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Sidebar, {
+      locals: { nonce: 'test' },
+      request: new Request('http://localhost/'),
+    });
+
+    const wrapper =
+      /class="([^"]*\barticle-card-wrapper\b[^"]*)"/.exec(html)?.[1] ?? '';
+    expect(wrapper.split(/\s+/)).not.toContain('opacity-0');
+    const img = /<img\b[^>]*class="category-img[^>]*>/.exec(html)?.[0] ?? '';
+    expect(img).toContain('opacity-[0.001]');
+    expect(img).not.toMatch(/[\s"]opacity-0[\s"]/);
+  });
+});

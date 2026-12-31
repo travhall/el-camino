@@ -89,27 +89,27 @@ describe('ArticleGrid', () => {
         ),
       ].map((m) => m[1]);
 
-    it('grid view: the first four cards are not hidden, the rest are', async () => {
+    it('grid view: the first four cards are shown, the rest are not', async () => {
       const html = await render({ posts, filterable: true, view: 'grid' });
       const classes = wrapperClasses(html);
 
       expect(classes).toHaveLength(8);
       classes.forEach((c, i) => {
         const tokens = c.split(/\s+/);
+        expect(tokens.includes('opacity-100'), `card ${i}`).toBe(i < 4);
         expect(tokens.includes('opacity-0'), `card ${i}`).toBe(i >= 4);
-        expect(tokens.includes('news-entrance'), `card ${i}`).toBe(i < 4);
       });
     });
 
-    it('list view: the first two cards are not hidden, the rest are', async () => {
+    it('list view: the first two cards are shown, the rest are not', async () => {
       const html = await render({ posts, filterable: true, view: 'list' });
       const classes = wrapperClasses(html);
 
       expect(classes).toHaveLength(8);
       classes.forEach((c, i) => {
         const tokens = c.split(/\s+/);
+        expect(tokens.includes('opacity-100'), `card ${i}`).toBe(i < 2);
         expect(tokens.includes('opacity-0'), `card ${i}`).toBe(i >= 2);
-        expect(tokens.includes('news-entrance'), `card ${i}`).toBe(i < 2);
       });
     });
 
@@ -133,68 +133,57 @@ describe('ArticleGrid', () => {
       expect(noscript).toMatch(/transform:\s*none/);
     });
 
-    // The first cards use the home page's entrance (a CSS animation that starts
-    // at opacity 0.001, so Chrome counts the card as an LCP candidate as soon
-    // as its image paints) instead of a true opacity 0.
-    describe('news-entrance reuses the home page entrance (plan 230)', () => {
-      const source = readFileSync(
-        resolve(__dirname, '../ArticleGrid.astro'),
-        'utf8'
-      );
+    // Cards in the server HTML run the shared entrance
+    // (styles/animations/card-entrance.css) with no script to wait for.
+    it('gives each first card its place, and needs no script to show it', async () => {
+      const html = await render({ posts, filterable: true, view: 'grid' });
 
-      it('animates with a fade-only keyframe, paused until armed', () => {
-        expect(source).toMatch(
-          /\.article-card-wrapper\.news-entrance\s*\{[^}]*animation:\s*newsCardEntrance[^}]*animation-play-state:\s*paused/s
-        );
-        expect(source).toMatch(
-          /\.article-card-wrapper\.news-entrance\.entrance-armed\s*\{[^}]*animation-play-state:\s*running/s
-        );
-      });
+      expect(html).toMatch(/opacity-100[^>]*style="--i: ?0/);
+      expect(html).toMatch(/opacity-100[^>]*style="--i: ?3/);
+      // The inline script that armed them carried the page's nonce.
+      expect(html).not.toContain('<script nonce="test">');
+    });
 
-      it('the keyframe only animates opacity, from 0.001', () => {
-        // A scale/translate in the entrance shrinks the card's painted area, and
-        // measured on the preview a later full-size card then took over as the
-        // LCP element (3.6 s vs 2.25 s). Opacity alone leaves the area intact.
-        const frames =
-          /@keyframes newsCardEntrance\s*\{([\s\S]*?)\n  \}/.exec(
-            source
-          )?.[1] ?? '';
-        expect(frames).toMatch(/from\s*\{[^}]*opacity:\s*0\.001/);
-        expect(frames).toMatch(/to\s*\{[^}]*opacity:\s*1/);
-        expect(frames).not.toMatch(/transform|scale|translate/);
-      });
+    it.each([
+      [
+        'grid',
+        '[--cols:1] xs:[--cols:2] sm:[--cols:3] xl:[--cols:4] 2xl:[--cols:5]',
+      ],
+      ['list', '[--cols:1] min-[1440px]:[--cols:2]'],
+    ])(
+      'tells the entrance how many %s cards sit in a row',
+      async (view, expected) => {
+        const html = await render({ posts, filterable: true, view });
+        const classes =
+          /class="([^"]*)" id="filterable-article-grid"/.exec(html)?.[1] ?? '';
 
-      it('leaves no forwards fill, so the filter exit can still fade the card', () => {
-        const rule =
-          /\.article-card-wrapper\.news-entrance\s*\{([^}]*)\}/s.exec(
-            source
-          )?.[1] ?? '';
-        expect(rule).toMatch(/animation:[^;]*\bbackwards\b/s);
-        expect(rule).not.toMatch(/animation:[^;]*\b(both|forwards)\b/s);
-      });
-
-      it('is shown without animation when scripting is off or motion is reduced', () => {
-        for (const query of [
-          '@media (scripting: none)',
-          '@media (prefers-reduced-motion: reduce)',
-        ]) {
-          const block = source.slice(source.indexOf(query));
-          expect(block.slice(0, 500), query).toContain('news-entrance');
+        for (const token of expected.split(' ')) {
+          expect(classes.split(/\s+/)).toContain(token);
         }
-      });
+      }
+    );
 
-      it('is covered by the inline 2.5 s safety net that arms every card', () => {
-        const net =
-          /<script is:inline[\s\S]*?<\/script>/.exec(source)?.[0] ?? '';
-        expect(net).toContain('news-entrance');
-        expect(net).toContain('2500');
-      });
+    it('keeps the home page masonry columns', async () => {
+      const html = await render({ posts });
+      const classes =
+        /class="(article-grid [^"]*)"/.exec(html)?.[1].split(/\s+/) ?? [];
 
-      it('gives each first card its stagger order', async () => {
-        const html = await render({ posts, filterable: true, view: 'grid' });
-        expect(html).toMatch(/news-entrance[^>]*style="--animation-order: ?0/);
-        expect(html).toMatch(/news-entrance[^>]*style="--animation-order: ?3/);
-      });
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          'grid-cols-1',
+          'justify-center',
+          'md:grid-cols-6',
+          '3xl:grid-cols-8',
+        ])
+      );
+    });
+
+    it('on the home page, brings cards in one after another', async () => {
+      const html = await render({ posts });
+
+      expect(html).toMatch(/article-grid [^"]*\[--cols:1\]/);
+      expect(html).toContain('--i: 0');
+      expect(html).toContain('--i: 7');
     });
   });
 });

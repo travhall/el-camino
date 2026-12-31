@@ -271,7 +271,7 @@ const getExcerptClasses = () => {
 
 <a
   href={`/news/${post.slug}`}
-  class={`${getCardClasses()} ${shouldAnimate ? `article-card-wrapper${featured ? ' card-entrance-ready' : ''}` : ''}`}
+  class={`${getCardClasses()} ${shouldAnimate ? 'article-card-wrapper' : ''}`}
   style={shouldAnimate ? style : undefined}
   data-initial-index={shouldAnimate
     ? Astro.props['data-initial-index']
@@ -342,14 +342,16 @@ const getExcerptClasses = () => {
           alt={actualFallbackContent.imageAlt}
           width={imageWidth}
           height={imageHeight}
-          class={`${getImageClasses()}${priority ? '' : ' opacity-0'}`}
+          class={`${getImageClasses()}${priority ? '' : ' opacity-[0.001]'}`}
           loading={priority ? 'eager' : 'lazy'}
           fetchpriority={priority ? 'high' : 'auto'}
           decoding={priority ? 'auto' : 'async'}
           data-placeholder-id={`article-placeholder-${post.id}`}
           data-shimmer-placeholder={`article-placeholder-${post.id}`}
           data-shimmer-load-add="loaded"
+          data-shimmer-load-remove="opacity-[0.001]"
           data-shimmer-error-add="error"
+          data-shimmer-error-remove="opacity-[0.001]"
           data-shimmer-load-opacity={
             variant === 'masonry' && !featured ? '' : '1'
           }

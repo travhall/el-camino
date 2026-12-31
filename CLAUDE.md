@@ -330,6 +330,21 @@ transformation must be added to that list too.
   tabs and fields and announces `cart:fulfillment`; the page script owns totals
   and the free-shipping line. Below 1024px the items fold into one row
   (`#items-toggle`), so an e2e on a small screen must open it first.
+- Never remove or flatten a fade or entrance animation to win paint time. Chrome
+  leaves an `opacity: 0` element out of LCP until it shows, so start it at 0.001
+  instead (`opacity-[0.001]` as on a post's cover, or a `from` keyframe at 0.001
+  as in `card-entrance.css`): it looks the same and counts from the first paint.
+- Every card grid (listings, News, home) has one entrance,
+  `src/styles/animations/card-entrance.css`: fade from 0.001, grow from 0.95 and
+  rise 10px in a wave. The timing is the one tuned on production (0.5s, 0.2s below
+  1024px; each grid has its own steps there): do not shorten, sharpen or drop
+  part of it without asking. It runs off the `opacity-100` class, so never
+  re-hide server-shown cards from a script; `src/lib/ui/revealCards.ts` shows the
+  waiting ones. A card's place is `--i`, its grid's `[--cols:n]` sits beside each
+  `grid-cols-n` (change both), and a product card without `--i` has no entrance
+  (only the first 16 get one). A page reached by a link waits for the page change
+  (`arrivalWait.ts`). The dev server can keep serving the old CSS after an edit
+  there: touch `global.css`.
 - No page-only `<script is:inline>`. Every response gets its own CSP nonce
   (`src/middleware.ts`). On a client-side navigation Astro's router skips an
   inline script only if that exact script already ran in this document;

@@ -34,8 +34,6 @@ const ALLOWED: Record<string, string> = {
     'Part of the shared layout: on every page, byte-identical.',
   'src/components/AnnouncementBanner.astro':
     'Part of the shared layout: on every page, byte-identical.',
-  'src/components/ArticleGrid.astro':
-    'Home and news only, and it has to run before the page module graph (plan 230 measured it). On a first client-side arrival the browser blocks it (one console CSP report) and the hoisted module arms the cards instead, so it degrades gracefully. Do not put anything that must run into it.',
   'src/layouts/AdminLayout.astro':
     'The admin layout does not use the router (no BaseHead / ClientRouter), so admin pages are full page loads.',
   'src/pages/admin/login.astro': 'Admin page, full page load (no router).',

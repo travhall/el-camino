@@ -124,6 +124,10 @@ const nonce = Astro.locals.nonce;
 </header>
 
 <script>
+  import { waitOnArrival } from '@/lib/ui/arrivalWait';
+
+  waitOnArrival();
+
   // Handle menu toggle functionality
   // AbortController lets us cleanly remove ALL listeners on each page swap
   // instead of trying to removeEventListener on locally-scoped functions.

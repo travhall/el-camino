@@ -190,7 +190,7 @@ if (hasValidImage) {
               srcset={jpegSrcSet}
               sizes={imageSizes}
               alt={enhancedAltText}
-              class={`hover-img object-cover grayscale-50 group-hover:grayscale-0 w-full h-full opacity-0 lg:group-hover:scale-105 transition-all duration-300 ${isOutOfStock ? "opacity-50" : ""} image-enhanced will-change-transform`}
+              class={`hover-img object-cover grayscale-50 group-hover:grayscale-0 w-full h-full opacity-[0.001] lg:group-hover:scale-105 transition-all duration-300 ${isOutOfStock ? "opacity-50" : ""} image-enhanced will-change-transform`}
               loading={isLead ? "eager" : "lazy"}
               fetchpriority={isLead ? "high" : "auto"}
               decoding={isLead ? "sync" : "async"}
@@ -199,7 +199,9 @@ if (hasValidImage) {
               data-placeholder-id={placeholderId}
               data-shimmer-placeholder={placeholderId}
               data-shimmer-load-add="opacity-100 loaded"
+              data-shimmer-load-remove="opacity-[0.001]"
               data-shimmer-error-add="opacity-100 error"
+              data-shimmer-error-remove="opacity-[0.001]"
             />
           </picture>
         ) : (

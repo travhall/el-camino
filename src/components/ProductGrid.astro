@@ -56,68 +56,21 @@ const shownIndex = new Map(
 ---
 
 <style>
-  /* Animation timing tokens live in global.css :root */
-
-  /* SMOOTH FILTERING: Prevent layout shifts with transitions */
+  /* The entrance and exit live in styles/animations/card-entrance.css */
   .product-card-wrapper {
     min-height: 280px; /* Minimum card height */
     transform: translate3d(0, 0, 0); /* GPU acceleration */
-
-    /* Bidirectional transitions for entry AND exit */
-    transition:
-      opacity var(--card-transition-duration) ease,
-      transform var(--card-transition-duration) ease;
-
-    /* Stagger delay only applies when entering (via --animation-order) */
-    transition-delay:
-      calc(var(--animation-order, 0) * var(--product-stagger-delay)),
-      calc(var(--animation-order, 0) * var(--product-stagger-delay));
-  }
-
-  /* Exit state */
-  .product-card-wrapper.opacity-0 {
-    opacity: 0;
-    transform: scale(0.95) translate3d(0, 10px, 0);
-    /* Fast exit (150ms) ensures animation completes before the page swap */
-    transition-duration: 0.15s, 0.15s;
-    transition-delay: 0s, 0s;
-  }
-
-  /* Entry state */
-  .product-card-wrapper.opacity-100 {
-    opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
-    /* Delay is inherited from base rule for staggered entrance */
-  }
-
-  /* Temporary will-change during animation only */
-  .product-card-wrapper.animating {
-    will-change: opacity, transform;
-  }
-
-  .product-card-wrapper:not(.animating) {
-    will-change: auto;
   }
 
   /* Visibility must never depend on JS running. The server decides
-     opacity-0 vs opacity-100 per card (filter/scroll-hidden vs shown); JS
-     only re-triggers the transition later (scroll reveal, filtering) and
-     re-arms the initial batch on client-side navigation (with its own
-     force-reveal timeout; cold loads are never re-armed). A
-     truly-hidden card also carries inline `display: none`, so forcing
+     opacity-0 vs opacity-100 per card (filter/scroll-hidden vs shown) and the
+     entrance is CSS; JS only reveals the hidden ones later (scroll, filtering).
+     A truly-hidden card also carries inline `display: none`, so forcing
      opacity here can never make a hidden card visible. */
   @media (scripting: none) {
     .product-card-wrapper.opacity-0 {
       opacity: 1;
       transform: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .product-card-wrapper,
-    .product-card-wrapper.opacity-0,
-    .product-card-wrapper.opacity-100 {
-      transition: none;
     }
   }
 
@@ -147,7 +100,7 @@ const shownIndex = new Map(
   role="feed"
   aria-label="Product listings"
   aria-busy="false"
-  class="product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-1 transition-all duration-300"
+  class="product-grid grid grid-cols-1 [--cols:1] sm:grid-cols-2 sm:[--cols:2] lg:grid-cols-3 lg:[--cols:3] xl:grid-cols-4 xl:[--cols:4] 2xl:grid-cols-5 2xl:[--cols:5] gap-1 transition-all duration-300"
   data-category-path={categoryPath}
   data-product-count={displayProducts.length}
   data-slug-to-id={JSON.stringify(slugToIdMap)}
@@ -162,6 +115,14 @@ const shownIndex = new Map(
       const isScrollHidden =
         filteredIdSet === null && index >= initialCardsToShow;
       const shouldHide = isFilterHidden || isScrollHidden;
+      // Only a first screenful gets a place (`--i`) and so an entrance: a
+      // filtered page shows every match, and the rest are simply there
+      const place = shownIndex.get(product.id) ?? index;
+      const entranceStyle = shouldHide
+        ? 'display: none;'
+        : place < initialCardsToShow
+          ? `--i: ${place}`
+          : undefined;
 
       return (
         <article
@@ -183,7 +144,7 @@ const shownIndex = new Map(
             product.variations?.some((v) => v.saleInfo) ? 'true' : 'false'
           }
           data-filter-hidden={isFilterHidden ? 'true' : undefined}
-          style={shouldHide ? 'display: none;' : ''}
+          style={entranceStyle}
         >
           <ProductCard
             product={product}
@@ -283,10 +244,7 @@ const shownIndex = new Map(
     type ListingState,
   } from '@/lib/filters/listingState';
   import { currentState } from '@/scripts/listingNav';
-  import {
-    armInitialCardsForEntrance,
-    restoreCards,
-  } from '@/lib/ui/gridEntrance';
+  import { revealCards, revealOnScroll } from '@/lib/ui/revealCards';
 
   // Check for reduced motion preference
   const prefersReducedMotion = window.matchMedia(
@@ -303,109 +261,22 @@ const shownIndex = new Map(
     return 1;
   }
 
-  // PHASE 5: Properly parse animation timing from CSS custom properties
-  function getAnimationTiming() {
-    const style = getComputedStyle(document.documentElement);
-
-    // Parse duration (handles "0.3s", "300ms", etc.)
-    const durationStr = style
-      .getPropertyValue('--card-transition-duration')
-      .trim();
-    let duration = 300; // default
-    if (durationStr.includes('ms')) {
-      duration = parseInt(durationStr.replace('ms', ''));
-    } else if (durationStr.includes('s')) {
-      duration = parseFloat(durationStr.replace('s', '')) * 1000;
-    }
-
-    // Parse stagger delay (handles "50ms", "0ms", etc.)
-    const staggerStr = style.getPropertyValue('--product-stagger-delay').trim();
-    const staggerDelay = parseInt(staggerStr.replace('ms', '')) || 0;
-
-    // Parse grid entrance delay (mobile: 250ms, desktop: 0ms)
-    const entranceDelayStr = style
-      .getPropertyValue('--grid-entrance-delay')
-      .trim();
-    const entranceDelay = parseInt(entranceDelayStr.replace('ms', '')) || 0;
-
-    return {
-      duration: duration || 300,
-      staggerDelay: staggerDelay,
-      entranceDelay: entranceDelay,
-    };
-  }
-
-  // Animation configuration
-  let ANIMATION_CONFIG = getAnimationTiming();
-
-  // Initial page load animations - animate first 16 cards immediately
+  // The first 16 cards come from the server already shown, and CSS brings them
+  // in. This is for when they have been hidden again (filters cleared).
   function initializePageLoadAnimations() {
-    // Only animate first 16 cards on page load
-    const cards = document.querySelectorAll('.product-card-wrapper.opacity-0');
-    const initialCards = Array.from(cards).filter((card) => {
-      const htmlCard = card as HTMLElement;
-      const index = parseInt(htmlCard.dataset.initialIndex || '0');
-      return htmlCard.style.display !== 'none' && index < 16;
-    });
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>('.product-card-wrapper.opacity-0')
+    ).filter(
+      (card) =>
+        card.style.display !== 'none' &&
+        Number(card.dataset.initialIndex || '0') < 16
+    );
+    if (!cards.length) return;
 
-    if (!initialCards.length) return;
-
-    // Skip animations if reduced motion preferred
-    if (prefersReducedMotion) {
-      initialCards.forEach((card) => {
-        const htmlCard = card as HTMLElement;
-        htmlCard.classList.remove('opacity-0');
-        htmlCard.classList.add('opacity-100');
-      });
-      return;
-    }
-
-    const cardsPerRow = getCardsPerRowCurrent();
-
-    // Force a synchronous style recalculation before changing classes.
-    // astro:page-load fires inside the view transition callback, meaning the DOM
-    // swap and this class change could happen in the same rendering frame.
-    // Without a forced reflow, the browser batches opacity-0 and opacity-100
-    // together and skips the CSS transition. Reading offsetHeight forces the
-    // browser to commit the current opacity:0 as the "before-change" value,
-    // so the 0→1 transition fires correctly.
+    // Let the hidden state register first, or the two class changes cancel out
+    // and the entrance does not start again.
     void document.getElementById('filterable-product-grid')?.offsetHeight;
-
-    initialCards.forEach((card) => {
-      const htmlCard = card as HTMLElement;
-      const index = parseInt(htmlCard.dataset.initialIndex || '0');
-      const cardInRow = index % cardsPerRow;
-
-      // Stagger within each row: each column offset by one stagger unit
-      const animationOrder = cardInRow;
-
-      // Set CSS custom property for animation delay
-      htmlCard.style.setProperty(
-        '--animation-order',
-        animationOrder.toString()
-      );
-
-      // Add animating class for temporary will-change
-      htmlCard.classList.add('animating');
-
-      // Drop the inline `transition: none` set when the card was re-armed on
-      // client-side navigation, so the entrance transition runs (no-op otherwise).
-      htmlCard.style.removeProperty('transition');
-
-      // Trigger CSS animation immediately
-      htmlCard.classList.remove('opacity-0');
-      htmlCard.classList.add('opacity-100');
-
-      // Remove will-change after animation completes
-      const duration = ANIMATION_CONFIG.duration;
-      const totalAnimationTime =
-        duration + animationOrder * ANIMATION_CONFIG.staggerDelay;
-
-      const timeout = setTimeout(() => {
-        htmlCard.classList.remove('animating');
-      }, totalAnimationTime);
-      animationTimeouts.push(timeout);
-    });
+    revealCards(cards);
   }
 
   // SIMPLE: Initialize on page load using unified coordinator
@@ -418,42 +289,7 @@ const shownIndex = new Map(
       grid.style.opacity = '1';
     }
 
-    // On mobile, defer card entrance until after the nav close animation (400ms)
-    // has had a head start. Desktop entrance delay is 0ms (no-op timeout).
-    const entranceDelay = ANIMATION_CONFIG.entranceDelay;
-
-    // Plan 202: on a client-side navigation only, re-hide the server-visible
-    // initial cards (synchronously, before any frame paints) so the existing
-    // reveal below can animate them in. Cold loads never set the router's
-    // direction attribute, so they keep plan 177's server-visible grid.
-    // Independent safety nets: try/catch restore, a hard force-reveal timeout,
-    // and no arming at all under reduced motion.
-    const isClientNavigation =
-      document.documentElement.dataset.astroTransition !== undefined;
-    if (isClientNavigation && !prefersReducedMotion) {
-      let armed: HTMLElement[] = [];
-      try {
-        armed = armInitialCardsForEntrance(document);
-        const forceReveal = setTimeout(() => {
-          restoreCards(
-            armed.filter(
-              (card) =>
-                card.classList.contains('opacity-0') &&
-                card.style.display !== 'none'
-            )
-          );
-        }, entranceDelay + 1500);
-        animationTimeouts.push(forceReveal);
-      } catch {
-        restoreCards(armed);
-      }
-    }
-
-    if (entranceDelay > 0) {
-      setTimeout(() => initializePageLoadAnimations(), entranceDelay);
-    } else {
-      initializePageLoadAnimations();
-    }
+    initializePageLoadAnimations();
     initializeInfiniteScroll();
   });
 
@@ -536,48 +372,7 @@ const shownIndex = new Map(
 
     // Create animation observer for both modes (infinite scroll and button)
     // MUST be created BEFORE checking if infinite scroll is needed
-    cardAnimationObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const card = entry.target as HTMLElement;
-            const index = parseInt(card.dataset.initialIndex || '0');
-
-            // Skip animations if reduced motion preferred
-            if (prefersReducedMotion) {
-              card.classList.remove('opacity-0');
-              card.classList.add('opacity-100');
-              if (cardAnimationObserver) cardAnimationObserver.unobserve(card);
-              return;
-            }
-
-            const cardsPerRow = getCardsPerRowCurrent();
-            const cardInRow = index % cardsPerRow;
-            const animationOrder = cardInRow;
-
-            card.style.setProperty(
-              '--animation-order',
-              animationOrder.toString()
-            );
-            card.classList.add('animating');
-            card.classList.remove('opacity-0');
-            card.classList.add('opacity-100');
-
-            const duration = ANIMATION_CONFIG.duration;
-            const totalAnimationTime =
-              duration + animationOrder * ANIMATION_CONFIG.staggerDelay;
-
-            const timeout = setTimeout(() => {
-              card.classList.remove('animating');
-            }, totalAnimationTime);
-            animationTimeouts.push(timeout);
-
-            if (cardAnimationObserver) cardAnimationObserver.unobserve(card);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '200px' }
-    );
+    cardAnimationObserver = revealOnScroll();
 
     // Add scroll-pool cards 16+ to observer
     scrollPool.forEach((card, index) => {
@@ -591,17 +386,12 @@ const shownIndex = new Map(
 
     // Fallback for stuck cards
     const fallbackTimeout = setTimeout(() => {
-      const stuckCards = document.querySelectorAll(
+      const stuckCards = document.querySelectorAll<HTMLElement>(
         '.product-card-wrapper.opacity-0'
       );
-      stuckCards.forEach((card) => {
-        const htmlCard = card as HTMLElement;
-        if (htmlCard.style.display !== 'none') {
-          htmlCard.style.setProperty('--animation-order', '0');
-          htmlCard.classList.remove('opacity-0');
-          htmlCard.classList.add('opacity-100');
-        }
-      });
+      revealCards(
+        Array.from(stuckCards).filter((card) => card.style.display !== 'none')
+      );
     }, 2000);
     animationTimeouts.push(fallbackTimeout);
 
@@ -746,20 +536,6 @@ const shownIndex = new Map(
     if (loadMoreObserver && trigger) loadMoreObserver.observe(trigger);
   }
 
-  // Debounced resize handler for responsive animations
-  let resizeTimeout: ReturnType<typeof setTimeout>;
-  function handleResize() {
-    clearTimeout(resizeTimeout);
-    resizeTimeout = setTimeout(() => {
-      // Recalculate animation config on resize
-      const newConfig = getAnimationTiming();
-      ANIMATION_CONFIG.staggerDelay = newConfig.staggerDelay;
-      ANIMATION_CONFIG.duration = newConfig.duration;
-    }, 250); // Debounce 250ms
-  }
-
-  window.addEventListener('resize', handleResize);
-
   // Store observers for cleanup
   let cardAnimationObserver: IntersectionObserver | null = null;
   let loadMoreObserver: IntersectionObserver | null = null;
@@ -888,7 +664,6 @@ const shownIndex = new Map(
     // re-enter with the full stagger after the exit completes.
     const currentlyVisible = allCards.filter((c) => c.style.display !== 'none');
     currentlyVisible.forEach((card) => {
-      card.classList.add('animating');
       card.classList.remove('opacity-100');
       card.classList.add('opacity-0');
     });
@@ -896,60 +671,32 @@ const shownIndex = new Map(
     const exitDuration = prefersReducedMotion ? 0 : 150;
     await new Promise<void>((resolve) => setTimeout(resolve, exitDuration));
 
-    // After exit: hide non-matching, reset animating class on all
+    // After exit: hide non-matching
     nonMatchingCards.forEach((card) => {
       card.style.display = 'none';
     });
-    currentlyVisible.forEach((card) => card.classList.remove('animating'));
 
-    // Re-create animation observer for matching cards below the fold
+    // Re-create the reveal observer for matching cards below the fold
     if (cardAnimationObserver) {
       cardAnimationObserver.disconnect();
-      cardAnimationObserver = null;
     }
-    cardAnimationObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const card = entry.target as HTMLElement;
-            card.classList.remove('opacity-0');
-            card.classList.add('opacity-100');
-            card.classList.remove('animating');
-            if (cardAnimationObserver) cardAnimationObserver.unobserve(card);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '200px' }
-    );
+    cardAnimationObserver = revealOnScroll();
 
-    // Enter phase: ALL matching cards animate in with column-based stagger.
-    // Every card is at opacity-0 at this point (either from the exit above,
-    // or from being scroll/filter-hidden before this filter was applied).
-    const cardsPerRow = getCardsPerRowCurrent();
-
-    matchingCards.forEach((card, visibleIndex) => {
+    // Enter phase: every matching card is at opacity-0 here (from the exit
+    // above, or from being scroll- or filter-hidden before). Those near the
+    // fold come in now, the rest as they are scrolled to.
+    matchingCards.forEach((card) => {
       card.style.display = '';
-      const col = visibleIndex % cardsPerRow;
-      card.style.setProperty('--animation-order', col.toString());
-      card.classList.add('animating');
-
-      const rect = card.getBoundingClientRect();
-      const isNearFold = rect.top < window.innerHeight + 300;
-
-      if (prefersReducedMotion || isNearFold) {
-        card.classList.remove('opacity-0');
-        card.classList.add('opacity-100');
-        const totalTime =
-          ANIMATION_CONFIG.duration + col * ANIMATION_CONFIG.staggerDelay;
-        const t = setTimeout(
-          () => card.classList.remove('animating'),
-          totalTime
-        );
-        animationTimeouts.push(t);
-      } else {
-        if (cardAnimationObserver) cardAnimationObserver.observe(card);
-      }
     });
+    const near = matchingCards.filter(
+      (card) =>
+        prefersReducedMotion ||
+        card.getBoundingClientRect().top < window.innerHeight + 300
+    );
+    revealCards(near);
+    matchingCards
+      .filter((card) => !near.includes(card))
+      .forEach((card) => cardAnimationObserver?.observe(card));
 
     // No results state
     const noResults = document.getElementById('no-results');
@@ -995,9 +742,6 @@ const shownIndex = new Map(
 
   // Cleanup on navigation
   document.addEventListener('astro:before-swap', () => {
-    window.removeEventListener('resize', handleResize);
-    clearTimeout(resizeTimeout);
-
     cleanupObserversAndTimeouts();
 
     // Clean up live region

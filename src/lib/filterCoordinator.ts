@@ -126,11 +126,6 @@ export class FilterCoordinator {
       if (visibleCards.length > 0) {
         // Apply exit animation to all visible cards
         visibleCards.forEach((card) => {
-          // Force immediate exit animation by overriding CSS delays
-          card.style.setProperty('--card-stagger-delay', '0ms');
-          card.style.setProperty('--animation-order', '0');
-          card.style.setProperty('transition-delay', '0s, 0s');
-
           card.classList.remove('opacity-100');
           card.classList.add('opacity-0');
         });

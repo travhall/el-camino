@@ -43,7 +43,7 @@ const prodCats = categoriesWithImages.map((item) => ({
 
 <aside
   class:list={[
-    'sidebar article-card-wrapper opacity-0 col-span-full lg:col-span-2 lg:col-start-1 lg:row-start-5 2xl:row-start-4 lg:row-end-15 2xl:row-end-11 bg-(--surface-secondary)',
+    'sidebar article-card-wrapper col-span-full lg:col-span-2 lg:col-start-1 lg:row-start-5 2xl:row-start-4 lg:row-end-15 2xl:row-end-11 bg-(--surface-secondary)',
     additionalClasses,
   ]}
   data-initial-index={6}
@@ -89,7 +89,7 @@ const prodCats = categoriesWithImages.map((item) => ({
               alt=""
               width="600"
               height="338"
-              class="category-img object-cover w-full h-full will-change-transform opacity-0 translate-y-1 transition-all duration-300 ease-in-out [&.loaded]:opacity-30 [&.loaded]:sepia-50 [&.loaded]:translate-y-0 group-hover:scale-105 group-hover:[&.loaded]:opacity-80 group-hover:[&.loaded]:sepia-10"
+              class="category-img object-cover w-full h-full will-change-transform opacity-[0.001] translate-y-1 transition-all duration-300 ease-in-out [&.loaded]:opacity-30 [&.loaded]:sepia-50 [&.loaded]:translate-y-0 group-hover:scale-105 group-hover:[&.loaded]:opacity-80 group-hover:[&.loaded]:sepia-10"
               loading="lazy"
               decoding="async"
               fetchpriority="auto"

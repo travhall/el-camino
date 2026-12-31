@@ -17,6 +17,37 @@ const post = {
   _embedded: {},
 } as unknown as WordPressPost;
 
+describe('ArticleCard photo', () => {
+  const withPhoto = {
+    ...post,
+    _embedded: {
+      'wp:featuredmedia': [
+        { source_url: 'https://example.com/photo.jpg', alt_text: 'A photo' },
+      ],
+    },
+  } as unknown as WordPressPost;
+
+  it.each(['masonry', 'grid', 'list'])(
+    'fades in from just above zero, and drops that once loaded (%s)',
+    async (variant) => {
+      const container = await AstroContainer.create();
+      const window = new Window();
+      window.document.body.innerHTML = await container.renderToString(
+        ArticleCard,
+        { props: { post: withPhoto, variant } }
+      );
+
+      const photo = window.document.querySelector('picture img')!;
+      const classes = photo.getAttribute('class')!.split(/\s+/);
+      expect(classes).toContain('opacity-[0.001]');
+      expect(classes).not.toContain('opacity-0');
+      expect(photo.getAttribute('data-shimmer-load-remove')).toBe(
+        'opacity-[0.001]'
+      );
+    }
+  );
+});
+
 describe('ArticleCard without a picture', () => {
   it.each(['masonry', 'grid', 'list'])(
     'repeats the mark where the picture would be (%s)',

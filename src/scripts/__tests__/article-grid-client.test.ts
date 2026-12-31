@@ -1,21 +1,16 @@
 /**
  * Characterization tests for article-grid-client (plan 226, extracted from the
- * hoisted script in ArticleGrid.astro; the small `is:inline` script that arms
- * the first cards stays inline and is covered by newsEntranceInline.test.ts).
+ * hoisted script in ArticleGrid.astro). The entrance itself is CSS
+ * (styles/animations/card-entrance.css); this script only reveals the cards that
+ * start hidden, as they are scrolled to.
  *
- * The module reads `prefers-reduced-motion` and the animation timing CSS
- * variables when it is first loaded, so each test sets those up and then does a
- * fresh `vi.resetModules()` + dynamic import. It also registers listeners on
- * `window` and `document` that outlive a test, so every `addEventListener` call
- * on them is recorded in `beforeEach` and undone in `afterEach`.
+ * The module reads `prefers-reduced-motion` when it is first loaded, so each
+ * test sets it up and then does a fresh `vi.resetModules()` + dynamic import. It
+ * also registers listeners on `window` and `document` that outlive a test, so
+ * every `addEventListener` call on them is recorded in `beforeEach` and undone
+ * in `afterEach`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-
-const { armCardsOnImageReady } = vi.hoisted(() => ({
-  armCardsOnImageReady: vi.fn(),
-}));
-
-vi.mock('@/lib/ui/cardEntrance', () => ({ armCardsOnImageReady }));
 
 type Recorded = {
   target: Window | Document;
@@ -48,31 +43,10 @@ class FakeIntersectionObserver {
   }
 }
 
-const DEFAULT_VARS: Record<string, string> = {
-  '--card-transition-duration': '300ms',
-  '--card-stagger-delay': '50ms',
-  '--grid-entrance-delay': '0ms',
-};
-let cssVars: Record<string, string> = {};
 let reducedMotion = false;
 
-function setViewport(width: number): void {
-  Object.defineProperty(window, 'innerWidth', {
-    value: width,
-    configurable: true,
-    writable: true,
-  });
-}
-
-function card(opts: {
-  id: string;
-  variant?: string;
-  index?: number | null;
-  classes?: string;
-}): string {
-  const index =
-    opts.index === null ? '' : ` data-initial-index="${opts.index ?? 0}"`;
-  return `<div id="${opts.id}" class="article-card-wrapper ${opts.classes ?? 'opacity-0'}" data-variant="${opts.variant ?? 'grid'}"${index}></div>`;
+function card(opts: { id: string; classes?: string }): string {
+  return `<div id="${opts.id}" class="article-card-wrapper ${opts.classes ?? 'opacity-0'}"></div>`;
 }
 
 function setupDom(html: string): void {
@@ -93,13 +67,11 @@ function pageLoad(): void {
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector(selector) as T;
 const instances = () => FakeIntersectionObserver.instances;
-/** The observer that animates the cards (the lazy-image one has a 100px margin). */
+/** The observer that reveals the cards (the lazy-image one has a 100px margin). */
 const cardObserver = () =>
   instances().find((i) => i.options.rootMargin === '200px')!;
 const lazyObserver = () =>
   instances().find((i) => i.options.rootMargin === '100px')!;
-const intersect = (el: Element) =>
-  cardObserver().trigger([{ isIntersecting: true, target: el }]);
 
 describe('article-grid-client', () => {
   beforeEach(() => {
@@ -125,12 +97,10 @@ describe('article-grid-client', () => {
         }
       );
     }
-    armCardsOnImageReady.mockClear();
     FakeIntersectionObserver.instances = [];
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     (window as unknown as Record<string, unknown>).IntersectionObserver =
       FakeIntersectionObserver;
-    cssVars = { ...DEFAULT_VARS };
     reducedMotion = false;
     window.matchMedia = ((query: string) => ({
       matches: reducedMotion && query.includes('prefers-reduced-motion'),
@@ -142,13 +112,6 @@ describe('article-grid-client', () => {
       onchange: null,
       dispatchEvent: () => false,
     })) as typeof window.matchMedia;
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      () =>
-        ({
-          getPropertyValue: (name: string) => cssVars[name] ?? '',
-        }) as CSSStyleDeclaration
-    );
-    setViewport(1280);
     setupDom('');
   });
 
@@ -192,16 +155,6 @@ describe('article-grid-client', () => {
       expect($('#filterable-article-grid').style.opacity).toBe('1');
     });
 
-    it('arms the masonry cards on image ready, with a 1200 ms bound, on every page-load', async () => {
-      await freshInit();
-
-      pageLoad();
-      pageLoad();
-
-      expect(armCardsOnImageReady).toHaveBeenCalledTimes(2);
-      expect(armCardsOnImageReady).toHaveBeenCalledWith(document, 1200);
-    });
-
     it('does nothing for a page with no cards', async () => {
       await freshInit();
 
@@ -210,55 +163,21 @@ describe('article-grid-client', () => {
     });
   });
 
-  describe('page-load: entrance animations', () => {
-    it('with reduced motion, shows the cards at once and observes nothing', async () => {
+  describe('page-load: hidden cards', () => {
+    it('with reduced motion, shows them at once and observes nothing', async () => {
       reducedMotion = true;
-      setupDom(
-        card({ id: 'a' }) +
-          card({ id: 'b', classes: 'card-entrance-ready' }) +
-          card({ id: 'c', classes: 'opacity-100' })
-      );
+      setupDom(card({ id: 'a' }) + card({ id: 'c', classes: 'opacity-100' }));
       await freshInit();
 
       pageLoad();
 
-      for (const id of ['#a', '#b']) {
-        expect($(id).classList.contains('opacity-0')).toBe(false);
-        expect($(id).classList.contains('opacity-100')).toBe(true);
-      }
+      expect($('#a').classList.contains('opacity-0')).toBe(false);
+      expect($('#a').classList.contains('opacity-100')).toBe(true);
       expect(instances()).toHaveLength(0);
     });
 
-    it('leaves the masonry entrance to CSS: no observer', async () => {
-      setupDom(card({ id: 'a', variant: 'masonry' }));
-      await freshInit();
-
-      pageLoad();
-
-      expect(instances()).toHaveLength(0);
-      expect($('#a').classList.contains('opacity-0')).toBe(true);
-    });
-
-    it('takes the view from the first card that is not a sidebar card', async () => {
-      setupDom(
-        card({ id: 'side', variant: 'sidebar' }) +
-          card({ id: 'a', variant: 'list', index: 4 })
-      );
-      await freshInit();
-
-      pageLoad();
-      intersect($('#a'));
-
-      // List view: index * 1.5, whatever the viewport.
-      expect($('#a').style.getPropertyValue('--animation-order')).toBe('6');
-    });
-
-    it('observes every hidden or entrance-ready card, and not an already visible one', async () => {
-      setupDom(
-        card({ id: 'a' }) +
-          card({ id: 'b', classes: 'card-entrance-ready' }) +
-          card({ id: 'c', classes: 'opacity-100' })
-      );
+    it('observes every hidden card, and not one already shown', async () => {
+      setupDom(card({ id: 'a' }) + card({ id: 'c', classes: 'opacity-100' }));
       await freshInit();
 
       pageLoad();
@@ -267,152 +186,28 @@ describe('article-grid-client', () => {
         threshold: 0.1,
         rootMargin: '200px',
       });
-      expect(cardObserver().observed.map((e) => e.id)).toEqual(['a', 'b']);
+      expect(cardObserver().observed.map((e) => e.id)).toEqual(['a']);
     });
 
-    it.each([
-      [1600, '4.8'], // 6 per row: row 0, column 4
-      [1280, '3'], // 4 per row: row 1, column 0
-      [800, '4.2'], // 3 per row: row 1, column 1
-      [500, '6'], // 2 per row: row 2, column 0
-      [300, '12'], // 1 per row: row 4, column 0
-    ])(
-      'grid view staggers by row and column at %ipx wide (index 4 -> %s)',
-      async (width, expected) => {
-        setViewport(width);
-        setupDom(card({ id: 'a', variant: 'grid', index: 4 }));
-        await freshInit();
+    it('reveals the cards that arrive together as one batch, then stops watching them', async () => {
+      setupDom(card({ id: 'a' }) + card({ id: 'b' }) + card({ id: 'c' }));
+      await freshInit();
+      pageLoad();
 
-        pageLoad();
-        intersect($('#a'));
+      cardObserver().trigger([
+        { isIntersecting: true, target: $('#a') },
+        { isIntersecting: true, target: $('#b') },
+        { isIntersecting: false, target: $('#c') },
+      ]);
 
-        expect($('#a').style.getPropertyValue('--animation-order')).toBe(
-          expected
-        );
+      for (const id of ['#a', '#b']) {
+        expect($(id).classList.contains('opacity-100')).toBe(true);
+        expect($(id).classList.contains('opacity-0')).toBe(false);
       }
-    );
-
-    it('staggers a list card by index, and a sidebar card after the articles', async () => {
-      setupDom(
-        card({ id: 'a', variant: 'list', index: 2 }) +
-          card({ id: 'side', variant: 'sidebar', index: 1 })
-      );
-      await freshInit();
-
-      pageLoad();
-      intersect($('#a'));
-      intersect($('#side'));
-
-      expect($('#a').style.getPropertyValue('--animation-order')).toBe('3');
-      expect($('#side').style.getPropertyValue('--animation-order')).toBe('9');
-    });
-
-    it('a card without an index counts as the first', async () => {
-      setupDom(card({ id: 'a', variant: 'list', index: null }));
-      await freshInit();
-
-      pageLoad();
-      intersect($('#a'));
-
-      expect($('#a').style.getPropertyValue('--animation-order')).toBe('0');
-    });
-
-    it('reveals a card when it enters the viewport, then stops watching it', async () => {
-      vi.useFakeTimers();
-      setupDom(card({ id: 'a', variant: 'list', index: 4 }));
-      await freshInit();
-      pageLoad();
-
-      intersect($('#a'));
-
-      expect($('#a').classList.contains('opacity-0')).toBe(false);
-      expect($('#a').classList.contains('opacity-100')).toBe(true);
-      expect($('#a').classList.contains('animating')).toBe(true);
-      expect(cardObserver().unobserved.map((e) => e.id)).toEqual(['a']);
-
-      // will-change is dropped once the animation is over: duration 300 ms
-      // plus order 6 x stagger 50 ms.
-      vi.advanceTimersByTime(599);
-      expect($('#a').classList.contains('animating')).toBe(true);
-      vi.advanceTimersByTime(1);
-      expect($('#a').classList.contains('animating')).toBe(false);
-    });
-
-    it('ignores an entry that is not intersecting', async () => {
-      setupDom(card({ id: 'a' }));
-      await freshInit();
-      pageLoad();
-
-      cardObserver().trigger([{ isIntersecting: false, target: $('#a') }]);
-
-      expect($('#a').classList.contains('opacity-0')).toBe(true);
-      expect(cardObserver().unobserved).toHaveLength(0);
-    });
-
-    it('reads the timing from CSS: seconds or milliseconds, with defaults', async () => {
-      vi.useFakeTimers();
-      cssVars['--card-transition-duration'] = '0.5s';
-      cssVars['--card-stagger-delay'] = '100ms';
-      setupDom(card({ id: 'a', variant: 'list', index: 2 })); // order 3
-      await freshInit();
-      pageLoad();
-
-      intersect($('#a'));
-
-      // 500 ms + 3 x 100 ms
-      vi.advanceTimersByTime(799);
-      expect($('#a').classList.contains('animating')).toBe(true);
-      vi.advanceTimersByTime(1);
-      expect($('#a').classList.contains('animating')).toBe(false);
-    });
-
-    it('falls back to 300 ms and no stagger when the CSS variables are missing', async () => {
-      vi.useFakeTimers();
-      cssVars = {};
-      setupDom(card({ id: 'a', variant: 'list', index: 2 }));
-      await freshInit();
-      pageLoad();
-
-      intersect($('#a'));
-
-      vi.advanceTimersByTime(299);
-      expect($('#a').classList.contains('animating')).toBe(true);
-      vi.advanceTimersByTime(1);
-      expect($('#a').classList.contains('animating')).toBe(false);
-    });
-
-    it('on the news page, waits for the entrance delay before animating', async () => {
-      vi.useFakeTimers();
-      cssVars['--grid-entrance-delay'] = '250ms';
-      setupDom('<div id="filterable-article-grid"></div>' + card({ id: 'a' }));
-      await freshInit();
-
-      pageLoad();
-      expect(instances()).toHaveLength(0);
-      vi.advanceTimersByTime(249);
-      expect(instances()).toHaveLength(0);
-      vi.advanceTimersByTime(1);
-
-      expect(cardObserver().observed.map((e) => e.id)).toEqual(['a']);
-    });
-
-    it('on the home page, the entrance delay does not apply', async () => {
-      cssVars['--grid-entrance-delay'] = '250ms';
-      setupDom(card({ id: 'a' }));
-      await freshInit();
-
-      pageLoad();
-
-      expect(cardObserver().observed.map((e) => e.id)).toEqual(['a']);
-    });
-
-    it('on the news page with no delay configured, animates straight away', async () => {
-      setupDom('<div id="filterable-article-grid"></div>' + card({ id: 'a' }));
-      await freshInit();
-
-      pageLoad();
-
-      expect(cardObserver().observed.map((e) => e.id)).toEqual(['a']);
+      expect($('#a').style.getPropertyValue('--i')).toBe('0');
+      expect($('#b').style.getPropertyValue('--i')).toBe('1');
+      expect($('#c').classList.contains('opacity-0')).toBe(true);
+      expect(cardObserver().unobserved.map((e) => e.id)).toEqual(['a', 'b']);
     });
   });
 
@@ -472,7 +267,7 @@ describe('article-grid-client', () => {
   });
 
   describe('articleGridReady', () => {
-    it('re-runs the entrance animations after the filter coordinator swaps the grid', async () => {
+    it('watches the hidden cards again after the filter coordinator swaps the grid', async () => {
       setupDom(card({ id: 'a' }));
       await freshInit();
       expect(instances()).toHaveLength(0);
@@ -490,28 +285,14 @@ describe('article-grid-client', () => {
       window.dispatchEvent(event);
     }
 
-    it('restored from the cache, shows half-animated cards at once without a transition', async () => {
-      vi.useFakeTimers();
-      setupDom(
-        card({ id: 'a' }) +
-          card({ id: 'b', classes: 'card-entrance-ready' }) +
-          card({ id: 'c', classes: 'card-entrance-ready opacity-100' })
-      );
+    it('restored from the cache, shows hidden cards at once', async () => {
+      setupDom(card({ id: 'a' }) + card({ id: 'c', classes: 'opacity-100' }));
       await freshInit();
 
       pageShow(true);
 
-      for (const id of ['#a', '#b']) {
-        expect($(id).classList.contains('opacity-0')).toBe(false);
-        expect($(id).classList.contains('opacity-100')).toBe(true);
-        expect($(id).style.transition).toBe('none');
-      }
-      // Already shown: untouched.
-      expect($('#c').style.transition).toBe('');
-
-      vi.advanceTimersByTime(50);
-      expect($('#a').style.transition).toBe('');
-      expect($('#b').style.transition).toBe('');
+      expect($('#a').classList.contains('opacity-0')).toBe(false);
+      expect($('#a').classList.contains('opacity-100')).toBe(true);
     });
 
     it('a normal page show changes nothing', async () => {
@@ -521,12 +302,11 @@ describe('article-grid-client', () => {
       pageShow(false);
 
       expect($('#a').classList.contains('opacity-0')).toBe(true);
-      expect($('#a').style.transition).toBe('');
     });
   });
 
   describe('lifecycle', () => {
-    it('a page-load after a swap animates the cards of the new page', async () => {
+    it('a page-load after a swap watches the cards of the new page', async () => {
       setupDom(card({ id: 'old' }));
       await freshInit();
       pageLoad();

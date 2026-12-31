@@ -29,6 +29,17 @@ const css = (locator: Locator, property: string) =>
   );
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
+/** Cards grow into place: measure them once they have settled. */
+const settled = (page: Page) =>
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          (a as CSSAnimation).animationName !== 'card-entrance' ||
+          a.playState === 'finished'
+      )
+  );
 
 test.describe('Listing filters', () => {
   test('a line ends each section, open or shut; headings have no fill', async ({
@@ -108,6 +119,7 @@ test.describe('Listing grid', () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/shop/all');
+      await settled(page);
       const rail = await box(page.locator('[data-rail]'));
       const card = await box(
         page.locator('#filterable-product-grid .product-card-wrapper').first()
@@ -125,6 +137,7 @@ test.describe('Listing grid', () => {
 
   test('a card frames its photo in its own colour, 4px', async ({ page }) => {
     await page.goto('/shop/all');
+    await settled(page);
     const card = page
       .locator('#filterable-product-grid .product-card')
       .filter({ has: page.locator('.card-sizes') })
@@ -449,6 +462,7 @@ test.describe('News', () => {
     await page.goto(path);
     await page.waitForLoadState('load');
     await expect(card(page)).toBeVisible();
+    await settled(page);
   };
 
   test('is laid out like a listing: count over filters, controls over cards', async ({

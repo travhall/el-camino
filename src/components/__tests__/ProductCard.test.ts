@@ -60,6 +60,22 @@ describe('ProductCard', () => {
       expect(photo.getAttribute('loading')).toBe(loading);
       expect(photo.getAttribute('fetchpriority')).toBe(priority);
     });
+
+    it('fades in from just above zero, and drops that once loaded', async () => {
+      // Chrome counts the photo as painted from the start of the fade. The start
+      // class is removed on load so it cannot win over the loaded one.
+      const photo = await img({});
+      const classes = photo.getAttribute('class')!.split(/\s+/);
+
+      expect(classes).toContain('opacity-[0.001]');
+      expect(classes).not.toContain('opacity-0');
+      expect(photo.getAttribute('data-shimmer-load-remove')).toBe(
+        'opacity-[0.001]'
+      );
+      expect(photo.getAttribute('data-shimmer-error-remove')).toBe(
+        'opacity-[0.001]'
+      );
+    });
   });
 
   it('keeps Quick view beside the link, not inside it', async () => {
