@@ -84,10 +84,15 @@ const hidden = await countDismissed().catch(() => 0);
       ))}
     </div>
 
-    {count > 1 && (
-      <div class="pane-col flex pt-1">
-        <Button variant="secondary" class="copy-btn w-full" data-copy-addresses>
-          Copy addresses
+    {count > 0 && (
+      <div class:list={["pane-col flex gap-1 pt-1", count === 1 && "max-md:hidden"]}>
+        {count > 1 && (
+          <Button variant="secondary" class="copy-btn flex-1" data-copy-addresses>
+            Copy addresses
+          </Button>
+        )}
+        <Button variant="secondary" class="flex-1 max-md:hidden" data-print-slips>
+          Print slips
         </Button>
       </div>
     )}

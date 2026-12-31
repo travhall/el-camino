@@ -38,7 +38,14 @@ export function swapLive(html: string, doc: Document = document): boolean {
   );
   if (blocks.length === 0 || next.some((block) => !block)) return false;
 
+  // Two forms can share a label, one of them hidden at this width
+  const named = (label: string) => [
+    ...doc.querySelectorAll<HTMLElement>(`[aria-label="${label}"]`),
+  ];
   const focused = doc.activeElement?.getAttribute('aria-label');
+  const nth = focused
+    ? named(focused).indexOf(doc.activeElement as HTMLElement)
+    : -1;
   blocks.forEach((block, i) => {
     const incoming = doc.importNode(next[i]!, true);
     const typed = block.querySelectorAll<HTMLFormElement>('form[data-keep]');
@@ -52,9 +59,7 @@ export function swapLive(html: string, doc: Document = document): boolean {
   });
   hideSaves(doc);
   if (focused) {
-    doc.querySelector<HTMLElement>(`[aria-label="${focused}"]`)?.focus({
-      preventScroll: true,
-    });
+    named(focused)[nth]?.focus({ preventScroll: true });
   }
   return true;
 }
@@ -82,6 +87,12 @@ export function init(
     } finally {
       waiting -= 1;
     }
+    // What the server now holds: a later flip that fails goes back to this
+    form
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+      .forEach((box) => {
+        box.defaultChecked = body.has(box.name);
+      });
     // A later flip is on its way; its answer is the one to draw
     if (waiting > 0) return;
 
@@ -105,7 +116,13 @@ export function init(
     if (!form) return;
     const body = new FormData(form);
     waiting += 1;
-    queue = queue.then(() => save(form, body));
+    // Caught here, or one failure would stop every later save
+    queue = queue
+      .then(() => save(form, body))
+      .catch((err) => {
+        console.error('[admin] Switch not drawn:', err);
+        showToast({ message: NOT_SAVED }, doc);
+      });
   };
   doc.addEventListener('change', onChange);
   return () => doc.removeEventListener('change', onChange);

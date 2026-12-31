@@ -283,7 +283,7 @@ test.describe('admin: signed in', () => {
     await expect(tracking).toHaveValue('9400111899223344556677');
     await expect(cory.getByLabel(/^Carrier for order/)).toHaveValue('USPS');
     await expect(
-      cory.getByText('Updates Square only. The customer is not emailed again.')
+      cory.getByText('"Update tracking" changes Square only and sends nothing.')
     ).toBeVisible();
 
     // Typing a UPS-shaped number switches the carrier
@@ -481,7 +481,9 @@ test.describe('admin: signed in', () => {
         .filter({ hasText: 'Test Tee — Black, S is back' });
       await expect(row).toContainText('5 in stock');
 
-      const tell = row.getByRole('button', { name: 'Tell them' });
+      const tell = row.getByRole('button', {
+        name: /^Email \d+ (person|people)$/,
+      });
       await tell.click();
       await expect(page.locator('#admin-confirm')).toContainText(
         'is back in stock?'
@@ -1656,18 +1658,27 @@ test.describe('admin: signed in', () => {
           headers: { Origin: new URL(baseURL!).origin },
           maxRedirects: 0,
         });
+      // Another spec may have left words behind, which changes what Shop offers
+      await clear();
       await page.goto('/admin/shop');
       await page.waitForLoadState('load');
       const main = page.getByRole('main');
       await main.getByLabel('Message').fill('Jam Saturday');
-      await main.locator('form[data-keep] [role="switch"]').check();
+      // Nothing saved yet, so it is turned on by the same Save
+      await main.getByLabel('Turn it on when saved').check();
       await main.getByRole('button', { name: 'Save banner' }).click();
 
       await expect(page.getByText('Banner is on.')).toBeVisible();
       await expect(main.getByLabel('Message')).toHaveValue('Jam Saturday');
-      await expect(main.locator('form[data-keep]')).toContainText(
-        'On: “Jam Saturday”'
-      );
+      await expect(main).toContainText('On: “Jam Saturday”');
+
+      // Now there are words, the switch saves by itself, as on a phone
+      await page.waitForLoadState('load');
+      const show = main.getByRole('switch', { name: 'Show banner' });
+      await expect(show).toBeChecked();
+      await show.click();
+      await expect(page.locator('#admin-toast')).toContainText('Banner is off');
+      await expect(show).not.toBeChecked();
       await clear();
     });
 
@@ -1784,6 +1795,24 @@ test.describe('admin: signed in', () => {
         });
         await expect(group.locator('.order-row')).toContainText([customer]);
       }
+    });
+
+    test('a printed slip carries the address and none of the buttons', async ({
+      page,
+    }) => {
+      await page.goto('/admin/orders/shipping');
+      await page.waitForLoadState('load');
+      await page.emulateMedia({ media: 'print' });
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+
+      const ada = adaRow(page);
+      await expect(
+        ada.getByRole('button', { name: /Copy address for Ada Shipper/ })
+      ).toBeVisible();
+      await expect(ada.getByText('Copy', { exact: true }).first()).toBeHidden();
+      await expect(
+        ada.getByRole('button', { name: 'Mark shipped and email' })
+      ).toHaveCount(0);
     });
 
     test('a copy button copies, says so, and puts its label back', async ({
@@ -2087,19 +2116,18 @@ test.describe('admin: signed in', () => {
       const hide = hana.getByRole('button', { name: 'Hide from list' });
       await openRow(hana);
 
-      // It asks first; Cancel changes nothing
+      // It asks nothing: the toast offers Undo, which puts it back where it was
       await hide.click();
-      const dialog = page.locator('#admin-confirm');
-      await expect(dialog).toContainText("Hide Hana Hideable's order #");
-      await expect(dialog).toContainText('Square is not changed');
-      await page.locator('#admin-confirm-cancel').click();
+      await expect(hana).toHaveCount(0);
+      await page
+        .locator('#admin-toast')
+        .getByRole('button', { name: 'Undo' })
+        .click();
       await expect(hana).toBeVisible();
-      await expect(page).toHaveURL(/\/admin\/orders\/shipping$/);
 
-      // Confirm: hidden in place, with a toast that names it and says how to
-      // undo it
+      // Hidden in place, with a toast that names it and says how to get it back
+      await openRow(hana);
       await hide.click();
-      await page.locator('#admin-confirm-ok').click();
       await expect(page.locator('#admin-toast')).toContainText(
         'Hidden: Hana Hideable'
       );
@@ -2142,17 +2170,24 @@ test.describe('admin: signed in', () => {
       await expect(page.locator('main')).toContainText('Ship to Hana Hideable');
     });
 
-    test('Hide on Pick Ups is offered too, and its Cancel leaves the order listed', async ({
+    test('Hide on Pick Ups is offered too, and Undo brings the order back', async ({
       page,
     }) => {
+      // Answered here: other specs need Pat listed while this runs
+      for (const route of ['dismiss-order', 'undismiss-order']) {
+        await page.route(`**/api/admin/${route}`, (r) =>
+          r.fulfill({ json: { ok: true } })
+        );
+      }
       await page.goto('/admin/orders/pickups');
       const pat = page.locator('.order-row').filter({ hasText: 'Pat Pickup' });
       await openRow(pat);
       await pat.getByRole('button', { name: 'Hide from list' }).click();
-      await expect(page.locator('#admin-confirm')).toContainText(
-        "Hide Pat Pickup's order #"
-      );
-      await page.locator('#admin-confirm-cancel').click();
+      await expect(pat).toHaveCount(0);
+      await page
+        .locator('#admin-toast')
+        .getByRole('button', { name: 'Undo' })
+        .click();
       await expect(pat).toBeVisible();
     });
 
@@ -2227,7 +2262,9 @@ test.describe('admin: signed in', () => {
         await page.goto('/admin/orders/shipping');
         const ada = adaRow(page);
         await openRow(ada);
-        await ada.getByRole('button', { name: 'Hide from list' }).click();
+        await ada
+          .getByRole('button', { name: 'Mark shipped and email' })
+          .click();
         await expect(page.locator('#admin-confirm')).toBeVisible();
 
         const before = await page.evaluate(() => window.scrollY);

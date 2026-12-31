@@ -34,7 +34,7 @@ const failures = [
   !restock.ok && 'Could not check who is waiting.',
 ].filter(Boolean);
 
-const people = (n: number) => `${n} ${n === 1 ? 'subscriber' : 'subscribers'}`;
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 const CELL = 'bg-(--surface-secondary) text-(--content-body)';
 const ROW = `grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 ${CELL}`;
@@ -164,13 +164,13 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
             <form
               method="POST"
               action="/api/admin/send-back-in-stock"
-              data-confirm={`Email ${people(r.waiting)} that ${r.title} is back in stock? ${r.waiting === 1 ? 'The subscriber is' : 'They are all'} removed from the list after sending.`}
+              data-confirm={`Email ${people(r.waiting)} that ${r.title} is back in stock? ${r.waiting === 1 ? 'They are' : 'They are all'} removed from the list after sending.`}
               data-confirm-action={`Send ${r.waiting} ${r.waiting === 1 ? 'email' : 'emails'}`}
             >
               <input type="hidden" name="productId" value={r.productId} />
               <input type="hidden" name="variationId" value={r.variationId} />
               <input type="hidden" name="from" value="/admin" />
-              <Button type="submit">Tell them</Button>
+              <Button type="submit">Email {people(r.waiting)}</Button>
             </form>
           </div>
         ))

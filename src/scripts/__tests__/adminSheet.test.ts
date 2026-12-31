@@ -48,6 +48,12 @@ const go = vi.fn();
 let off: () => void;
 
 beforeEach(() => {
+  // Frames are filled by `load` below: happy-dom must not fetch them
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(
+    function (this: HTMLIFrameElement, url: string) {
+      this.dataset.src = url;
+    }
+  );
   vi.useFakeTimers();
   document.body.innerHTML = PAGE;
   sessionStorage.clear();
@@ -67,7 +73,7 @@ describe('opening', () => {
 
     expect(sheet().open).toBe(true);
     expect(frame().name).toBe(SHEET_NAME);
-    expect(frame().getAttribute('src')).toBe('#banner');
+    expect(frame().dataset.src).toBe('#banner');
     expect(el('admin-sheet-title').textContent).toBe('Announcement banner');
 
     load(SCREEN);
@@ -181,6 +187,45 @@ describe('closing', () => {
     expect(Object.values({ ...sessionStorage }).join()).toContain(
       'Half written'
     );
+    vi.unstubAllGlobals();
+  });
+
+  it('closes on Back, unless what was typed is wanted', () => {
+    const confirm = vi.fn().mockReturnValue(false);
+    window.confirm = confirm;
+    el('banner').click();
+    expect(history.state).toEqual({ sheetOpen: true });
+    const page = load(SCREEN);
+    page.querySelector('input')!.value = 'Jam';
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(sheet().open).toBe(true);
+
+    confirm.mockReturnValue(true);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(sheet().open).toBe(false);
+  });
+
+  it('gives focus back to the link after redrawing it', async () => {
+    const block =
+      '<div data-live="site"><a href="#h" data-sheet="Hours">Hours</a></div>';
+    document.body.insertAdjacentHTML('afterbegin', block);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, text: async () => block })
+    );
+    const before = document.querySelector<HTMLElement>('[href="#h"]')!;
+    before.click();
+    load(SCREEN)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true }));
+    el('admin-sheet-close').click();
+
+    await vi.waitFor(() => {
+      const after = document.querySelector('[href="#h"]');
+      expect(after).not.toBe(before);
+      expect(document.activeElement).toBe(after);
+    });
     vi.unstubAllGlobals();
   });
 

@@ -249,6 +249,28 @@ describe('a form with data-confirm', () => {
   });
 });
 
+describe('one submit button of a form with data-confirm', () => {
+  it('asks for that button only', () => {
+    const form = el<HTMLFormElement>('plain');
+    form.innerHTML = `
+      <button id="save">Save</button>
+      <button id="send" data-confirm="Email Pat?">Save and email</button>`;
+    const fire = (id: string) => {
+      const event = new SubmitEvent('submit', {
+        bubbles: true,
+        cancelable: true,
+        submitter: el(id),
+      });
+      form.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+    expect(fire('save')).toBe(true);
+    expect(dialogOpen()).toBe(false);
+    expect(fire('send')).toBe(false);
+    expect(el('admin-confirm-message').textContent).toBe('Email Pat?');
+  });
+});
+
 describe('a button with data-confirm (the fetch-based Send Reminder)', () => {
   it('holds the click back from the page’s own handler until confirmed', () => {
     const own = vi.fn();

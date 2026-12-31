@@ -8,6 +8,7 @@ import {
   sortRows,
   rowMatches,
 } from '../adminOrderList';
+import { init as initToast } from '../adminToast';
 
 const ctx = { name: 'Ada Shipper', short: 'AB12CD34' };
 
@@ -267,6 +268,31 @@ describe('adminOrderList in the page', () => {
     expect($('[data-type-filter="all"]').getAttribute('aria-pressed')).toBe(
       'false'
     );
+  });
+
+  it('offers Undo after Hide, which puts the order back where it was', async () => {
+    reply(200, { ok: true });
+    const offToast = initToast();
+    const form = $('.ship-form') as HTMLFormElement;
+    form.dataset.orderAction = 'hide';
+    const row = form.closest<HTMLElement>('.order-row')!;
+    row.id = 'order-ORDER1';
+    const before = names();
+    submit(form);
+    await flush();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(names()).not.toContain('Ada');
+
+    $('#admin-toast-action').click();
+    await flush();
+    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    expect(url).toBe('/api/admin/undismiss-order');
+    expect(((init as RequestInit).body as FormData).get('orderId')).toBe(
+      'ORDER1'
+    );
+    expect(names()).toEqual(before);
+    expect($('#order-count').textContent).toBe('3');
+    offToast();
   });
 
   it('picks the carrier from a tracking number as it is typed', () => {

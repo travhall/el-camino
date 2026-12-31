@@ -1,9 +1,7 @@
 ---
 // src/components/admin/AccentCard.astro
-// Shared outer treatment for admin status/callout cards: a neutral border,
-// square corners, and a tone-colored top accent rule. Replaces the ad hoc
-// `border-l-4 border-l-{color}` pattern that was copy-pasted across admin
-// pages.
+// A block of the admin grid: filled, square, no rule or border. `tone` only
+// names what kind of block it is.
 import type { HTMLAttributes } from 'astro/types';
 
 export type AccentTone =
@@ -19,23 +17,11 @@ type Props = (DivProps | AnchorProps | FormProps) & {
 
 const { as = 'div', tone, class: className, ...rest } = Astro.props;
 const Element = as;
-
-const TONE_BORDER: Record<AccentTone, string> = {
-  info: 'border-t-(--status-info-strong)',
-  success: 'border-t-(--status-success-strong)',
-  warning: 'border-t-(--status-warning-strong)',
-  danger: 'border-t-(--status-danger-strong)',
-  highlight: 'border-t-(--status-highlight-strong)',
-  neutral: 'border-t-(--status-neutral-strong)',
-};
 ---
 
 <Element
-  class:list={[
-    'border border-(--border-primary) border-t-4 overflow-hidden',
-    TONE_BORDER[tone],
-    className,
-  ]}
+  class:list={['bg-(--surface-secondary) overflow-hidden', className]}
+  data-tone={tone}
   {...rest}
 >
   <slot />

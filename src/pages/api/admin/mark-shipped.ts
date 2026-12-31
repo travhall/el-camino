@@ -124,10 +124,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   // ── Amend path: correct tracking on an already-shipped order ──────────────
   // Distinct from the state walk below — it targets a fulfillment that's
-  // already COMPLETED, so there's no state to walk. Does not re-send the
-  // shipping confirmation email (see plan 173, Step 3): a corrected tracking
-  // number might be welcome, but re-sending the same email could read as a
-  // second shipment notice. That's the operator's call to revisit later.
+  // already COMPLETED, so there's no state to walk. The customer is emailed
+  // only when asked (`notify`): a second shipping email is the operator's call.
   if (currentState === 'COMPLETED') {
     try {
       await squareClient.orders.update({
@@ -173,6 +171,47 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
           message: `Square would not save this, so nothing changed. Reload and try again, or do it in Square. (${detail})`,
           detail,
         }
+      );
+    }
+
+    if (body.get('notify') && trackingNumber) {
+      let sent = true;
+      try {
+        await sendShippingConfirmation({
+          order,
+          contact,
+          trackingNumber,
+          carrier,
+          corrected: true,
+        });
+      } catch (err) {
+        sent = false;
+        console.error(`[mark-shipped] Failed to email new tracking:`, err);
+        await storeFailedEmail(orderId, order, contact, err, {
+          emailType: 'shipping-confirmation',
+          trackingNumber,
+          carrier,
+        }).catch((blobErr) => {
+          console.error(
+            `[mark-shipped] Failed to store retry record for ${orderId}:`,
+            blobErr
+          );
+        });
+      }
+      await recordActivity(cookies, {
+        action: 'order.tracking',
+        target: shortId(orderId),
+        summary: sent
+          ? `Updated the tracking on order #${shortId(orderId)} and emailed the customer`
+          : `Updated the tracking on order #${shortId(orderId)}; the customer email failed`,
+      });
+      const outcome = sent ? 'emailed' : 'email-failed';
+      return actionResult(
+        request,
+        redirect,
+        `${from}?tracking=${outcome}`,
+        200,
+        { ok: true, orderId, tracking: 'updated', emailSent: sent }
       );
     }
 

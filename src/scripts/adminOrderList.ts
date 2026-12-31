@@ -245,7 +245,46 @@ export function init(doc: Document = document): () => void {
     applyFilters();
   };
 
-  function removeCard(row: HTMLElement) {
+  /** Put a hidden order back where it was. */
+  async function unhide(
+    row: HTMLElement,
+    parent: Node,
+    next: Node | null,
+    ctx: ActionContext
+  ) {
+    const payload = new FormData();
+    payload.append('orderId', row.id.replace(/^order-/, ''));
+    try {
+      const res = await win.fetch('/api/admin/undismiss-order', {
+        method: 'POST',
+        body: payload,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      console.error('[admin] Could not show the order again:', err);
+      showToast(
+        {
+          message: `${who(ctx)} is still hidden. Show it again from Done → Hidden orders.`,
+          durationMs: 12000,
+        },
+        doc
+      );
+      return;
+    }
+    (row as HTMLDetailsElement).open = false;
+    row.style.opacity = '';
+    parent.insertBefore(row, next?.parentNode === parent ? next : null);
+    body?.classList.remove('hidden');
+    empty?.classList.add('hidden');
+    const nothing = doc.getElementById('todo-empty');
+    if (nothing) nothing.hidden = true;
+    document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
+    applyFilters();
+    row.querySelector('summary')?.focus({ preventScroll: true });
+  }
+
+  function removeCard(row: HTMLElement, shipped = false) {
     row.style.transition = 'opacity 0.25s ease';
     row.style.opacity = '0';
     timers.push(
@@ -258,7 +297,18 @@ export function init(doc: Document = document): () => void {
         );
         row.remove();
         if (held) {
-          near?.querySelector('summary')?.focus({ preventScroll: true });
+          // Beside the list, a packing run carries on in the next tracking box
+          const beside =
+            shipped &&
+            list?.classList.contains('has-pane') &&
+            win.matchMedia('(min-width: 48rem)').matches;
+          if (beside && near) (near as HTMLDetailsElement).open = true;
+          const field = beside
+            ? near?.querySelector<HTMLElement>('[name="trackingNumber"]')
+            : null;
+          (field ?? near?.querySelector('summary'))?.focus({
+            preventScroll: true,
+          });
         }
         document.dispatchEvent(new CustomEvent(ORDERS_CHANGED));
         applyFilters();
@@ -348,16 +398,28 @@ export function init(doc: Document = document): () => void {
         return;
       }
       const outcome = describeSuccess(action, ctx, json);
+      // Where it stood, for Undo
+      const parent = row?.parentNode;
+      const next = row?.nextSibling ?? null;
       showToast(
         {
           message: outcome.message,
           durationMs: outcome.durationMs,
+          ...(action === 'hide' && row && parent
+            ? {
+                actionLabel: 'Undo',
+                onAction: () => {
+                  release();
+                  void unhide(row, parent, next, ctx);
+                },
+              }
+            : {}),
         },
         doc
       );
       if (action === 'shipped' && json?.emailSent === false)
         warnNotEmailed(ctx);
-      if (outcome.removeCard && row) removeCard(row);
+      if (outcome.removeCard && row) removeCard(row, action === 'shipped');
       else {
         release();
         // After release, which puts the old label back
@@ -384,6 +446,8 @@ export function init(doc: Document = document): () => void {
       'button:not([type="button"])'
     );
     const label = button?.textContent ?? '';
+    // Hide asks nothing first, so stop the second click here
+    if (action === 'hide' && button) button.disabled = true;
     const pending = action === 'hide' ? 'Hiding…' : 'Saving…';
     if (button)
       button.textContent = action === 'shipped' ? 'Sending…' : pending;
@@ -394,6 +458,7 @@ export function init(doc: Document = document): () => void {
       form.closest<HTMLElement>('.order-row'),
       () => {
         unlockForm(form);
+        if (action === 'hide' && button) button.disabled = false;
         if (button) button.textContent = label;
       }
     );

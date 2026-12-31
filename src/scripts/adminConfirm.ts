@@ -12,6 +12,9 @@
 //
 //   <button type="button" data-confirm="Email Pat a reminder?" ...>   (fetch buttons)
 //
+//   <button type="submit" name="notify" data-confirm="...">  (one of a form's
+//                                          submit buttons asks, the others not)
+//
 // The question is the page-wide native <dialog id="admin-confirm"> in
 // AdminLayout.astro: focus is trapped and Escape cancels by the platform, and
 // Cancel has initial focus. Without JavaScript a form simply submits, as before.
@@ -169,22 +172,25 @@ let replaying: Element | null = null;
 
 function onSubmit(event: Event): void {
   const form = event.target;
-  if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm'))
-    return;
+  if (!(form instanceof HTMLFormElement)) return;
+  const submitter = (event as SubmitEvent).submitter ?? undefined;
+  // The button's own question wins over the form's
+  const asks = submitter?.hasAttribute('data-confirm') ? submitter : form;
+  if (!asks.hasAttribute('data-confirm')) return;
 
   if (replaying === form) {
     lock(form);
     return;
   }
 
-  const watched = form.dataset.confirmWarnIfEmpty;
+  const watched = asks.dataset.confirmWarnIfEmpty;
   const field = watched ? form.elements.namedItem(watched) : null;
   const valueOf = (name: string) =>
     (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
   const spec = buildConfirmSpec(
-    form.dataset,
+    asks.dataset,
     field && 'value' in field ? String(field.value) : undefined,
-    'confirmTracking' in form.dataset
+    'confirmTracking' in asks.dataset
       ? { number: valueOf('trackingNumber'), carrier: valueOf('carrier') }
       : undefined
   );
@@ -192,7 +198,6 @@ function onSubmit(event: Event): void {
 
   event.preventDefault();
   event.stopImmediatePropagation();
-  const submitter = (event as SubmitEvent).submitter ?? undefined;
 
   ask(spec, (confirmed) => {
     if (!confirmed) return;

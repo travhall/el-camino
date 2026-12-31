@@ -94,7 +94,9 @@ transformation must be added to that list too.
   `type="button"` that does its own `fetch`. `src/scripts/adminConfirm.ts`
   (loaded by `AdminLayout.astro`, dialog markup there too) intercepts it, shows
   the native dialog and blocks a double submit. An e2e that clicks one of these
-  must then click `#admin-confirm-ok`. Write the message from what the endpoint
+  must then click `#admin-confirm-ok`. One submit button of a form can carry them
+  instead, to ask for that button only ("Update and email" on Done). Hide from
+  list does not ask: its toast has Undo (`/api/admin/undismiss-order`). Write the message from what the endpoint
   really does (read it; `mark-pickedup` sends no email).
 - `BlobCache` (`src/lib/cache/blobCache.ts`) is a cache, not a store for admin
   state: it is switched off in development (memory only), swallows write errors
@@ -130,6 +132,7 @@ transformation must be added to that list too.
   bar is sticky and `--admin-header` tall (`admin.css`), which sticky rows sit
   under. Below 1024px the bar shows the page's name in place of the logo and the
   real `h1` is screen-reader only; a screen with `hideBottomNav` keeps the logo.
+  Every screen gets the large title and the same width by default (`titleBar`).
 - Admin pages use the kit in `src/components/admin/` (`Button`, `Field`, `Flash`,
   `EmptyState`, plus the toast in `AdminLayout`), not pasted class strings; bare
   controls use `buttonClasses()` / `inputClasses()` from `src/lib/admin/ui.ts`. Show
@@ -141,7 +144,9 @@ transformation must be added to that list too.
 - Shop (`src/pages/admin/shop.astro`, data in `shopScreens.ts`) shows what each
   setting is and takes the everyday changes: close for today, the Sale link (its
   only switch besides Today's; there is no Site menu page) and, from 1024px, the
-  banner form. Its posts carry `from=/admin/shop`, and Today's `from=/admin`
+  banner form. There the switch is its own form that saves by itself once words
+  are saved, and the text form then sends `keepActive=1` so it cannot turn the
+  banner back on or off. Its posts carry `from=/admin/shop`, and Today's `from=/admin`
   (`homePage` in `returnPage.ts`), so the save comes back; a banner switch also
   sends `only=active`, or the whole banner is overwritten by the form.
 - Hours and status, Banner, Shop info, Policies, the Square guide and Recent
@@ -151,7 +156,8 @@ transformation must be added to that list too.
   `admin.css` hides the header, title and bottom bar. So a screen needs no
   second copy, and works at its own address too. Netlify's `X-Frame-Options:
   DENY` does not reach SSR responses; if admin pages ever get that header the
-  sheet falls back to visiting the page.
+  sheet falls back to visiting the page. Opening a sheet pushes a history entry,
+  so Back closes it (asking first if something is typed).
 - The switches on Today and Shop save in place (`src/scripts/adminAutoSave.ts`):
   the answer's `[data-live]` blocks replace the ones on screen and its flash
   shows as a toast; closing a sheet after a save redraws the same blocks. So
@@ -186,6 +192,10 @@ transformation must be added to that list too.
   `admin-ready-emails` Blobs store (`src/lib/admin/readyEmails.ts`) so the row
   says so; marking the order picked up removes it.
   Line items without a catalog id (custom charges) are listed as "Custom item".
+  "Print slips" on To ship prints the orders showing, opened: `adminOrderPane.ts`
+  readies them on `beforeprint` and `admin.css`'s print block drops buttons and
+  dark fills but keeps the address. While an order fills a phone's screen the
+  rest of the page is `inert`.
   Waiting's sizes are closed rows on a phone and open cards from 768px (the
   page script opens them and holds them open).
 - Today (`src/pages/admin/index.astro`) is built from bands whose data starts

@@ -37,6 +37,11 @@ const LABELS = {
   Published: 'Published',
   'Published · unpublished changes': 'Changes not live',
 } as const;
+// While visitors read WordPress, nothing published here is on the site
+const shown = (status: keyof typeof LABELS) =>
+  source === 'wordpress' && status === 'Published'
+    ? 'Ready (not live)'
+    : LABELS[status];
 ---
 
 <AdminLayout title="Policies">
@@ -75,7 +80,7 @@ const LABELS = {
                         : 'border-(--content-emphasis) bg-(--content-emphasis) text-(--surface-primary)',
                     ]}
                   >
-                    {LABELS[page.status]}
+                    {shown(page.status)}
                   </span>
                   <span>Changed {changed.get(page.id)}</span>
                 </span>

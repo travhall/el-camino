@@ -78,6 +78,43 @@ describe('adminAutoSave', () => {
     expect(box().checked).toBe(false);
   });
 
+  it('goes back to what was last saved, not to how the page loaded', async () => {
+    let finish!: (value: unknown) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+        .mockRejectedValueOnce(new Error('offline'))
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    flip(); // on
+    flip(); // off again, while the first is still going
+    finish(answer(page(true)));
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith({ message: NOT_SAVED }, document)
+    );
+    expect(box().checked).toBe(true);
+  });
+
+  it('goes on saving after an answer it could not read', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        url: '/admin',
+        text: async () => Promise.reject(new Error('cut off')),
+      })
+      .mockResolvedValue(answer(page(false)));
+    vi.stubGlobal('fetch', fetch);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    flip();
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalled());
+    flip();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+
   it('goes where the answer is when it is another page', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer('<p>Sign in</p>')));
     flip();

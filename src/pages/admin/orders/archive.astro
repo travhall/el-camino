@@ -84,6 +84,25 @@ function hiddenDate(iso: string) {
     )
   }
   {
+    params.get('tracking') === 'emailed' && (
+      <Flash tone="success">
+        Tracking updated and emailed to the customer.
+      </Flash>
+    )
+  }
+  {
+    params.get('tracking') === 'email-failed' && (
+      <Flash tone="danger">
+        <strong>Tracking updated, but the email did not send.</strong> Send it
+        again from{' '}
+        <a href="/admin" class="font-semibold underline">
+          Today
+        </a>
+        .
+      </Flash>
+    )
+  }
+  {
     restored && (
       <Flash tone="success">
         Order shown again. It is back in To ship or Pick up if it is still open

@@ -42,6 +42,13 @@ export function init(
   let frame: HTMLIFrameElement | null = null;
   /** Something was sent from the sheet, so the screen under it may be stale. */
   let sent = false;
+  /** The link it was opened from, to hand focus back after a redraw. */
+  let opener = { href: '', index: 0 };
+  const win = doc.defaultView!;
+
+  const openers = (href: string) => [
+    ...doc.querySelectorAll<HTMLAnchorElement>(`a[data-sheet][href="${href}"]`),
+  ];
 
   const inner = () => frame?.contentDocument ?? null;
   const mayDiscard = () => {
@@ -102,6 +109,10 @@ export function init(
     help.hidden = true;
     body.append(next);
     sheet.showModal();
+    // So that Back closes the sheet instead of leaving the screen
+    if (!win.history.state?.sheetOpen) {
+      win.history.pushState({ sheetOpen: true }, '');
+    }
   };
 
   const onClick = (event: MouseEvent) => {
@@ -113,9 +124,11 @@ export function init(
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
+    const href = link.getAttribute('href')!;
+    opener = { href, index: openers(href).indexOf(link) };
     const named = link.dataset.sheet;
     open(
-      link.getAttribute('href')!,
+      href,
       // A bare attribute reads as "" (or "true"): use the link's own words
       named && named !== 'true' ? named : (link.textContent?.trim() ?? '')
     );
@@ -136,7 +149,11 @@ export function init(
   const catchUp = async () => {
     try {
       const res = await fetch(window.location.href);
-      if (res.ok && swapLive(await res.text(), doc)) return;
+      if (res.ok && swapLive(await res.text(), doc)) {
+        // The link may have been redrawn, which drops focus to the page
+        if (!sheet.open) openers(opener.href)[opener.index]?.focus();
+        return;
+      }
     } catch (err) {
       console.error('[admin] Could not redraw the screen:', err);
     }
@@ -148,7 +165,16 @@ export function init(
     const closed = frame;
     frame = null;
     if (sent) void catchUp();
-    setTimeout(() => closed?.remove(), REMOVE_MS);
+    setTimeout(() => {
+      // Removing the frame drops its own history entries first
+      closed?.remove();
+      if (!frame && win.history.state?.sheetOpen) win.history.back();
+    }, REMOVE_MS);
+  };
+  const onPop = () => {
+    if (!sheet.open) return;
+    if (mayDiscard()) sheet.close();
+    else win.history.pushState({ sheetOpen: true }, '');
   };
 
   doc.addEventListener('click', onClick);
@@ -157,6 +183,7 @@ export function init(
   sheet.addEventListener('click', onScrim);
   sheet.addEventListener('cancel', onCancel);
   sheet.addEventListener('close', onClose);
+  win.addEventListener('popstate', onPop);
 
   return () => {
     doc.removeEventListener('click', onClick);
@@ -165,5 +192,6 @@ export function init(
     sheet.removeEventListener('click', onScrim);
     sheet.removeEventListener('cancel', onCancel);
     sheet.removeEventListener('close', onClose);
+    win.removeEventListener('popstate', onPop);
   };
 }

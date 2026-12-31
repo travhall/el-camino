@@ -83,7 +83,11 @@ export async function sendShippingConfirmation({
   contact,
   trackingNumber,
   carrier,
-}: ShippingConfirmationPayload): Promise<void> {
+  corrected,
+}: ShippingConfirmationPayload & {
+  /** A second email, with tracking that was missing or wrong the first time. */
+  corrected?: boolean;
+}): Promise<void> {
   const html = buildShippingConfirmationHtml({
     order,
     contact,
@@ -94,7 +98,9 @@ export async function sendShippingConfirmation({
   const { error } = await getResend().emails.send({
     from: process.env.EMAIL_FROM!,
     to: contact.email,
-    subject: `Your El Camino order has shipped`,
+    subject: corrected
+      ? `Updated tracking for your El Camino order`
+      : `Your El Camino order has shipped`,
     html,
   });
 

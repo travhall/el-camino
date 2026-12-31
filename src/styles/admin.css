@@ -292,3 +292,35 @@ html.in-sheet .admin-save {
 html.in-sheet #admin-toast {
   bottom: 6rem;
 }
+
+/* "Print slips" on To ship: every order showing, without the controls. The rows
+   are opened by adminOrderPane. */
+@media print {
+  body > header,
+  body > footer,
+  body nav,
+  .admin-title,
+  #admin-toast,
+  .pane-col,
+  .order-actions,
+  .order-chevron,
+  #orders-body form,
+  #orders-body button:not([data-copy]),
+  #orders-body a[href^='tel:'],
+  #orders-body a[href^='sms:'],
+  /* The word "Copy" beside an address; the address itself prints */
+  #orders-body button[data-copy] > [aria-hidden='true'] {
+    display: none !important;
+  }
+
+  /* Browsers leave backgrounds off paper, so pale-on-dark would vanish */
+  .order-row > summary {
+    background: none !important;
+    color: black !important;
+  }
+
+  .order-row {
+    break-inside: avoid;
+    border-bottom: 2px solid;
+  }
+}

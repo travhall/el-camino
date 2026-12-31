@@ -2,6 +2,7 @@
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import { generateSkuReference } from "@/utils/generateSkuReference";
 import { safeJsonForScript } from '@/lib/safeJson';
+import { inputClasses } from '@/lib/admin/ui';
 
 // Get products for featured product selection
 const { success, skus, error } = await generateSkuReference();
@@ -47,6 +48,10 @@ const allProducts = skus.map(sku => ({
 }));
 
 const nonce = Astro.locals.nonce;
+
+// Bare controls, sized for a finger and to stop iOS zooming
+const field = `${inputClasses()} min-h-11 text-base!`;
+
 ---
 
 <AdminLayout 
@@ -56,9 +61,6 @@ const nonce = Astro.locals.nonce;
   <div class="max-w-6xl mx-auto">
     <!-- Header -->
     <div class="bg-(--surface-secondary) p-6 mb-8">
-      <h1 class="font-display font-bold text-3xl text-(--content-heading) mb-3">
-        Event Generator
-      </h1>
       <p class="text-(--content-body)">
         Create WordPress event blocks using data attributes. Events are automatically rendered with professional styling, structured data, and product showcases.
       </p>
@@ -82,10 +84,10 @@ const nonce = Astro.locals.nonce;
           <form id="event-builder-form" class="space-y-4">
             <!-- Quick Templates -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <label for="template-select" class="block text-sm font-medium text-(--content-heading) mb-2">
                 Quick Start Template
               </label>
-              <select aria-label="Quick start template" id="template-select" class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)">
+              <select aria-label="Quick start template" id="template-select" class={`${field}`}>
                 <option value="">Custom Event</option>
                 {eventTemplates.map(template => (
                   <option value={JSON.stringify(template)}>{template.name}</option>
@@ -95,7 +97,7 @@ const nonce = Astro.locals.nonce;
 
             <!-- Event Title -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <label for="event-title" class="block text-sm font-medium text-(--content-heading) mb-2">
                 Event Title *
               </label>
               <input
@@ -103,52 +105,52 @@ const nonce = Astro.locals.nonce;
                 id="event-title"
                 required
                 placeholder="Saturday Skate Session"
-                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                class={`${field}`}
               />
             </div>
 
             <!-- Date and Time -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-(--content-heading) mb-2">
+                <label for="event-date" class="block text-sm font-medium text-(--content-heading) mb-2">
                   Event Date *
                 </label>
                 <input
                   type="date"
                   id="event-date"
                   required
-                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class={`${field}`}
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-(--content-heading) mb-2">
+                <label for="event-time" class="block text-sm font-medium text-(--content-heading) mb-2">
                   Time Range
                 </label>
                 <input
                   type="text"
                   id="event-time"
                   placeholder="2:00 PM - 6:00 PM"
-                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class={`${field}`}
                 />
               </div>
             </div>
 
             <!-- Location -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <label for="event-location" class="block text-sm font-medium text-(--content-heading) mb-2">
                 Location
               </label>
               <input
                 type="text"
                 id="event-location"
                 placeholder="El Camino Skate Shop"
-                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                class={`${field}`}
               />
             </div>
 
             <!-- Description -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <label for="event-description" class="block text-sm font-medium text-(--content-heading) mb-2">
                 Description *
               </label>
               <textarea
@@ -156,13 +158,13 @@ const nonce = Astro.locals.nonce;
                 required
                 rows="3"
                 placeholder="Join us for our weekly community skate session. All skill levels welcome!"
-                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                class={`${field}`}
               ></textarea>
             </div>
 
             <!-- RSVP Options -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="flex items-center">
+              <div class="flex min-h-11 items-center">
                 <input
                   type="checkbox"
                   id="registration-required"
@@ -173,47 +175,48 @@ const nonce = Astro.locals.nonce;
                 </label>
               </div>
               <div>
-                <label class="block text-sm font-medium text-(--content-heading) mb-2">
+                <label for="rsvp-url" class="block text-sm font-medium text-(--content-heading) mb-2">
                   RSVP URL (optional)
                 </label>
                 <input
                   type="url"
                   id="rsvp-url"
                   placeholder="https://eventbrite.com/event/123"
-                  class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                  class={`${field}`}
                 />
               </div>
             </div>
 
             <!-- Image URL -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <label for="event-image" class="block text-sm font-medium text-(--content-heading) mb-2">
                 Event Image URL (optional)
               </label>
               <input
                 type="url"
                 id="event-image"
                 placeholder="https://example.com/event-image.jpg"
-                class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--ui-input-surface) text-(--ui-input-text)"
+                class={`${field}`}
               />
             </div>
 
             <!-- Featured Products -->
             <div>
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <p class="text-sm font-medium text-(--content-heading) mb-2">
                 Featured Products (optional)
-              </label>
+              </p>
               <div class="border border-(--ui-input-border) bg-(--ui-input-surface) max-h-48 overflow-y-auto">
                 <div class="p-3">
                   <input
                     type="text"
                     id="product-search"
+                    aria-label="Search products"
                     placeholder="Search products by name or SKU..."
-                    class="w-full px-3 py-2 border border-(--ui-input-border) bg-(--surface-primary) text-(--ui-input-text) mb-3"
+                    class={`${field} mb-3`}
                   />
                   <div id="product-list" class="space-y-2 max-h-32 overflow-y-auto">
                     {allProducts.slice(0, 20).map(product => (
-                      <label class="flex items-center cursor-pointer p-2 hover:bg-(--surface-tertiary) product-item">
+                      <label class="flex min-h-11 items-center cursor-pointer p-2 hover:bg-(--surface-tertiary) product-item">
                         <input
                           type="checkbox"
                           class="product-checkbox elco-checkbox mr-3"
@@ -234,9 +237,9 @@ const nonce = Astro.locals.nonce;
 
             <!-- Selected Products Display -->
             <div id="selected-products-display" class="hidden">
-              <label class="block text-sm font-medium text-(--content-heading) mb-2">
+              <p class="text-sm font-medium text-(--content-heading) mb-2">
                 Selected Products
-              </label>
+              </p>
               <div id="selected-products-list" class="flex flex-wrap gap-2 p-3 border border-(--ui-input-border) bg-(--ui-input-surface)">
               </div>
             </div>
@@ -265,7 +268,7 @@ const nonce = Astro.locals.nonce;
               <pre id="generated-event-code" class="bg-(--surface-tertiary) p-4 text-sm font-mono overflow-x-auto border max-h-96 overflow-y-auto"></pre>
               <button
                 id="copy-event-code"
-                class="absolute top-2 right-2 px-3 py-1 bg-(--ui-accent) text-white text-sm hover:bg-(--ui-accent-hover) font-semibold"
+                class="absolute top-2 right-2 px-3 py-1 bg-(--ui-accent) text-(--ui-button-text) text-sm hover:bg-(--ui-accent-hover) font-semibold"
               >
                 Copy
               </button>
@@ -320,22 +323,22 @@ const nonce = Astro.locals.nonce;
     
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
       <div>
-        <h4 class="font-semibold text-(--content-heading) mb-2">Required Attributes:</h4>
+        <h3 class="font-semibold text-(--content-heading) mb-2">Required Attributes:</h3>
         <ul class="space-y-1 text-(--content-body)">
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-title</code> - Event title</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-date</code> - Date (YYYY-MM-DD format)</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-description</code> - Event description</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-title</code> - Event title</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-date</code> - Date (YYYY-MM-DD format)</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-description</code> - Event description</li>
         </ul>
       </div>
       <div>
-        <h4 class="font-semibold text-(--content-heading) mb-2">Optional Attributes:</h4>
+        <h3 class="font-semibold text-(--content-heading) mb-2">Optional Attributes:</h3>
         <ul class="space-y-1 text-(--content-body)">
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-time</code> - Time range</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-location</code> - Event location</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-rsvp-url</code> - Registration link</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-featured-products</code> - Product SKUs (comma-separated)</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-image</code> - Event image URL</li>
-          <li><code class="bg-(--ui-accent)/10 text-(--ui-accent) px-1">data-registration-required</code> - "true" or "false"</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-time</code> - Time range</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-location</code> - Event location</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-rsvp-url</code> - Registration link</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-featured-products</code> - Product SKUs (comma-separated)</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-image</code> - Event image URL</li>
+          <li><code class="bg-(--ui-accent)/10 text-(--content-heading) px-1">data-registration-required</code> - "true" or "false"</li>
         </ul>
       </div>
     </div>
@@ -436,7 +439,7 @@ const nonce = Astro.locals.nonce;
     display.classList.remove('hidden');
     
     const productTags = Array.from(selectedProducts).map(product => `
-      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--ui-accent) px-2 py-1 text-sm">
+      <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--content-heading) px-2 py-1 text-sm">
         ${product.sku}
         <button class="remove-product hover:text-(--status-danger-strong)" data-sku="${product.sku}">×</button>
       </span>

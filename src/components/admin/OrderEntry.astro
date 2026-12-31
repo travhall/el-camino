@@ -204,11 +204,23 @@ const who = `${order.customerName}'s order #${order.shortId}`;
                 </option>
               )}
           </select>
-          <Button type="submit" variant="secondary" class="w-full">
+          <Button type="submit" variant="secondary" class="flex-1">
             Update tracking
           </Button>
+          <Button
+            type="submit"
+            variant="secondary"
+            class="flex-1"
+            name="notify"
+            value="1"
+            data-confirm={`Save this tracking and email it to ${order.customerName}? They get a second shipping email for order #${order.shortId}.`}
+            data-confirm-action="Update and email"
+            data-confirm-tracking
+          >
+            Update and email
+          </Button>
           <p class="basis-full text-xs text-(--content-meta)">
-            Updates Square only. The customer is not emailed again.
+            "Update tracking" changes Square only and sends nothing.
           </p>
         </form>
       </div>
@@ -222,8 +234,6 @@ const who = `${order.customerName}'s order #${order.shortId}`;
         method="POST"
         action="/api/admin/dismiss-order"
         data-order-action="hide"
-        data-confirm={`Hide ${who}? It is removed from this list. Square is not changed, and you can show it again from Done → Hidden orders.`}
-        data-confirm-action="Hide order"
       >
         <input type="hidden" name="orderId" value={order.orderId} />
         <input type="hidden" name="customerName" value={order.customerName} />

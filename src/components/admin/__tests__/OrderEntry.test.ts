@@ -59,9 +59,8 @@ describe('OrderEntry', () => {
       'trackingNumber'
     );
     const hide = form(document, 'dismiss-order')!;
-    expect(hide.getAttribute('data-confirm')).toContain(
-      'Square is not changed'
-    );
+    // Hide asks nothing: the toast offers Undo
+    expect(hide.hasAttribute('data-confirm')).toBe(false);
     expect(
       hide.querySelector('input[name="from"]')!.getAttribute('value')
     ).toBe('/admin/orders/shipping');
@@ -151,6 +150,16 @@ describe('OrderEntry', () => {
       'DHL Express'
     );
     expect(form(document, 'dismiss-order')).toBeNull();
+  });
+
+  it('emails corrected tracking only from the button that says so', async () => {
+    const document = await render('completed', { trackingNumber: '9400' });
+    const edit = form(document, 'mark-shipped')!;
+    expect(edit.hasAttribute('data-confirm')).toBe(false);
+    const send = edit.querySelector('button[name="notify"]')!;
+    expect(send.getAttribute('data-confirm')).toContain(
+      'second shipping email'
+    );
   });
 
   it('has no action for a finished pick up', async () => {

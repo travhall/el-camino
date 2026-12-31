@@ -10,10 +10,14 @@ import { recordActivity } from '@/lib/admin/activityLog';
 import { shortId } from '@/lib/admin/orders';
 import { undismissOrder } from '@/lib/admin/dismissedOrders';
 import { returnPage } from '@/lib/admin/returnPage';
+import {
+  actionResult,
+  unauthenticatedResult,
+} from '@/lib/admin/actionResponse';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (!isAdminAuthenticated(request, cookies)) {
-    return redirect('/admin/login');
+    return unauthenticatedResult(request, redirect, '/admin/login');
   }
 
   const body = await parseAdminFormData(request);
@@ -28,7 +32,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     await undismissOrder(orderId);
   } catch (err) {
     console.error(`[undismiss-order] Failed to restore ${orderId}:`, err);
-    return redirect(`${from}?error=restore`);
+    return actionResult(request, redirect, `${from}?error=restore`, 500, {
+      ok: false,
+      error: 'restore',
+      message: 'That order could not be shown again. Try again.',
+    });
   }
 
   await recordActivity(cookies, {
@@ -36,5 +44,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     target: shortId(orderId),
     summary: `Showed order #${shortId(orderId)} in the lists again`,
   });
-  return redirect(`${from}?restored=1`);
+  return actionResult(request, redirect, `${from}?restored=1`, 200, {
+    ok: true,
+    orderId,
+  });
 };

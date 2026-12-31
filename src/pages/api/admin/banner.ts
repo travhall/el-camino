@@ -23,7 +23,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const body = await parseAdminFormData(request);
   if (!body) return new Response('Invalid form data', { status: 400 });
 
-  const active = body.get('active') === 'on';
+  // Shop's text form leaves on and off to its switch, which saves by itself
+  const active = body.get('keepActive')
+    ? (await getAnnouncementBanner()).active
+    : body.get('active') === 'on';
 
   const home = homePage(body.get('from'));
   const back = home ?? REDIRECT_BASE;

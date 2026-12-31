@@ -268,6 +268,40 @@ describe('POST /api/admin/mark-shipped', () => {
       expect(location).not.toContain('shipped=1');
     });
 
+    it('emails the corrected tracking only when asked to', async () => {
+      vi.mocked(squareClient.orders.get).mockResolvedValue(
+        orderWithFulfillment('COMPLETED', {
+          shipmentDetails: {
+            recipient: {
+              emailAddress: 'customer@example.com',
+              displayName: 'Test Customer',
+            },
+          },
+        }) as unknown as GetOrderResult
+      );
+      vi.mocked(squareClient.orders.update).mockResolvedValue(
+        {} as unknown as UpdateOrderResult
+      );
+
+      vi.mocked(sendShippingConfirmation).mockResolvedValue(undefined);
+
+      const res = await POST(
+        makeContext({
+          orderId: 'order-1',
+          trackingNumber: 'BBB',
+          notify: '1',
+          from: '/admin/orders/archive',
+        })
+      );
+
+      expect(sendShippingConfirmation).toHaveBeenCalledWith(
+        expect.objectContaining({ trackingNumber: 'BBB', corrected: true })
+      );
+      expect(res.headers.get('Location')).toBe(
+        '/admin/orders/archive?tracking=emailed'
+      );
+    });
+
     it('redirects back to the archive when from is /admin/orders/archive', async () => {
       vi.mocked(squareClient.orders.get).mockResolvedValue(
         orderWithFulfillment('COMPLETED') as unknown as GetOrderResult

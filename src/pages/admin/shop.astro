@@ -209,50 +209,86 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
               Could not load the banner. Reload to try again.
             </p>
           ) : (
-            <form
-              method="POST"
-              action="/api/admin/banner"
-              data-keep="Banner"
-              class="flex flex-col gap-1 max-lg:hidden"
-            >
-              <input type="hidden" name="from" value="/admin/shop" />
-              <input
-                type="hidden"
-                name="linkUrl"
-                value={banner.value.linkUrl ?? ''}
-              />
-              <div class="flex flex-col gap-3 bg-(--surface-secondary) px-3 py-3">
-                <Field
-                  as="textarea"
-                  layout="stacked"
-                  id="shop-banner-text"
-                  label="Message"
-                  name="text"
-                  value={banner.value.text}
-                  rows={3}
-                  maxlength={MAX_BANNER_CHARS}
+            <div class="flex flex-col gap-1 max-lg:hidden">
+              {canSwitch && (
+                <form
+                  method="POST"
+                  action="/api/admin/banner"
+                  data-autosave
+                  class="flex flex-col gap-1"
+                >
+                  <input type="hidden" name="from" value="/admin/shop" />
+                  <input type="hidden" name="only" value="active" />
+                  <label class:list={[ROW, 'cursor-pointer select-none']}>
+                    <span class="min-w-0">
+                      <span class={TITLE}>Show banner</span>
+                      <span class={META}>{bannerSays}</span>
+                    </span>
+                    <Switch
+                      name="active"
+                      checked={banner.value.active}
+                      aria-label="Show banner"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" data-autosave-button>
+                    Save
+                  </Button>
+                </form>
+              )}
+              <form
+                method="POST"
+                action="/api/admin/banner"
+                data-keep="Banner"
+                class="flex flex-col gap-1"
+              >
+                <input type="hidden" name="from" value="/admin/shop" />
+                <input
+                  type="hidden"
+                  name="linkUrl"
+                  value={banner.value.linkUrl ?? ''}
                 />
-                <Field
-                  layout="stacked"
-                  id="shop-banner-expires"
-                  label="Stops showing on (optional)"
-                  type="date"
-                  name="expiresAt"
-                  value={banner.value.expiresAt ?? ''}
-                  block={false}
-                />
-              </div>
-              <label class:list={[ROW, 'cursor-pointer select-none']}>
-                <span class="min-w-0">
-                  <span class={TITLE}>Show banner</span>
-                  <span class={META}>{bannerSays}</span>
-                </span>
-                <Switch name="active" checked={banner.value.active} />
-              </label>
-              <Button type="submit" class="min-h-12">
-                Save banner
-              </Button>
-            </form>
+                <div class="flex flex-col gap-3 bg-(--surface-secondary) px-3 py-3">
+                  <Field
+                    as="textarea"
+                    layout="stacked"
+                    id="shop-banner-text"
+                    label="Message"
+                    name="text"
+                    value={banner.value.text}
+                    rows={3}
+                    maxlength={MAX_BANNER_CHARS}
+                  />
+                  <Field
+                    layout="stacked"
+                    id="shop-banner-expires"
+                    label="Stops showing on (optional)"
+                    type="date"
+                    name="expiresAt"
+                    value={banner.value.expiresAt ?? ''}
+                    block={false}
+                  />
+                </div>
+                {canSwitch ? (
+                  <input type="hidden" name="keepActive" value="1" />
+                ) : (
+                  <label class:list={[ROW, 'cursor-pointer select-none']}>
+                    <span class="min-w-0">
+                      <span class={TITLE}>Turn it on when saved</span>
+                      <span class={META}>{bannerSays}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      name="active"
+                      checked={banner.value.active}
+                      class="h-6 w-6 shrink-0 accent-(--content-heading)"
+                    />
+                  </label>
+                )}
+                <Button type="submit" class="min-h-12">
+                  Save banner
+                </Button>
+              </form>
+            </div>
           )
         }
         <a

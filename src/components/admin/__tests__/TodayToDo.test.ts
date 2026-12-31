@@ -162,14 +162,14 @@ describe('TodayToDo', () => {
     );
     const form = document.querySelector('form')!;
     expect(form.getAttribute('action')).toBe('/api/admin/send-back-in-stock');
-    expect(form.getAttribute('data-confirm')).toContain('Email 2 subscribers');
+    expect(form.getAttribute('data-confirm')).toContain('Email 2 people');
     expect(
       form.querySelector('input[name="from"]')!.getAttribute('value')
     ).toBe('/admin');
     expect(text(document.querySelector('[data-todo-row]')!)).toContain(
       '2 waiting · 5 in stock'
     );
-    expect(text(form.querySelector('button')!)).toBe('Tell them');
+    expect(text(form.querySelector('button')!)).toBe('Email 2 people');
   });
 
   it('says what could not be loaded and does not claim all is quiet', async () => {
