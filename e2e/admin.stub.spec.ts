@@ -796,19 +796,14 @@ test.describe('admin: signed in', () => {
       await expect(row).toHaveAttribute('open', '');
     });
 
-    test('Site menu has a switch for Sale and one for The Shop', async ({
-      page,
-    }) => {
+    test('Site menu has one switch, for Sale', async ({ page }) => {
       await page.goto('/admin/storefront/navigation');
       await expect(page).toHaveTitle('Site menu - Shop - El Camino Admin');
-      await expect(page.getByRole('main').getByRole('switch')).toHaveCount(2);
-      for (const name of [
-        'Show Sale link in navigation',
-        'Show The Shop link in navigation',
-      ]) {
-        const box = (await page.getByRole('switch', { name }).boundingBox())!;
-        expect(box.width, name).toBeGreaterThanOrEqual(44);
-      }
+      await expect(page.getByRole('main').getByRole('switch')).toHaveCount(1);
+      const box = (await page
+        .getByRole('switch', { name: 'Show Sale link in navigation' })
+        .boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
     });
 
     test('the admin can be added to a phone home screen, and only the admin', async ({

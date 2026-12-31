@@ -2,58 +2,31 @@
 // src/components/ThemeToggle.astro
 interface Props {
   classes?: string;
-  /** "lamp" is the footer's one-cell Headlights switch; night is lamp on. */
-  variant?: 'pill' | 'lamp';
   [attr: string]: unknown;
 }
 
-const { classes, variant = 'pill', ...rest } = Astro.props;
-const lamp = variant === 'lamp';
+const { classes, ...rest } = Astro.props;
 ---
 
+<!-- One cell reading "Headlights": night is the lamp on. -->
 <button
   type="button"
   class:list={[
-    'cursor-pointer select-none',
-    lamp
-      ? 'theme-lamp-button inline-flex items-center gap-2.5 rounded-sm px-3.5 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)'
-      : 'theme-toggle-button inline-flex w-fit rounded-full outline-none border border-(--content-heading) p-0.5',
+    'theme-lamp-button inline-flex cursor-pointer select-none items-center gap-2.5 rounded-sm px-3.5 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)',
     classes,
   ]}
   {...rest}
   data-theme-toggle
-  data-lamp={lamp ? '' : undefined}
   role="switch"
   aria-checked="false"
-  aria-label={lamp ? 'Headlights (night mode)' : 'Switch to dark mode'}
+  aria-label="Headlights (night mode)"
 >
-  {
-    lamp ? (
-      <>
-        <span class="theme-lamp" aria-hidden="true" />
-        <span class="theme-lamp-label" aria-hidden="true">
-          Headlights
-        </span>
-      </>
-    ) : (
-      <>
-        <span class="theme-label theme-label-day" aria-hidden="true">
-          DAY
-        </span>
-        <span class="theme-label theme-label-night" aria-hidden="true">
-          NIGHT
-        </span>
-      </>
-    )
-  }
+  <span class="theme-lamp" aria-hidden="true"></span>
+  <span class="theme-lamp-label" aria-hidden="true">Headlights</span>
 </button>
 
 <style>
   @reference "../styles/global.css";
-
-  .theme-toggle-button {
-    font-family: var(--font-display);
-  }
 
   .theme-lamp-label {
     font-family: var(--font-display);
@@ -80,55 +53,10 @@ const lamp = variant === 'lamp';
     box-shadow: 0 0 8px 3px oklch(92% 0.15 95 / 0.75);
   }
 
-  .theme-label {
-    padding: 0.2rem 0.75rem;
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    font-weight: 700;
-    transition:
-      background 0.25s ease-out,
-      color 0.25s ease-out;
-  }
-
-  /* Light mode: DAY is active */
-  .theme-label-day {
-    background: var(--content-heading);
-    color: var(--surface-primary);
-  }
-  .theme-label-night {
-    background: transparent;
-    color: var(--content-meta);
-  }
-
-  /* Dark mode: NIGHT is active */
-  :root.dark .theme-label-day {
-    background: transparent;
-    color: var(--content-meta);
-  }
-  :root.dark .theme-label-night {
-    background: var(--content-heading);
-    color: var(--surface-primary);
-  }
-
-  /* Focus state */
-  .theme-toggle-button:focus-visible {
-    @apply ring-2 ring-(--content-heading) ring-offset-2;
-  }
-
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
-    .theme-label,
     .theme-lamp {
       transition: none !important;
-    }
-  }
-
-  /* High contrast */
-  @media (prefers-contrast: high) {
-    .theme-toggle-button {
-      @apply border-2;
     }
   }
 </style>
@@ -154,11 +82,6 @@ const lamp = variant === 'lamp';
       const toggleButtons = document.querySelectorAll('[data-theme-toggle]');
       toggleButtons.forEach((button) => {
         button.setAttribute('aria-checked', isDark.toString());
-        if (button.hasAttribute('data-lamp')) return;
-        button.setAttribute(
-          'aria-label',
-          isDark ? 'Switch to light mode' : 'Switch to dark mode'
-        );
       });
     }
 
@@ -201,11 +124,6 @@ const lamp = variant === 'lamp';
         const isDark = newTheme === 'dark';
         document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
           button.setAttribute('aria-checked', isDark.toString());
-          if (button.hasAttribute('data-lamp')) return;
-          button.setAttribute(
-            'aria-label',
-            isDark ? 'Switch to light mode' : 'Switch to dark mode'
-          );
         });
       }
     });

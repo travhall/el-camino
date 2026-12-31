@@ -12,7 +12,6 @@ const getSocialLinks = vi.fn().mockResolvedValue(mockSocial);
 const getShopHours = vi.fn().mockResolvedValue(mockHours);
 const getStructuredData = vi.fn().mockResolvedValue(mockStructured);
 const getSalePageVisible = vi.fn().mockResolvedValue(true);
-const getShopPageVisible = vi.fn().mockResolvedValue(true);
 
 vi.mock('@/lib/contactInfo', () => ({
   getContactInfo: (...a: unknown[]) => getContactInfo(...a),
@@ -29,9 +28,6 @@ vi.mock('@/lib/structuredData', () => ({
 vi.mock('@/lib/saleVisibility', () => ({
   getSalePageVisible: (...a: unknown[]) => getSalePageVisible(...a),
 }));
-vi.mock('@/lib/shopVisibility', () => ({
-  getShopPageVisible: (...a: unknown[]) => getShopPageVisible(...a),
-}));
 
 import { getSiteContext } from '../siteContext';
 
@@ -43,7 +39,6 @@ describe('getSiteContext', () => {
     getShopHours.mockResolvedValue(mockHours);
     getStructuredData.mockResolvedValue(mockStructured);
     getSalePageVisible.mockResolvedValue(true);
-    getShopPageVisible.mockResolvedValue(true);
   });
 
   it('calls each underlying getter exactly once per request and passes resolved values into getStructuredData', async () => {
@@ -54,7 +49,6 @@ describe('getSiteContext', () => {
     expect(getSocialLinks).toHaveBeenCalledTimes(1);
     expect(getShopHours).toHaveBeenCalledTimes(1);
     expect(getSalePageVisible).toHaveBeenCalledTimes(1);
-    expect(getShopPageVisible).toHaveBeenCalledTimes(1);
     expect(getStructuredData).toHaveBeenCalledTimes(1);
     expect(getStructuredData).toHaveBeenCalledWith(
       mockContact,
@@ -68,7 +62,6 @@ describe('getSiteContext', () => {
       hours: mockHours,
       structured: mockStructured,
       salePageVisible: true,
-      shopPageVisible: true,
     });
   });
 

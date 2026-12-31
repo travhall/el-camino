@@ -3,12 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const loadStorefront = vi.fn();
 const getSocialLinks = vi.fn();
 const getSalePageVisible = vi.fn();
-const getShopPageVisible = vi.fn();
 
 vi.mock('@/lib/admin/today', () => ({ loadStorefront }));
 vi.mock('@/lib/socialLinks', () => ({ getSocialLinks }));
 vi.mock('@/lib/saleVisibility', () => ({ getSalePageVisible }));
-vi.mock('@/lib/shopVisibility', () => ({ getShopPageVisible }));
 
 const { loadShopRows } = await import('../shopScreens');
 
@@ -28,7 +26,6 @@ beforeEach(() => {
     );
   getSocialLinks.mockReset().mockResolvedValue([{}, {}, {}]);
   getSalePageVisible.mockReset().mockResolvedValue(true);
-  getShopPageVisible.mockReset().mockResolvedValue(false);
 });
 
 describe('loadShopRows', () => {
@@ -37,7 +34,7 @@ describe('loadShopRows', () => {
       'Hours and status': 'Open now, until 7pm (regular hours)',
       'Announcement banner': 'On: “New decks Friday”',
       'Shop info': 'Address, phone, email and 3 social profiles',
-      'Site menu': 'Sale shown, The Shop hidden',
+      'Site menu': 'Sale shown',
       Policies: 'Privacy, returns, shipping and terms',
       'Adding products in Square': 'Names, photos, prices, stock and sales',
     });

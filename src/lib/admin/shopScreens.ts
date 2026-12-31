@@ -9,7 +9,6 @@ import { adminSections } from '@/lib/admin/navigation';
 import { formatMonthDay } from '@/lib/shopStatus';
 import { getSocialLinks } from '@/lib/socialLinks';
 import { getSalePageVisible } from '@/lib/saleVisibility';
-import { getShopPageVisible } from '@/lib/shopVisibility';
 
 export interface ShopRow {
   href: string;
@@ -44,13 +43,7 @@ export async function loadShopRows(): Promise<ShopRow[]> {
       const profiles = count === 1 ? 'profile' : 'profiles';
       return `Address, phone, email and ${count} social ${profiles}`;
     }),
-    read(async () => {
-      const [sale, shop] = await Promise.all([
-        getSalePageVisible(),
-        getShopPageVisible(),
-      ]);
-      return `Sale ${shown(sale)}, The Shop ${shown(shop)}`;
-    }),
+    read(async () => `Sale ${shown(await getSalePageVisible())}`),
   ]);
 
   const values: Record<string, string> = {

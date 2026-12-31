@@ -1,13 +1,18 @@
 ---
 // src/components/admin/AdminFooter.astro
-// Minimal footer for the admin section: just the theme toggle.
+// Minimal footer for the admin section: style guide link and the site's theme switch.
 import ThemeToggle from './../ThemeToggle.astro';
 ---
 
 <footer
   class="p-4 lg:px-8 w-full bg-(--surface-secondary) border-4 border-(--border-secondary) border-t-0 z-0"
 >
-  <div class="flex justify-end py-2">
-    <ThemeToggle />
+  <div class="flex items-center justify-between gap-4 py-2">
+    <a
+      href="/admin/content/styleguide"
+      class="inline-flex min-h-11 items-center text-sm text-(--content-meta) underline"
+      >Style guide</a
+    >
+    <ThemeToggle classes="min-h-11 lg:min-h-10" />
   </div>
 </footer>

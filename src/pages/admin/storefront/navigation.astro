@@ -1,6 +1,6 @@
 ---
 // src/pages/admin/storefront/navigation.astro
-// Site menu: a switch each for the Sale and The Shop links in the navigation.
+// Site menu: the switch for the Sale link in the navigation.
 
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
@@ -8,11 +8,9 @@ import Button from '@/components/admin/Button.astro';
 import Flash from '@/components/admin/Flash.astro';
 import Switch from '@/components/admin/Switch.astro';
 import { getSalePageVisible } from '@/lib/saleVisibility';
-import { getShopPageVisible } from '@/lib/shopVisibility';
 
 const saved = Astro.url.searchParams.has('saved');
 const salePageVisible = await getSalePageVisible();
-const shopPageVisible = await getShopPageVisible();
 
 const links = [
   {
@@ -23,20 +21,12 @@ const links = [
     label: 'Show Sale link in navigation',
     hint: "Hide it when there isn't enough on sale to make a page of it.",
   },
-  {
-    title: 'The Shop page',
-    name: 'shopPageVisible',
-    action: '/api/admin/shop-visibility',
-    on: shopPageVisible,
-    label: 'Show The Shop link in navigation',
-    hint: 'Hide it until the page is ready.',
-  },
 ];
 ---
 
 <AdminLayout
   title="Site menu"
-  description="Which links show in the site's menu. A change takes effect straight away."
+  description="Whether the Sale link shows in the site's menu. A change takes effect straight away."
 >
   {saved && <Flash tone="success">Navigation settings saved.</Flash>}
 

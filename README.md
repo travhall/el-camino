@@ -323,7 +323,6 @@ src/
 | `/api/admin/send-back-in-stock`        | POST   | Send BIS notifications         |
 | `/api/admin/send-pickup-reminder`      | POST   | Send pickup ready email   |
 | `/api/admin/dismiss-order`             | POST   | Dismiss order notification     |
-| `/api/admin/shop-visibility`           | POST   | Toggle shop open/closed        |
 | `/api/admin/sale-visibility`           | POST   | Toggle sale visibility         |
 | `/api/admin/banner`                    | POST   | Update announcement banner     |
 | `/api/admin/shop-status`               | POST   | Update shop status message     |
