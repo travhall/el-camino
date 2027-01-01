@@ -66,14 +66,16 @@
   --color-elco-sweet-tea-800: oklch(24% 0.045 60);
   --color-elco-sweet-tea-900: oklch(15% 0.03 60);
 
-  --color-state-success-surface: oklch(53.6% 0.155 120);
-  --color-state-success-text: oklch(100% 0 0);
-  --color-state-error-surface: oklch(48% 0.175 25.5);
-  --color-state-error-text: oklch(100% 0 0);
-  --color-state-warning-surface: oklch(78.1% 0.156 80);
-  --color-state-warning-text: oklch(0% 0 0);
-  --color-state-info-surface: oklch(48.2% 0.158 245);
-  --color-state-info-text: oklch(100% 0 0);
+  /* Solid status colours, the same in both themes. Error alone is not a
+     palette stop: a brick red warm enough to sit with it. */
+  --color-state-success-surface: var(--color-elco-fig-leaf-600);
+  --color-state-success-text: var(--color-elco-beeswax-50);
+  --color-state-error-surface: oklch(45% 0.13 32);
+  --color-state-error-text: var(--color-elco-beeswax-50);
+  --color-state-warning-surface: var(--color-elco-honey-cream-400);
+  --color-state-warning-text: var(--color-elco-beeswax-900);
+  --color-state-info-surface: var(--color-elco-black-pearl-600);
+  --color-state-info-text: var(--color-elco-beeswax-50);
 
   /* Admin status tokens — soft banners/badges/accents that stay legible in both themes.
      Distinct from --color-state-*-surface (bold, white-on-color badges). */
@@ -92,10 +94,10 @@
   --status-danger-text: oklch(32% 0.12 25.5);
   --status-danger-strong: oklch(50% 0.16 25.5);
 
-  --status-info-bg: oklch(96% 0.02 245);
-  --status-info-border: oklch(85% 0.05 245);
-  --status-info-text: oklch(32% 0.09 245);
-  --status-info-strong: oklch(48% 0.14 245);
+  --status-info-bg: var(--color-elco-black-pearl-100);
+  --status-info-border: var(--color-elco-black-pearl-300);
+  --status-info-text: var(--color-elco-black-pearl-800);
+  --status-info-strong: var(--color-elco-black-pearl-600);
 
   --status-highlight-bg: oklch(96% 0.025 300);
   --status-highlight-border: oklch(85% 0.06 300);
@@ -184,9 +186,14 @@
 
   --ui-accent: var(--color-elco-fig-leaf-500);
 
+  /* Black Pearl is the shop telling you something: the banner, the Sold Out
+     flag, today's hours, an info toast. Not text, and not something to press. */
+  --ui-banner-surface: var(--color-elco-black-pearl-800);
+  --ui-banner-text: var(--color-elco-beeswax-100);
+
   /* Free Shipping Bar */
-  --free-shipping-bar: oklch(55% 0.17 65);
-  --free-shipping-bar-track: oklch(84% 0.05 80);
+  --free-shipping-bar: var(--color-elco-sweet-tea-500);
+  --free-shipping-bar-track: var(--color-elco-honey-cream-300);
   --free-shipping-bar-bg: var(--color-elco-honey-cream-200);
 
   /* Custom Font Families
@@ -280,15 +287,13 @@
 
   --ui-accent: var(--color-elco-sweet-tea-300);
 
-  /* Free Shipping Bar */
-  --free-shipping-bar: oklch(75% 0.18 70);
-  --free-shipping-bar-track: oklch(28% 0.07 75);
-  --free-shipping-bar-bg: oklch(22% 0.05 75);
+  /* A step lighter, so the banner does not sink into the page */
+  --ui-banner-surface: var(--color-elco-black-pearl-700);
 
-  --color-state-success-surface: oklch(60% 0.165 120);
-  --color-state-error-surface: oklch(50% 0.175 25.5);
-  --color-state-warning-surface: oklch(82% 0.145 80);
-  --color-state-info-surface: oklch(55% 0.165 245);
+  /* Free Shipping Bar */
+  --free-shipping-bar: var(--color-elco-honey-cream-400);
+  --free-shipping-bar-track: var(--color-elco-honey-cream-800);
+  --free-shipping-bar-bg: var(--color-elco-honey-cream-900);
 
   --status-success-bg: oklch(24% 0.05 120);
   --status-success-border: oklch(40% 0.08 120);
@@ -305,10 +310,10 @@
   --status-danger-text: oklch(88% 0.06 25.5);
   --status-danger-strong: oklch(70% 0.15 25.5);
 
-  --status-info-bg: oklch(24% 0.035 245);
-  --status-info-border: oklch(42% 0.08 245);
-  --status-info-text: oklch(88% 0.05 245);
-  --status-info-strong: oklch(72% 0.12 245);
+  --status-info-bg: var(--color-elco-black-pearl-800);
+  --status-info-border: var(--color-elco-black-pearl-600);
+  --status-info-text: var(--color-elco-black-pearl-100);
+  --status-info-strong: var(--color-elco-black-pearl-300);
 
   --status-highlight-bg: oklch(25% 0.04 300);
   --status-highlight-border: oklch(42% 0.08 300);

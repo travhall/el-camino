@@ -14,11 +14,11 @@ export const SHOP_TIMEZONE = 'America/Chicago';
 /** The open/closed chip, read by the badge and the style guide. */
 export const STATUS_CHIP = 'font-bold px-2.5 py-1 text-nowrap';
 
-// The same two as the flags on photos: green for good news, brown for "not
+// The same two as the flags on photos: green for good news, Black Pearl for "not
 // right now". Red is for something gone wrong, and a closed shop is not.
 export const STATUS_CHIP_TONES = {
   open: ['bg-elco-fig-leaf-600', 'text-elco-beeswax-100'],
-  closed: ['bg-elco-sweet-tea-700', 'text-elco-beeswax-100'],
+  closed: ['bg-elco-black-pearl-600', 'text-elco-beeswax-100'],
 };
 
 export interface HoursRow {
@@ -101,6 +101,28 @@ export function scheduleToday(
   const { weekday, date } = shopClock(now);
   const today = rowFor(rows, holidays, weekday, date);
   return rows.map((row) => (row.day === weekday ? (today ?? row) : row));
+}
+
+/**
+ * What today's row of the week should read when a holiday or a forced close or
+ * open changes it, else null.
+ */
+export function todaysHours(
+  status: {
+    mode: 'auto' | 'open' | 'closed';
+    until?: string;
+    holidays: HolidayHours[];
+  },
+  today: string
+): string | null {
+  if (status.mode !== 'auto' && (!status.until || status.until >= today)) {
+    return status.mode === 'closed' ? 'Closed' : 'Open';
+  }
+  const holiday = holidayOn(status.holidays, today);
+  if (!holiday) return null;
+  return holiday.open && holiday.close
+    ? `${formatTime(holiday.open)} - ${formatTime(holiday.close)}`
+    : 'Closed';
 }
 
 /** "YYYY-MM-DD", `days` after `date`. */

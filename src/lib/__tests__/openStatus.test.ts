@@ -9,6 +9,7 @@ import {
   holidayOn,
   scheduleToday,
   closureNotice,
+  todaysHours,
 } from '../openStatus';
 
 // Mon and Tue closed, Wed-Sat 11am-7pm, Sun 11am-5pm (the shop's real week)
@@ -234,5 +235,35 @@ describe('closureNotice', () => {
   it('does not announce today’s holiday while forced open', () => {
     const open = { mode: 'open' as const, holidays: [holiday] };
     expect(closureNotice(open, '2027-01-01')).toBeNull();
+  });
+});
+
+describe('todaysHours', () => {
+  const today = '2027-01-01';
+  const newYear = { label: 'New Year', recurring: '01-01' };
+
+  it('leaves the week as it is on an ordinary day', () => {
+    expect(todaysHours({ mode: 'auto', holidays: [] }, today)).toBeNull();
+  });
+
+  it('says Closed on a holiday, and the short hours on a short day', () => {
+    expect(todaysHours({ mode: 'auto', holidays: [newYear] }, today)).toBe(
+      'Closed'
+    );
+    const short = { ...newYear, open: '12:00', close: '16:00' };
+    expect(todaysHours({ mode: 'auto', holidays: [short] }, today)).toBe(
+      '12pm - 4pm'
+    );
+  });
+
+  it('puts a forced close or open ahead of the holiday', () => {
+    const holidays = [newYear];
+    expect(todaysHours({ mode: 'closed', holidays: [] }, today)).toBe('Closed');
+    expect(todaysHours({ mode: 'open', holidays }, today)).toBe('Open');
+  });
+
+  it('ignores an override that has run out', () => {
+    const over = { mode: 'closed' as const, until: '2026-12-31', holidays: [] };
+    expect(todaysHours(over, today)).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 ---
 // The quiet action beside a price, on cards and article list rows: Quick view,
 // or Notify me once sold out. It is not the main action (opening the product
-// is), so it is not dressed as a site button. Below `sm` there is none.
+// is), so it is not dressed as a site button, but it hovers and focuses in the
+// button's colours, as tags do. Below `sm` there is none.
 // At rest it is the icon; the label slides out when the card (a `group`) is
 // hovered, or the button has the keyboard. A touch screen keeps the icon.
 import { Icon } from 'astro-icon/components';
@@ -29,7 +30,7 @@ const {
 <button
   type="button"
   class:list={[
-    'quick-view-trigger hidden h-[34px] min-w-[34px] shrink-0 cursor-pointer items-center justify-center text-sm whitespace-nowrap text-(--content-heading) transition-colors hover:bg-(--content-heading) hover:text-(--surface-primary) focus-visible:ring-2 focus-visible:ring-(--content-heading) focus-visible:ring-inset sm:inline-flex',
+    'quick-view-trigger hidden h-[34px] min-w-[34px] shrink-0 cursor-pointer items-center justify-center text-sm whitespace-nowrap text-(--content-heading) transition-colors hover:bg-(--ui-button-surface) hover:text-(--ui-button-text) focus-visible:ring-2 focus-visible:ring-(--ui-button-ring) focus-visible:ring-inset sm:inline-flex',
     // Drawn 34px tall; this carries the tap area up to 44px.
     'after:absolute after:inset-x-0 after:-top-2.5 after:bottom-0',
     'px-[9px]',

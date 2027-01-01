@@ -181,7 +181,9 @@ describe('ProductCard', () => {
     expect(button.className).toContain('text-sm');
     expect(button.className).not.toContain('font-semibold');
     expect(button.className).not.toContain('uppercase');
-    expect(button.className).not.toContain('--ui-button-surface');
+    // Filled in the button's colour only on hover, never at rest
+    expect(button.classList).not.toContain('bg-(--ui-button-surface)');
+    expect(button.classList).toContain('hover:bg-(--ui-button-surface)');
   });
 
   // The size of the "See all products in ..." button above a category grid,

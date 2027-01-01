@@ -1,6 +1,6 @@
 /**
- * "Sold Out" is the shop's brown wherever it sits on a photo, not the error red
- * it used to be. Red is for something gone wrong.
+ * "Sold Out" is Black Pearl wherever it sits on a photo, never the error red.
+ * Red is for something gone wrong.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -14,10 +14,10 @@ const BADGES = [
 ];
 
 describe('Sold Out badge', () => {
-  it.each(BADGES)('is brown in %s', (file) => {
+  it.each(BADGES)('is Black Pearl in %s', (file) => {
     const source = readFileSync(file, 'utf8');
 
-    expect(source).toContain('bg-elco-sweet-tea-700');
+    expect(source).toContain('bg-elco-black-pearl-600');
     expect(source).toContain('text-elco-beeswax-100');
     expect(source).not.toContain('bg-state-error-surface');
   });
@@ -33,8 +33,8 @@ describe('Sale badge', () => {
   });
 });
 
-// Green is good news (sale, open, it worked), brown is "not right now" (sold
-// out, closed). The cart, the shop-status badge and the toasts use the same two.
+// Green is good news (sale, open, it worked). Sold out is Black Pearl and the
+// closed shop is the same Black Pearl. The cart and toasts use the same green.
 describe('Flags elsewhere', () => {
   it.each([
     'src/scripts/mini-cart-client.ts',
@@ -50,7 +50,7 @@ describe('Flags elsewhere', () => {
     expect(source).not.toContain('bg-state-success-surface');
   });
 
-  it('shows the shop as closed in the sold-out brown, never error red', () => {
+  it('shows the shop as closed in the sold-out Black Pearl, never error red', () => {
     // The chip's classes live in openStatus.ts; the badge puts them on
     const source = [
       'src/lib/openStatus.ts',
@@ -59,7 +59,7 @@ describe('Flags elsewhere', () => {
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n');
 
-    expect(source).toContain('bg-elco-sweet-tea-700');
+    expect(source).toContain('bg-elco-black-pearl-600');
     expect(source).not.toContain('bg-state-error-surface');
     expect(source).not.toContain('rounded-full');
   });
@@ -72,7 +72,7 @@ describe('Flags elsewhere', () => {
   ])('has square corners in %s', (file) => {
     const rounded = readFileSync(file, 'utf8')
       .split('\n')
-      .filter((line) => /fig-leaf-600|sweet-tea-700/.test(line))
+      .filter((line) => /fig-leaf-600|black-pearl-600/.test(line))
       .filter((line) => /\brounded/.test(line));
 
     expect(rounded).toEqual([]);

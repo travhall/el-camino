@@ -31,19 +31,13 @@ export const PALETTES = [
 export const UNUSED_STOPS: readonly string[] = [
   'beeswax-600',
   'black-pearl-50',
-  'black-pearl-100',
   'black-pearl-200',
-  'black-pearl-300',
   'black-pearl-400',
   'black-pearl-500',
-  'black-pearl-600',
-  'black-pearl-700',
-  'black-pearl-800',
   'black-pearl-900',
   'fig-leaf-200',
   'honey-cream-50',
   'honey-cream-100',
-  'honey-cream-400',
   'honey-cream-500',
   'honey-cream-600',
   'honey-cream-700',
@@ -66,6 +60,7 @@ export const THEME_TOKENS: readonly [token: string, use: string][] = [
   ['--ui-input-border', 'Field edge'],
   ['--ui-accent', 'Accent'],
   ['--product-discount', 'Discount'],
+  ['--ui-banner-surface', 'Announcement banner'],
   ['--free-shipping-bar', 'Free shipping bar'],
 ];
 

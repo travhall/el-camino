@@ -143,7 +143,7 @@ export function renderSoldCard(
     <div class="${CARD}" data-item-container="${key}" data-unavailable>
       <div class="relative overflow-hidden ${CELL}">
         <div class="absolute inset-0 grayscale opacity-55">${photo(item, key)}</div>
-        <span class="${FLAG} bg-elco-sweet-tea-700">Out of Stock</span>
+        <span class="${FLAG} bg-elco-black-pearl-600">Out of Stock</span>
       </div>
       <div class="flex min-w-0 flex-col gap-1">
         <div class="${INFO}">${words(item, 'Not in order')}</div>

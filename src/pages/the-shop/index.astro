@@ -190,7 +190,7 @@ Astro.response.headers.set(
             <li
               class:list={[
                 cell,
-                'group flex items-center justify-between gap-2 px-6 py-2.5 data-today:bg-(--content-heading) data-today:text-(--surface-primary) lg:flex-col lg:justify-center lg:px-2 lg:py-4 lg:text-center',
+                'group flex items-center justify-between gap-2 px-6 py-2.5 data-today:bg-(--ui-banner-surface) data-today:text-(--ui-banner-text) lg:flex-col lg:justify-center lg:px-2 lg:py-4 lg:text-center',
                 !day.isOpen && 'text-(--content-meta)',
               ]}
               data-day={day.day}
@@ -202,7 +202,9 @@ Astro.response.headers.set(
                   (today)
                 </span>
               </span>
-              <span class="text-sm">{day.hours}</span>
+              <span class="text-sm" data-hours>
+                {day.hours}
+              </span>
             </li>
           ))
         }
@@ -230,7 +232,7 @@ Astro.response.headers.set(
   </script>
 
   <script>
-    import { holidayOn, shopClock } from '@/lib/openStatus';
+    import { holidayOn, shopClock, todaysHours } from '@/lib/openStatus';
     import { formatTime } from '@/lib/admin/storefront';
 
     // Show a contextual notice when an admin override changes today's status.
@@ -240,12 +242,22 @@ Astro.response.headers.set(
       if (!notice) return;
 
       // Dates in an override mean that day at the shop.
-      const { date: todayStr } = shopClock(new Date());
+      const { date: todayStr, weekday } = shopClock(new Date());
 
       try {
         const res = await fetch('/api/shop-status');
         if (!res.ok) return;
         const override = await res.json();
+
+        // Today's row of the week says what is true today
+        const hours = todaysHours(
+          { ...override, holidays: override.holidays ?? [] },
+          todayStr
+        );
+        const cell = document.querySelector(
+          `#store-hours-list [data-day="${weekday}"] [data-hours]`
+        );
+        if (cell && hours) cell.textContent = hours;
 
         let message: string | null = null;
         // What the hero adds to the badge. A plain "Closed today"

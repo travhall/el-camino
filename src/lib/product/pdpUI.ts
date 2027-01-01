@@ -467,7 +467,7 @@ export class PDPUIManager {
     if (info.state === ProductAvailabilityState.OUT_OF_STOCK) {
       const overlay = document.createElement('div');
       overlay.setAttribute('data-overlay', 'stock');
-      overlay.className = `${PHOTO_BADGE_CLASS} bg-elco-sweet-tea-700 text-elco-beeswax-100`;
+      overlay.className = `${PHOTO_BADGE_CLASS} bg-elco-black-pearl-600 text-elco-beeswax-100`;
       overlay.textContent = getButtonText(info.state);
       imageContainer.appendChild(overlay);
 

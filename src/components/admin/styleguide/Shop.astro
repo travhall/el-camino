@@ -6,6 +6,7 @@ import ArticleCard from '@/components/ArticleCard.astro';
 import ArticleCardSkeleton from '@/components/ArticleCardSkeleton.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import Button from '@/components/Button.astro';
+import CardAction from '@/components/CardAction.astro';
 import DrawerHeader from '@/components/DrawerHeader.astro';
 import EmptyState from '@/components/EmptyState.astro';
 import NewsPaginationControls from '@/components/NewsPaginationControls.astro';
@@ -116,6 +117,23 @@ const toasts = ['success', 'info', 'warning', 'error'] as const;
   </div>
 </Specimen>
 
+<Specimen title="Card action" source="components/CardAction.astro" page>
+  <div class="group flex flex-wrap gap-1" data-dead>
+    <CardAction
+      class="relative inline-flex"
+      productName="this deck"
+      productId="specimen"
+      soldOut={false}
+    />
+    <CardAction
+      class="relative inline-flex"
+      productName="this deck"
+      productId="specimen"
+      soldOut
+    />
+  </div>
+</Specimen>
+
 <Band id="cards">Cards</Band>
 <Specimen title="Product card" source="components/ProductCard.astro" page>
   <div class="grid gap-1 sm:grid-cols-3" data-dead>
@@ -204,7 +222,7 @@ const toasts = ['success', 'info', 'warning', 'error'] as const;
     <span class="bg-elco-fig-leaf-600 px-2.5 py-1.5 text-elco-beeswax-100"
       >20% Off</span
     >
-    <span class="bg-elco-sweet-tea-700 px-2.5 py-1.5 text-elco-beeswax-100"
+    <span class="bg-elco-black-pearl-600 px-2.5 py-1.5 text-elco-beeswax-100"
       >Out of Stock</span
     >
   </div>
@@ -282,7 +300,7 @@ const toasts = ['success', 'info', 'warning', 'error'] as const;
   source="components/AnnouncementBanner.astro"
 >
   <div
-    class="relative bg-(--content-heading) px-10 py-2.5 text-center font-medium text-(--surface-primary)"
+    class="relative bg-(--ui-banner-surface) px-10 py-2.5 text-center font-medium text-(--ui-banner-text)"
   >
     Closed Friday for inventory.
     <Icon

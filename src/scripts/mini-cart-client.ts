@@ -207,7 +207,7 @@ function renderCartItem(item: CartItem): string {
 
   const sale = item.saleInfo;
   const flag = gone
-    ? `<span class="${FLAG} bg-elco-sweet-tea-700">Out of Stock</span>`
+    ? `<span class="${FLAG} bg-elco-black-pearl-600">Out of Stock</span>`
     : sale
       ? `<span class="${FLAG} bg-elco-fig-leaf-600">${sale.discountPercent ?? Math.round((1 - sale.salePrice / sale.originalPrice) * 100)}% Off</span>`
       : '';
