@@ -551,7 +551,7 @@ test.describe('News', () => {
     await open(page, '/news?view=grid&categories=shop-news');
     const sort = page.locator('[data-sort-menu="news-sort"] .sort-menu-button');
     await sort.click();
-    await page.getByRole('button', { name: 'Oldest first' }).click();
+    await page.getByRole('button', { name: /Oldest first/ }).click();
     await expect(page).toHaveURL(/sort=oldest/);
     await expect(page).toHaveURL(/categories=shop-news/);
   });

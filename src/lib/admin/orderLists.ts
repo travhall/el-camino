@@ -4,6 +4,7 @@
  */
 import { squareClient } from '@/lib/square/client';
 import { filterDismissed } from '@/lib/admin/dismissedOrders';
+import { withItemImages } from '@/lib/admin/orderImages';
 import { isPaid, toAdminOrder, type AdminOrder } from '@/lib/admin/orders';
 import { listFailedEmails } from '@/lib/email/failedEmails';
 
@@ -48,10 +49,12 @@ export async function loadOpenOrders(
       sort: { sortField: 'CREATED_AT', sortOrder: 'ASC' },
     },
   });
-  return filterDismissed(
-    (result.orders ?? [])
-      .filter(isPaid)
-      .flatMap((order) => toAdminOrder(order, kind) ?? [])
+  return withItemImages(
+    await filterDismissed(
+      (result.orders ?? [])
+        .filter(isPaid)
+        .flatMap((order) => toAdminOrder(order, kind) ?? [])
+    )
   );
 }
 
@@ -80,7 +83,7 @@ async function readCompleted(limit: number, cursor?: string) {
 
 /** The newest finished orders. Throws when Square cannot be read. */
 export async function loadCompletedOrders(): Promise<AdminOrder[]> {
-  return (await readCompleted(COMPLETED_LIMIT)).orders;
+  return withItemImages((await readCompleted(COMPLETED_LIMIT)).orders);
 }
 
 /**

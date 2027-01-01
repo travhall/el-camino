@@ -151,6 +151,14 @@ test.describe('admin: signed in', () => {
   }) => {
     test.setTimeout(180_000);
 
+    // The stub's item photos have no file behind them
+    await page.route('**/.netlify/images?**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      })
+    );
+
     const problems: string[] = [];
     let current = '';
     page.on('pageerror', (err) =>
@@ -191,6 +199,11 @@ test.describe('admin: signed in', () => {
     await expect(ada).toContainText('Leave on the porch');
     await expect(ada).toContainText('Test Tee — Black, M');
     await expect(ada).toContainText('Test Deck — 8.25');
+    // A photo where Square has one for what was bought
+    await expect(ada.locator('[data-line] img')).toHaveCount(1);
+    await expect(
+      ada.locator('[data-line]').first().locator('img')
+    ).toHaveAttribute('src', /\.netlify\/images\?url=/);
     await expect(page.getByText('Pat Pickup')).toHaveCount(0);
     await expect(page.getByText('Cory Complete')).toHaveCount(0);
 
@@ -1763,7 +1776,7 @@ test.describe('admin: signed in', () => {
     }) => {
       await page.goto('/admin/orders/archive');
       await page.waitForLoadState('load');
-      await expect(page.locator('#order-sort')).toHaveText('Newest first');
+      await expect(page.locator('#order-sort')).toContainText('Newest first');
       await expect(page.locator('#order-count')).toHaveText('1');
       // Done holds only the newest orders, so its count is not a total
       const tally = page.locator('p', { has: page.locator('#order-count') });
@@ -2230,7 +2243,7 @@ test.describe('admin: signed in', () => {
         );
         await expect(adaRow(page)).toHaveCount(0);
         await expect(page.locator('#order-search')).toHaveValue('a');
-        await expect(page.locator('#order-sort')).toHaveText('Newest first');
+        await expect(page.locator('#order-sort')).toContainText('Newest first');
         await expect(page.locator('#order-count')).toHaveText('1');
         await expect(page.locator('#order-noun')).toHaveText('shipment');
       });

@@ -17,6 +17,10 @@ export interface AdminOrderItem {
   /** Size, colour and so on; absent when the item has no choices. */
   variation?: string;
   qty: string;
+  /** Square's catalog id for it; absent on a custom item. */
+  variationId?: string;
+  /** Its photo, added by orderImages.ts. */
+  image?: string;
 }
 
 export interface AdminOrder {
@@ -121,6 +125,7 @@ export function itemsOf(order: Order): AdminOrderItem[] {
     return {
       name: li.name?.trim() || 'Custom item',
       ...(variation && { variation }),
+      ...(li.catalogObjectId && { variationId: li.catalogObjectId }),
       qty: li.quantity ?? '1',
     };
   });
@@ -258,28 +263,16 @@ export function readyLabel(iso: string, now: Date = new Date()): string {
 }
 
 /**
- * When a pick up customer last heard from us, for a closed row: "Told Mon",
- * "Reminded Dec 14". The weekday only while it can mean just one day.
+ * When a pick up customer last heard from us, for a closed row: "Told Dec 12",
+ * "Reminded Dec 14".
  */
 export function toldLabel(
   sentAt: string | undefined,
-  remindedAt: string | undefined,
-  now: Date = new Date()
+  remindedAt: string | undefined
 ): string {
   const at = remindedAt ?? sentAt;
   if (!at) return '';
-  const recent = now.getTime() - new Date(at).getTime() < 6 * 86_400_000;
-  const day = recent
-    ? new Date(at).toLocaleDateString('en-US', {
-        weekday: 'short',
-        timeZone: STORE_TIMEZONE,
-      })
-    : new Date(at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: STORE_TIMEZONE,
-      });
-  return `${remindedAt ? 'Reminded' : 'Told'} ${day}`;
+  return `${remindedAt ? 'Reminded' : 'Told'} ${formatShortDate(at)}`;
 }
 
 /** What is on an order, in one line for its closed row. */

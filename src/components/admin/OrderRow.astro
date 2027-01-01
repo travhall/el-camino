@@ -16,6 +16,7 @@ import {
   toldLabel,
 } from '@/lib/admin/orders';
 import type { AdminOrder, OrderKind } from '@/lib/admin/orders';
+import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
 import { itemLabel } from '@/lib/square/lineItemLabel';
 
 interface Props {
@@ -46,7 +47,7 @@ const {
   todo = false,
 } = Astro.props;
 
-const told = toldLabel(readySentAt, remindedAt, now);
+const told = toldLabel(readySentAt, remindedAt);
 const late = kind === 'completed' ? '' : lateLabel(order, now);
 const phone = order.customerPhone.replace(/[^\d+]/g, '');
 const Heading = heading;
@@ -128,7 +129,7 @@ const copies = [
           <span
             data-ready-tag
             hidden={!told}
-            class="mt-1 inline-block bg-(--status-success-bg) px-1.5 py-0.5 text-xs font-semibold text-(--status-success-text)"
+            class="mt-1 inline-block bg-(--status-success-strong) px-1.5 py-0.5 text-xs font-semibold text-(--surface-primary)"
           >
             {told}
           </span>
@@ -213,11 +214,22 @@ const copies = [
                 <span
                   class:list={[
                     CELL,
-                    'flex items-center px-3 py-2 text-sm wrap-anywhere',
+                    'flex items-center gap-3 pr-3 text-sm wrap-anywhere',
+                    item.image ? '' : 'pl-3 py-2',
                     !item.variation && 'col-span-2',
                   ]}
                 >
-                  {item.name}
+                  {item.image && (
+                    <img
+                      src={toNetlifyImageCDN(item.image, 160, { height: 160 })}
+                      alt=""
+                      width="80"
+                      height="80"
+                      loading="lazy"
+                      class="size-20 shrink-0 bg-white object-cover print:hidden"
+                    />
+                  )}
+                  <span class="py-2">{item.name}</span>
                 </span>
                 {item.variation && (
                   <span

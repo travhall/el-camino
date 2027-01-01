@@ -2,6 +2,7 @@
 // The search box and sort button in the Orders title row (the layout's
 // `toolbar` slot). Typing filters the list in place, Enter searches every list;
 // src/scripts/adminOrderList.ts wires both by id.
+import { Icon } from 'astro-icon/components';
 import OrdersSearch from './OrdersSearch.astro';
 
 interface Props {
@@ -24,9 +25,15 @@ const { value, sort } = Astro.props;
         type="button"
         id="order-sort"
         data-sort={sort}
-        class="min-h-11 shrink-0 cursor-pointer bg-(--surface-secondary) px-4 text-sm font-semibold text-(--content-body) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+        class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 border border-(--content-heading) px-3 text-sm font-semibold text-(--content-body) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
       >
-        {sort === 'oldest' ? 'Oldest first' : 'Newest first'}
+        <Icon name="uil:sort" class="h-5 w-5" aria-hidden="true" />
+        <span>
+          <span class="mr-1 font-normal max-sm:sr-only">Sort:</span>
+          <span data-sort-label>
+            {sort === 'oldest' ? 'Oldest first' : 'Newest first'}
+          </span>
+        </span>
       </button>
     )
   }

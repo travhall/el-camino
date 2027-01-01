@@ -145,7 +145,7 @@ const CARD = (id: string, name: string, short: string, extra = '') => `
 const PAGE = `
   <p><span id="order-count">3</span> pending <span id="order-noun" data-one="shipment" data-many="shipments">shipments</span></p>
   <input id="order-search" type="search" />
-  <button type="button" id="order-sort" data-sort="oldest">Oldest first</button>
+  <button type="button" id="order-sort" data-sort="oldest">Sort: <span data-sort-label>Oldest first</span></button>
   <div id="order-type">
     <button type="button" data-type-filter="all" aria-pressed="true">All</button>
     <button type="button" data-type-filter="SHIPMENT" aria-pressed="false">Shipped</button>
@@ -250,10 +250,10 @@ describe('adminOrderList in the page', () => {
     const sort = $('#order-sort');
     sort.click();
     expect(names()).toEqual(['Pat', 'Hana', 'Ada']);
-    expect(sort.textContent).toBe('Newest first');
+    expect(sort.textContent).toBe('Sort: Newest first');
     sort.click();
     expect(names()).toEqual(['Ada', 'Hana', 'Pat']);
-    expect(sort.textContent).toBe('Oldest first');
+    expect(sort.textContent).toBe('Sort: Oldest first');
   });
 
   it('shows one kind at a time and marks which filter is on', () => {

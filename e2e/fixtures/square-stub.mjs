@@ -90,6 +90,22 @@ const STOCK = new Map(
 );
 const IMAGE_IDS = new Set(PRODUCTS.flatMap((p) => p.images));
 
+// The fixed orders' lines: one with a photo of its own, one without.
+const ORDER_VARIATIONS = new Map(
+  [
+    ['VAR1', [[...IMAGE_IDS][0]]],
+    ['VAR2', []],
+  ].map(([id, imageIds]) => [
+    id,
+    {
+      type: 'ITEM_VARIATION',
+      id,
+      version: 1,
+      item_variation_data: { item_id: 'NOITEM', image_ids: imageIds },
+    },
+  ])
+);
+
 const image = (id) => ({
   type: 'IMAGE',
   id,
@@ -205,9 +221,10 @@ globalThis.fetch = async (input, init = {}) => {
   }
 
   if (path === '/v2/catalog/batch-retrieve') {
-    const objects = (body.object_ids || [])
-      .filter((id) => IMAGE_IDS.has(id))
-      .map(image);
+    const objects = (body.object_ids || []).flatMap((id) => {
+      if (IMAGE_IDS.has(id)) return [image(id)];
+      return ORDER_VARIATIONS.get(id) ?? [];
+    });
     return json({ objects });
   }
 

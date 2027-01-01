@@ -200,6 +200,8 @@ transformation must be added to that list too.
   `admin-ready-emails` Blobs store (`src/lib/admin/readyEmails.ts`) so the row
   says so; marking the order picked up removes it.
   Line items without a catalog id (custom charges) are listed as "Custom item".
+  Each item shows its photo, the Variation's else the Item's
+  (`src/lib/admin/orderImages.ts`, which never throws).
   "Print slips" on To ship prints the orders showing, opened: `adminOrderPane.ts`
   readies them on `beforeprint` and `admin.css`'s print block drops buttons and
   dark fills but keeps the address. While an order fills a phone's screen the

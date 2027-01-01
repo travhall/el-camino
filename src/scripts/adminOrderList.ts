@@ -229,7 +229,8 @@ export function init(doc: Document = document): () => void {
     const next: SortKey =
       sortEl.dataset.sort === 'oldest' ? 'newest' : 'oldest';
     sortEl.dataset.sort = next;
-    sortEl.textContent = SORT_LABELS[next];
+    const label = sortEl.querySelector('[data-sort-label]');
+    if (label) label.textContent = SORT_LABELS[next];
     for (const row of sortRows(rows(), next)) list.appendChild(row);
     applyFilters();
   };
