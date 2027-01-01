@@ -1,0 +1,20 @@
+---
+// A group's title bar, and the target of its link in the side index.
+import { BAND_HEADING } from '@/lib/admin/ui';
+
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<h2
+  id={id}
+  class:list={[
+    BAND_HEADING,
+    'mt-6 mb-0! scroll-mt-[calc(var(--admin-header)+0.5rem)] first:mt-0',
+  ]}
+>
+  <slot />
+</h2>

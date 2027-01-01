@@ -1,0 +1,397 @@
+---
+// The public site's parts, rendered by the components the site itself uses.
+// `data-dead` blocks can be looked at and hovered, but their clicks do nothing.
+import { Icon } from 'astro-icon/components';
+import ArticleCard from '@/components/ArticleCard.astro';
+import ArticleCardSkeleton from '@/components/ArticleCardSkeleton.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import Button from '@/components/Button.astro';
+import DrawerHeader from '@/components/DrawerHeader.astro';
+import EmptyState from '@/components/EmptyState.astro';
+import NewsPaginationControls from '@/components/NewsPaginationControls.astro';
+import Notification from '@/components/Notification.astro';
+import PanelRow from '@/components/PanelRow.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import ProductCardSkeleton from '@/components/ProductCardSkeleton.astro';
+import RowHeader from '@/components/RowHeader.astro';
+import SortMenu from '@/components/SortMenu.astro';
+import Tag from '@/components/Tag.astro';
+import Band from './Band.astro';
+import Specimen from './Specimen.astro';
+import '@/styles/filters.css';
+import { STATUS_CHIP, STATUS_CHIP_TONES } from '@/lib/openStatus';
+import { attributeChipClass, PDP_VALUE_SPAN_CLASS } from '@/lib/product/pdpUI';
+import type { Product } from '@/lib/square/types';
+import type { WordPressPost } from '@/lib/wordpress/types';
+
+const variants = [
+  'primary',
+  'secondary',
+  'outline',
+  'quiet',
+  'ghost',
+  'link',
+] as const;
+const sizes = ['sm', 'md', 'lg'] as const;
+
+const product = (title: string, price: number, salePrice?: number) =>
+  ({
+    id: `sg-${title.toLowerCase().replaceAll(' ', '-')}`,
+    variationId: 'sg-variation',
+    title,
+    brand: 'Brand',
+    price,
+    image: '',
+    url: '#color',
+    variations: salePrice
+      ? [{ saleInfo: { salePrice, originalPrice: price, discountPercent: 20 } }]
+      : [],
+  }) as unknown as Product;
+
+const inStock = { soldOut: false, sizes: ['8.0', '8.25', '8.5'] };
+
+const text = (rendered: string) => ({ rendered, protected: false });
+const post = {
+  id: 1,
+  date: '2026-03-03T12:00:00Z',
+  slug: 'style-guide',
+  title: text('Saturday jam at the park'),
+  excerpt: text('<p>Bring a board. We bring the ledge.</p>'),
+  content: text(''),
+  _embedded: {},
+} as unknown as WordPressPost;
+
+// [what it means, available, chosen, made only with another pick, label]
+const cells = [
+  ['Available', true, false, false, '8.0'],
+  ['Chosen', true, true, false, '8.25'],
+  ['Not made with the other pick', true, false, true, '8.38'],
+  ['Sold out', false, false, false, '8.5'],
+] as const;
+
+const tag = { name: 'Events', slug: 'event', count: 3 };
+
+const toasts = ['success', 'info', 'warning', 'error'] as const;
+---
+
+<Band id="buttons">Buttons and links</Band>
+<Specimen title="Button" source="components/Button.astro">
+  <div class="relative overflow-x-auto" data-dead>
+    <table class="w-full whitespace-nowrap">
+      <thead>
+        <tr class="text-left text-xs text-(--content-meta)">
+          <th class="font-normal">Variant</th>
+          {sizes.map((size) => <th class="font-normal">{size}</th>)}
+          <th class="font-normal">disabled</th>
+          <th class="font-normal">loading</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          variants.map((variant) => (
+            <tr>
+              <td class="py-2 pr-3 text-xs text-(--content-meta)">{variant}</td>
+              {sizes.map((size) => (
+                <td class="py-2 pr-2">
+                  <Button variant={variant} size={size}>
+                    Add to cart
+                  </Button>
+                </td>
+              ))}
+              <td class="py-2 pr-2">
+                <Button variant={variant} disabled>
+                  Sold out
+                </Button>
+              </td>
+              <td class="py-2">
+                <Button variant={variant} loading loadingText="Adding">
+                  Add
+                </Button>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</Specimen>
+
+<Band id="cards">Cards</Band>
+<Specimen title="Product card" source="components/ProductCard.astro" page>
+  <div class="grid gap-1 sm:grid-cols-3" data-dead>
+    <ProductCard
+      product={product('Team Deck', 64.95)}
+      stock={inStock}
+      microdata={false}
+      heading="h3"
+    />
+    <ProductCard
+      product={product('Shop Logo Deck', 60, 48)}
+      stock={inStock}
+      microdata={false}
+      heading="h3"
+    />
+    <ProductCard
+      product={product('Guest Deck', 70)}
+      stock={{ soldOut: true, sizes: [] }}
+      microdata={false}
+      heading="h3"
+    />
+  </div>
+</Specimen>
+<Specimen title="News card, grid" source="components/ArticleCard.astro" page>
+  <div class="max-w-xs" data-dead>
+    <ArticleCard post={post} variant="grid" />
+  </div>
+</Specimen>
+<Specimen title="News card, list" source="components/ArticleCard.astro" page>
+  <div class="max-w-2xl" data-dead>
+    <ArticleCard post={post} variant="list" />
+  </div>
+</Specimen>
+
+<Band id="buying">Buying</Band>
+<Specimen title="Option cells" source="lib/product/pdpUI.ts" page>
+  <div class="flex flex-wrap gap-1" data-dead>
+    {
+      cells.map(([meaning, available, chosen, elsewhere, label]) => (
+        <div class="flex flex-1 basis-28 flex-col text-center">
+          <button
+            type="button"
+            class={attributeChipClass(available, chosen, true, elsewhere)}
+          >
+            {label}
+          </button>
+          <span class="mt-1 text-xs text-(--content-meta)">{meaning}</span>
+        </div>
+      ))
+    }
+    <div class="flex flex-1 basis-28 flex-col text-center">
+      <span class={PDP_VALUE_SPAN_CLASS}>One size</span>
+      <span class="mt-1 text-xs text-(--content-meta)">Only one: square</span>
+    </div>
+  </div>
+</Specimen>
+<Specimen title="Row heading" source="components/RowHeader.astro" page>
+  <RowHeader title="Recently viewed" />
+</Specimen>
+<Specimen title="Panel row" source="components/PanelRow.astro" page>
+  <div class="flex flex-col gap-1">
+    <PanelRow title="Pickup at the shop">
+      Ready about two hours after you order.
+    </PanelRow>
+    <PanelRow title="Returns">What can come back, and for how long.</PanelRow>
+  </div>
+</Specimen>
+
+<Band id="labels">Labels and status</Band>
+<Specimen title="Open and closed" source="components/OpenStatusBadge.astro">
+  <div class="flex flex-wrap gap-1 text-sm">
+    <span class:list={[STATUS_CHIP, STATUS_CHIP_TONES.open]}>
+      Open Now · until 7pm
+    </span>
+    <span class:list={[STATUS_CHIP, STATUS_CHIP_TONES.closed]}>
+      Closed · opens Wed 11am
+    </span>
+  </div>
+  <p class="mt-3 text-sm text-(--content-meta)">
+    Green for open, brown for closed. Red is for something gone wrong, and a
+    closed shop is not.
+  </p>
+</Specimen>
+<Specimen title="Flags on photos" source="components/ProductCard.astro">
+  <div class="flex flex-wrap gap-1 text-sm font-bold">
+    <span class="bg-elco-fig-leaf-600 px-2.5 py-1.5 text-elco-beeswax-100"
+      >20% Off</span
+    >
+    <span class="bg-elco-sweet-tea-700 px-2.5 py-1.5 text-elco-beeswax-100"
+      >Out of Stock</span
+    >
+  </div>
+</Specimen>
+<Specimen title="Tags" source="components/Tag.astro">
+  <div class="flex flex-wrap items-center gap-2" data-dead>
+    <Tag tag={tag} />
+    <Tag tag={tag} variant="filter" clickable showCount />
+    <Tag tag={tag} variant="applied" />
+    <Tag tag={tag} variant="pending" />
+  </div>
+</Specimen>
+<Specimen title="Breadcrumbs" source="components/Breadcrumbs.astro">
+  <div data-dead>
+    <Breadcrumbs
+      breadcrumbPath={{
+        items: [
+          { name: 'Shop', url: '#', position: 1 },
+          { name: 'Decks', url: '#', position: 2 },
+          { name: 'Team Deck', url: '#', position: 3 },
+        ],
+        structuredData: {},
+      }}
+    />
+  </div>
+</Specimen>
+
+<Band id="controls">Controls</Band>
+<Specimen title="Sort menu" source="components/SortMenu.astro">
+  <SortMenu
+    id="sg-sort"
+    value="new"
+    options={[
+      { key: 'new', label: 'Newest' },
+      { key: 'price', label: 'Price' },
+    ]}
+  />
+</Specimen>
+<Specimen title="Pages" source="components/NewsPaginationControls.astro">
+  <div data-dead>
+    <NewsPaginationControls
+      currentPage={2}
+      totalPages={4}
+      totalPosts={40}
+      postsPerPage={12}
+      baseURL="/news"
+    />
+  </div>
+</Specimen>
+<Specimen title="Drawer header" source="components/DrawerHeader.astro" page>
+  <DrawerHeader
+    titleId="sg-drawer-title"
+    closeId="sg-drawer-close"
+    closeLabel="Close"
+  >
+    Your cart (2)
+  </DrawerHeader>
+</Specimen>
+
+<Band id="messages">Messages and loading</Band>
+<Specimen title="Toast" source="components/Notification.astro">
+  <div class="flex flex-wrap gap-1">
+    {
+      toasts.map((type) => (
+        <Button variant="quiet" data-toast={type}>
+          Show {type}
+        </Button>
+      ))
+    }
+  </div>
+  <Notification />
+</Specimen>
+<Specimen
+  title="Announcement banner"
+  source="components/AnnouncementBanner.astro"
+>
+  <div
+    class="relative bg-(--content-heading) px-10 py-2.5 text-center font-medium text-(--surface-primary)"
+  >
+    Closed Friday for inventory.
+    <Icon
+      name="uil:times"
+      class="absolute top-1/2 right-3 size-5 -translate-y-1/2 opacity-60"
+    />
+  </div>
+</Specimen>
+<Specimen title="Empty state" source="components/EmptyState.astro" page>
+  <div data-dead>
+    <EmptyState
+      heading="Nothing here yet"
+      body="Try another category."
+      ctaLabel="Shop all"
+      ctaHref="#"
+      headingLevel="h3"
+    />
+  </div>
+</Specimen>
+<Specimen title="Loading cards" source="components/*Skeleton.astro" page>
+  <div class="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+    <ProductCardSkeleton />
+    <ArticleCardSkeleton variant="grid" />
+  </div>
+</Specimen>
+<Specimen title="Spinner" source="components/ProductGrid.astro">
+  <span class="inline-flex items-center gap-2 text-(--content-meta)">
+    <span
+      class="inline-block size-4 animate-spin rounded-full border-b-2 border-(--content-heading)"
+    ></span>
+    Loading more products...
+  </span>
+</Specimen>
+
+<Band id="forms">Forms</Band>
+<Specimen
+  title="Floating fields"
+  source="styles/global.css · .elco-field-float"
+  page
+>
+  <div class="grid max-w-2xl gap-6 sm:grid-cols-2">
+    <div class="elco-field-float">
+      <input type="text" id="sg-name" placeholder=" " />
+      <label for="sg-name">Full name <em>- required</em></label>
+    </div>
+    <div class="elco-field-float">
+      <input type="text" id="sg-city" placeholder=" " value="Eau Claire" />
+      <label for="sg-city">City <em>- required</em></label>
+    </div>
+    <div class="elco-field-float">
+      <select id="sg-state" required>
+        <option value=""></option>
+        <option>Minnesota</option>
+        <option>Wisconsin</option>
+      </select>
+      <label for="sg-state">State <em>- required</em></label>
+    </div>
+    <div class="elco-field-float is-disabled">
+      <input type="text" id="sg-off" placeholder=" " value="Fixed" disabled />
+      <label for="sg-off">Disabled <em>- optional</em></label>
+    </div>
+    <div class="elco-field-float sm:col-span-2">
+      <textarea id="sg-note" rows="3" placeholder=" "></textarea>
+      <label for="sg-note">Delivery instructions <em>- optional</em></label>
+    </div>
+  </div>
+</Specimen>
+<Specimen title="Checkbox and radio" source=".elco-checkbox · .elco-radio">
+  <div class="flex flex-wrap gap-6 text-sm">
+    <label class="flex items-center gap-2"
+      ><input type="checkbox" class="elco-checkbox" checked />Checked</label
+    >
+    <label class="flex items-center gap-2"
+      ><input type="checkbox" class="elco-checkbox" />Unchecked</label
+    >
+    <label class="flex items-center gap-2"
+      ><input type="checkbox" class="elco-checkbox" disabled />Disabled</label
+    >
+    <label class="flex items-center gap-2"
+      ><input
+        type="radio"
+        name="sg-radio"
+        class="elco-radio h-4 w-4"
+        checked
+      />Chosen</label
+    >
+    <label class="flex items-center gap-2"
+      ><input
+        type="radio"
+        name="sg-radio"
+        class="elco-radio h-4 w-4"
+      />Other</label
+    >
+  </div>
+</Specimen>
+
+<p class="bg-(--surface-secondary) px-4 py-3 text-sm text-(--content-meta)">
+  Whole regions are best seen live:
+  {
+    [
+      ['Header, menu and footer', '/'],
+      ['Filters', '/shop/all'],
+      ['Product page', '/shop/all'],
+      ['Cart', '/cart'],
+      ['News', '/news'],
+    ].map(([label, href]) => (
+      <a href={href} class="ml-3 underline">
+        {label}
+      </a>
+    ))
+  }
+</p>

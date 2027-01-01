@@ -1,0 +1,82 @@
+---
+// The admin's own kit (src/components/admin). Square, unlike the shop.
+import Button from '@/components/admin/Button.astro';
+import EmptyState from '@/components/admin/EmptyState.astro';
+import Field from '@/components/admin/Field.astro';
+import Switch from '@/components/admin/Switch.astro';
+import Band from './Band.astro';
+import Specimen from './Specimen.astro';
+import { BAND_HEADING, flashClasses, type FlashTone } from '@/lib/admin/ui';
+
+const variants = ['primary', 'secondary', 'quiet-danger'] as const;
+
+const messages: [FlashTone, string][] = [
+  ['success', 'Saved.'],
+  ['info', 'Orders refresh when you reload.'],
+  ['warning', 'The banner is on but has no words.'],
+  ['danger', 'Square did not answer. Nothing was changed.'],
+  ['neutral', 'Nothing has changed since the last save.'],
+];
+---
+
+<Band id="admin-buttons">Buttons</Band>
+<Specimen title="Button" source="components/admin/Button.astro">
+  <div class="flex flex-col gap-2">
+    {
+      variants.map((variant) => (
+        <div class="flex flex-wrap items-center gap-2">
+          <code class="w-28 text-xs text-(--content-meta)">{variant}</code>
+          <Button variant={variant}>Mark shipped</Button>
+          <Button variant={variant} size="sm">
+            Small
+          </Button>
+          <Button variant={variant} disabled>
+            Disabled
+          </Button>
+        </div>
+      ))
+    }
+  </div>
+</Specimen>
+
+<Band id="admin-fields">Fields and switches</Band>
+<Specimen title="Field" source="components/admin/Field.astro" class="px-0!">
+  <Field id="sg-email" label="Email" type="email" value="shop@example.com" />
+  <Field id="sg-reason" label="Reason" hint="Shown on the site while closed." />
+  <Field as="select" id="sg-day" label="Day">
+    <option>Monday</option>
+  </Field>
+</Specimen>
+<Specimen title="Switch" source="components/admin/Switch.astro">
+  <label class="flex min-h-11 items-center justify-between gap-4">
+    <span class="font-semibold">On</span>
+    <Switch checked />
+  </label>
+  <label class="flex min-h-11 items-center justify-between gap-4">
+    <span class="font-semibold">Off</span>
+    <Switch />
+  </label>
+</Specimen>
+
+<Band id="admin-messages">Messages</Band>
+<Specimen title="Flash" source="components/admin/Flash.astro">
+  {
+    // The real one fades a confirmation away, so these are drawn from its classes
+    messages.map(([tone, message]) => (
+      <div class={flashClasses(tone)}>
+        <b class="capitalize">{tone}</b> · {message}
+      </div>
+    ))
+  }
+</Specimen>
+<Specimen title="Empty state" source="components/admin/EmptyState.astro">
+  <EmptyState title="Nothing to ship" hint="New orders show up here." />
+</Specimen>
+
+<Band id="admin-parts">Page parts</Band>
+<Specimen title="Band heading" source="lib/admin/ui.ts · BAND_HEADING" page>
+  <h4 class={BAND_HEADING}>To do</h4>
+  <div class="bg-(--surface-secondary) px-4 py-3 text-sm">
+    Ship to a customer
+  </div>
+</Specimen>

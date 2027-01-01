@@ -1,0 +1,338 @@
+---
+// Colour, type, icons, shape and motion.
+import { Icon } from 'astro-icon/components';
+import css from '@/styles/global.css?raw';
+import '@/styles/post-body.css';
+import Band from './Band.astro';
+import Specimen from './Specimen.astro';
+import {
+  PALETTES,
+  SITE_ICONS,
+  STATUS_TONES,
+  STOPS,
+  THEME_TOKENS,
+  UNUSED_STOPS,
+  colorOf,
+  inkOn,
+  parseTokens,
+} from '@/lib/admin/styleguide';
+
+const tokens = parseTokens(css);
+
+const display = [
+  [
+    'Listing title',
+    'components/ListingLayout.astro',
+    'font-black text-6xl lg:text-7xl xl:text-8xl leading-[0.8]',
+    'Decks',
+  ],
+  [
+    'Post and Shop title',
+    'components/posts/PostArticle.astro',
+    'font-black text-[clamp(3rem,6.5vw,6rem)] leading-[0.92]',
+    'Saturday jam',
+  ],
+  [
+    'Product title',
+    'pages/product/[id].astro',
+    'font-bold text-5xl lg:text-6xl leading-[0.85]',
+    'Shop Logo Deck',
+  ],
+  [
+    'Cart and drawer heading',
+    'pages/cart.astro',
+    'font-extrabold text-3xl',
+    'Your cart',
+  ],
+  [
+    'Row heading',
+    'components/RowHeader.astro',
+    'font-bold text-3xl leading-none',
+    'Recently viewed',
+  ],
+  [
+    'Panel row',
+    'components/PanelRow.astro',
+    'font-bold text-2xl leading-none',
+    'Before you buy',
+  ],
+  [
+    'Price',
+    'components/ProductCard.astro',
+    'font-semibold text-3xl leading-none',
+    '$64.95',
+  ],
+] as const;
+
+const sans = [
+  ['text-lg leading-relaxed', 'Post text from 768px'],
+  ['text-base leading-relaxed', 'Body text'],
+  ['text-sm text-(--content-meta)', 'Meta and help text'],
+  ['text-xs uppercase text-(--content-meta)', 'Brand label'],
+] as const;
+
+const weights = [
+  ['font-thin', '100'],
+  ['font-light', '300'],
+  ['font-normal', '400'],
+  ['font-medium', '500'],
+  ['font-semibold', '600'],
+  ['font-bold', '700'],
+  ['font-extrabold', '800'],
+  ['font-black', '900'],
+] as const;
+---
+
+<Band id="color">Colour</Band>
+{
+  PALETTES.map((palette) => (
+    <div class="grid grid-cols-5 gap-1 md:grid-cols-10">
+      <h3 class="col-span-full flex justify-between bg-(--surface-secondary) px-4 py-2 text-sm font-semibold">
+        {palette.name}
+        <span class="font-normal text-(--content-meta)">
+          {
+            STOPS.filter((s) => !UNUSED_STOPS.includes(`${palette.key}-${s}`))
+              .length
+          }{' '}
+          of 10 in use
+        </span>
+      </h3>
+      {STOPS.map((stop) => {
+        const name = `${palette.key}-${stop}`;
+        const color = colorOf(tokens, `--color-elco-${name}`);
+        return (
+          <button
+            type="button"
+            class="flex min-h-18 cursor-copy flex-col items-start justify-between p-2 text-xs font-semibold md:min-h-24"
+            style={`background-color:${color};color:${inkOn(color)}`}
+            data-copy={`elco-${name}`}
+            title={`Copy elco-${name}`}
+            data-swatch
+          >
+            {stop}
+            {UNUSED_STOPS.includes(name) && <i class="font-normal">unused</i>}
+          </button>
+        );
+      })}
+    </div>
+  ))
+}
+
+<Band id="tokens">Theme tokens</Band>
+<div class="grid grid-cols-2 gap-1">
+  {
+    (['light', 'dark'] as const).map((theme) => (
+      <div
+        class="flex min-w-0 flex-col gap-1"
+        style={`background-color:${colorOf(tokens, '--surface-primary', theme)};color:${colorOf(tokens, '--content-body', theme)}`}
+      >
+        <h3
+          class="px-3 py-2 text-sm font-semibold capitalize"
+          style={`background-color:${colorOf(tokens, '--surface-secondary', theme)}`}
+        >
+          {theme}
+        </h3>
+        {THEME_TOKENS.map(([token, use]) => (
+          <button
+            type="button"
+            class="flex cursor-copy flex-col items-start gap-2 p-1.5 text-left sm:flex-row sm:items-center"
+            style={`background-color:${colorOf(tokens, '--surface-secondary', theme)}`}
+            data-copy={`var(${token})`}
+          >
+            <span
+              class="size-10 shrink-0 border border-current/20"
+              style={`background-color:${colorOf(tokens, token, theme)}`}
+              data-swatch
+            />
+            <span class="min-w-0">
+              <b class="block text-xs break-all">{token.slice(2)}</b>
+              <span class="block text-xs opacity-75">{use}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    ))
+  }
+</div>
+
+<Band id="status">Status tones</Band>
+<div class="grid grid-cols-2 gap-1">
+  {
+    (['light', 'dark'] as const).map((theme) => (
+      <div
+        class="flex min-w-0 flex-col gap-1 p-1"
+        style={`background-color:${colorOf(tokens, '--surface-primary', theme)}`}
+      >
+        {STATUS_TONES.map((tone) => {
+          const part = (name: string) =>
+            colorOf(tokens, `--status-${tone}-${name}`, theme);
+          return (
+            <div
+              class="flex items-center justify-between gap-2 border p-3"
+              style={`background-color:${part('bg')};border-color:${part('border')};color:${part('text')}`}
+            >
+              <span class="min-w-0">
+                <b class="block text-sm capitalize">
+                  {tone} ({theme})
+                </b>
+                <code class="text-xs break-all">--status-{tone}-*</code>
+              </span>
+              <span
+                class="size-6 shrink-0"
+                style={`background-color:${part('strong')}`}
+                data-swatch
+              />
+            </div>
+          );
+        })}
+      </div>
+    ))
+  }
+</div>
+
+<Band id="type">Type</Band>
+<Specimen title="Alumni Sans, display" source="font-display">
+  <div class="flex flex-col gap-5">
+    {
+      display.map(([role, source, classes, sample]) => (
+        <div>
+          <p class={`font-display text-(--content-heading) ${classes}`}>
+            {sample}
+          </p>
+          <p class="mt-1 text-xs text-(--content-meta)">
+            {role} · {source}
+          </p>
+        </div>
+      ))
+    }
+    <div>
+      <p class="font-display-italic text-4xl font-black">Alumni italic</p>
+      <p class="mt-1 text-xs text-(--content-meta)">font-display-italic</p>
+    </div>
+    <div class="flex flex-wrap gap-x-6 gap-y-3">
+      {
+        weights.map(([cls, weight]) => (
+          <div class="text-center">
+            <span class={`block font-display text-4xl leading-none ${cls}`}>
+              Elco
+            </span>
+            <span class="text-xs text-(--content-meta)">{weight}</span>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</Specimen>
+<Specimen title="Cabin, text (400 to 600)" source="font-sans">
+  <div class="flex flex-col gap-3">
+    {
+      sans.map(([classes, role]) => (
+        <p class={classes}>
+          {role}. Orders placed online are ready in about two hours.
+        </p>
+      ))
+    }
+    <p><b class="font-semibold">Semibold</b> and <em>italic</em> text.</p>
+  </div>
+</Specimen>
+<Specimen title="Post text" source="styles/post-body.css" page>
+  <div class="post-body">
+    <h2>Heading in a post</h2>
+    <h3>Smaller heading</h3>
+    <p>
+      A paragraph, with <a href="#type">a link in it</a>. Lines stop at 72
+      characters.
+    </p>
+    <ul>
+      <li>A list item</li>
+      <li>Another</li>
+    </ul>
+    <blockquote><p>A quote from the shop.</p></blockquote>
+  </div>
+</Specimen>
+
+<Band id="icons">Icons and marks</Band>
+<Specimen title="Brand marks" source="assets/icons">
+  <div class="flex flex-wrap items-center gap-8 text-(--content-heading)">
+    <Icon name="Logo" class="h-12 w-auto max-w-full" />
+    <Icon name="Monogram" class="h-12 w-auto" />
+    <Icon name="Icon" class="h-12 w-auto" />
+  </div>
+</Specimen>
+<Specimen title="Icons the site uses" source="Unicons (uil:*) and assets/icons">
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1">
+    {
+      SITE_ICONS.map((name) => (
+        <button
+          type="button"
+          class="flex cursor-copy flex-col items-center gap-2 bg-(--surface-primary) px-1 py-3"
+          data-copy={name}
+        >
+          <Icon name={name} class="size-6" />
+          <span class="text-xs break-all text-(--content-meta)">
+            {name.replace('uil:', '')}
+          </span>
+        </button>
+      ))
+    }
+  </div>
+</Specimen>
+
+<Band id="shape">Shape and spacing</Band>
+<div class="grid gap-1 lg:grid-cols-3">
+  <Specimen title="4px grid" source="gap-1">
+    <div class="grid w-30 grid-cols-2 gap-1" aria-hidden="true">
+      {[1, 2, 3, 4].map(() => <span class="h-7 bg-(--content-meta)" />)}
+    </div>
+    <p class="mt-3 text-sm text-(--content-meta)">
+      Every gap between blocks, and between the parts of one block. There is no
+      2px or 8px gap.
+    </p>
+  </Specimen>
+  <Specimen title="Rounded means pressable" source="rounded-sm">
+    <div class="flex gap-1">
+      <button
+        type="button"
+        class="rounded-sm bg-(--surface-tertiary) px-4 py-2 font-semibold"
+        >8.25</button
+      >
+      <span class="bg-(--surface-tertiary) px-4 py-2 font-semibold"
+        >One size</span
+      >
+    </div>
+    <p class="mt-3 text-sm text-(--content-meta)">
+      Only what can be pressed has corners. Labels and single values are square.
+    </p>
+  </Specimen>
+  <Specimen title="Square admin" source="/admin/*">
+    <span
+      class="inline-block bg-(--ui-button-surface) px-4 py-2 text-sm font-semibold text-(--ui-button-text)"
+      >Save</span
+    >
+    <p class="mt-3 text-sm text-(--content-meta)">
+      The admin never rounds a corner. Spinners excepted.
+    </p>
+  </Specimen>
+</div>
+
+<Band id="motion">Motion</Band>
+<Specimen title="Card entrance" source="styles/animations/card-entrance.css">
+  <div class="grid grid-cols-6 gap-1 [--cols:6]" data-wave aria-hidden="true">
+    {
+      [0, 1, 2, 3, 4, 5].map((i) => (
+        <span
+          class="article-card-wrapper aspect-square bg-(--surface-tertiary) opacity-100"
+          style={`--i:${i}`}
+        />
+      ))
+    }
+  </div>
+  <button
+    type="button"
+    class="mt-2 bg-(--surface-tertiary) px-4 py-2 text-sm font-semibold"
+    data-replay>Replay</button
+  >
+  <p class="mt-2 text-sm text-(--content-meta)">
+    Fade, grow from 0.95 and rise 10px, in a wave. Every card grid has this one.
+  </p>
+</Specimen>

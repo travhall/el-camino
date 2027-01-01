@@ -8,6 +8,7 @@ import { siteConfig } from '@/lib/site-config';
 import { getSiteContext } from '@/lib/siteContext';
 import { getShopStatusConfig } from '@/lib/shopStatus';
 import OpenStatusBadge from './OpenStatusBadge.astro';
+import { socialIcon } from '@/lib/socialLinks';
 import { safeJsonForScript } from '@/lib/safeJson';
 
 const currentYear = new Date().getFullYear();
@@ -166,7 +167,7 @@ try {
                   ]}
                 >
                   <Icon
-                    name={item.icon}
+                    name={socialIcon(item.platform)}
                     class="w-4.5 h-auto"
                     aria-hidden="true"
                   />

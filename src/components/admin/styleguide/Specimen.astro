@@ -1,0 +1,30 @@
+---
+// One example on the style guide: its name, the file it comes from, and it.
+interface Props {
+  title: string;
+  source: string;
+  /** Show it on the page colour, as on the site, not on a block. */
+  page?: boolean;
+  class?: string;
+}
+
+const { title, source, page = false, class: className } = Astro.props;
+---
+
+<div class="min-w-0 bg-(--surface-secondary)">
+  <div
+    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-4 border-(--surface-primary) px-4 py-2.5"
+  >
+    <h3 class="text-sm font-semibold text-(--content-body)">{title}</h3>
+    <code class="text-xs break-all text-(--content-meta)">{source}</code>
+  </div>
+  <div
+    class:list={[
+      'p-4',
+      page && 'border-4 border-(--surface-secondary) bg-(--surface-primary)',
+      className,
+    ]}
+  >
+    <slot />
+  </div>
+</div>

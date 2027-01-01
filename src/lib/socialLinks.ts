@@ -14,12 +14,24 @@ export interface SocialLink {
 export const KNOWN_PLATFORMS: Record<string, string> = {
   facebook: 'uil:facebook',
   instagram: 'uil:instagram',
-  tiktok: 'uil:tiktok',
+  tiktok: 'uil:link',
   twitter: 'uil:twitter',
   youtube: 'uil:youtube',
-  snapchat: 'uil:snapchat',
+  snapchat: 'uil:snapchat-ghost',
   linkedin: 'uil:linkedin',
 };
+
+/**
+ * The icon to draw for a platform. Read from the platform, not from the saved
+ * link: naming an icon that does not exist throws, and the footer is on every
+ * page. Unicons has no TikTok, and a platform typed by hand has nothing.
+ */
+export function socialIcon(platform: string): string {
+  const key = platform.trim().toLowerCase();
+  return Object.hasOwn(KNOWN_PLATFORMS, key)
+    ? KNOWN_PLATFORMS[key]
+    : 'uil:link';
+}
 
 const STORE = 'shop-config';
 const KEY = 'social-links';

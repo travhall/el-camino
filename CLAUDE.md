@@ -401,6 +401,15 @@ transformation must be added to that list too.
   tabs and fields and announces `cart:fulfillment`; the page script owns totals
   and the free-shipping line. Below 1024px the items fold into one row
   (`#items-toggle`), so an e2e on a small screen must open it first.
+- The style guide (`/admin/content/styleguide`, parts in
+  `src/components/admin/styleguide/`) renders the real components, so add a new
+  shared one there. Colour values are read from `global.css`
+  (`src/lib/admin/styleguide.ts`) because Tailwind only emits a colour variable
+  that something refers to. Its test fails when a palette stop comes into or out
+  of use, or an icon is added or dropped: update the list it names.
+- A social link's icon comes from its platform (`socialIcon`,
+  `src/lib/socialLinks.ts`), never the saved `icon`: naming an icon that does not
+  exist throws, and the footer and menu are on every page (TikTok did this).
 - Never remove or flatten a fade or entrance animation to win paint time. Chrome
   leaves an `opacity: 0` element out of LCP until it shows, so start it at 0.001
   instead (`opacity-[0.001]` as on a post's cover, or a `from` keyframe at 0.001

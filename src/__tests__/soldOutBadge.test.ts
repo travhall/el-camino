@@ -39,7 +39,7 @@ describe('Flags elsewhere', () => {
   it.each([
     'src/scripts/mini-cart-client.ts',
     'src/lib/cart/pageCards.ts',
-    'src/components/OpenStatusBadge.astro',
+    'src/lib/openStatus.ts',
     'src/components/Notification.astro',
     'src/lib/product/backInStockForm.ts',
   ])('uses the shop green, not the bright state green, in %s', (file) => {
@@ -51,7 +51,13 @@ describe('Flags elsewhere', () => {
   });
 
   it('shows the shop as closed in the sold-out brown, never error red', () => {
-    const source = readFileSync('src/components/OpenStatusBadge.astro', 'utf8');
+    // The chip's classes live in openStatus.ts; the badge puts them on
+    const source = [
+      'src/lib/openStatus.ts',
+      'src/components/OpenStatusBadge.astro',
+    ]
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n');
 
     expect(source).toContain('bg-elco-sweet-tea-700');
     expect(source).not.toContain('bg-state-error-surface');
@@ -60,6 +66,7 @@ describe('Flags elsewhere', () => {
 
   it.each([
     ...BADGES,
+    'src/lib/openStatus.ts',
     'src/scripts/mini-cart-client.ts',
     'src/lib/cart/pageCards.ts',
   ])('has square corners in %s', (file) => {

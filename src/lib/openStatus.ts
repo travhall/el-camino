@@ -11,6 +11,16 @@ import { formatTime } from '@/lib/admin/storefront';
 
 export const SHOP_TIMEZONE = 'America/Chicago';
 
+/** The open/closed chip, read by the badge and the style guide. */
+export const STATUS_CHIP = 'font-bold px-2.5 py-1 text-nowrap';
+
+// The same two as the flags on photos: green for good news, brown for "not
+// right now". Red is for something gone wrong, and a closed shop is not.
+export const STATUS_CHIP_TONES = {
+  open: ['bg-elco-fig-leaf-600', 'text-elco-beeswax-100'],
+  closed: ['bg-elco-sweet-tea-700', 'text-elco-beeswax-100'],
+};
+
 export interface HoursRow {
   day: string;
   isOpen: boolean;

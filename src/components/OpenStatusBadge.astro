@@ -3,6 +3,8 @@
 // Displays a live open/closed badge driven by siteConfig.hours.
 // Admin overrides (manual mode or holiday list) take priority over the schedule.
 // Uses a data attribute so multiple instances can coexist on the same page.
+import { STATUS_CHIP } from '@/lib/openStatus';
+
 interface Props {
   class?: string;
   /** Add when it opens next ("Closed · opens Wed 11am") or when it closes. */
@@ -16,7 +18,8 @@ const { class: className = '', detail = false } = Astro.props;
   data-open-status-badge
   data-open-status-detail={detail ? '' : undefined}
   class:list={[
-    'hidden font-bold px-2.5 py-1 text-nowrap',
+    'hidden',
+    STATUS_CHIP,
     detail ? 'text-sm' : 'text-xs',
     className,
   ]}></span>
@@ -29,6 +32,7 @@ const { class: className = '', detail = false } = Astro.props;
     shopClock,
     holidayOn,
     scheduleToday,
+    STATUS_CHIP_TONES,
     type HolidayHours,
     type HoursRow,
   } from '@/lib/openStatus';
@@ -83,13 +87,6 @@ const { class: className = '', detail = false } = Astro.props;
       wantsDetail && detail ? `${text} · ${detail}` : text
     );
   }
-
-  // The same two as the flags on photos: green for good news, brown for "not
-  // right now". Red is for something gone wrong, and a closed shop is not.
-  const TONES = {
-    open: ['bg-elco-fig-leaf-600', 'text-elco-beeswax-100'],
-    closed: ['bg-elco-sweet-tea-700', 'text-elco-beeswax-100'],
-  };
 
   async function updateOpenStatusBadges() {
     const badges = document.querySelectorAll<HTMLElement>(
@@ -148,10 +145,10 @@ const { class: className = '', detail = false } = Astro.props;
 
     // ── 3. Update badge UI ───────────────────────────────────────────────────
     const tone = isOpenNow ? 'open' : 'closed';
-    const ALL_TONES = Object.values(TONES).flat();
+    const ALL_TONES = Object.values(STATUS_CHIP_TONES).flat();
     badges.forEach((badge) => {
       badge.classList.remove('hidden', ...ALL_TONES);
-      badge.classList.add(...TONES[tone]);
+      badge.classList.add(...STATUS_CHIP_TONES[tone]);
       setStatusText(badge, isOpenNow ? 'Open Now' : 'Closed', detail);
     });
   }
