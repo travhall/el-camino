@@ -454,6 +454,9 @@
     flex-direction: column;
     gap: 0.25rem;
     padding-bottom: 0.25rem;
+    /* That line parts the card from side fill below it. Where the card is the
+       tallest there is none: let the line fall in the band gap, not add to it. */
+    margin-bottom: -0.25rem;
     background: var(--surface-primary);
   }
 
