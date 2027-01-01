@@ -27,12 +27,14 @@ const PAGE = `
   <input type="radio" name="mode" value="auto" checked />
   <input type="radio" name="mode" value="closed" />
   <div id="until-row" class="hidden"></div>
-  <input type="radio" name="type" value="specific" checked />
-  <input type="radio" name="type" value="recurring" />
-  <div id="specific-date-row"></div>
-  <div id="recurring-date-row" class="hidden"></div>
-  <select id="holiday-month"><option value="">Month</option><option value="2">Feb</option><option value="4">Apr</option><option value="12">Dec</option></select>
-  <select id="holiday-day"><option value="">Day</option></select>`;
+  <form data-holiday-form>
+    <input type="radio" name="type" value="specific" checked />
+    <input type="radio" name="type" value="recurring" />
+    <div id="specific-date-row" data-specific-row></div>
+    <div id="recurring-date-row" data-recurring-row class="hidden"></div>
+    <select id="holiday-month" name="recurringMonth"><option value="">Month</option><option value="2">Feb</option><option value="4">Apr</option><option value="12">Dec</option></select>
+    <select id="holiday-day" name="recurringDay"><option value="">Day</option></select>
+  </form>`;
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const rows = () => [...document.querySelectorAll<HTMLElement>('.hours-row')];

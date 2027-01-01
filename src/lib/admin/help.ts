@@ -93,6 +93,7 @@ const HELP: Record<string, Help> = {
     lines: [
       'Open or closed right now, weekly hours, holidays and short days.',
       'Right now wins, then holidays, then weekly hours. Pickup times follow.',
+      'A holiday or “Close for today” can put its own banner up. It comes down by itself.',
       'A change can take a few minutes to reach visitors.',
     ],
   },

@@ -2,6 +2,7 @@
 // Close for today, or back to the regular hours. On Today and Shop; each comes
 // back to the page it was pressed on. Both ask first (plan 243).
 import Button from './Button.astro';
+import { noticeDay } from '@/lib/admin/storefront';
 import type { StorefrontView } from '@/lib/admin/today';
 
 interface Props {
@@ -20,7 +21,10 @@ const { status, from } = Astro.props;
         action="/api/admin/shop-status"
         data-confirm="Close the shop for today? The website will say Closed until tomorrow. To undo it, press Back to regular hours."
         data-confirm-action="Close for today"
+        data-confirm-notice={`We’re closed today, ${noticeDay(status.today)}.`}
       >
+        <input type="hidden" name="announce" value="" />
+        <input type="hidden" name="notice" value="" />
         <input type="hidden" name="action" value="save-override" />
         <input type="hidden" name="mode" value="closed" />
         <input type="hidden" name="until" value={status.today} />

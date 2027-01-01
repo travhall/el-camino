@@ -13,11 +13,14 @@ export interface HolidayEntry {
   recurring?: string; // "MM-DD" — matches that month/day every year
   open?: string; // "HH:MM"; with `close`, a short day instead of closed
   close?: string; // "HH:MM"
+  notice?: string; // shown across the site around the day (closureNotice)
 }
 
 export interface ShopStatusConfig {
   mode: 'auto' | 'open' | 'closed';
   until?: string; // "YYYY-MM-DD" inclusive — override reverts after this date
+  /** Shown across the site while a forced close lasts. */
+  notice?: string;
   holidays: HolidayEntry[];
 }
 

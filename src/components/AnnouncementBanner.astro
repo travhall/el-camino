@@ -15,16 +15,23 @@ import {
   getAnnouncementBanner,
   resolveAnnouncementBanner,
 } from '@/lib/announcementBanner';
+import { closureNotice } from '@/lib/openStatus';
+import { getShopStatusConfig } from '@/lib/shopStatus';
 
 const COOKIE_NAME = 'ec-banner-dismissed';
 
-const banner = await getAnnouncementBanner();
+const [banner, shopStatus] = await Promise.all([
+  getAnnouncementBanner(),
+  getShopStatusConfig(),
+]);
 
 const todayStr = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Chicago',
 }).format(new Date()); // "YYYY-MM-DD"
 
-const text = resolveAnnouncementBanner(banner, todayStr);
+// A closure's own words take the banner's place while they apply
+const closure = closureNotice(shopStatus, todayStr);
+const text = closure?.text ?? resolveAnnouncementBanner(banner, todayStr);
 // `dismissKey` is text-bound: a new banner with different copy invalidates
 // the previous dismissal automatically.
 const dismissKey = text ? `banner-dismissed:${text}` : '';
@@ -33,7 +40,7 @@ const dismissKey = text ? `banner-dismissed:${text}` : '';
 // skip rendering entirely. No element in DOM, no CLS, no JS reveal needed.
 const dismissedCookie = Astro.cookies.get(COOKIE_NAME)?.value;
 const showBanner = !!text && dismissedCookie !== dismissKey;
-const linkUrl = banner.linkUrl ?? '';
+const linkUrl = closure ? '' : (banner.linkUrl ?? '');
 const isExternal = linkUrl.startsWith('https://');
 
 const nonce = Astro.locals.nonce;

@@ -22,7 +22,9 @@ import { getShopHoursRaw, formatTime } from '@/lib/shopHours';
 import type { ShopHoursEntry } from '@/lib/shopHours';
 import { getAnnouncementBanner } from '@/lib/announcementBanner';
 import { getSalePageVisible } from '@/lib/saleVisibility';
-import { bannerStatus } from '@/lib/admin/storefront';
+import { bannerStatus, groupHolidays } from '@/lib/admin/storefront';
+import { closureNotice } from '@/lib/openStatus';
+import type { ClosureNotice } from '@/lib/openStatus';
 import type { AnnouncementBanner } from '@/lib/announcementBanner';
 import { listActivity } from '@/lib/admin/activityLog';
 import type { Activity } from '@/lib/admin/activityLog';
@@ -383,9 +385,41 @@ export function describeBanner(
   };
 }
 
+/** What the week list cannot say: today's exception and the next holiday. */
+export function describeClosures(config: ShopStatusConfig, now: Date) {
+  const { date: today, weekday } = storeClock(now);
+  const resolved = resolveShopStatus(config, today);
+  const todayException =
+    resolved.source === 'auto'
+      ? null
+      : resolved.source === 'override'
+        ? `${resolved.status === 'open' ? 'Open' : 'Closed'} (set by hand)`
+        : resolved.status === 'short'
+          ? `${formatTime(resolved.open)} to ${formatTime(resolved.close)} (${resolved.label})`
+          : `Closed (${resolved.label})`;
+  const next = groupHolidays(config.holidays, today).upcoming.find(
+    (h) => h.next > today
+  );
+  return {
+    weekday,
+    todayException,
+    nextHoliday: next
+      ? { label: next.label, date: next.next, short: Boolean(next.open) }
+      : null,
+  };
+}
+
 export interface Storefront {
   status: StorefrontView;
   banner: BannerView;
+  /** A closure's words, on the site in place of the banner. */
+  notice: ClosureNotice | null;
+  /** The next holiday after today. */
+  nextHoliday: { label: string; date: string; short: boolean } | null;
+  /** Today's holiday or forced close, for the week list; null on a usual day. */
+  todayException: string | null;
+  /** "Friday" */
+  weekday: string;
   /** Whether the Sale link is in the site's menu. */
   saleShown: boolean;
 }
@@ -405,6 +439,8 @@ export async function loadStorefront(
     return {
       status,
       banner: describeBanner(banner, status.today),
+      notice: closureNotice(config, status.today),
+      ...describeClosures(config, now),
       saleShown,
     };
   });

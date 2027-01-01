@@ -4,12 +4,19 @@
 // showing, previews what is typed, and counts characters.
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
+import BannerWarning from '@/components/admin/BannerWarning.astro';
 import Button from '@/components/admin/Button.astro';
 import Field from '@/components/admin/Field.astro';
 import Flash from '@/components/admin/Flash.astro';
 import Switch from '@/components/admin/Switch.astro';
 import { getAnnouncementBanner } from '@/lib/announcementBanner';
-import { bannerStatus, EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
+import {
+  bannerStatus,
+  EMPTY_BANNER_MESSAGE,
+  noticeSays,
+} from '@/lib/admin/storefront';
+import { closureNotice } from '@/lib/openStatus';
+import { getShopStatusConfig } from '@/lib/shopStatus';
 import { storeClock } from '@/lib/admin/today';
 import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
 import { bannerSaved } from '@/lib/admin/savedMessages';
@@ -19,6 +26,7 @@ const emptyMessage = Astro.url.searchParams.get('error') === 'empty-message';
 const banner = await getAnnouncementBanner();
 const today = storeClock(new Date()).date;
 const status = bannerStatus(banner, today);
+const notice = closureNotice(await getShopStatusConfig(), today);
 const done = saved ? bannerSaved({ ...banner, state: status.state }) : null;
 
 const STATE_CLASS = {
@@ -51,6 +59,14 @@ const STATE_CLASS = {
           class={`font-semibold ${STATE_CLASS}`}>{status.label}</span
         >
       </p>
+
+      {
+        notice && (
+          <p class="bg-(--status-warning-bg) px-3 py-3 text-sm text-(--status-warning-text)">
+            {noticeSays(notice)} It takes the banner’s place until then.
+          </p>
+        )
+      }
 
       <!-- Preview: follows the message as it is typed; hidden when there is none -->
       <div
@@ -117,6 +133,8 @@ const STATE_CLASS = {
         block={false}
         hint="It stops on this date. Leave blank to keep showing it until you switch it off."
       />
+
+      <BannerWarning />
 
       <div class="admin-save bg-(--surface-secondary) px-3 py-3">
         <Button type="submit" fullWidth>Save banner</Button>

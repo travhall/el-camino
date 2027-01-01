@@ -245,6 +245,10 @@ transformation must be added to that list too.
   all use, so pickup times skip closures (a forced close with no end date only
   skips the day of ordering). The shop-status blob is saved
   whole (read, change, write), so two saves in the same instant can drop one.
+- The banner is words only; hours change by holidays and the forced open or
+  closed. A holiday (`notice`) or forced close can carry its own words, which
+  `closureNotice` (`openStatus.ts`) puts across the site in place of the banner
+  (a holiday's from `NOTICE_DAYS` before). It never touches the saved banner.
 - On a Storefront page with several forms, give each editable form
   `data-keep="Name"` so saving one does not drop what is typed in the others
   (`src/scripts/adminKeepEdits.ts`). A list's Remove form takes

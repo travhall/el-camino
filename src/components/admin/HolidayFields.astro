@@ -1,0 +1,181 @@
+---
+// The fields of a holiday, for adding one and for changing a saved one. The
+// page's scripts find them by name and data attribute inside
+// `form[data-holiday-form]`; `prefix` only keeps the ids apart.
+import { MONTHS, daysInMonth, parseMonthDay } from '@/lib/admin/storefront';
+import { NOTICE_DAYS } from '@/lib/openStatus';
+import { inputClasses } from '@/lib/admin/ui';
+import type { HolidayEntry } from '@/lib/shopStatus';
+
+interface Props {
+  prefix: string;
+  today: string;
+  holiday?: HolidayEntry;
+  /** A date already gone by must still be saveable. */
+  past?: boolean;
+}
+
+const { prefix, today, holiday, past = false } = Astro.props;
+
+const yearly = Boolean(holiday?.recurring);
+const short = Boolean(holiday?.open && holiday.close);
+const [month, day] = yearly
+  ? holiday!.recurring!.split('-').map(Number)
+  : [0, 0];
+const days =
+  yearly && parseMonthDay(holiday!.recurring!) ? daysInMonth(month!) : 31;
+
+const field = inputClasses({ block: false });
+const LABEL = 'text-sm font-semibold text-(--content-heading)';
+const RADIO =
+  'flex min-h-11 cursor-pointer items-center gap-2 text-sm text-(--content-body)';
+const DOT = 'accent-(--content-heading)';
+---
+
+<div>
+  <label class={`${LABEL} mb-1 block`} for={`${prefix}-label`}
+    >Holiday name</label
+  >
+  <input
+    type="text"
+    id={`${prefix}-label`}
+    name="label"
+    value={holiday?.label}
+    placeholder="e.g. Easter, Thanksgiving, Staff Retreat"
+    required
+    class={inputClasses()}
+  />
+</div>
+
+<fieldset>
+  <legend class={LABEL}>Date type</legend>
+  <div class="flex items-center gap-6">
+    <label class={RADIO}>
+      <input
+        type="radio"
+        name="type"
+        value="specific"
+        checked={!yearly}
+        class={DOT}
+      />
+      One day
+    </label>
+    <label class={RADIO}>
+      <input
+        type="radio"
+        name="type"
+        value="recurring"
+        checked={yearly}
+        class={DOT}
+      />
+      Every year
+    </label>
+  </div>
+</fieldset>
+
+<div data-specific-row class:list={[yearly && 'hidden']}>
+  <label class={`${LABEL} mb-1 block`} for={`${prefix}-date`}>Date</label>
+  <input
+    type="date"
+    id={`${prefix}-date`}
+    name="date"
+    value={holiday?.date}
+    min={past ? undefined : today}
+    class={`${field} max-w-48`}
+  />
+</div>
+
+<div data-recurring-row class:list={[!yearly && 'hidden']}>
+  <p class={`${LABEL} mb-1`}>Month and day</p>
+  <div class="flex flex-wrap items-center gap-2">
+    <label class="sr-only" for={`${prefix}-month`}>Month</label>
+    <select id={`${prefix}-month`} name="recurringMonth" class={field}>
+      <option value="">Month</option>
+      {
+        MONTHS.map((name, i) => (
+          <option value={String(i + 1)} selected={month === i + 1}>
+            {name}
+          </option>
+        ))
+      }
+    </select>
+    <label class="sr-only" for={`${prefix}-day`}>Day</label>
+    <select id={`${prefix}-day`} name="recurringDay" class={field}>
+      <option value="">Day</option>
+      {
+        Array.from({ length: days }, (_, i) => (
+          <option value={String(i + 1)} selected={day === i + 1}>
+            {i + 1}
+          </option>
+        ))
+      }
+    </select>
+  </div>
+  <p class="mt-1.5 text-xs text-(--content-meta)">
+    The year does not matter: it closes on this day every year.
+  </p>
+</div>
+
+<fieldset>
+  <legend class={LABEL}>That day</legend>
+  <div class="flex items-center gap-6">
+    <label class={RADIO}>
+      <input
+        type="radio"
+        name="hours"
+        value="closed"
+        checked={!short}
+        class={DOT}
+      />
+      Closed all day
+    </label>
+    <label class={RADIO}>
+      <input
+        type="radio"
+        name="hours"
+        value="short"
+        checked={short}
+        class={DOT}
+      />
+      Short day
+    </label>
+  </div>
+</fieldset>
+
+<div data-short-row class:list={[!short && 'hidden']}>
+  <div class="flex flex-wrap gap-2">
+    <label class="flex flex-col gap-1">
+      <span class={LABEL}>Opens</span>
+      <input type="time" name="open" value={holiday?.open} class={field} />
+    </label>
+    <label class="flex flex-col gap-1">
+      <span class={LABEL}>Closes</span>
+      <input type="time" name="close" value={holiday?.close} class={field} />
+    </label>
+  </div>
+</div>
+
+<div>
+  <label class={RADIO}>
+    <input
+      type="checkbox"
+      name="announce"
+      value="1"
+      checked={Boolean(holiday?.notice)}
+      class="h-6 w-6 shrink-0 accent-(--content-heading)"
+    />
+    Tell visitors with a banner
+  </label>
+  <label class="sr-only" for={`${prefix}-notice`}>Words for visitors</label>
+  <textarea
+    id={`${prefix}-notice`}
+    name="notice"
+    rows="2"
+    maxlength="200"
+    placeholder="Leave blank and we write it from the name and date"
+    class={inputClasses()}>{holiday?.notice}</textarea
+  >
+  <p class="mt-1.5 text-xs text-(--content-meta)">
+    Shows from {NOTICE_DAYS} days before through the day, in place of your banner.
+  </p>
+</div>

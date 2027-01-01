@@ -47,6 +47,8 @@ export interface HolidayHours {
   /** "HH:MM" 24h; both set on a short day. */
   open?: string;
   close?: string;
+  /** Words to show across the site around this day. */
+  notice?: string;
 }
 
 /** The holiday on "YYYY-MM-DD". A one-time entry beats a yearly one. */
@@ -202,6 +204,44 @@ export function nextOpening(
     }
     if (offset === 1) return `tomorrow ${range.openLabel}`;
     return `${dayName.slice(0, 3)} ${range.openLabel}`;
+  }
+  return null;
+}
+
+/** How long before a holiday its notice starts to show. */
+export const NOTICE_DAYS = 3;
+
+export interface ClosureNotice {
+  text: string;
+  /** "YYYY-MM-DD", the last day it shows; none for a close with no end date. */
+  last?: string;
+}
+
+/**
+ * The words a closure puts across the site today, in place of the banner: from
+ * "Close for today" (or a forced close), else from a holiday from NOTICE_DAYS
+ * before it until the day itself. It has no switch of its own: it goes when the
+ * closure does.
+ */
+export function closureNotice(
+  status: {
+    mode: 'auto' | 'open' | 'closed';
+    until?: string;
+    notice?: string;
+    holidays: HolidayHours[];
+  },
+  today: string
+): ClosureNotice | null {
+  const forced =
+    status.mode !== 'auto' && (!status.until || status.until >= today);
+  if (forced && status.mode === 'closed' && status.notice) {
+    return { text: status.notice, last: status.until };
+  }
+  // Forced open: today's holiday is not being kept, so it is not announced
+  for (let ahead = forced ? 1 : 0; ahead <= NOTICE_DAYS; ahead++) {
+    const date = addDays(today, ahead);
+    const text = holidayOn(status.holidays, date)?.notice;
+    if (text) return { text, last: date };
   }
   return null;
 }

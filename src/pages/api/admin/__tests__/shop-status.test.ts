@@ -417,3 +417,125 @@ describe('removing a holiday, with Undo', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('closure notices', () => {
+  const saved = () => vi.mocked(saveShopStatusConfig).mock.calls.at(-1)![0];
+  const closeToday = (extra: Record<string, string>) =>
+    POST(
+      makeContext({
+        action: 'save-override',
+        mode: 'closed',
+        until: '2027-01-01',
+        ...extra,
+      })
+    );
+  const addHoliday = (extra: Record<string, string>) =>
+    POST(
+      makeContext({
+        action: 'add-holiday',
+        label: 'New Year',
+        type: 'specific',
+        date: '2027-01-01',
+        ...extra,
+      })
+    );
+
+  it('keeps words for a close only when "Tell visitors" was ticked', async () => {
+    await closeToday({ announce: '', notice: 'Gone fishing.' });
+    expect(saved().notice).toBeUndefined();
+    await closeToday({ announce: '1', notice: 'Gone fishing.' });
+    expect(saved().notice).toBe('Gone fishing.');
+    await closeToday({ announce: '1', notice: ' ' });
+    expect(saved().notice).toBe('We’re closed today.');
+  });
+
+  it('drops the words when going back to the regular hours', async () => {
+    await closeToday({ mode: 'auto', announce: '1', notice: 'Gone.' });
+    expect(saved().notice).toBeUndefined();
+  });
+
+  it('writes a holiday’s words when the box is left blank', async () => {
+    await addHoliday({ announce: '1', notice: '' });
+    expect(saved().holidays.at(-1)!.notice).toBe(
+      'We’re closed Friday, January 1 (New Year).'
+    );
+  });
+
+  it('cuts long words to the banner’s length', async () => {
+    await addHoliday({ announce: '1', notice: 'a'.repeat(300) });
+    expect(saved().holidays.at(-1)!.notice).toHaveLength(200);
+  });
+
+  it('puts a removed holiday back with its words', async () => {
+    await POST(
+      makeContext({
+        action: 'restore-holiday',
+        id: '1',
+        label: 'New Year',
+        date: '2027-01-01',
+        notice: 'Gone.',
+      })
+    );
+    expect(saved().holidays.at(-1)!.notice).toBe('Gone.');
+  });
+});
+
+describe('update-holiday', () => {
+  const saved = () => vi.mocked(saveShopStatusConfig).mock.calls.at(-1)![0];
+  const change = (extra: Record<string, string>) =>
+    POST(
+      makeContext({
+        action: 'update-holiday',
+        id: 'b',
+        label: 'Stocktake',
+        type: 'specific',
+        date: '2027-02-02',
+        ...extra,
+      })
+    );
+
+  beforeEach(() => {
+    vi.mocked(getShopStatusConfig).mockResolvedValue({
+      ...baseConfig(),
+      holidays: [
+        { id: 'a', label: 'One', recurring: '01-01' },
+        {
+          id: 'b',
+          label: 'Two',
+          recurring: '02-01',
+          open: '11:00',
+          close: '15:00',
+          notice: 'Old words.',
+        },
+      ],
+    });
+  });
+
+  it('replaces that holiday in place and leaves the others', async () => {
+    const res = await change({});
+    expect(res.headers.get('Location')).toBe(
+      '/admin/storefront/hours?saved=holiday'
+    );
+    // Closed all day now, and no longer announced: nothing old is carried over
+    expect(saved().holidays).toEqual([
+      { id: 'a', label: 'One', recurring: '01-01' },
+      { id: 'b', label: 'Stocktake', date: '2027-02-02' },
+    ]);
+  });
+
+  it('says a change was refused, not an add', async () => {
+    const res = await change({ date: 'soon' });
+    expect(res.headers.get('Location')).toBe(
+      '/admin/storefront/hours?edit=1&error=invalid-date'
+    );
+    expect(saveShopStatusConfig).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back a holiday removed elsewhere', async () => {
+    const res = await change({ id: 'gone' });
+    expect(res.headers.get('Location')).toBe(
+      '/admin/storefront/hours?removed=holiday'
+    );
+    expect(saveShopStatusConfig).not.toHaveBeenCalled();
+  });
+});

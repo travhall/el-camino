@@ -8,15 +8,14 @@ import AdminLayout from '@/layouts/AdminLayout.astro';
 import LastChanged from '@/components/admin/LastChanged.astro';
 import Button from '@/components/admin/Button.astro';
 import RowDetails from '@/components/admin/RowDetails.astro';
+import HolidayFields from '@/components/admin/HolidayFields.astro';
+import SavedHoliday from '@/components/admin/SavedHoliday.astro';
 import Switch from '@/components/admin/Switch.astro';
 import Flash from '@/components/admin/Flash.astro';
 import { flashClasses, inputClasses } from '@/lib/admin/ui';
 import { describeStorefront } from '@/lib/admin/today';
 import {
-  MONTHS,
   dayHoursLabel,
-  daysInMonth,
-  formatTime,
   groupHolidays,
   monthDayLabel,
 } from '@/lib/admin/storefront';
@@ -53,23 +52,17 @@ const holidayError = [
   'invalid-date',
   'invalid-hours',
 ].includes(error ?? '');
+// A change to a saved holiday, not a new one
+const editing = params.has('edit');
+const not = editing ? 'Holiday not changed.' : 'Holiday not added.';
 const HEADING = 'px-1 pb-2 text-sm font-semibold text-(--content-meta)';
 const LABEL = 'text-sm font-semibold text-(--content-heading)';
 const CHIP =
   'flex min-h-11 items-center justify-center bg-(--surface-secondary) px-2 text-center text-sm font-semibold text-(--content-body) peer-checked:bg-(--content-heading) peer-checked:text-(--surface-primary) peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-(--content-body)';
-const RADIO =
-  'flex min-h-11 cursor-pointer items-center gap-2 text-sm text-(--content-body)';
 
 function holidayWhen(h: { date?: string; recurring?: string; next?: string }) {
   if (h.date) return formatFullDate(h.date);
   return `Every ${monthDayLabel(h.recurring!)}`;
-}
-
-/** " · 10am to 2pm" on a short day, nothing on a closed one. */
-function shortWhen(h: { open?: string; close?: string }) {
-  return h.open && h.close
-    ? ` · ${formatTime(h.open)} to ${formatTime(h.close)}`
-    : '';
 }
 ---
 
@@ -105,19 +98,18 @@ function shortWhen(h: { open?: string; close?: string }) {
   }
   {
     error === 'missing-label' && (
-      <Flash tone="danger">Holiday not added. Give it a name.</Flash>
+      <Flash tone="danger">{not} Give it a name.</Flash>
     )
   }
   {
     error === 'invalid-date' && (
-      <Flash tone="danger">Holiday not added. Choose a valid date.</Flash>
+      <Flash tone="danger">{not} Choose a valid date.</Flash>
     )
   }
   {
     error === 'invalid-hours' && (
       <Flash tone="danger">
-        Holiday not added. A short day needs an opening time and a later closing
-        time.
+        {not} A short day needs an opening time and a later closing time.
       </Flash>
     )
   }
@@ -321,186 +313,37 @@ function shortWhen(h: { open?: string; close?: string }) {
         <ul id="holiday-list" class="flex flex-col gap-1">
           {
             upcoming.map((h) => (
-              <li
-                class="holiday-row flex min-h-14 items-center gap-3 bg-(--surface-secondary) px-3 py-2.5"
-                data-undo-row={h.id}
-              >
-                <div class="min-w-0 flex-1">
-                  <p class="font-semibold text-(--content-heading) wrap-break-word">
-                    {h.label}
-                  </p>
-                  <p class="text-sm text-(--content-meta)">
-                    {h.date
+              <li class="holiday-row" data-undo-row={h.id}>
+                <SavedHoliday
+                  holiday={h}
+                  today={today}
+                  when={
+                    h.date
                       ? `${holidayWhen(h)} · One-time`
-                      : `${holidayWhen(h)} · next ${formatFullDate(h.next)} · Annual`}
-                    {shortWhen(h)}
-                  </p>
-                </div>
-                <form
-                  method="POST"
-                  action="/api/admin/shop-status"
-                  data-undo-remove={h.label}
-                  data-undo-restore="restore-holiday"
-                >
-                  <input type="hidden" name="action" value="remove-holiday" />
-                  <input type="hidden" name="id" value={h.id} />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    aria-label={`Remove ${h.label}`}
-                  >
-                    Remove
-                  </Button>
-                </form>
+                      : `${holidayWhen(h)} · next ${formatFullDate(h.next)} · Annual`
+                  }
+                />
               </li>
             ))
           }
         </ul>
 
-        <RowDetails id="add-holiday" label="Add a holiday" open={holidayError}>
+        <RowDetails
+          id="add-holiday"
+          label="Add a holiday"
+          open={holidayError && !editing}
+        >
           <span slot="sub">Closed, or shorter hours</span>
           <form
             method="POST"
             action="/api/admin/shop-status"
             class="flex flex-col gap-3"
             id="add-holiday-form"
+            data-holiday-form
             data-keep="New holiday"
           >
             <input type="hidden" name="action" value="add-holiday" />
-
-            <div>
-              <label class={`${LABEL} mb-1 block`} for="holiday-label"
-                >Holiday name</label
-              >
-              <input
-                type="text"
-                id="holiday-label"
-                name="label"
-                placeholder="e.g. Easter, Thanksgiving, Staff Retreat"
-                required
-                class={inputClasses()}
-              />
-            </div>
-
-            <fieldset>
-              <legend class={LABEL}>Date type</legend>
-              <div class="flex items-center gap-6">
-                <label class={RADIO}>
-                  <input
-                    type="radio"
-                    name="type"
-                    value="specific"
-                    id="type-specific"
-                    checked
-                    class="accent-(--content-heading)"
-                  />
-                  One day
-                </label>
-                <label class={RADIO}>
-                  <input
-                    type="radio"
-                    name="type"
-                    value="recurring"
-                    id="type-recurring"
-                    class="accent-(--content-heading)"
-                  />
-                  Every year
-                </label>
-              </div>
-            </fieldset>
-
-            <div id="specific-date-row">
-              <label class={`${LABEL} mb-1 block`} for="holiday-date"
-                >Date</label
-              >
-              <input
-                type="date"
-                id="holiday-date"
-                name="date"
-                min={today}
-                class={`${field} max-w-48`}
-              />
-            </div>
-
-            <div id="recurring-date-row" class="hidden">
-              <p class={`${LABEL} mb-1`}>Month and day</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <label class="sr-only" for="holiday-month">Month</label>
-                <select id="holiday-month" name="recurringMonth" class={field}>
-                  <option value="">Month</option>
-                  {
-                    MONTHS.map((name, i) => (
-                      <option value={String(i + 1)}>{name}</option>
-                    ))
-                  }
-                </select>
-                <label class="sr-only" for="holiday-day">Day</label>
-                <select
-                  id="holiday-day"
-                  name="recurringDay"
-                  class={field}
-                  data-max-days={daysInMonth(1)}
-                >
-                  <option value="">Day</option>
-                  {
-                    Array.from({ length: 31 }, (_, i) => (
-                      <option value={String(i + 1)}>{i + 1}</option>
-                    ))
-                  }
-                </select>
-              </div>
-              <p class="mt-1.5 text-xs text-(--content-meta)">
-                The year does not matter: it closes on this day every year.
-              </p>
-            </div>
-
-            <fieldset>
-              <legend class={LABEL}>That day</legend>
-              <div class="flex items-center gap-6">
-                <label class={RADIO}>
-                  <input
-                    type="radio"
-                    name="hours"
-                    value="closed"
-                    checked
-                    class="accent-(--content-heading)"
-                  />
-                  Closed all day
-                </label>
-                <label class={RADIO}>
-                  <input
-                    type="radio"
-                    name="hours"
-                    value="short"
-                    class="accent-(--content-heading)"
-                  />
-                  Short day
-                </label>
-              </div>
-            </fieldset>
-
-            <div id="short-hours-row" class="hidden">
-              <div class="flex flex-wrap gap-2">
-                <label class="flex flex-col gap-1">
-                  <span class={LABEL}>Opens</span>
-                  <input
-                    type="time"
-                    name="open"
-                    id="short-open"
-                    class={field}
-                  />
-                </label>
-                <label class="flex flex-col gap-1">
-                  <span class={LABEL}>Closes</span>
-                  <input
-                    type="time"
-                    name="close"
-                    id="short-close"
-                    class={field}
-                  />
-                </label>
-              </div>
-            </div>
+            <HolidayFields prefix="holiday" today={today} />
 
             <Button type="submit" fullWidth>Add holiday</Button>
           </form>
@@ -514,39 +357,13 @@ function shortWhen(h: { open?: string; close?: string }) {
               </Fragment>
               <ul class="flex flex-col gap-1">
                 {past.map((h) => (
-                  <li
-                    class="holiday-row flex min-h-11 items-center gap-3"
-                    data-undo-row={h.id}
-                  >
-                    <div class="min-w-0 flex-1">
-                      <p class="text-sm text-(--content-body) wrap-break-word">
-                        {h.label}
-                      </p>
-                      <p class="text-xs text-(--content-meta)">
-                        {holidayWhen(h)}
-                        {shortWhen(h)}
-                      </p>
-                    </div>
-                    <form
-                      method="POST"
-                      action="/api/admin/shop-status"
-                      data-undo-remove={h.label}
-                      data-undo-restore="restore-holiday"
-                    >
-                      <input
-                        type="hidden"
-                        name="action"
-                        value="remove-holiday"
-                      />
-                      <input type="hidden" name="id" value={h.id} />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        aria-label={`Remove ${h.label}`}
-                      >
-                        Remove
-                      </Button>
-                    </form>
+                  <li class="holiday-row" data-undo-row={h.id}>
+                    <SavedHoliday
+                      holiday={h}
+                      today={today}
+                      when={holidayWhen(h)}
+                      past
+                    />
                   </li>
                 ))}
               </ul>
@@ -569,7 +386,9 @@ function shortWhen(h: { open?: string; close?: string }) {
   } from '@/scripts/adminStorefront';
   import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
   import { init as initUndoRemove } from '@/scripts/adminUndoRemove';
+  import { init as initHolidayNotice } from '@/scripts/adminHolidayNotice';
   init();
+  initHolidayNotice();
   initUndoRemove({ onSaved: refreshLiveStatus });
   initKeepEdits();
   initClosedConfirm();

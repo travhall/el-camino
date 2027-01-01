@@ -347,3 +347,49 @@ describe('buildConfirmSpec with tracking', () => {
     expect(spec?.warning).toBe('No carrier chosen for this tracking number.');
   });
 });
+
+describe('a form that offers a banner message', () => {
+  const setUp = () => {
+    el('admin-confirm').insertAdjacentHTML(
+      'beforeend',
+      `<div id="admin-confirm-notice" hidden>
+         <input type="checkbox" id="admin-confirm-announce" />
+         <textarea id="admin-confirm-words"></textarea>
+       </div>`
+    );
+    const form = el<HTMLFormElement>('plain');
+    form.setAttribute('data-confirm', 'Close for today?');
+    form.setAttribute('data-confirm-notice', 'We’re closed today.');
+    form.insertAdjacentHTML(
+      'beforeend',
+      '<input type="hidden" name="announce" /><input type="hidden" name="notice" />'
+    );
+    form.requestSubmit = vi.fn();
+    return form;
+  };
+  const value = (form: HTMLFormElement, name: string) =>
+    (form.elements.namedItem(name) as HTMLInputElement).value;
+
+  it('starts unticked with the words ready, and sends what was chosen', () => {
+    const form = setUp();
+    submit(form);
+    const tick = el<HTMLInputElement>('admin-confirm-announce');
+    expect(el('admin-confirm-notice').hidden).toBe(false);
+    expect(tick.checked).toBe(false);
+    expect(el<HTMLTextAreaElement>('admin-confirm-words').value).toBe(
+      'We’re closed today.'
+    );
+
+    tick.checked = true;
+    el<HTMLTextAreaElement>('admin-confirm-words').value = 'Gone fishing.';
+    el('admin-confirm-ok').click();
+    expect(value(form, 'announce')).toBe('1');
+    expect(value(form, 'notice')).toBe('Gone fishing.');
+  });
+
+  it('hides the offer from every other question', () => {
+    setUp();
+    submit(el<HTMLFormElement>('ship'));
+    expect(el('admin-confirm-notice').hidden).toBe(true);
+  });
+});

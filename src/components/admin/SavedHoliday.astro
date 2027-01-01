@@ -1,0 +1,61 @@
+---
+// A saved holiday: closed it says when, open it can be changed or removed.
+import Button from './Button.astro';
+import RowDetails from './RowDetails.astro';
+import HolidayFields from './HolidayFields.astro';
+import { formatTime } from '@/lib/admin/storefront';
+import type { HolidayEntry } from '@/lib/shopStatus';
+
+interface Props {
+  holiday: HolidayEntry;
+  today: string;
+  when: string;
+  past?: boolean;
+}
+
+const { holiday: h, today, when, past = false } = Astro.props;
+---
+
+<RowDetails>
+  <span slot="label" class="wrap-break-word">{h.label}</span>
+  <span slot="sub" class="whitespace-normal">
+    {when}
+    {h.open && h.close && ` · ${formatTime(h.open)} to ${formatTime(h.close)}`}
+    {h.notice && <span class="block">Banner: “{h.notice}”</span>}
+  </span>
+
+  <form
+    method="POST"
+    action="/api/admin/shop-status"
+    class="flex flex-col gap-3"
+    data-holiday-form
+    data-keep={`${h.label}, ${when}`}
+  >
+    <input type="hidden" name="action" value="update-holiday" />
+    <input type="hidden" name="id" value={h.id} />
+    <HolidayFields
+      prefix={`holiday-${h.id}`}
+      today={today}
+      holiday={h}
+      past={past}
+    />
+    <Button type="submit" fullWidth>Save holiday</Button>
+  </form>
+  <form
+    method="POST"
+    action="/api/admin/shop-status"
+    data-undo-remove={h.label}
+    data-undo-restore="restore-holiday"
+  >
+    <input type="hidden" name="action" value="remove-holiday" />
+    <input type="hidden" name="id" value={h.id} />
+    <Button
+      type="submit"
+      variant="secondary"
+      fullWidth
+      aria-label={`Remove ${h.label}`}
+    >
+      Remove
+    </Button>
+  </form>
+</RowDetails>

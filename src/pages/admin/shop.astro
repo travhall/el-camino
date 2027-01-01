@@ -4,6 +4,7 @@
 // made here. The banner is written here from `lg` up and on its own page below.
 import { Icon } from 'astro-icon/components';
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import BannerWarning from '@/components/admin/BannerWarning.astro';
 import Button from '@/components/admin/Button.astro';
 import Field from '@/components/admin/Field.astro';
 import Flash from '@/components/admin/Flash.astro';
@@ -11,7 +12,11 @@ import ShopStatusActions from '@/components/admin/ShopStatusActions.astro';
 import Switch from '@/components/admin/Switch.astro';
 import { loadShopScreen } from '@/lib/admin/shopScreens';
 import { bannerSaved, saleSaved, statusSaved } from '@/lib/admin/savedMessages';
-import { EMPTY_BANNER_MESSAGE } from '@/lib/admin/storefront';
+import {
+  EMPTY_BANNER_MESSAGE,
+  monthDayLabel,
+  noticeSays,
+} from '@/lib/admin/storefront';
 import { BAND_HEADING } from '@/lib/admin/ui';
 import { formatMonthDay } from '@/lib/shopStatus';
 import { MAX_BANNER_CHARS } from '@/scripts/adminBanner';
@@ -36,15 +41,19 @@ const done = !['sale', 'banner', 'override'].includes(saved ?? '')
         : statusSaved(storefront.value.status.text);
 const saleShown = storefront.ok ? storefront.value.saleShown : null;
 
-const bannerSays = !shownBanner
+const notice = storefront.ok ? storefront.value.notice : null;
+const ownBanner = !shownBanner
   ? 'Could not load'
   : shownBanner.state === 'live'
-    ? `On: “${shownBanner.text}”`
+    ? `On${shownBanner.expiresAt ? `, stops ${monthDayLabel(shownBanner.expiresAt)}` : ''}: “${shownBanner.text}”`
     : shownBanner.state === 'expired' && shownBanner.expiresAt
       ? `Ended ${formatMonthDay(shownBanner.expiresAt.slice(5))}`
       : shownBanner.text
         ? 'Off'
         : 'Off, nothing written yet';
+// A closure's notice is what visitors see, so it is what the line says
+const bannerSays = notice ? noticeSays(notice) : ownBanner;
+const closures = storefront.ok ? storefront.value : null;
 // Nothing to switch without a message, or once it has expired
 const canSwitch =
   shownBanner !== null &&
@@ -126,13 +135,31 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
             </p>
           ) : (
             <dl class="bg-(--surface-secondary) px-3 py-2 text-sm max-md:hidden">
-              {week.value.map((row) => (
-                <div class="flex justify-between gap-3 py-1.5">
-                  <dt>{row.day}</dt>
-                  <dd>{row.hours}</dd>
-                </div>
-              ))}
+              {week.value.map((row) => {
+                const changed =
+                  row.day === closures?.weekday && closures.todayException;
+                return (
+                  <div
+                    class:list={[
+                      'flex justify-between gap-3 py-1.5',
+                      changed && 'font-semibold text-(--content-heading)',
+                    ]}
+                  >
+                    <dt>{changed ? `${row.day} (today)` : row.day}</dt>
+                    <dd class="text-right">{changed || row.hours}</dd>
+                  </div>
+                );
+              })}
             </dl>
+          )
+        }
+        {
+          closures?.nextHoliday && (
+            <p class="bg-(--status-warning-bg) px-3 py-2.5 text-sm text-(--status-warning-text)">
+              {closures.nextHoliday.short ? 'Short day' : 'Closed'}{' '}
+              {monthDayLabel(closures.nextHoliday.date)}:{' '}
+              {closures.nextHoliday.label}
+            </p>
           )
         }
         <Button
@@ -210,6 +237,11 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
             </p>
           ) : (
             <div class="flex flex-col gap-1 max-lg:hidden">
+              {notice && (
+                <p class="bg-(--status-warning-bg) px-3 py-2.5 text-sm text-(--status-warning-text) wrap-break-word">
+                  {noticeSays(notice)}
+                </p>
+              )}
               {canSwitch && (
                 <form
                   method="POST"
@@ -222,7 +254,7 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
                   <label class:list={[ROW, 'cursor-pointer select-none']}>
                     <span class="min-w-0">
                       <span class={TITLE}>Show banner</span>
-                      <span class={META}>{bannerSays}</span>
+                      <span class={META}>{ownBanner}</span>
                     </span>
                     <Switch
                       name="active"
@@ -274,7 +306,7 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
                   <label class:list={[ROW, 'cursor-pointer select-none']}>
                     <span class="min-w-0">
                       <span class={TITLE}>Turn it on when saved</span>
-                      <span class={META}>{bannerSays}</span>
+                      <span class={META}>{ownBanner}</span>
                     </span>
                     <input
                       type="checkbox"
@@ -284,6 +316,7 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
                     />
                   </label>
                 )}
+                <BannerWarning />
                 <Button type="submit" class="min-h-12">
                   Save banner
                 </Button>

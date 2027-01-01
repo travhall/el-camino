@@ -30,6 +30,8 @@ export interface ConfirmData {
   confirmWarning?: string;
   /** Set on a shipping form: repeat its tracking number and carrier. */
   confirmTracking?: string;
+  /** Offer a banner message, starting with these words (Close for today). */
+  confirmNotice?: string;
 }
 
 export interface Tracking {
@@ -41,6 +43,7 @@ export interface ConfirmSpec {
   message: string;
   warning: string | null;
   actionLabel: string;
+  notice?: string;
 }
 
 /**
@@ -70,10 +73,42 @@ export function buildConfirmSpec(
     message: data.confirm + sent,
     warning: warn ? data.confirmWarning! : noCarrier,
     actionLabel: data.confirmAction || 'Confirm',
+    ...(data.confirmNotice && { notice: data.confirmNotice }),
   };
 }
 
 const LOCKED = 'confirmLocked';
+
+function noticeFields() {
+  return {
+    block: document.getElementById('admin-confirm-notice'),
+    tick: document.getElementById(
+      'admin-confirm-announce'
+    ) as HTMLInputElement | null,
+    words: document.getElementById(
+      'admin-confirm-words'
+    ) as HTMLTextAreaElement | null,
+  };
+}
+
+/** Unticked each time: posting a banner is chosen, never assumed. */
+function offerNotice(notice: string | undefined): void {
+  const { block, tick, words } = noticeFields();
+  if (!block || !tick || !words) return;
+  block.hidden = !notice;
+  tick.checked = false;
+  words.value = notice ?? '';
+}
+
+/** Put the dialog's answer in the form's hidden fields. */
+function keepNotice(form: HTMLFormElement): void {
+  const { tick, words } = noticeFields();
+  const announce = form.elements.namedItem('announce');
+  const notice = form.elements.namedItem('notice');
+  if (!tick || !words || !announce || !notice) return;
+  (announce as HTMLInputElement).value = tick.checked ? '1' : '';
+  (notice as HTMLInputElement).value = words.value;
+}
 
 /**
  * Show the dialog and report the answer through `done` (a callback rather than
@@ -107,6 +142,7 @@ function ask(spec: ConfirmSpec, done: (confirmed: boolean) => void): void {
   warning.textContent = spec.warning ?? '';
   warning.classList.toggle('hidden', !spec.warning);
   ok.textContent = spec.actionLabel;
+  offerNotice(spec.notice);
   dialog.returnValue = '';
 
   const onOk = () => dialog.close('confirm');
@@ -201,6 +237,7 @@ function onSubmit(event: Event): void {
 
   ask(spec, (confirmed) => {
     if (!confirmed) return;
+    if (spec.notice) keepNotice(form);
     replaying = form;
     try {
       form.requestSubmit(submitter as HTMLElement | undefined);

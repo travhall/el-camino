@@ -185,3 +185,36 @@ export function bannerStatus(banner: BannerInput, today: string): BannerStatus {
       : 'Live now',
   };
 }
+
+// ── Closure notices ───────────────────────────────────────────────────────────
+
+/** "Friday, January 1" for a date, "December 25" for a yearly one. */
+export function noticeDay(value: string): string {
+  if (value.length <= 5) return monthDayLabel(value);
+  const weekday = new Date(`${value}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    timeZone: 'UTC',
+  });
+  return `${weekday}, ${monthDayLabel(value)}`;
+}
+
+/** The words a holiday or short day starts with; the owner can change them. */
+export function holidayNotice(holiday: {
+  label: string;
+  /** "YYYY-MM-DD" or "MM-DD". */
+  when: string;
+  open?: string;
+  close?: string;
+}): string {
+  const { label, when, open, close } = holiday;
+  const day = noticeDay(when);
+  return open && close
+    ? `Short hours ${day} (${label}): ${formatTime(open)} to ${formatTime(close)}.`
+    : `We’re closed ${day} (${label}).`;
+}
+
+/** What the Shop page, Today and the banner page say while a notice shows. */
+export function noticeSays(notice: { text: string; last?: string }): string {
+  const until = notice.last ? ` through ${monthDayLabel(notice.last)}` : '';
+  return `Closure notice showing${until}: “${notice.text}”`;
+}

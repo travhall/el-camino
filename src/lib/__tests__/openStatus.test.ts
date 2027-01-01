@@ -8,6 +8,7 @@ import {
   type HoursRow,
   holidayOn,
   scheduleToday,
+  closureNotice,
 } from '../openStatus';
 
 // Mon and Tue closed, Wed-Sat 11am-7pm, Sun 11am-5pm (the shop's real week)
@@ -194,5 +195,44 @@ describe('holidays and short days', () => {
     const christmas = { recurring: '12-25' };
 
     expect(nextOpening(week, afterClose, [eve, christmas])).toBe('Sat 11am');
+  });
+});
+
+describe('closureNotice', () => {
+  const holiday = { date: '2027-01-01', notice: 'Closed New Year’s Day.' };
+  const auto = { mode: 'auto' as const, holidays: [holiday] };
+
+  it('shows from NOTICE_DAYS before the day through the day, then stops', () => {
+    expect(closureNotice(auto, '2026-12-28')).toBeNull();
+    expect(closureNotice(auto, '2026-12-29')).toEqual({
+      text: holiday.notice,
+      last: '2027-01-01',
+    });
+    expect(closureNotice(auto, '2027-01-01')?.text).toBe(holiday.notice);
+    expect(closureNotice(auto, '2027-01-02')).toBeNull();
+  });
+
+  it('says nothing for a holiday that has no words', () => {
+    const quiet = { mode: 'auto' as const, holidays: [{ date: '2027-01-01' }] };
+    expect(closureNotice(quiet, '2027-01-01')).toBeNull();
+  });
+
+  it('puts a forced close’s words first, for as long as it lasts', () => {
+    const closed = {
+      mode: 'closed' as const,
+      until: '2027-01-01',
+      notice: 'Closed today.',
+      holidays: [holiday],
+    };
+    expect(closureNotice(closed, '2027-01-01')).toEqual({
+      text: 'Closed today.',
+      last: '2027-01-01',
+    });
+    expect(closureNotice(closed, '2027-01-02')).toBeNull();
+  });
+
+  it('does not announce today’s holiday while forced open', () => {
+    const open = { mode: 'open' as const, holidays: [holiday] };
+    expect(closureNotice(open, '2027-01-01')).toBeNull();
   });
 });

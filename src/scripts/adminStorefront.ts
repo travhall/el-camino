@@ -81,54 +81,53 @@ export function init(doc: Document = document): () => void {
     .querySelectorAll<HTMLInputElement>('input[name="mode"]')
     .forEach((radio) => on(radio, 'change', syncOverride));
 
-  // ── Holiday: one day, or every year ──────────────────────────────────────
-  const syncHolidayType = () => {
-    const type = doc.querySelector<HTMLInputElement>(
-      'input[name="type"]:checked'
-    )?.value;
-    doc
-      .getElementById('specific-date-row')
-      ?.classList.toggle('hidden', type === 'recurring');
-    doc
-      .getElementById('recurring-date-row')
-      ?.classList.toggle('hidden', type !== 'recurring');
-  };
+  // ── Holidays: each form on its own ───────────────────────────────────────
   doc
-    .querySelectorAll<HTMLInputElement>('input[name="type"]')
-    .forEach((radio) => on(radio, 'change', syncHolidayType));
+    .querySelectorAll<HTMLFormElement>('form[data-holiday-form]')
+    .forEach((form) => {
+      const checked = (name: string) =>
+        form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)
+          ?.value;
+      const row = (name: string) => form.querySelector(`[data-${name}-row]`);
+      const named = <T extends Element>(name: string) =>
+        form.querySelector<T>(`[name="${name}"]`);
 
-  const month = doc.getElementById('holiday-month') as HTMLSelectElement | null;
-  const day = doc.getElementById('holiday-day') as HTMLSelectElement | null;
-  on(month, 'change', () => {
-    if (month && day) fillDays(day, Number(month.value));
-  });
+      // One day, or every year
+      const syncType = () => {
+        const yearly = checked('type') === 'recurring';
+        row('specific')?.classList.toggle('hidden', yearly);
+        row('recurring')?.classList.toggle('hidden', !yearly);
+      };
+      form
+        .querySelectorAll('input[name="type"]')
+        .forEach((radio) => on(radio, 'change', syncType));
 
-  // ── Holiday: closed, or a short day with its own times ───────────────────
-  const shortOpen = doc.getElementById('short-open') as HTMLInputElement | null;
-  const shortClose = doc.getElementById(
-    'short-close'
-  ) as HTMLInputElement | null;
-  const syncShortDay = () => {
-    const short =
-      doc.querySelector<HTMLInputElement>('input[name="hours"]:checked')
-        ?.value === 'short';
-    doc.getElementById('short-hours-row')?.classList.toggle('hidden', !short);
-    if (!shortOpen || !shortClose) return;
-    shortOpen.required = shortClose.required = short;
-    const backwards =
-      short &&
-      !!shortOpen.value &&
-      !!shortClose.value &&
-      shortClose.value <= shortOpen.value;
-    shortClose.setCustomValidity(backwards ? CLOSE_BEFORE_OPEN_MESSAGE : '');
-  };
-  doc
-    .querySelectorAll<HTMLInputElement>('input[name="hours"]')
-    .forEach((radio) => on(radio, 'change', syncShortDay));
-  on(shortOpen, 'input', syncShortDay);
-  on(shortClose, 'input', syncShortDay);
-  // A browser puts a choice back on "back" without an event
-  syncShortDay();
+      const month = named<HTMLSelectElement>('recurringMonth');
+      const day = named<HTMLSelectElement>('recurringDay');
+      on(month, 'change', () => {
+        if (month && day) fillDays(day, Number(month.value));
+      });
+
+      // Closed, or a short day with its own times
+      const open = named<HTMLInputElement>('open');
+      const close = named<HTMLInputElement>('close');
+      const syncShortDay = () => {
+        const short = checked('hours') === 'short';
+        row('short')?.classList.toggle('hidden', !short);
+        if (!open || !close) return;
+        open.required = close.required = short;
+        const backwards =
+          short && !!open.value && !!close.value && close.value <= open.value;
+        close.setCustomValidity(backwards ? CLOSE_BEFORE_OPEN_MESSAGE : '');
+      };
+      form
+        .querySelectorAll('input[name="hours"]')
+        .forEach((radio) => on(radio, 'change', syncShortDay));
+      on(open, 'input', syncShortDay);
+      on(close, 'input', syncShortDay);
+      // A browser puts a choice back on "back" without an event
+      syncShortDay();
+    });
 
   // ── Weekly hours ─────────────────────────────────────────────────────────
   const rows = () =>

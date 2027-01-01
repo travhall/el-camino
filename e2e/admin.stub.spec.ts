@@ -1225,6 +1225,13 @@ test.describe('admin: signed in', () => {
         // take out what they add.
         test.describe.configure({ mode: 'serial' });
 
+        // Remove and the fields are inside the holiday's row
+        const openRow = async (row: Locator) => {
+          const details = row.locator('details');
+          if ((await details.getAttribute('open')) === null) {
+            await details.locator('summary').click();
+          }
+        };
         const clean = async (page: Page) => {
           await page.goto('/admin/storefront/hours');
           // Remove runs in place; a click before the script would post the form
@@ -1236,7 +1243,7 @@ test.describe('admin: signed in', () => {
               .first();
             if ((await mine.count()) === 0) return;
             // A past one sits inside the collapsed group
-            const past = page.locator('#past-holidays summary');
+            const past = page.locator('#past-holidays > summary');
             if ((await past.count()) > 0 && (await mine.isHidden())) {
               await past.click();
             }
@@ -1244,6 +1251,7 @@ test.describe('admin: signed in', () => {
             const gone = page.waitForResponse(
               (r) => r.request().method() === 'POST'
             );
+            await openRow(mine);
             await mine
               .getByRole('button', { name: /^Remove/ })
               .click({ force: true });
@@ -1261,8 +1269,8 @@ test.describe('admin: signed in', () => {
         }) => {
           await page.goto('/admin/storefront/hours');
           await page.locator('#add-holiday summary').click();
-          await page.getByLabel('Every year').check();
-          const month = page.getByLabel('Month');
+          await page.locator('#add-holiday').getByLabel('Every year').check();
+          const month = page.locator('#add-holiday').getByLabel('Month');
           const day = page.getByLabel('Day', { exact: true });
           const days = () => day.locator('option:not([value=""])').count();
 
@@ -1277,7 +1285,10 @@ test.describe('admin: signed in', () => {
           const when = new Date(Date.now() + 100 * 86_400_000);
           await month.selectOption(String(when.getMonth() + 1));
           await day.selectOption(String(when.getDate()));
-          await page.getByLabel('Holiday name').fill('E2E yearly');
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Holiday name')
+            .fill('E2E yearly');
           await page.getByRole('button', { name: 'Add holiday' }).click();
 
           await expect(page).toHaveURL(/saved=holiday/);
@@ -1307,15 +1318,15 @@ test.describe('admin: signed in', () => {
           await page.goto('/admin/storefront/hours');
           const upcoming = page.locator('#holiday-list .holiday-row');
           const names = await upcoming
-            .locator('p.font-semibold')
+            .locator('summary .font-semibold')
             .allTextContents();
           const mine = names.filter((n) => n.startsWith('E2E'));
           expect(mine).toEqual(['E2E sooner', 'E2E later']);
 
           const past = page.locator('#past-holidays');
-          await expect(past.locator('summary')).toContainText(/Past \(\d+\)/);
+          await expect(past.locator('> summary')).toContainText(/Past \(\d+\)/);
           await expect(past.getByText('E2E long gone')).toBeHidden();
-          await past.locator('summary').click();
+          await past.locator('> summary').click();
           await expect(past.getByText('E2E long gone')).toBeVisible();
           await expect(
             page.locator('#holiday-list').getByText('E2E long gone')
@@ -1329,11 +1340,23 @@ test.describe('admin: signed in', () => {
           await page.goto('/admin/storefront/hours');
           await page.waitForLoadState('load');
           await page.locator('#add-holiday summary').click();
-          await page.getByLabel('Holiday name').fill('E2E short');
-          await page.getByLabel('Date', { exact: true }).fill(date);
-          await page.getByLabel('Short day').check();
-          await page.getByLabel('Opens', { exact: true }).fill('10:00');
-          await page.getByLabel('Closes', { exact: true }).fill('14:00');
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Holiday name')
+            .fill('E2E short');
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Date', { exact: true })
+            .fill(date);
+          await page.locator('#add-holiday').getByLabel('Short day').check();
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Opens', { exact: true })
+            .fill('10:00');
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Closes', { exact: true })
+            .fill('14:00');
           await page.getByRole('button', { name: 'Add holiday' }).click();
           await expect(page).toHaveURL(/saved=holiday/);
           await page.waitForLoadState('load');
@@ -1343,12 +1366,14 @@ test.describe('admin: signed in', () => {
             .filter({ hasText: 'E2E short' });
           await expect(row).toContainText('10am to 2pm');
 
+          await openRow(row);
           await row.getByRole('button', { name: 'Remove E2E short' }).click();
           await page.getByRole('button', { name: 'Undo' }).click();
           await expect(row).toContainText('10am to 2pm');
           await page.reload();
           await expect(row).toContainText('10am to 2pm');
 
+          await openRow(row);
           await row.getByRole('button', { name: 'Remove E2E short' }).click();
           await expect(row).toHaveCount(0);
           await expect(page.getByText('Removed E2E short')).toBeVisible();
@@ -1388,7 +1413,10 @@ test.describe('admin: signed in', () => {
           await page
             .getByLabel('Date', { exact: true })
             .fill(`${new Date().getFullYear() + 1}-04-01`);
-          await page.getByLabel('Holiday name').fill('E2E kept');
+          await page
+            .locator('#add-holiday')
+            .getByLabel('Holiday name')
+            .fill('E2E kept');
           await page.getByRole('button', { name: 'Add holiday' }).click();
 
           await expect(page).toHaveURL(/saved=holiday/);
@@ -1396,10 +1424,31 @@ test.describe('admin: signed in', () => {
           await expect(page.locator('#unsaved-notice')).toContainText(
             'Not saved yet: Weekly hours.'
           );
-          await expect(page.getByLabel('Holiday name')).toHaveValue('');
+          await expect(
+            page.locator('#add-holiday').getByLabel('Holiday name')
+          ).toHaveValue('');
           // Kept on the screen only: nothing saved the hours
           await page.reload();
           await expect(opens).toHaveValue(saved);
+        });
+
+        test('a saved holiday can be changed', async ({ page, baseURL }) => {
+          await addOneDay(page, baseURL!, 'E2E typo');
+          await page.goto('/admin/storefront/hours');
+          await page.waitForLoadState('load');
+          const row = page.locator('.holiday-row').filter({ hasText: 'E2E ' });
+          await openRow(row);
+          await expect(row.getByLabel('Holiday name')).toHaveValue('E2E typo');
+          await row.getByLabel('Holiday name').fill('E2E fixed');
+          await row.getByLabel('Short day').check();
+          await row.getByLabel('Opens', { exact: true }).fill('10:00');
+          await row.getByLabel('Closes', { exact: true }).fill('14:00');
+          await row.getByRole('button', { name: 'Save holiday' }).click();
+
+          await expect(page).toHaveURL(/saved=holiday/);
+          await expect(row).toHaveCount(1);
+          await expect(row.locator('summary')).toContainText('E2E fixed');
+          await expect(row.locator('summary')).toContainText('10am to 2pm');
         });
 
         test('removing a holiday can be undone, without leaving the page', async ({
@@ -1412,6 +1461,7 @@ test.describe('admin: signed in', () => {
           const row = page
             .locator('.holiday-row')
             .filter({ hasText: 'E2E undo' });
+          await openRow(row);
           await page.getByRole('button', { name: 'Remove E2E undo' }).click();
           await expect(row).toHaveCount(0);
           await expect(page).toHaveURL(/\/admin\/storefront\/hours$/);
@@ -1437,6 +1487,10 @@ test.describe('admin: signed in', () => {
           });
           const plain = await context.newPage();
           await plain.goto('/admin/storefront/hours');
+          await plain
+            .locator('.holiday-row summary')
+            .filter({ hasText: 'E2E no script' })
+            .click();
           await plain
             .getByRole('button', { name: 'Remove E2E no script' })
             .click();

@@ -8,6 +8,7 @@ import Button from './Button.astro';
 import Switch from './Switch.astro';
 import ShopStatusActions from './ShopStatusActions.astro';
 import type { Band, Storefront } from '@/lib/admin/today';
+import { noticeSays } from '@/lib/admin/storefront';
 import { formatMonthDay } from '@/lib/shopStatus';
 import { BAND_HEADING } from '@/lib/admin/ui';
 
@@ -69,6 +70,11 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
                 </p>
               )}
           </div>
+          {band.value.notice && (
+            <p class="order-last w-full bg-(--status-warning-bg) px-2 py-1.5 text-sm text-(--status-warning-text)">
+              {noticeSays(band.value.notice)}
+            </p>
+          )}
           <div class="flex items-center gap-3">
             <Button
               href="/admin/storefront/banner"

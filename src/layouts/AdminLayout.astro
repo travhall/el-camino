@@ -18,7 +18,7 @@ import {
   tabs,
 } from '@/lib/admin/navigation';
 import { helpFor } from '@/lib/admin/help';
-import { buttonClasses } from '@/lib/admin/ui';
+import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
 // Auth guard — redirect to login if session cookie is absent, expired, or tampered.
 // Middleware also enforces this for /admin/*; this layout-level check is a defense
@@ -318,6 +318,26 @@ const nonce = Astro.locals.nonce;
           class="hidden mt-3 border border-(--status-warning-border) bg-(--status-warning-bg) px-3 py-2 text-sm text-(--status-warning-text)"
         >
         </p>
+        <div id="admin-confirm-notice" class="mt-3" hidden>
+          <label class="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              id="admin-confirm-announce"
+              class="h-6 w-6 shrink-0 accent-(--content-heading)"
+            />
+            <span class="text-sm font-semibold">
+              Tell visitors with a banner
+            </span>
+          </label>
+          <label class="sr-only" for="admin-confirm-words"
+            >Words for visitors</label
+          >
+          <textarea
+            id="admin-confirm-words"
+            rows="2"
+            maxlength="200"
+            class={inputClasses()}></textarea>
+        </div>
         <div class="mt-5 flex flex-wrap justify-end gap-2">
           <button
             type="button"
