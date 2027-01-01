@@ -8,6 +8,7 @@ import { createVariantSlug } from '@/lib/square/slugUtils';
 import { logError, createError, ErrorType } from '@/lib/square/errorUtils';
 import type { ProductVariation } from '@/lib/square/types';
 import { PDPUIManager } from './pdpUI';
+import { countWorthShowing } from './stockCount';
 import { PDP_BIS_IDS, resetBackInStockForm } from './backInStockForm';
 import { PDPEventManager, type ProductPageData } from './pdpEvents';
 import { applyFreshInventory, fetchFreshInventory } from './inventoryRefresh';
@@ -79,7 +80,8 @@ export class PDPController {
     this.uiManager.updateAvailabilityDisplay(
       availabilityInfo,
       variation.saleInfo,
-      this.productData.isGiftCard
+      this.productData.isGiftCard,
+      { showCount: countWorthShowing(this.productData.variations) }
     );
     this.uiManager.updatePriceDisplay(variation.price, {
       unit: variation.unit,
@@ -270,7 +272,10 @@ export class PDPController {
       availabilityInfo,
       this.currentVariation.saleInfo,
       this.productData.isGiftCard,
-      { keepQuantity: true }
+      {
+        keepQuantity: true,
+        showCount: countWorthShowing(this.productData.variations),
+      }
     );
     this.updateAttributeButtonStates();
   }
@@ -323,12 +328,16 @@ export class PDPController {
     // Failed, or the shopper has navigated away while it was in flight
     if (!fresh || this.cleanedUp) return;
 
+    const showedCount = countWorthShowing(this.productData.variations);
     const changed = applyFreshInventory(this.productData.variations, fresh);
     if (changed.length === 0) return;
 
     const current = this.currentVariation;
     if (current && changed.includes(current.variationId)) {
       this.refreshAvailability(current);
+    } else if (showedCount !== countWorthShowing(this.productData.variations)) {
+      // Another variation's stock decided whether this one's count shows
+      this.handleCartUpdate();
     }
     // Any variation's stock can flip a chip's out-of-stock styling
     this.updateAttributeButtonStates();
@@ -346,7 +355,10 @@ export class PDPController {
       info,
       variation.saleInfo,
       undefined,
-      { keepQuantity: true }
+      {
+        keepQuantity: true,
+        showCount: countWorthShowing(this.productData.variations),
+      }
     );
     this.updateBisSection(
       variation,

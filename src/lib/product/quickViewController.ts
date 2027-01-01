@@ -21,6 +21,7 @@ import {
   attributeChipClass,
   ATTRIBUTE_VALUE_SPAN_CLASS,
 } from '@/lib/product/pdpUI';
+import { countWorthShowing } from '@/lib/product/stockCount';
 import {
   initBackInStockForm,
   QUICK_VIEW_BIS_IDS,
@@ -486,7 +487,8 @@ export class QuickViewController {
     this.uiManager.updateAvailabilityDisplay(
       availabilityInfo,
       this.currentVariation.saleInfo,
-      isGiftCard
+      isGiftCard,
+      { showCount: countWorthShowing(this.productData.variations) }
     );
 
     // Update price separately with unit
@@ -540,6 +542,30 @@ export class QuickViewController {
     return productData;
   }
 
+  // Gone for a gift card, and where it would be only its label: in stock, no
+  // count worth giving, no sale and nothing in the cart
+  private updateStockRow(): void {
+    const variation = this.currentVariation;
+    if (!variation || !this.productData) return;
+
+    const { inCart } = cart.getProductAvailability(
+      this.productData.productId,
+      variation.variationId,
+      variation.quantity || 0
+    );
+    const quiet =
+      (variation.inStock ?? (variation.quantity || 0) > 0) &&
+      !countWorthShowing(this.productData.variations) &&
+      !variation.saleInfo &&
+      inCart === 0;
+    document
+      .getElementById('quick-view-stock-row')
+      ?.classList.toggle(
+        'hidden',
+        Boolean(this.currentProduct?.isGiftCard) || quiet
+      );
+  }
+
   // The stock row's flags, and the back-in-stock form in place of Add to Cart
   private updateStockState(inStock: boolean, isGiftCard = false): void {
     // Gift cards have no stock to speak of
@@ -547,7 +573,7 @@ export class QuickViewController {
     const hide = (id: string, hidden: boolean) =>
       document.getElementById(id)?.classList.toggle('hidden', hidden);
 
-    hide('quick-view-stock-row', isGiftCard);
+    this.updateStockRow();
     hide('quick-view-out-flag', !showBis);
     hide('quick-view-availability-indicator', showBis);
     // The price update shows the sale flag; sold out outranks it
@@ -769,8 +795,12 @@ export class QuickViewController {
       availabilityInfo,
       this.currentVariation.saleInfo,
       undefined,
-      { keepQuantity: true }
+      {
+        keepQuantity: true,
+        showCount: countWorthShowing(this.productData.variations),
+      }
     );
+    this.updateStockRow();
     this.updateAttributeButtonStates();
   }
 

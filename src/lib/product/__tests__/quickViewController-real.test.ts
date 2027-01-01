@@ -646,7 +646,7 @@ describe('QuickViewController — real implementation', () => {
 
       internals(controller).handleCartUpdate();
 
-      expect(ui.updateAvailabilityDisplay.mock.calls.at(-1)![3]).toEqual({
+      expect(ui.updateAvailabilityDisplay.mock.calls.at(-1)![3]).toMatchObject({
         keepQuantity: true,
       });
     });
@@ -1047,6 +1047,19 @@ describe('QuickViewController — real implementation', () => {
       expect(hidden('quick-view-out-flag')).toBe(false);
       expect(hidden('quick-view-availability-indicator')).toBe(true);
       expect(hidden('quick-view-sale-flag')).toBe(true);
+    });
+
+    it('has no stock row when every choice is one of one', async () => {
+      const product = makeProduct();
+      product.variations!.forEach((v) => {
+        v.quantity = v.inStock ? 1 : 0;
+      });
+      await openWith(controller, product);
+      expect(hidden('quick-view-stock-row')).toBe(true);
+
+      // Sold out still has something to say
+      attrButton('color', 'Blue').click();
+      expect(hidden('quick-view-stock-row')).toBe(false);
     });
 
     it('has no stock row for a gift card', async () => {

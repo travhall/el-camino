@@ -11,6 +11,7 @@ import {
   variationChipClass,
   ATTRIBUTE_VALUE_SPAN_CLASS,
 } from '../pdpUI';
+import { countWorthShowing } from '../stockCount';
 import {
   ProductAvailabilityState,
   type ProductAvailabilityInfo,
@@ -427,6 +428,55 @@ describe('PDPUIManager', () => {
       expect(document.getElementById('remaining-count')?.textContent).toBe(
         'Last one'
       );
+    });
+
+    it('counts stock only when some variation has two or more', () => {
+      expect(countWorthShowing([{ quantity: 1 }, { quantity: 1 }])).toBe(false);
+      expect(countWorthShowing([{ quantity: 0 }, {}])).toBe(false);
+      expect(countWorthShowing([{ quantity: 1 }, { quantity: 2 }])).toBe(true);
+    });
+
+    describe('when no variation has two or more', () => {
+      const draw = (
+        info: Partial<ProductAvailabilityInfo>,
+        saleInfo?: SaleInfo
+      ) => {
+        document.body.insertAdjacentHTML(
+          'beforeend',
+          '<div id="quantity-section"></div>'
+        );
+        manager.updateAvailabilityDisplay(
+          availabilityInfo({ remaining: 1, ...info }),
+          saleInfo,
+          false,
+          { showCount: false }
+        );
+        const hidden = (id: string) =>
+          document.getElementById(id)!.classList.contains('hidden');
+        return {
+          row: hidden('quantity-section'),
+          count: hidden('remaining-count'),
+        };
+      };
+
+      it('has no stock row', () => {
+        expect(draw({})).toEqual({ row: true, count: true });
+      });
+
+      it('keeps the row for a sale, without the count', () => {
+        const sale = { originalPrice: 10, salePrice: 8, discountPercent: 20 };
+        expect(draw({}, sale)).toEqual({ row: false, count: true });
+      });
+
+      it('still says when the only one is in the cart', () => {
+        expect(
+          draw({
+            state: ProductAvailabilityState.ALL_IN_CART,
+            remaining: 0,
+            inCart: 1,
+          })
+        ).toEqual({ row: false, count: false });
+      });
     });
 
     it('shows the in-cart count only when inCart > 0', () => {

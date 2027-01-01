@@ -880,7 +880,7 @@ describe('PDPController Real Implementation Tests', () => {
 
       const lastCall =
         uiOf(controller).updateAvailabilityDisplay.mock.calls.at(-1);
-      expect(lastCall?.[3]).toEqual({ keepQuantity: true });
+      expect(lastCall?.[3]).toMatchObject({ keepQuantity: true });
     });
 
     it('asks the redraw to keep the quantity the shopper already chose', async () => {
@@ -893,7 +893,7 @@ describe('PDPController Real Implementation Tests', () => {
 
       const lastCall =
         uiOf(controller).updateAvailabilityDisplay.mock.calls.at(-1);
-      expect(lastCall?.[3]).toEqual({ keepQuantity: true });
+      expect(lastCall?.[3]).toMatchObject({ keepQuantity: true });
     });
 
     it('treats a current variation that has sold out as sold out', async () => {

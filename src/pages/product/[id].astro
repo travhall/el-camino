@@ -7,6 +7,7 @@ import RecentlyViewed from '@/components/RecentlyViewed.astro';
 import RelatedProducts from '@/components/RelatedProducts.astro';
 import type { SizeGuideCategory } from '@/lib/product/sizeGuide';
 import BackInStock from '@/components/BackInStock.astro';
+import { countWorthShowing } from '@/lib/product/stockCount';
 import BeforeYouBuy from '@/components/BeforeYouBuy.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import {
@@ -288,6 +289,7 @@ const selectedVariationQuantity = selectedVariation?.quantity || 0;
 // Get sale info from selected variation
 const saleInfo = selectedVariation?.saleInfo;
 const isOnSale = !!saleInfo && selectedVariationInStock;
+const showStockCount = countWorthShowing(variations);
 
 // Format prices based on sale status
 const formattedPrice = saleInfo
@@ -981,7 +983,10 @@ Astro.response.headers.set(
                 id="quantity-section"
                 class:list={[
                   'not-[.hidden]:flex gap-1',
-                  (!selectedVariationInStock || isGiftCard) && 'hidden',
+                  (!selectedVariationInStock ||
+                    isGiftCard ||
+                    (!showStockCount && !isOnSale)) &&
+                    'hidden',
                 ]}
               >
                 <span class={choiceRowLabelClass}>Stock</span>
@@ -1001,7 +1006,10 @@ Astro.response.headers.set(
                   >
                     {
                       !isGiftCard && (
-                        <span id="remaining-count">
+                        <span
+                          id="remaining-count"
+                          class:list={[!showStockCount && 'hidden']}
+                        >
                           {stockText(selectedVariationQuantity)}
                         </span>
                       )

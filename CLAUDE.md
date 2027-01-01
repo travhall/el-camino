@@ -365,6 +365,11 @@ transformation must be added to that list too.
   Category into the phone's Filter sheet (two bottom buttons, where a shop
   listing has three). The home page's masonry article cards are separate and
   stay as they are.
+- A stock count ("2 available", "Last one") shows on the product page and Quick
+  view only when some Variation of the Item has two or more
+  (`countWorthShowing` in `stockCount.ts`): most stock is one of each. The Stock row
+  goes with it unless it has a sale flag, cart note or (Quick view) "Out of
+  Stock" to show.
 - Quick view (`QuickView.astro` + `quickViewController.ts`) is the product
   page's grid, denser, with a pinned footer (accepted there, not on the product
   page). Its header is `DrawerHeader.astro`, shared with the cart drawer

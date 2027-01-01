@@ -375,12 +375,16 @@ export class PDPUIManager {
     info: ProductAvailabilityInfo,
     saleInfo?: SaleInfo,
     isGiftCard?: boolean,
-    options?: { keepQuantity?: boolean }
+    options?: { keepQuantity?: boolean; showCount?: boolean }
   ): void {
     this.updateQuantityControls(info, isGiftCard, options);
     this.updateAddToCartButton(info);
     this.updateImageOverlay(info, saleInfo);
-    this.updateInventoryDisplay(info, isGiftCard);
+    this.updateInventoryDisplay(info, isGiftCard, options?.showCount);
+    // With no count, no sale and nothing in the cart, the row is only a label
+    if (options?.showCount === false && !saleInfo && info.inCart === 0) {
+      this.elements.quantitySection?.classList.add('hidden');
+    }
   }
 
   /**
@@ -484,14 +488,16 @@ export class PDPUIManager {
 
   updateInventoryDisplay(
     info: ProductAvailabilityInfo,
-    isGiftCard?: boolean
+    isGiftCard?: boolean,
+    showCount = true
   ): void {
     const { remainingCount, cartQuantity } = this.elements;
     const allInCart = !isGiftCard && info.remaining === 0 && info.inCart > 0;
 
     if (remainingCount) {
-      if (isGiftCard) {
-        // Gift cards have no meaningful stock count — hide entirely
+      // Gift cards have no meaningful stock count. "All in your cart" is not a
+      // count, and explains the button, so it shows either way.
+      if (isGiftCard || (!showCount && !allInCart)) {
         remainingCount.classList.add('hidden');
       } else {
         remainingCount.classList.remove('hidden');
