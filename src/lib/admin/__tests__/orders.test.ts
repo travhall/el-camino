@@ -262,6 +262,27 @@ describe('isPaid', () => {
   });
 });
 
+describe('address lines', () => {
+  it('gives one line each for paper, without the stray spaces', () => {
+    const order = shipmentOrder();
+    const recipient = order.fulfillments![0].shipmentDetails!.recipient!;
+    recipient.address = {
+      addressLine1: '9 Pine Road ',
+      addressLine2: 'Unit 2',
+      locality: 'Waterford ',
+      administrativeDistrictLevel1: 'WI',
+      postalCode: '53185',
+    };
+    const mapped = toAdminOrder(order, 'shipping')!;
+    expect(mapped.addressLines).toEqual([
+      '9 Pine Road',
+      'Unit 2',
+      'Waterford, WI 53185',
+    ]);
+    expect(mapped.address).toBe('9 Pine Road, Unit 2, Waterford, WI 53185');
+  });
+});
+
 describe('toAdminOrder', () => {
   it('maps a shipment', () => {
     expect(toAdminOrder(shipmentOrder(), 'shipping')).toEqual({
@@ -275,6 +296,7 @@ describe('toAdminOrder', () => {
       customerEmail: 'ada@example.com',
       customerPhone: '',
       address: '1 Test Street, Austin, TX 78701',
+      addressLines: ['1 Test Street', 'Austin, TX 78701'],
       items: [
         expect.objectContaining({ name: 'Test Tee', qty: '2' }),
         expect.objectContaining({ name: 'Test Deck', qty: '1' }),
@@ -299,6 +321,7 @@ describe('toAdminOrder', () => {
       note: 'Coming after work',
       pickupAt: 'Sun, Nov 22, 5:00 PM CST',
       address: '',
+      addressLines: [],
       type: 'PICKUP',
       total: '$45.00',
     });

@@ -1,0 +1,125 @@
+---
+// src/components/admin/PackingSlip.astro
+// The paper that goes in the box: who it is from, where it is going and what is
+// in it, with a box to tick for each line as it is packed. Only ever printed
+// ("Print slips" on To ship), two to a Letter page, cut along the dashed line.
+// An order too long for half a page takes a whole one. The logo and number are
+// a table head, which the browser repeats on a second page.
+// No price (it may be a gift), email or phone.
+import { Icon } from 'astro-icon/components';
+import { NO_ADDRESS } from '@/lib/admin/orders';
+import type { AdminOrder } from '@/lib/admin/orders';
+import { toNetlifyImageCDN } from '@/lib/image/netlifyImageCDN';
+import { siteConfig } from '@/lib/site-config';
+
+interface Props {
+  order: AdminOrder;
+}
+
+const { order } = Astro.props;
+const shop = siteConfig.contact;
+
+// Item lines that fit on half a page, with a delivery note under them
+const HALF_PAGE_LINES = 4;
+const full = order.items.length > HALF_PAGE_LINES;
+---
+
+<div
+  class:list={[
+    'packing-slip hidden flex-col px-[0.4in] text-black print:flex',
+    full
+      ? 'min-h-[10.9in]'
+      : 'min-h-[5.45in] border-b border-dashed border-black',
+  ]}
+  data-size={full ? 'full' : 'half'}
+>
+  <table class="w-full border-collapse text-left">
+    <thead>
+      <tr>
+        <th class="pt-[0.4in] font-normal">
+          <div
+            class="flex items-start justify-between gap-6 border-b-2 border-black pb-2"
+          >
+            <div>
+              <Icon name="Logo" class="h-auto w-44" title={siteConfig.name} />
+              <p class="mt-1 text-xs">
+                {shop.address.display} · {shop.phone.display}
+              </p>
+            </div>
+            <p class="text-right text-sm leading-tight">
+              <span class="block font-mono font-bold">#{order.shortId}</span>
+              <span class="block">{order.customerName}</span>
+              {order.createdAt}
+            </p>
+          </div>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="break-inside-avoid">
+        <td class="border-b-2 border-black py-3">
+          <p class="text-xs font-semibold tracking-widest uppercase">Ship to</p>
+          <address class="text-base leading-snug not-italic uppercase">
+            <span class="block font-bold">{order.customerName}</span>
+            {
+              order.addressLines.length ? (
+                order.addressLines.map((line) => (
+                  <span class="block">{line}</span>
+                ))
+              ) : (
+                <span class="block">{NO_ADDRESS}</span>
+              )
+            }
+          </address>
+        </td>
+      </tr>
+      {
+        order.items.map((item) => (
+          <tr class="break-inside-avoid">
+            <td class="border-b border-black py-1">
+              <div class="flex min-h-9 items-center gap-3">
+                <span class="size-4 shrink-0 border-2 border-black" />
+                <span class="w-6 shrink-0 text-center font-bold">
+                  {item.qty}
+                </span>
+                {item.image && (
+                  <img
+                    src={toNetlifyImageCDN(item.image, 160, { height: 160 })}
+                    alt=""
+                    width="36"
+                    height="36"
+                    class="size-9 shrink-0 object-cover"
+                  />
+                )}
+                <span class="min-w-0 text-sm leading-tight wrap-anywhere">
+                  <span class="block">{item.name}</span>
+                  {item.variation && (
+                    <span class="block font-bold">{item.variation}</span>
+                  )}
+                </span>
+              </div>
+            </td>
+          </tr>
+        ))
+      }
+      {
+        /* In the table, so a note that spills over keeps the head above it */
+        order.note && (
+          <tr class="break-inside-avoid">
+            <td class="pt-3 text-sm wrap-anywhere">“{order.note}”</td>
+          </tr>
+        )
+      }
+    </tbody>
+    <tfoot>
+      {/* Repeats too, so a first page does not run to the paper's edge */}
+      <tr>
+        <td class="h-[0.3in]"></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <p class="mt-auto pt-3 pb-[0.3in] text-center text-sm font-semibold">
+    Thanks for supporting your local skate shop.
+  </p>
+</div>

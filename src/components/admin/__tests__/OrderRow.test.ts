@@ -18,6 +18,7 @@ const order: AdminOrder = {
   customerEmail: 'ada.shipper@example.com',
   customerPhone: '',
   address: '1 Test Street, Austin, TX 78701',
+  addressLines: [],
   items: [
     { name: 'Test Tee', variation: 'M', qty: '2' },
     { name: 'Custom item', qty: '1' },
@@ -68,6 +69,21 @@ describe('OrderRow', () => {
     expect(row.getAttribute('data-type')).toBe('SHIPMENT');
   });
 
+  it('prints half a page, or a whole one when the order is long', async () => {
+    const lines = (n: number) =>
+      Array.from({ length: n }, () => ({ name: 'Wheel', qty: '1' }));
+    const size = async (n: number) =>
+      (await render('shipping', { items: lines(n) }, { slip: true }))
+        .querySelector('.packing-slip')!
+        .getAttribute('data-size');
+
+    expect(await size(4)).toBe('half');
+    expect(await size(5)).toBe('full');
+    expect(
+      (await render('shipping')).querySelector('.packing-slip')
+    ).toBeNull();
+  });
+
   it('opens into a packing slip with copies and the actions', async () => {
     const document = await render('shipping');
     const slip = document.querySelectorAll('[data-line]');
@@ -103,6 +119,7 @@ describe('OrderRow', () => {
       {
         type: 'PICKUP',
         address: '',
+        addressLines: [],
         pickupAt: 'Mon, Dec 28, 2:00 PM CST',
         pickupAtIso: '2026-12-28T20:00:00.000Z',
       },

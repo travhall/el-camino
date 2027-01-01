@@ -1810,22 +1810,25 @@ test.describe('admin: signed in', () => {
       }
     });
 
-    test('a printed slip carries the address and none of the buttons', async ({
+    test('printing gives a packing slip for the box, not the screen', async ({
       page,
     }) => {
       await page.goto('/admin/orders/shipping');
       await page.waitForLoadState('load');
+      const slip = adaRow(page).locator('.packing-slip');
+      await expect(slip).toBeHidden();
+
       await page.emulateMedia({ media: 'print' });
       await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
 
-      const ada = adaRow(page);
+      await expect(slip).toBeVisible();
+      await expect(slip).toContainText('1 Test Street');
+      await expect(slip).not.toContainText('ada.shipper@example.com');
+      await expect(slip).not.toContainText('$');
+      await expect(adaRow(page).locator('summary')).toBeHidden();
       await expect(
-        ada.getByRole('button', { name: /Copy address for Ada Shipper/ })
-      ).toBeVisible();
-      await expect(ada.getByText('Copy', { exact: true }).first()).toBeHidden();
-      await expect(
-        ada.getByRole('button', { name: 'Mark shipped and email' })
-      ).toHaveCount(0);
+        page.getByRole('button', { name: 'Print slips' })
+      ).toBeHidden();
     });
 
     test('a copy button copies, says so, and puts its label back', async ({

@@ -293,34 +293,38 @@ html.in-sheet #admin-toast {
   bottom: 6rem;
 }
 
-/* "Print slips" on To ship: every order showing, without the controls. The rows
-   are opened by adminOrderPane. */
+/* "Print slips" on To ship prints one PackingSlip.astro for each order showing
+   and nothing else. The rows are opened by adminOrderPane. */
 @media print {
-  body > header,
-  body > footer,
-  body nav,
-  .admin-title,
-  #admin-toast,
-  .pane-col,
-  .order-actions,
-  .order-chevron,
-  #orders-body form,
-  #orders-body button:not([data-copy]),
-  #orders-body a[href^='tel:'],
-  #orders-body a[href^='sms:'],
-  /* The word "Copy" beside an address; the address itself prints */
-  #orders-body button[data-copy] > [aria-hidden='true'] {
+  /* No margin leaves the browser no room for its date and address lines */
+  @page {
+    margin: 0;
+  }
+
+  body:has(.packing-slip) > :not(#main-content),
+  body:has(.packing-slip) #main-content > div > :not(#orders-body),
+  body:has(.packing-slip) #orders-body > :not(.order-panes),
+  body:has(.packing-slip) .order-panes > :not(#orders-list),
+  body:has(.packing-slip) .order-row > :not(.packing-slip) {
     display: none !important;
   }
 
-  /* Browsers leave backgrounds off paper, so pale-on-dark would vanish */
-  .order-row > summary {
-    background: none !important;
-    color: black !important;
+  body:has(.packing-slip),
+  body:has(.packing-slip) #main-content,
+  body:has(.packing-slip) #main-content > div,
+  body:has(.packing-slip) .order-panes,
+  body:has(.packing-slip) #orders-list {
+    display: block !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
   }
 
-  .order-row {
+  .order-row:has(.packing-slip) {
     break-inside: avoid;
-    border-bottom: 2px solid;
+    /* The open row's outline would print over the cut line */
+    outline: 0 !important;
   }
 }

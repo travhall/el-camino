@@ -202,9 +202,13 @@ transformation must be added to that list too.
   Line items without a catalog id (custom charges) are listed as "Custom item".
   Each item shows its photo, the Variation's else the Item's
   (`src/lib/admin/orderImages.ts`, which never throws).
-  "Print slips" on To ship prints the orders showing, opened: `adminOrderPane.ts`
-  readies them on `beforeprint` and `admin.css`'s print block drops buttons and
-  dark fills but keeps the address. While an order fills a phone's screen the
+  "Print slips" on To ship prints a packing slip for the box
+  (`PackingSlip.astro`, in each row, shown only on paper; no price, email or
+  phone) for each order showing, two to a Letter page (a long order takes a whole one,
+  `HALF_PAGE_LINES`): `adminOrderPane.ts` opens
+  the rows on `beforeprint` and `admin.css`'s print block hides everything else.
+  Shipping labels are not made here.
+  While an order fills a phone's screen the
   rest of the page is `inert`.
   Waiting's sizes are closed rows on a phone and open cards from 768px (the
   page script opens them and holds them open).

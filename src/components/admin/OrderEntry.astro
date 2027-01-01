@@ -23,6 +23,7 @@ interface Props {
   prefix?: string;
   heading?: 'h2' | 'h3';
   todo?: boolean;
+  slip?: boolean;
 }
 
 const {
@@ -34,6 +35,7 @@ const {
   prefix,
   heading,
   todo,
+  slip,
 } = Astro.props;
 const readyOn = formatPickupAt(readySentAt);
 const email = pickupButton({
@@ -63,6 +65,7 @@ const who = `${order.customerName}'s order #${order.shortId}`;
   prefix={prefix}
   heading={heading}
   todo={todo}
+  slip={slip}
 >
   {
     kind === 'shipping' && (

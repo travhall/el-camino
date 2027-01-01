@@ -30,6 +30,7 @@ const order = {
   customerEmail: 'ada.shipper@example.com',
   customerPhone: '+15125550100',
   address: '1 Test St',
+  addressLines: [],
   items: [{ name: 'Test Tee', variation: 'M', qty: '2' }],
   note: '',
   total: '$45.00',

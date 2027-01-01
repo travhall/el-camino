@@ -80,7 +80,7 @@ const hidden = await countDismissed().catch(() => 0);
 <div class="order-panes">
     <div id="orders-list" class="flex flex-col gap-1">
       {orders.map((order) => (
-        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} />
+        <OrderEntry order={order} kind="shipping" emailFailed={failedEmails.has(order.orderId)} slip />
       ))}
     </div>
 

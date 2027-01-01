@@ -6,6 +6,7 @@
 // `data-*` attributes are what src/scripts/adminOrderList.ts searches, sorts and
 // labels toasts with.
 import { Icon } from 'astro-icon/components';
+import PackingSlip from './PackingSlip.astro';
 import {
   NO_ADDRESS,
   ageLabel,
@@ -33,6 +34,8 @@ interface Props {
   prefix?: string;
   heading?: 'h2' | 'h3';
   todo?: boolean;
+  /** To ship only: carry the packing slip that "Print slips" prints. */
+  slip?: boolean;
 }
 
 const {
@@ -45,6 +48,7 @@ const {
   prefix,
   heading = 'h2',
   todo = false,
+  slip = false,
 } = Astro.props;
 
 const told = toldLabel(readySentAt, remindedAt);
@@ -351,4 +355,6 @@ const copies = [
       </div>
     </div>
   </div>
+
+  {slip && <PackingSlip order={order} />}
 </details>

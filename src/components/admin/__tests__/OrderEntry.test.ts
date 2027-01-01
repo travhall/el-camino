@@ -18,6 +18,7 @@ const order: AdminOrder = {
   customerEmail: 'ada.shipper@example.com',
   customerPhone: '',
   address: '1 Test Street, Austin, TX 78701',
+  addressLines: [],
   items: [{ name: 'Test Deck', qty: '1' }],
   note: '',
   total: '$65.00',

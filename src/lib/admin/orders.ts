@@ -42,6 +42,8 @@ export interface AdminOrder {
   customerPhone: string;
   /** One line, shipments only; "No address" when Square has none. */
   address: string;
+  /** The same as it goes on paper, a line each; empty when there is none. */
+  addressLines: string[];
   items: AdminOrderItem[];
   /** Delivery instructions (shipping) or customer notes (pickup). */
   note: string;
@@ -148,15 +150,20 @@ export function parseNote(
   return match?.[1]?.trim() ?? '';
 }
 
-function addressLine(address: Address | undefined): string {
-  if (!address) return '';
+/** Typed by the customer, so stray spaces are trimmed ("Waterford , WI"). */
+function linesOf(address: Address | undefined): string[] {
+  if (!address) return [];
+  const region = [address.administrativeDistrictLevel1, address.postalCode]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ');
   return [
     address.addressLine1,
     address.addressLine2,
-    `${address.locality}, ${address.administrativeDistrictLevel1} ${address.postalCode}`,
+    [address.locality?.trim(), region].filter(Boolean).join(', '),
   ]
-    .filter(Boolean)
-    .join(', ');
+    .map((line) => line?.trim() ?? '')
+    .filter(Boolean);
 }
 
 /**
@@ -182,6 +189,9 @@ export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
   const completedAtIso =
     (type === 'SHIPMENT' ? shipment?.shippedAt : pickup?.pickedUpAt) ?? '';
 
+  const addressLines =
+    type === 'SHIPMENT' ? linesOf(shipment?.recipient?.address) : [];
+
   const id = order.id ?? '';
   return {
     orderId: id,
@@ -193,10 +203,8 @@ export function toAdminOrder(order: Order, kind: OrderKind): AdminOrder | null {
     customerName: recipient?.displayName ?? 'Unknown',
     customerEmail: recipient?.emailAddress ?? '',
     customerPhone: recipient?.phoneNumber ?? '',
-    address:
-      type === 'SHIPMENT'
-        ? addressLine(shipment?.recipient?.address) || NO_ADDRESS
-        : '',
+    address: type === 'SHIPMENT' ? addressLines.join(', ') || NO_ADDRESS : '',
+    addressLines,
     items: itemsOf(order),
     note: parseNote(
       type === 'SHIPMENT' ? shipment?.shippingNote : pickup?.note,
