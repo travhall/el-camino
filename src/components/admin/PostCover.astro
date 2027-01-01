@@ -39,8 +39,8 @@ const { cover } = Astro.props;
     >
       Sign in
     </Button>
-    <Button data-cover-retry variant="filled" hidden>Try again</Button>
-    <Button data-cover-pick variant="filled">
+    <Button data-cover-retry variant="secondary" hidden>Try again</Button>
+    <Button data-cover-pick variant="secondary">
       {cover ? 'Replace cover photo' : 'Add a cover photo'}
     </Button>
     <Button data-cover-remove variant="quiet-danger" hidden={!cover}>

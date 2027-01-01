@@ -358,7 +358,7 @@ describe('POST /api/admin/mark-shipped', () => {
         })
       );
       expect(res.headers.get('Location')).toMatch(
-        /^\/admin\/orders\/archive\?error=update&detail=/
+        /^\/admin\/orders\/archive\?error=update$/
       );
     });
 

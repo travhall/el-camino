@@ -6,22 +6,20 @@
  * `--ui-button-*` tokens are used, so light and dark come for free.
  */
 
-export type ButtonVariant = 'primary' | 'secondary' | 'filled' | 'quiet-danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet-danger';
 export type ButtonSize = 'sm' | 'md';
 
 // 44 px minimum touch target below `lg` (phone and tablet); desktop keeps the
 // compact height.
 const BUTTON_BASE =
-  'inline-flex items-center justify-center font-sans transition-all ease-in-out duration-300 focus-visible:ring outline-0 focus-visible:ring-offset-2 whitespace-nowrap min-h-11 lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center font-sans transition-all ease-in-out duration-300 focus-visible:ring outline-hidden focus-visible:ring-offset-2 whitespace-nowrap min-h-11 lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary:
     'font-semibold border-2 text-(--ui-button-text) bg-(--ui-button-surface) border-(--ui-button-border) hover:bg-(--ui-button-surface)/75 focus-visible:ring-(--ui-button-ring)',
+  // A filled block, not an outline: --border-primary is the colour of the cells
+  // buttons sit on, so an outlined one read as plain text there.
   secondary:
-    'font-semibold border-2 text-(--content-body) bg-transparent border-(--border-primary) hover:bg-(--surface-secondary) focus-visible:ring-(--content-body)',
-  // The second button on a filled row (Today). `secondary` is an outline in
-  // --border-primary, which is the row's own colour there.
-  filled:
     'font-semibold border-2 border-transparent text-(--content-body) bg-(--surface-tertiary) hover:bg-(--surface-primary) focus-visible:ring-(--content-body)',
   // A deliberately quiet, dashed control for an action that removes something
   // but is not the point of the page (Hide, Remove).
@@ -67,7 +65,7 @@ export function inputClasses(
     // 44 px touch target on phone and tablet, as for buttons. `max-lg` rather
     // than `lg:min-h-0`, so a caller's own `min-h-*` still holds on desktop.
     'max-lg:min-h-11',
-    'focus:outline-none focus:ring-2 focus:ring-(--content-body)/30 focus:ring-offset-1',
+    'focus:outline-hidden focus:ring-2 focus:ring-(--content-body)/30 focus:ring-offset-1',
     'disabled:opacity-40 disabled:cursor-not-allowed',
   ]
     .filter(Boolean)

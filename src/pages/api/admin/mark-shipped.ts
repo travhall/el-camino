@@ -23,7 +23,7 @@ import { recordActivity } from '@/lib/admin/activityLog';
 import { shortId } from '@/lib/admin/orders';
 import { storeFailedEmail } from '@/lib/email/failedEmails';
 import type { PendingOrderContact } from '@/lib/email/pendingOrders';
-import type { Fulfillment, SquareError } from 'square-legacy';
+import type { Fulfillment } from 'square-legacy';
 
 const SHIPMENT_STATES = ['PROPOSED', 'RESERVED', 'COMPLETED'] as const;
 
@@ -150,28 +150,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         },
       });
     } catch (err) {
-      const squareErrors = (err as SquareError)?.errors;
-      const detail =
-        squareErrors?.[0]?.detail ??
-        squareErrors?.[0]?.code ??
-        (err as Error)?.message ??
-        'unknown';
       console.error(
         `[mark-shipped] Square amend failed for ${orderId}:`,
         JSON.stringify(err, null, 2)
       );
-      return actionResult(
-        request,
-        redirect,
-        `${from}?error=update&detail=${encodeURIComponent(detail)}`,
-        502,
-        {
-          ok: false,
-          error: 'update',
-          message: `Square would not save this, so nothing changed. Reload and try again, or do it in Square. (${detail})`,
-          detail,
-        }
-      );
+      return actionResult(request, redirect, `${from}?error=update`, 502, {
+        ok: false,
+        error: 'update',
+        message:
+          'Square would not save this, so nothing changed. Reload and try again, or do it in Square.',
+      });
     }
 
     if (body.get('notify') && trackingNumber) {
@@ -275,28 +263,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       });
     }
   } catch (err) {
-    const squareErrors = (err as SquareError)?.errors;
-    const detail =
-      squareErrors?.[0]?.detail ??
-      squareErrors?.[0]?.code ??
-      (err as Error)?.message ??
-      'unknown';
     console.error(
       `[mark-shipped] Square update failed for ${orderId}:`,
       JSON.stringify(err, null, 2)
     );
-    return actionResult(
-      request,
-      redirect,
-      `${from}?error=update&detail=${encodeURIComponent(detail)}`,
-      502,
-      {
-        ok: false,
-        error: 'update',
-        message: `Square would not save this, so nothing changed. Reload and try again, or do it in Square. (${detail})`,
-        detail,
-      }
-    );
+    return actionResult(request, redirect, `${from}?error=update`, 502, {
+      ok: false,
+      error: 'update',
+      message:
+        'Square would not save this, so nothing changed. Reload and try again, or do it in Square.',
+    });
   }
 
   // ── Send shipping confirmation to customer ────────────────────────────────

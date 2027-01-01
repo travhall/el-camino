@@ -842,39 +842,44 @@ const field = `${inputClasses()} min-h-11 text-base!`;
     if (resultsSummary) resultsSummary.textContent = `Showing ${filteredSkus.length} products`;
   }
 
+  // The script is inline, so it cannot import the site's escaper
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  }
+
   function renderTableView() {
     if (!tableResults) return;
 
     tableResults.innerHTML = filteredSkus.map(sku => `
-      <tr class="hover:bg-(--surface-tertiary) cursor-pointer product-row" data-sku="${sku.humanReadableSku}">
+      <tr class="hover:bg-(--surface-tertiary) cursor-pointer product-row" data-sku="${escapeHtml(sku.humanReadableSku)}">
         <td class="px-4 py-3">
           <label class="flex min-h-11 min-w-11 cursor-pointer items-center">
           <input 
             type="checkbox" aria-label="Select this product" 
             class="sku-checkbox elco-checkbox" 
-            data-sku="${sku.humanReadableSku}"
-            data-title="${sku.title}"
+            data-sku="${escapeHtml(sku.humanReadableSku)}"
+            data-title="${escapeHtml(sku.title)}"
             data-price="${sku.price}"
-            data-brand="${sku.brand || ''}"
+            data-brand="${escapeHtml(sku.brand || '')}"
           />
           </label>
         </td>
         <td class="px-4 py-3">
           <code class="bg-(--ui-accent)/10 text-(--content-heading) px-2 py-1 text-sm font-mono font-semibold">
-            ${sku.humanReadableSku}
+            ${escapeHtml(sku.humanReadableSku)}
           </code>
         </td>
         <td class="px-4 py-3">
-          <div class="text-sm font-medium text-(--content-heading)">${sku.title}</div>
+          <div class="text-sm font-medium text-(--content-heading)">${escapeHtml(sku.title)}</div>
         </td>
         <td class="px-4 py-3 text-sm font-medium text-(--content-body)">
           $${sku.price.toFixed(2)}
         </td>
         <td class="px-4 py-3 text-sm font-medium text-(--content-body)">
-          ${sku.brand || 'N/A'}
+          ${escapeHtml(sku.brand || 'N/A')}
         </td>
         <td class="px-4 py-3 text-sm font-medium text-(--content-body)">
-          <span class="text-xs text-(--content-meta)">${sku.category}</span>
+          <span class="text-xs text-(--content-meta)">${escapeHtml(sku.category)}</span>
         </td>
       </tr>
     `).join('');
@@ -932,8 +937,8 @@ const field = `${inputClasses()} min-h-11 text-base!`;
 
     const productTags = Array.from(selectedProducts).map(product => `
       <span class="inline-flex items-center gap-1 bg-(--ui-accent)/10 text-(--content-heading) px-2 py-1 text-xs mr-2 mb-2">
-        ${product.sku}
-        <button class="remove-product hover:text-(--status-danger-strong)" data-sku="${product.sku}">×</button>
+        ${escapeHtml(product.sku)}
+        <button class="remove-product hover:text-(--status-danger-strong)" data-sku="${escapeHtml(product.sku)}">×</button>
       </span>
     `).join('');
 

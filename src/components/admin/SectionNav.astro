@@ -30,7 +30,7 @@ const COUNTS: Record<string, 'shipping' | 'pickup'> = {
             href={item.href}
             aria-current={current?.href === item.href ? 'page' : undefined}
             class:list={[
-              'flex h-full min-h-12 items-center justify-center gap-1.5 px-1 lg:min-h-14 lg:px-4 font-display text-xl lg:text-[1.375rem] leading-none font-bold whitespace-nowrap outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
+              'flex h-full min-h-12 items-center justify-center gap-1.5 px-1 lg:min-h-14 lg:px-4 font-display text-xl lg:text-[1.375rem] leading-none font-bold whitespace-nowrap outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
               current?.href === item.href
                 ? 'bg-(--content-heading) text-(--surface-primary)'
                 : 'bg-(--surface-secondary) text-(--content-heading) hover:bg-(--surface-tertiary)',

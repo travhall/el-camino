@@ -12,7 +12,7 @@ const { label, class: className, ...rest } = Astro.props;
 
 <details class:list={['group bg-(--surface-secondary)', className]} {...rest}>
   <summary
-    class="flex min-h-14 cursor-pointer list-none select-none items-center justify-between gap-3 px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
+    class="flex min-h-14 cursor-pointer list-none select-none items-center justify-between gap-3 px-3 py-2.5 text-(--content-heading) outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
   >
     <span class="min-w-0">
       <span class="block font-semibold"><slot name="label">{label}</slot></span>

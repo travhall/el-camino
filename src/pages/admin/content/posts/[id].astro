@@ -196,7 +196,7 @@ const when = (at: string) =>
               <a
                 data-back
                 href={isPage ? '/admin/storefront/policies' : LIST}
-                class={`${buttonClasses({ variant: 'filled' })} shrink-0 max-sm:px-3!`}
+                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
                 <span aria-hidden="true">‹&nbsp;</span>
                 <span class="max-sm:sr-only">
@@ -256,7 +256,7 @@ const when = (at: string) =>
                 data-preview
                 data-view={view ?? undefined}
                 href={`${LIST}/preview/${post.id}`}
-                class={`${buttonClasses({ variant: 'filled' })} shrink-0 max-sm:px-3!`}
+                class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
                 Preview
               </a>
@@ -372,7 +372,7 @@ const when = (at: string) =>
                     >
                       <input type="hidden" name="id" value={post.id} />
                       <input type="hidden" name="etag" value={etag} />
-                      <Button type="submit" variant="filled" fullWidth>
+                      <Button type="submit" variant="secondary" fullWidth>
                         Discard changes
                       </Button>
                     </form>
@@ -433,7 +433,7 @@ const when = (at: string) =>
                         >
                           <input type="hidden" name="id" value={post.id} />
                           <input type="hidden" name="etag" value={etag} />
-                          <Button type="submit" variant="filled" fullWidth>
+                          <Button type="submit" variant="secondary" fullWidth>
                             Unpublish
                           </Button>
                         </form>

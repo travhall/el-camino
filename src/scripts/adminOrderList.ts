@@ -193,10 +193,12 @@ export function init(doc: Document = document): () => void {
   function fillAddresses() {
     const button = doc.querySelector<HTMLElement>('[data-copy-addresses]');
     if (!button) return;
-    button.dataset.copy = rows()
+    const text = rows()
       .filter((r) => r.style.display !== 'none' && r.dataset.address)
       .map((r) => `${r.dataset.name}\n${r.dataset.address}`)
       .join('\n\n');
+    button.dataset.copy = text;
+    button.hidden = !text;
   }
 
   // Typing filters this list only, so "no match" must not read as "no order"
@@ -360,7 +362,10 @@ export function init(doc: Document = document): () => void {
     const button = row.querySelector<HTMLElement>('[data-order-reminder]');
     if (button) {
       // Told, so the next step is handing it over
-      button.className = buttonClasses({ variant: 'filled', fullWidth: true });
+      button.className = buttonClasses({
+        variant: 'secondary',
+        fullWidth: true,
+      });
       const done = row.querySelector<HTMLElement>('[data-order-pickedup]');
       if (done) done.className = buttonClasses({ fullWidth: true });
       button.dataset.kind = email.kind;

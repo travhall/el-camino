@@ -86,7 +86,7 @@ const when =
       ageLabel(order.createdAtIso, now);
 
 const CELL = 'bg-(--surface-secondary)';
-const COPY_ROW = `copy-btn flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-(--content-body) ${CELL} hover:bg-(--surface-tertiary) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`;
+const COPY_ROW = `copy-btn flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-(--content-body) ${CELL} hover:bg-(--surface-tertiary) outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`;
 
 const copies = [
   order.address &&
@@ -106,7 +106,7 @@ const copies = [
   {...rowData}
 >
   <summary
-    class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
+    class="grid min-h-16 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 bg-(--surface-secondary) px-3 py-2.5 text-(--content-heading) outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body) group-open:bg-(--content-heading) group-open:text-(--surface-primary) [&::-webkit-details-marker]:hidden"
   >
     <span class="min-w-0 wrap-anywhere">
       <Heading class="text-base font-semibold leading-tight">
@@ -159,7 +159,7 @@ const copies = [
           type="button"
           data-order-close
           aria-label="Back to orders"
-          class="order-close min-h-14 min-w-14 cursor-pointer items-center justify-center bg-(--surface-secondary) text-(--content-heading) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
+          class="order-close min-h-14 min-w-14 cursor-pointer items-center justify-center bg-(--surface-secondary) text-(--content-heading) outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)"
         >
           <Icon name="uil:angle-left" class="h-6 w-6" aria-hidden="true" />
         </button>
@@ -297,7 +297,7 @@ const copies = [
                   <a
                     href={`${scheme}:${phone}`}
                     aria-label={`${label} ${order.customerName}`}
-                    class={`flex min-h-12 items-center justify-center text-sm font-semibold ${CELL} hover:bg-(--surface-tertiary) outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`}
+                    class={`flex min-h-12 items-center justify-center text-sm font-semibold ${CELL} hover:bg-(--surface-tertiary) outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)`}
                   >
                     {label}
                   </a>

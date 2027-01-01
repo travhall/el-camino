@@ -19,7 +19,6 @@ const completed = params.get("completed");
 const completedId = params.get("completedId");
 const dismissedOne = params.get("dismissed");
 const errorType = params.get("error");
-const errorDetail = params.get("detail");
 
 let orders: AdminOrder[] = [];
 let fetchError = false;
@@ -59,7 +58,6 @@ const hidden = await countDismissed().catch(() => 0);
   {errorType === "update" && (
     <Flash tone="danger">
       <strong>Not saved. Square rejected the update, so the order is unchanged.</strong>
-      {errorDetail && <span class="block mt-1 font-mono text-xs">{errorDetail}</span>}
     </Flash>
   )}
   {fetchError && <Flash tone="danger">Could not load orders from Square. Reload in a minute.</Flash>}

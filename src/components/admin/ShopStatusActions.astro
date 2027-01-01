@@ -25,7 +25,7 @@ const { status, from } = Astro.props;
         <input type="hidden" name="mode" value="closed" />
         <input type="hidden" name="until" value={status.today} />
         <input type="hidden" name="from" value={from} />
-        <Button type="submit" variant="filled">
+        <Button type="submit" variant="secondary">
           Close for today
         </Button>
       </form>
@@ -42,7 +42,7 @@ const { status, from } = Astro.props;
         <input type="hidden" name="action" value="save-override" />
         <input type="hidden" name="mode" value="auto" />
         <input type="hidden" name="from" value={from} />
-        <Button type="submit" variant="filled">
+        <Button type="submit" variant="secondary">
           Back to regular hours
         </Button>
       </form>

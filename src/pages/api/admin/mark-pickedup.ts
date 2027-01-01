@@ -18,7 +18,7 @@ import {
   actionResult,
   unauthenticatedResult,
 } from '@/lib/admin/actionResponse';
-import type { Fulfillment, SquareError } from 'square-legacy';
+import type { Fulfillment } from 'square-legacy';
 
 const PICKUP_STATES = [
   'PROPOSED',
@@ -104,12 +104,6 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       });
     }
   } catch (err) {
-    const squareErrors = (err as SquareError)?.errors;
-    const detail =
-      squareErrors?.[0]?.detail ??
-      squareErrors?.[0]?.code ??
-      (err as Error)?.message ??
-      'unknown';
     console.error(
       `[mark-pickedup] Square update failed for ${orderId}:`,
       JSON.stringify(err, null, 2)
@@ -117,13 +111,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     return actionResult(
       request,
       redirect,
-      `/admin/orders/pickups?error=update&detail=${encodeURIComponent(detail)}`,
+      `/admin/orders/pickups?error=update`,
       502,
       {
         ok: false,
         error: 'update',
-        message: `Square rejected the update. ${detail}`,
-        detail,
+        message:
+          'Square would not save this, so nothing changed. Reload and try again, or do it in Square.',
       }
     );
   }

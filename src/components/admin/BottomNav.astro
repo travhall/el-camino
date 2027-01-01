@@ -32,7 +32,7 @@ const ICONS: Record<string, string> = {
               href={sectionHref(section)}
               aria-current={current?.id === section.id ? 'true' : undefined}
               class:list={[
-                'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
+                'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)',
                 current?.id === section.id
                   ? 'bg-(--content-heading) text-(--surface-primary)'
                   : 'bg-(--surface-secondary) text-(--content-body)',

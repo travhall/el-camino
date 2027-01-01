@@ -25,7 +25,7 @@ const current = activeSection(Astro.url.pathname);
 const mainSections = adminSections.filter((s) => !s.quiet);
 
 const FOCUS =
-  'outline-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
+  'outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--content-body)';
 const BLOCK = 'flex min-h-12 items-center bg-(--surface-secondary) lg:min-h-14';
 const PLACE =
   'flex min-h-14 items-center gap-2 px-5 font-display text-2xl font-extrabold transition-colors';

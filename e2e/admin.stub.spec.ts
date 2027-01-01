@@ -1733,7 +1733,8 @@ test.describe('admin: signed in', () => {
 
       const error = ada.getByRole('alert');
       await expect(error).toContainText('Square would not save this');
-      await expect(error).toContainText('Stub refused this update');
+      // Square's own words are logged, not shown
+      await expect(error).not.toContainText('Stub refused this update');
       await expect(ada).toHaveAttribute('open');
       await expect(tracking).toHaveValue(typed);
       await expect(page.locator('#order-count')).toHaveText(countBefore!);

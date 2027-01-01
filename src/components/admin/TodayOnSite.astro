@@ -38,7 +38,11 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
             {band.value.status.text}
           </p>
           <div class="flex flex-wrap gap-1">
-            <Button href="/admin/storefront/hours" variant="filled" data-sheet>
+            <Button
+              href="/admin/storefront/hours"
+              variant="secondary"
+              data-sheet
+            >
               Hours and status
             </Button>
             <ShopStatusActions status={band.value.status} from="/admin" />
@@ -66,7 +70,11 @@ const TITLE = 'text-base font-semibold leading-tight text-(--content-heading)';
               )}
           </div>
           <div class="flex items-center gap-3">
-            <Button href="/admin/storefront/banner" variant="filled" data-sheet>
+            <Button
+              href="/admin/storefront/banner"
+              variant="secondary"
+              data-sheet
+            >
               {band.value.banner.text ? 'Edit banner' : 'Set a banner'}
             </Button>
             {/* Nothing to switch without a message, or once it has expired. */}

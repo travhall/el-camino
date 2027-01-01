@@ -127,7 +127,8 @@ describe('mark-shipped as JSON', () => {
     expect(res.status).toBe(502);
     const body = await res.json();
     expect(body).toMatchObject({ ok: false, error: 'update' });
-    expect(body.message).toContain('Version mismatch');
+    expect(body.message).toMatch(/nothing changed/);
+    expect(body.message).not.toContain('Version mismatch');
   });
 
   it('reports a missing customer email and an unreadable order', async () => {
@@ -184,7 +185,9 @@ describe('mark-pickedup as JSON', () => {
     );
     const res = await markPickedUp(ctx({ orderId: 'o2' }));
     expect(res.status).toBe(502);
-    expect((await res.json()).message).toContain('Nope');
+    const { message } = await res.json();
+    expect(message).toMatch(/nothing changed/);
+    expect(message).not.toContain('Nope');
   });
 
   it('gives a signed-out caller a 401', async () => {

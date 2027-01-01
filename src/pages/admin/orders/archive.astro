@@ -20,7 +20,6 @@ import {
 const params = Astro.url.searchParams;
 const trackingUpdated = params.get('tracking') === 'updated';
 const errorType = params.get('error');
-const errorDetail = params.get('detail');
 
 let orders: AdminOrder[] = [];
 let fetchError = false;
@@ -121,9 +120,6 @@ function hiddenDate(iso: string) {
     errorType === 'update' && (
       <Flash tone="danger">
         <strong>Tracking not changed. Square rejected the update.</strong>
-        {errorDetail && (
-          <span class="block mt-1 font-mono text-xs">{errorDetail}</span>
-        )}
       </Flash>
     )
   }
