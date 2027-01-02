@@ -53,7 +53,7 @@ const nonce = Astro.locals.nonce;
       role="banner"
       data-dismiss-key={dismissKey}
       data-cookie-name={COOKIE_NAME}
-      class="w-full px-4 py-2.5 text-center font-medium bg-(--ui-banner-surface) text-(--ui-banner-text) relative"
+      class="w-full px-4 py-2.5 text-center font-medium bg-(--ui-banner-surface) text-(--ui-banner-text) relative border-b-4 border-(--border-secondary)"
     >
       {linkUrl ? (
         <a
@@ -71,7 +71,7 @@ const nonce = Astro.locals.nonce;
       <button
         id="dismiss-banner"
         aria-label="Dismiss announcement"
-        class="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 transition-opacity text-(--surface-primary)"
+        class="absolute right-3 top-1/2 -translate-y-1/2 opacity-70 hover:opacity-100 transition-opacity text-(--ui-banner-text)"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
