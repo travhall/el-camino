@@ -151,7 +151,7 @@ Tests included:
 
 Seeds `localStorage['cart']` and mocks `/api/cart-inventory`,
 `/api/calculate-cart`, `/api/create-checkout` (plus `/api/sale-info` and the
-ZIP autofill lookup), so it runs with no Square/WordPress credentials. It is
+ZIP autofill lookup), so it runs with no Square credentials. It is
 intentionally not tagged `@needs-catalog`, so the CI PR gate
 (`pnpm test:e2e:gate`) runs it. Helpers: `seedCart` and `mockCartApis` in
 `helpers/test-helpers.ts`. Desktop only (mobile projects are skipped).
@@ -185,7 +185,6 @@ It does not replace a real Square-sandbox check.
 
 - Dashboard loads correctly
 - Performance metrics display
-- SKU reference functionality
 - Navigation between admin tools
 
 **mobile-flows.spec.ts** - Mobile-specific tests

@@ -304,7 +304,7 @@ describe('who has the big card on the home page', () => {
     );
   });
 
-  it('is not said while visitors read WordPress', () => {
+  it('is not said where nobody asked (the policies)', () => {
     expect(holders(null)).toEqual([]);
   });
 });

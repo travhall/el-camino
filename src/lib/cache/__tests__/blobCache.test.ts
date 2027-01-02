@@ -472,7 +472,7 @@ describe('BlobCache', () => {
     it('caches without an explicit memoryTtlSeconds behave exactly as before (regression proof for the other seven caches)', async () => {
       vi.useFakeTimers();
       // No 4th constructor arg — memoryTtl defaults to the blob ttl, same as
-      // imageCache/navigationCache/wordpressCache/etc.
+      // imageCache/navigationCache/etc.
       const defaultCache = new BlobCache<string>('default-memory', 60);
 
       const compute = vi.fn().mockResolvedValue('value');

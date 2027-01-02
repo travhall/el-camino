@@ -5,7 +5,6 @@ import { getPosts } from '@/lib/content/source';
 import { POSTS_TAG } from '@/lib/cache/cdnPurge';
 import { ContentUnavailable } from '@/lib/posts/store';
 import { SITE_ORIGIN } from '@/lib/siteOrigin';
-import { extractEmbeddedData } from '@/lib/wordpress/types';
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -35,9 +34,7 @@ export const GET: APIRoute = async () => {
     });
   }
 
-  const tags = new Set(
-    posts.flatMap((post) => extractEmbeddedData(post).tags.map((t) => t.slug))
-  );
+  const tags = new Set(posts.flatMap((post) => post.tags.map((t) => t.slug)));
   const urls = [
     ...posts.map((post) => url(`/news/${post.slug}`, post.modified)),
     ...[...tags].map((slug) => url(`/news/tag/${slug}`)),
@@ -47,7 +44,7 @@ export const GET: APIRoute = async () => {
     'Content-Type': 'application/xml; charset=utf-8',
     'Cache-Control': 'public, max-age=0, must-revalidate',
   });
-  // WordPress answers a failed read with no posts, so none is never cached.
+  // A site without posts is about to get some: do not keep an empty list.
   if (urls.length > 0) {
     headers.set(
       'Netlify-CDN-Cache-Control',

@@ -13,11 +13,10 @@ import { loginAsAdmin } from './helpers/admin';
 /**
  * Writing and publishing posts on a phone (plan 259), against the stub server.
  *
- * The legal pages cannot be made in the admin, so the spec imports them from
- * the stubbed WordPress. It switches where the whole site reads news from, so it
- * runs one test at a time and puts the setting back. What it writes stays in the
- * local Blobs store between runs: posts it makes are moved to the Trash, and
- * the four imported legal pages (which the admin cannot delete) remain.
+ * The stub server starts with one post and the four legal pages, which cannot be
+ * made in the admin (`fixtures/site-content.mjs`). The specs share one store, so
+ * they run one at a time. Posts made here end in the Trash and stay there
+ * between runs.
  */
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 390, height: 844 } });
@@ -29,18 +28,8 @@ const TITLE = `E2E post ${RUN}`;
 const BODY = 'Written on a phone.';
 
 let cookies: Cookie[];
-let sourceBefore: 'admin' | 'wordpress';
 let postPath = '';
-const made = new Set<string>(['wp-990001']);
-
-async function setSource(page: Page, baseURL: string, source: string) {
-  const response = await page.request.post('/api/admin/news-source', {
-    form: { source },
-    headers: { Origin: new URL(baseURL).origin },
-    maxRedirects: 0,
-  });
-  expect(response.headers()['location']).toContain('saved=switch');
-}
+const made = new Set<string>();
 
 /** The editor, once its script is wired. */
 async function openEditor(page: Page, path: string) {
@@ -111,11 +100,6 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const page = await context.newPage();
   await loginAsAdmin(page, baseURL!);
   cookies = await context.cookies();
-  await page.goto('/admin/content/news-setup');
-  sourceBefore =
-    (await page.locator('#news-source').textContent()) === 'WordPress'
-      ? 'wordpress'
-      : 'admin';
   await context.close();
 });
 
@@ -129,7 +113,6 @@ test.afterAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   await context.addCookies(cookies);
   const page = await context.newPage();
-  await setSource(page, baseURL!, sourceBefore);
   for (const id of made) {
     await page.goto(`${LIST}/${id}`);
     const trash = page.locator('form[action="/api/admin/post-trash"]');
@@ -146,11 +129,7 @@ test.afterAll(async ({ browser, baseURL }) => {
   await context.close();
 });
 
-test('imports from the stubbed WordPress', async ({ page }) => {
-  await page.goto('/admin/content/news-setup');
-  await page.getByRole('button', { name: 'Import from WordPress' }).click();
-  await expect(page).toHaveURL(/saved=import$/);
-
+test('has every legal page to edit', async ({ page }) => {
   await page.goto(POLICIES);
   for (const name of [
     'Privacy Policy',
@@ -166,14 +145,8 @@ test('imports from the stubbed WordPress', async ({ page }) => {
 
 test('writes a post on a phone, publishes it and reads it', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'wordpress');
   postPath = await newPost(page);
-  await expect(
-    page.getByText('Publishing is not live yet.').filter({ visible: true })
-  ).toBeVisible();
-
   await saved(page, async () => {
     await titleBox(page).fill(TITLE);
     await body(page).click();
@@ -237,19 +210,7 @@ test('writes a post on a phone, publishes it and reads it', async ({
   await expect(page.locator('#admin-confirm')).toContainText('No cover photo');
   await page.locator('#admin-confirm-ok').click();
   await expect(page).toHaveURL(/\?published=1$/);
-  // While visitors read WordPress there is no post to view or send.
   const panel = page.locator('[data-published]');
-  await expect(panel).toContainText('Saved as published');
-  await expect(panel).toContainText('after the switch');
-  await expect(panel.getByRole('link', { name: 'Preview' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'View post' })).toHaveCount(0);
-  await expect(
-    panel.getByRole('button', { name: /Share|Copy link/ })
-  ).toHaveCount(0);
-  await expect(panel).not.toContainText('catch up');
-
-  await setSource(page, baseURL!, 'admin');
-  await page.reload();
   await page.waitForLoadState('load');
   await expect(panel.getByText('Published ✓', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Copy link' })).toBeVisible();
@@ -271,7 +232,6 @@ test('writes a post on a phone, publishes it and reads it', async ({
 test('pastes a video link into an embed, and publishes a player', async ({
   page,
   context,
-  baseURL,
 }) => {
   const link = 'https://youtu.be/dQw4w9WgXcQ?si=x';
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -279,7 +239,6 @@ test('pastes a video link into an embed, and publishes a player', async ({
   await page.route(/youtube(-nocookie)?\.com|ytimg\.com/, (route) =>
     route.abort()
   );
-  await setSource(page, baseURL!, 'admin');
   await newPost(page);
   const paste = async (text: string) => {
     await page.evaluate((copy) => navigator.clipboard.writeText(copy), text);
@@ -372,11 +331,7 @@ async function pick(
   await (await chooser).setFiles(files);
 }
 
-test('adds photos from the phone and publishes them', async ({
-  page,
-  baseURL,
-}) => {
-  await setSource(page, baseURL!, 'admin');
+test('adds photos from the phone and publishes them', async ({ page }) => {
   await newPost(page);
   await titleBox(page).fill(`${TITLE} photos`);
   await body(page).click();
@@ -462,9 +417,7 @@ test('adds photos from the phone and publishes them', async ({
 test('keeps a photo to try again after signing in', async ({
   page,
   context,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} signed out photo`));
   await context.clearCookies();
@@ -550,11 +503,7 @@ async function pickClip(page: Page) {
   await (await chooser).setFiles(CLIP);
 }
 
-test('uploads a clip from the phone and publishes it', async ({
-  page,
-  baseURL,
-}) => {
-  await setSource(page, baseURL!, 'admin');
+test('uploads a clip from the phone and publishes it', async ({ page }) => {
   const cloud = await fakeCloudinary(page);
   await newPost(page);
   const path = new URL(page.url()).pathname;
@@ -646,9 +595,7 @@ test('uploads a clip from the phone and publishes it', async ({
 
 test('keeps a failed clip to try again, with a fresh signature', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const cloud = await fakeCloudinary(page);
   await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} lost clip`));
@@ -678,9 +625,7 @@ test('keeps a failed clip to try again, with a fresh signature', async ({
 test('says a clip was lost when the page was dropped mid-upload', async ({
   page,
   context: tab,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const cloud = await fakeCloudinary(page);
   const path = await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} dropped clip`));
@@ -698,8 +643,7 @@ test('says a clip was lost when the page was dropped mid-upload', async ({
   await expect(clipCard(again)).toHaveCount(0);
 });
 
-test('adds an event and publishes its card', async ({ page, baseURL }) => {
-  await setSource(page, baseURL!, 'admin');
+test('adds an event and publishes its card', async ({ page }) => {
   await newPost(page);
   await titleBox(page).fill(`${TITLE} event`);
 
@@ -980,7 +924,7 @@ test('a legal page has no settings and cannot be taken down', async ({
   await page.getByRole('link', { name: 'Edit Return Policy' }).first().click();
   await page.waitForLoadState('load');
 
-  await expect(body(page)).toContainText('from the stubbed WordPress');
+  await expect(body(page)).toContainText('of the sample site');
   await expect(page.getByText('Post settings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unpublish' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Move to Trash' })).toHaveCount(
@@ -1004,9 +948,7 @@ async function loseAnswers(page: Page, times: number) {
 
 test('says a post is published when the first answer is lost', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} lost once`));
   await saved(page, async () => {
@@ -1023,9 +965,7 @@ test('says a post is published when the first answer is lost', async ({
 
 test('carries on after both answers to a publish are lost', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} lost twice`));
   await saved(page, async () => {
@@ -1055,9 +995,7 @@ test('carries on after both answers to a publish are lost', async ({
 test('still refuses a publish when another device saved in between', async ({
   page,
   context,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const path = await newPost(page);
   await saved(page, () => titleBox(page).fill(`${TITLE} two devices`));
   await saved(page, async () => {
@@ -1081,9 +1019,7 @@ test('still refuses a publish when another device saved in between', async ({
 test('offers an event back after the page was dropped with the form open', async ({
   page,
   context: tab,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const path = await newPost(page);
   const form = page.getByRole('dialog', { name: /event/i });
   await insert(page, 'Add event');
@@ -1161,9 +1097,7 @@ const quickView = (page: Page) => page.locator('#quick-view-panel');
 
 test('sells a Product from an article, through Quick view', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   await newPost(page);
   await titleBox(page).fill(`${TITLE} product`);
   await body(page).click();
@@ -1331,7 +1265,6 @@ test('flags a Product that has left the shop, and finds another', async ({
   page,
   baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const origin = new URL(baseURL!).origin;
   // Picked while it was there: the picker cannot offer it now.
   const draft = await page.request.post('/api/admin/post-create', {
@@ -1597,10 +1530,9 @@ test('keeps the formatting bar at the bottom on a phone', async ({ page }) => {
   expect(Math.round(box.y + box.height)).toBe(844);
 });
 
-test('lays Products out the way the block says', async ({ page, baseURL }) => {
+test('lays Products out the way the block says', async ({ page }) => {
   // A dozen page loads, which do not fit in 30s on CI.
   test.slow();
-  await setSource(page, baseURL!, 'admin');
   const path = await newPost(page);
   const id = path.split('/').pop()!;
   await titleBox(page).fill(`${TITLE} layouts`);
@@ -1669,15 +1601,11 @@ test('lays Products out the way the block says', async ({ page, baseURL }) => {
   await page.request.post('/api/admin/post-delete', { form: { id } });
 });
 
-test('edits a post with its photo, link and video', async ({
-  page,
-  baseURL,
-}) => {
+test('edits a post with its photo, link and video', async ({ page }) => {
   const shot = (name: string) =>
     page.screenshot({
       path: `${process.env.TOUR_OUT ?? 'test-results-stub'}/${name}.png`,
     });
-  await setSource(page, baseURL!, 'admin');
   await page.setViewportSize({ width: 390, height: 844 });
   const title = `${TITLE} quick fixes`;
   const path = await newPost(page);
@@ -1772,8 +1700,7 @@ test('edits a post with its photo, link and video', async ({
   await page.request.post('/api/admin/post-delete', { form: { id } });
 });
 
-test('finds posts by view, word and event date', async ({ page, baseURL }) => {
-  await setSource(page, baseURL!, 'admin');
+test('finds posts by view, word and event date', async ({ page }) => {
   const title = `${TITLE} finder`;
   const path = await newPost(page);
   const id = path.split('/').pop()!;
@@ -1834,7 +1761,6 @@ test('keeps a pasted address on the screen, and a search easy to clear', async (
   page,
   baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const headers = {
     Origin: new URL(baseURL!).origin,
     Accept: 'application/json',
@@ -1897,9 +1823,7 @@ test('keeps a pasted address on the screen, and a search easy to clear', async (
 
 test('copies a post from the list, then throws the copy away', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const title = `${TITLE} to copy`;
   await newPost(page);
   await saved(page, () => titleBox(page).fill(title));
@@ -1960,9 +1884,7 @@ test('"needs a fix" shows only the posts that do, and puts the rest back', async
 
 test('has one big card on home, moved from the list and from the editor', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const first = `${TITLE} big one`;
   const second = `${TITLE} big two`;
   const third = `${TITLE} big three`;
@@ -2037,9 +1959,7 @@ test('has one big card on home, moved from the list and from the editor', async 
 
 test('edits the sections, and moves the posts of one it removes', async ({
   page,
-  baseURL,
 }) => {
-  await setSource(page, baseURL!, 'admin');
   const name = `Team ${RUN}`;
   const renamed = `Riders ${RUN}`;
   const title = `${TITLE} in a section`;

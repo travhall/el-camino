@@ -5,7 +5,6 @@
 // the endpoint are decided once (plan 161). It has no imports, so client
 // scripts can use it without pulling in the optimizer.
 //
-// Exempt, on purpose: the WordPress content builder (its own parameter shape).
 // ShopPhoto builds the shop photos' static srcsets from IMAGE_CDN_PREFIX
 // (relative paths, which toNetlifyImageCDN below passes through). A test fails
 // if another file spells the endpoint.

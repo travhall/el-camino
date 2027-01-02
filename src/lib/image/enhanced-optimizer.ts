@@ -30,7 +30,7 @@ export interface ResponsiveImageSet {
 export class EnhancedImageOptimizer {
   private static readonly QUALITY_SETTINGS = {
     // PHASE 4 TRACK B: Further optimized quality settings for LCP improvement
-    // Target: -300ms to -600ms faster downloads on WordPress images
+    // Target: -300ms to -600ms faster downloads
     avif: { high: 62, medium: 48, low: 35 }, // -3 from high/medium
     webp: { high: 78, medium: 68, low: 58 }, // -4 from high/medium
     jpeg: { high: 85, medium: 75, low: 68 }, // -3 from high/medium
@@ -43,8 +43,8 @@ export class EnhancedImageOptimizer {
     src: string,
     options: ModernImageOptions = {}
   ): ResponsiveImageSet {
-    // Support Square CDN, Square's S3 (production + sandbox), WordPress images,
-    // and our own uploads, which are treated as Square images are.
+    // Support Square CDN, Square's S3 (production + sandbox) and our
+    // own uploads, which are treated as Square images are.
     const isSquareImage =
       isUploadPath(src) ||
       src.includes('squarecdn.com') ||
@@ -54,10 +54,7 @@ export class EnhancedImageOptimizer {
     const isRegionalS3 =
       src.includes('.s3.') && !src.includes('.s3.amazonaws.com');
 
-    const isWordPressImage =
-      src.includes('wordpress.com') || src.includes('wp.com');
-
-    if (!isSquareImage && !isRegionalS3 && !isWordPressImage) {
+    if (!isSquareImage && !isRegionalS3) {
       return this.fallbackImageSet(src, options);
     }
 
@@ -151,7 +148,6 @@ export class EnhancedImageOptimizer {
 
   /**
    * Optimize image URLs through Netlify CDN
-   * PHASE 4: Enhanced WordPress image optimization for LCP improvement
    */
   private static optimizeSquareImageUrl(
     src: string,
@@ -175,34 +171,15 @@ export class EnhancedImageOptimizer {
         hostname.includes('.s3-') || // Matches s3-region.amazonaws.com
         hostname.includes('squarecdn.com');
 
-      // Check if this is a WordPress image
-      const isWordPressImage =
-        hostname.includes('wordpress.com') || hostname.includes('wp.com');
-
-      if (isSquareImage || isWordPressImage) {
-        // PHASE 4 TRACK B: Aggressive compression for WordPress LCP
-        // Reduced to quality=75 for 20-30% smaller files with imperceptible quality loss
-        // Expected: -400ms to -700ms LCP improvement on article pages
-        const optimizedQuality = isWordPressImage
-          ? Math.min(options.quality || 75, 75) // Cap at 75 for WordPress (was 80)
-          : options.quality || 85; // Keep 85 for Square product images
-
-        // Proxy ALL supported images through Netlify Image CDN
-        // Enables automatic AVIF/WebP conversion + edge caching.
-        // Square product images: fit=cover with the height. WordPress content
-        // images: width only (fit null), so the aspect ratio is preserved.
-        // Format: an explicit one wins; otherwise WordPress asks for AVIF
-        // (falls back automatically if the browser can't).
+      if (isSquareImage) {
         return toNetlifyImageCDN(src, options.width || 600, {
-          quality: optimizedQuality,
-          fit: isSquareImage && options.height ? 'cover' : null,
-          height: isSquareImage ? options.height : undefined,
+          quality: options.quality || 85,
+          fit: options.height ? 'cover' : null,
+          height: options.height,
           format:
             options.format && options.format !== 'auto'
               ? options.format
-              : isWordPressImage
-                ? 'avif'
-                : undefined,
+              : undefined,
         });
       }
 

@@ -10,16 +10,10 @@ ignore = "sh scripts/netlify-ignore.sh"
 
 # === PHASE 4: ENHANCED NETLIFY IMAGE CDN CONFIGURATION ===
 # Enable automatic format conversion (AVIF/WebP) for ALL external images
-# Phase 4 Enhancement: Broader WordPress patterns + quality optimization
-# Expected: Additional 15-25% LCP improvement on article pages
 [images]
 remote_images = [
   "https://.*\\.squarecdn\\.com/.*",
   "https://.*\\.s3\\..*\\.amazonaws\\.com/.*",
-  "https://.*\\.wordpress\\.com/.*",
-  "https://i[0-9]\\.wp\\.com/.*",
-  "https://.*\\.wp\\.com/.*",           # Broader WordPress.com pattern
-  "https://secure\\.gravatar\\.com/.*",  # Gravatar avatars
   "https://i\\.ytimg\\.com/.*"          # Video thumbnails on our own posts
 ]
 

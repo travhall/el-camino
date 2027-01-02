@@ -3,24 +3,27 @@
 import { describe, it, expect } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { FullArticle } from '@/lib/content/types';
 import PostArticle from '../PostArticle.astro';
 
-const text = (rendered: string) => ({ rendered, protected: false });
-const post = (over: Partial<WordPressPost> = {}) =>
-  ({
-    id: 1,
-    date: '2026-03-03T12:00:00Z',
-    slug: 'a-post',
-    title: text('A post'),
-    excerpt: text(''),
-    content: text(''),
-    doc: { type: 'doc', content: [] },
-    _embedded: {},
-    ...over,
-  }) as unknown as WordPressPost;
+const text = (rendered: string) => ({ rendered });
+const post = (over: Partial<FullArticle> = {}): FullArticle => ({
+  id: 1,
+  date: '2026-03-03T12:00:00Z',
+  modified: '2026-03-03T12:00:00Z',
+  slug: 'a-post',
+  title: text('A post'),
+  excerpt: text(''),
+  content: text(''),
+  image: null,
+  section: null,
+  tags: [],
+  author: 'Ty',
+  doc: { type: 'doc', content: [] },
+  ...over,
+});
 
-async function header(shown: WordPressPost) {
+async function header(shown: FullArticle) {
   const container = await AstroContainer.create();
   const window = new Window();
   window.document.body.innerHTML = await container.renderToString(PostArticle, {
@@ -30,14 +33,7 @@ async function header(shown: WordPressPost) {
 }
 
 describe('PostArticle header', () => {
-  const filed = {
-    _embedded: {
-      author: [{ name: 'Ty' }],
-      'wp:term': [
-        [{ name: 'Skate Jam', slug: 'skate-jam', taxonomy: 'category' }],
-      ],
-    },
-  } as unknown as Partial<WordPressPost>;
+  const filed = { section: { name: 'Skate Jam', slug: 'skate-jam' } };
 
   // No stand-in box: the title takes the whole row.
   it('draws no picture for a post without a cover', async () => {
@@ -60,7 +56,7 @@ describe('PostArticle header', () => {
     expect(shown.textContent).not.toContain('Ty');
   });
 
-  const lead = async (over: Partial<WordPressPost>) =>
+  const lead = async (over: Partial<FullArticle>) =>
     (await header(post(over))).querySelector('.post-lead')?.textContent;
 
   // No apostrophe or ampersand: nothing marks it as typed.
@@ -71,7 +67,7 @@ describe('PostArticle header', () => {
     expect(await lead({})).toBeUndefined();
   });
 
-  // The importer's summaries are WordPress's own cut of the text.
+  // Posts that came from WordPress have its own cut of the text.
   it('leaves out a summary that only repeats the text', async () => {
     const content = text('The video that started it all. Then more.');
 
@@ -79,12 +75,6 @@ describe('PostArticle header', () => {
       await lead({ excerpt: text('The video that started it all.'), content })
     ).toBeUndefined();
     expect(await lead({ excerpt: text('Cut off […]') })).toBeUndefined();
-  });
-
-  it('adds no summary to a WordPress post', async () => {
-    expect(
-      await lead({ doc: undefined, excerpt: text('Cut by WordPress') })
-    ).toBeUndefined();
   });
 });
 
@@ -113,7 +103,7 @@ describe('PostArticle with one event', () => {
             },
           ],
         },
-      } as Partial<WordPressPost>)
+      })
     );
 
   it('puts when and where in the header, with the sign-up', async () => {
@@ -142,22 +132,18 @@ describe('PostArticle with one event', () => {
 });
 
 describe('PostArticle picture', () => {
-  const pictured = (cover?: { width: number; height: number }) =>
+  const pictured = (size?: { width: number; height: number }) =>
     header(
       post({
-        _embedded: {
-          'wp:featuredmedia': [
-            {
-              source_url: `/media/${'a'.repeat(32)}`,
-              alt_text: '',
-              ...(cover && { media_details: cover }),
-            },
-          ],
+        image: {
+          url: `/media/${'a'.repeat(32)}`,
+          alt: '',
+          ...(size && { size }),
         },
-      } as unknown as Partial<WordPressPost>)
+      })
     );
 
-  // Ours say a size only for a chosen cover. A picture borrowed from the text
+  // There is a size only for a chosen cover. A picture borrowed from the text
   // is for listings: at the top it would show twice.
   it('shows the cover, and no picture borrowed from the text', async () => {
     const chosen = await pictured({ width: 900, height: 1200 });

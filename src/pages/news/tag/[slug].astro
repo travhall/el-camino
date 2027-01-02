@@ -7,7 +7,7 @@ import NewsPaginationControls from '@/components/NewsPaginationControls.astro';
 import { getPostsByTag } from '@/lib/content/source';
 import { ContentUnavailable } from '@/lib/posts/store';
 import { POSTS_TAG } from '@/lib/cache/cdnPurge';
-import { plainText, type WordPressPost } from '@/lib/wordpress/types';
+import { plainText, type Article } from '@/lib/content/types';
 import { siteConfig } from '@/lib/site-config';
 import { safeJsonForScript } from '@/lib/safeJson';
 import { canonicalUrl as pageCanonical } from '@/lib/canonical';
@@ -15,7 +15,7 @@ import { canonicalUrl as pageCanonical } from '@/lib/canonical';
 const { slug = '' } = Astro.params;
 
 // Fetch posts for this tag
-let posts: WordPressPost[] = [];
+let posts: Article[] = [];
 let unavailable = false;
 
 try {
@@ -34,23 +34,8 @@ if (unavailable) {
   Astro.response.headers.set('Netlify-Cache-Tag', POSTS_TAG);
 }
 
-// Get tagName from actual posts (no build-time props in SSR mode)
-let displayTagName: string | undefined;
-
-if (!displayTagName && posts.length > 0) {
-  // Extract tagName from first post's tags
-  const firstPost = posts[0];
-  const embeddedData = firstPost._embedded;
-  if (embeddedData?.['wp:term']?.[0]) {
-    const matchingTag = embeddedData['wp:term'][0].find(
-      (term) => term.taxonomy === 'post_tag' && term.slug === slug
-    );
-    displayTagName = matchingTag?.name || slug;
-  }
-}
-
-// Fallback to slug if still no name
-const tagName = displayTagName || slug;
+// The tag's name is on the posts; the address has only its slug
+const tagName = posts[0]?.tags.find((tag) => tag.slug === slug)?.name || slug;
 
 // Use actual post count instead of build-time count
 const actualPostCount = posts.length;

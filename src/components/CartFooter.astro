@@ -3,17 +3,17 @@
 // Minimal footer for the cart/checkout funnel — no address, social, or logo.
 // Keeps the user focused on completing their purchase.
 import { getLegalPages } from '@/lib/content/source';
-import { plainText, type WordPressPage } from '@/lib/wordpress/types';
+import { plainText, type ContentPage } from '@/lib/content/types';
 import { siteConfig } from '@/lib/site-config';
 import { safeJsonForScript } from '@/lib/safeJson';
 
 const currentYear = new Date().getFullYear();
 
-let footerPages: WordPressPage[] = [];
+let footerPages: ContentPage[] = [];
 try {
   footerPages = await getLegalPages();
 } catch {
-  // Silently skip legal links if WordPress is unavailable
+  // Silently skip legal links if the pages cannot be read
 }
 ---
 

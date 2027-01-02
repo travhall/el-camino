@@ -1,15 +1,11 @@
 ---
 // Shown after publishing: where it is, and how to send it to someone.
-// src/scripts/postEditor wires Share and Copy link. While visitors still read
-// WordPress there is nothing at that address, so only the preview is offered.
+// src/scripts/postEditor wires Share and Copy link.
 import Button from '@/components/admin/Button.astro';
 import { buttonClasses, flashClasses } from '@/lib/admin/ui';
-import type { NewsSource } from '@/lib/content/source';
 
 interface Props {
-  source: NewsSource;
   url: string;
-  preview: string;
   isPage: boolean;
   /** The list of posts could not be rewritten. */
   unlisted: boolean;
@@ -17,20 +13,17 @@ interface Props {
   hasClip: boolean;
 }
 
-const { source, url, preview, isPage, unlisted, hasClip } = Astro.props;
-const live = source === 'admin';
+const { url, isPage, unlisted, hasClip } = Astro.props;
 ---
 
 <div
   role="status"
   data-published
-  data-post-url={live ? url : undefined}
+  data-post-url={url}
   class={flashClasses('success')}
 >
   <div class="flex items-start justify-between gap-2">
-    <p class="mb-2 text-base font-semibold">
-      {live ? 'Published ✓' : 'Saved as published ✓'}
-    </p>
+    <p class="mb-2 text-base font-semibold">Published ✓</p>
     <button
       type="button"
       data-published-close
@@ -40,30 +33,13 @@ const live = source === 'admin';
       ×
     </button>
   </div>
-  {
-    live ? (
-      <div class="flex flex-wrap gap-2">
-        <a href={url} target="_blank" class={buttonClasses()}>
-          {isPage ? 'View page' : 'View post'}
-        </a>
-        <Button data-share variant="secondary" hidden>
-          Share
-        </Button>
-        <Button data-copy-link variant="secondary">
-          Copy link
-        </Button>
-      </div>
-    ) : (
-      <>
-        <p class="mb-2">
-          It will appear on the site after the switch from WordPress.
-        </p>
-        <a href={preview} target="_blank" class={buttonClasses()}>
-          Preview
-        </a>
-      </>
-    )
-  }
+  <div class="flex flex-wrap gap-2">
+    <a href={url} target="_blank" class={buttonClasses()}>
+      {isPage ? 'View page' : 'View post'}
+    </a>
+    <Button data-share variant="secondary" hidden> Share </Button>
+    <Button data-copy-link variant="secondary"> Copy link </Button>
+  </div>
   {
     hasClip && (
       <p class="mt-2">The video may take a few minutes before it plays.</p>
@@ -72,12 +48,10 @@ const live = source === 'admin';
   {
     unlisted ? (
       <p class="mt-2">
-        The list of posts could not be updated
-        {live && ', so the News page may be behind'}. Press Publish again in a
-        minute.
+        The list of posts could not be updated, so the News page may be behind.
+        Press Publish again in a minute.
       </p>
     ) : (
-      live &&
       !isPage && (
         <p class="mt-2">
           The News page and home page catch up within a few minutes.

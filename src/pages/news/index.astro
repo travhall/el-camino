@@ -11,17 +11,17 @@ import {
   getNewsPagePosts,
   getAllCategories,
   getAllTags,
-  getNewsSource,
 } from "@/lib/content/source";
 import { ContentUnavailable } from "@/lib/posts/store";
 import { POSTS_TAG } from "@/lib/cache/cdnPurge";
-import { buildFilterOptions, plainText } from "@/lib/wordpress/types";
-import type {
-  NewsFilterOptions,
-  WordPressPost,
-} from "@/lib/wordpress/types";
+import {
+  buildFilterOptions,
+  plainText,
+  type Article,
+  type NewsFilterOptions,
+} from "@/lib/content/types";
 
-let allPosts: WordPressPost[] = [];
+let allPosts: Article[] = [];
 let categories: Awaited<ReturnType<typeof getAllCategories>> = [];
 let tags: Awaited<ReturnType<typeof getAllTags>> = [];
 let unavailable = false;
@@ -40,8 +40,6 @@ try {
   console.error("[news] Could not load the posts:", error);
   unavailable = true;
 }
-
-const fromWordPress = (await getNewsSource()) !== "admin";
 
 // Pagination configuration
 const POSTS_PER_PAGE = 12;
@@ -90,22 +88,14 @@ if (hasFilters) {
   // 2. Category filtering
   if (categoryFilters.length > 0) {
     displayPosts = displayPosts.filter((post) => {
-      const postCategories =
-        post._embedded?.["wp:term"]?.[0]
-          ?.filter((term) => term.taxonomy === "category")
-          ?.map((cat) => cat.slug) || [];
-      return categoryFilters.some((filter) => postCategories.includes(filter));
+      return Boolean(post.section && categoryFilters.includes(post.section.slug));
     });
   }
 
   // 3. Tag filtering
   if (tagFilters.length > 0) {
     displayPosts = displayPosts.filter((post) => {
-      const postTags =
-        post._embedded?.["wp:term"]?.[0]
-          ?.filter((term) => term.taxonomy === "post_tag")
-          ?.map((tag) => tag.slug) || [];
-      return tagFilters.some((filter) => postTags.includes(filter));
+      return post.tags.some((tag) => tagFilters.includes(tag.slug));
     });
   }
 
@@ -178,7 +168,7 @@ const paginatedPosts = displayPosts.slice(
 );
 
 // === ISR CACHING: Enable Edge Caching for News Page ===
-// WordPress content changes less frequently than inventory
+// News changes less frequently than inventory
 // Cache for 10 min, serve stale for 7 days while revalidating
 // Aggressive caching for news index (5min server, 30min stale)
 // A page that could not load the posts is never cached.
@@ -191,11 +181,9 @@ if (!unavailable) Astro.response.headers.set('Netlify-Cache-Tag', POSTS_TAG);
 // === LCP OPTIMIZATION: Preload first article image ===
 import { EnhancedImageOptimizer } from "@/lib/image/enhanced-optimizer";
 import { newsGridSources, NEWS_GRID_IMAGE_SIZES } from "@/lib/image/newsGrid";
-import { extractEmbeddedData } from "@/lib/wordpress/types";
 
 const firstPost = paginatedPosts[0];
-const firstPostData = firstPost ? extractEmbeddedData(firstPost) : null;
-const lcpUrl = firstPostData?.featuredMedia?.source_url;
+const lcpUrl = firstPost?.image?.url;
 // A grid card picks a photo by screen, so its preload must offer the same set
 const lcpGrid = lcpUrl && currentView !== "list" ? newsGridSources(lcpUrl) : null;
 const lcpImage = lcpUrl && currentView === "list"
@@ -225,10 +213,6 @@ const lcpImage = lcpUrl && currentView === "list"
       </style>
     </noscript>
 
-    {/* Connect early to where WordPress keeps pictures. Ours are on this site. */}
-    {fromWordPress && <link rel="preconnect" href="https://elcaminoskateshop.wordpress.com" crossorigin />}
-    {fromWordPress && <link rel="dns-prefetch" href="https://elcaminoskateshop.wordpress.com" />}
-    
     {/* OPTIMIZATION: Preload display font for article titles */}
     <link
       rel="preload"

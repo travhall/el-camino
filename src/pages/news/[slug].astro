@@ -1,15 +1,15 @@
 ---
-// src/pages/news/[slug].astro - Our own post documents, or WordPress blocks
+// src/pages/news/[slug].astro
 import Layout from '@/layouts/Layout.astro';
 import { getPost, getPosts } from '@/lib/content/source';
 import { ContentUnavailable } from '@/lib/posts/store';
-import type { WordPressPost } from '@/lib/wordpress/types';
 import {
-  extractEmbeddedData,
-  getDisplayCategory,
   plainText,
-} from '@/lib/wordpress/types';
-import { htmlToText } from '@/lib/wordpress/content-utils';
+  sectionName,
+  type Article,
+  type FullArticle,
+} from '@/lib/content/types';
+import { htmlToText } from '@/lib/content/html';
 import PostArticle from '@/components/posts/PostArticle.astro';
 import PostTags from '@/components/posts/PostTags.astro';
 import PostNav from '@/components/posts/PostNav.astro';
@@ -33,7 +33,7 @@ if (!slug) {
   });
 }
 
-let post: WordPressPost | null = null;
+let post: FullArticle | null = null;
 
 try {
   post = await getPost(slug);
@@ -55,8 +55,8 @@ try {
   return new Response('An error occurred loading the post.', { status: 500 });
 }
 
-let prevPost: WordPressPost | null = null;
-let nextPost: WordPressPost | null = null;
+let prevPost: Article | null = null;
+let nextPost: Article | null = null;
 
 if (post) {
   try {
@@ -72,41 +72,36 @@ if (post) {
   }
 }
 
-// Our own posts can be kept at the CDN: publishing purges them, and the Square
-// webhook purges their Products. WordPress gives no such signal.
-if (post.doc) {
-  const ids = productIds(post.doc);
-  const catalog = ids.length ? await readCatalog() : [];
-  if (ids.length && !catalog.length) {
-    // Drawn without its Products: not a page to keep.
-    Astro.response.headers.set('Netlify-CDN-Cache-Control', 'no-store');
-  } else {
-    const tags = ids.flatMap((id) => {
-      const found = catalog.find((product) => product.id === id);
-      return productCacheTags(
-        id,
-        (found?.variations ?? []).map((v) => v.variationId)
-      );
-    });
-    Astro.response.headers.set(
-      'Cache-Control',
-      'public, max-age=0, must-revalidate'
+// A post can be kept at the CDN: publishing purges it, and the Square webhook
+// purges its Products.
+const ids = productIds(post.doc);
+const catalog = ids.length ? await readCatalog() : [];
+if (ids.length && !catalog.length) {
+  // Drawn without its Products: not a page to keep.
+  Astro.response.headers.set('Netlify-CDN-Cache-Control', 'no-store');
+} else {
+  const productTags = ids.flatMap((id) => {
+    const found = catalog.find((product) => product.id === id);
+    return productCacheTags(
+      id,
+      (found?.variations ?? []).map((v) => v.variationId)
     );
-    Astro.response.headers.set(
-      'Netlify-CDN-Cache-Control',
-      'public, s-maxage=300, stale-while-revalidate=1800, durable'
-    );
-    Astro.response.headers.set(
-      'Netlify-Cache-Tag',
-      [...new Set([POSTS_TAG, ...tags])].join(',')
-    );
-  }
+  });
+  Astro.response.headers.set(
+    'Cache-Control',
+    'public, max-age=0, must-revalidate'
+  );
+  Astro.response.headers.set(
+    'Netlify-CDN-Cache-Control',
+    'public, s-maxage=300, stale-while-revalidate=1800, durable'
+  );
+  Astro.response.headers.set(
+    'Netlify-Cache-Tag',
+    [...new Set([POSTS_TAG, ...productTags])].join(',')
+  );
 }
 
-const embeddedData = extractEmbeddedData(post);
-const category = embeddedData.category;
-const author = embeddedData.author;
-const tags = embeddedData.tags;
+const { tags } = post;
 
 const {
   rawImageUrl,
@@ -122,7 +117,7 @@ const fullTitle = `${pageTitle} | El Camino`;
 const absolute = (url: string) => new URL(url, SITE_ORIGIN).href;
 // An upload is up to 2000px: more than the sharing sites take.
 // A shared link shows a picture even when the page has no cover.
-const picture = embeddedData.featuredMedia?.source_url;
+const picture = post.image?.url;
 const shareImage = picture
   ? absolute(
       isUploadPath(picture)
@@ -135,13 +130,13 @@ const metaDescription =
   post.excerpt.typed ?? (htmlToText(post.excerpt.rendered) || undefined);
 
 // An uploaded cover is full size, so it is resized for the prev/next cards too.
-const neighbour = (other: WordPressPost | null) => {
+const neighbour = (other: Article | null) => {
   if (!other) return undefined;
-  const url = extractEmbeddedData(other).featuredMedia?.source_url;
+  const url = other.image?.url;
   return {
     slug: other.slug,
     title: plainText(other.title),
-    category: getDisplayCategory(other),
+    category: sectionName(other),
     image: url ? (isUploadPath(url) ? toNetlifyImageCDN(url, 320) : url) : null,
   };
 };
@@ -154,7 +149,7 @@ const structuredData = {
   image: shownImage ? absolute(shownImage) : shareImage,
   author: {
     '@type': 'Person',
-    name: author?.name || 'El Camino',
+    name: post.author || 'El Camino',
   },
   publisher: {
     '@type': 'Organization',
@@ -167,7 +162,7 @@ const structuredData = {
   mainEntityOfPage: canonicalUrl(Astro.url),
   datePublished: post.date,
   dateModified: post.modified,
-  articleSection: category?.name,
+  articleSection: post.section?.name,
   description: (
     post.excerpt.typed ?? post.excerpt.rendered.replace(/<[^>]*>/g, '')
   ).substring(0, 160),
@@ -185,21 +180,6 @@ const nonce = Astro.locals.nonce;
 >
   <meta property="article:published_time" content={post.date} slot="head" />
   <meta property="article:modified_time" content={post.modified} slot="head" />
-  <!-- Connect early to where WordPress keeps pictures. Ours are on this site. -->
-  {
-    !post.doc && (
-      <Fragment slot="head">
-        <link rel="dns-prefetch" href="https://i0.wp.com" />
-        <link rel="dns-prefetch" href="https://i1.wp.com" />
-        <link rel="dns-prefetch" href="https://i2.wp.com" />
-        <link rel="preconnect" href="https://i0.wp.com" crossorigin />
-        <link rel="preconnect" href="https://i1.wp.com" crossorigin />
-        <link rel="dns-prefetch" href="https://secure.gravatar.com" />
-        <link rel="preconnect" href="https://secure.gravatar.com" crossorigin />
-      </Fragment>
-    )
-  }
-
   <!-- Preload LCP hero image with responsive srcset so mobile gets the right size -->
   {
     imageSet && rawImageUrl && (
@@ -315,9 +295,4 @@ const nonce = Astro.locals.nonce;
       });
     }
   });
-</script>
-
-<script>
-  // WordPress posts carry the same stand-in as ours do.
-  import '@/scripts/youtubeFacade';
 </script>

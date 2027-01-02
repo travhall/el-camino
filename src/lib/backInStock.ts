@@ -114,7 +114,7 @@ export interface ProductSummary {
 
 const summariesCache = new BlobCache<ProductSummary[]>(
   'bis-summaries',
-  300, // 5 min — matches wordpressCache's TTL choice for a similar admin-facing aggregate
+  300, // 5 min
   'back-in-stock-summaries-cache'
 );
 // Renamed when summaries went per size, so a cached old shape is never read.

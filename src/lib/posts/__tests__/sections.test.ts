@@ -50,7 +50,7 @@ const record = (over: Partial<PostRecord>): PostRecord => ({
 });
 
 describe('sectionOf', () => {
-  it('starts as the sections WordPress had', () => {
+  it('starts as the built-in sections', () => {
     expect(sectionOf(DEFAULT_SECTIONS, 'skate-jam').name).toBe('Skate Jam');
   });
 

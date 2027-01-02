@@ -1,5 +1,5 @@
 /** What the News filters offer, and the addresses that take a choice off. */
-import type { NewsFilterOptions } from '@/lib/wordpress/types';
+import type { NewsFilterOptions } from '@/lib/content/types';
 
 export const PUBLISHED = [
   { value: '', label: 'Any time' },

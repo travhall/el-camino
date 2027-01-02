@@ -5,9 +5,7 @@
 // Playwright without credentials or network. Only requests to Square hosts are
 // intercepted; everything else passes through. Real Square is never reached.
 //
-// Also answers Resend (POST api.resend.com/emails) so no spec can send real mail,
-// and the shop's WordPress (public-api.wordpress.com; see wordpress-content.mjs),
-// so news and legal pages are the same on every run.
+// Also answers Resend (POST api.resend.com/emails) so no spec can send real mail.
 // Covers just the endpoints the product pages and the admin use:
 //   GET  /v2/catalog/list?types=ITEM|CATEGORY   (flat categories, no hierarchy)
 //   GET  /v2/catalog/object/{id}            (items and images)
@@ -22,11 +20,12 @@
 // Wire format is Square's REST JSON (snake_case); the SDK deserializes it.
 //
 // It also moves the local Netlify Blobs store to `.netlify/blobs-stub`, so a
-// stub run never reads or writes what `pnpm dev` has saved.
+// stub run never reads or writes what `pnpm dev` has saved, and puts the sample
+// post and legal pages in it (see site-content.mjs).
 import path, { dirname } from 'node:path';
 import { CATEGORIES, PRODUCTS, imageUrl } from './square-catalog.mjs';
 import { ORDERS, searchOrders } from './square-orders.mjs';
-import { PAGES, POSTS } from './wordpress-content.mjs';
+import { seedContent } from './site-content.mjs';
 
 // @netlify/dev fixes the store at `.netlify/blobs-serve` and takes no option for
 // it, so the path is swapped where it is built. If a new version builds it
@@ -38,6 +37,17 @@ path.join = (...parts) => {
     ? join(dirname(joined), 'blobs-stub')
     : joined;
 };
+
+// The dev server says where its Blobs store is once that is up; only then is
+// there a store to write to. Processes that never get one just end.
+const waiting = setInterval(() => {
+  if (!process.env.NETLIFY_BLOBS_CONTEXT) return;
+  clearInterval(waiting);
+  seedContent().catch((error) =>
+    console.error('[square-stub] Could not write the sample content:', error)
+  );
+}, 50);
+waiting.unref();
 
 const LOCATION_ID = process.env.PUBLIC_SQUARE_LOCATION_ID || 'LOC1';
 const money = (amount) => ({ amount, currency: 'USD' });
@@ -150,19 +160,6 @@ async function resendStub(method, path, init, input, isRequest) {
   return json({ id: 'stub-email-id' });
 }
 
-// The two shapes the site asks for: a list (`?type=page` for pages), and one
-// item by slug.
-function wordpressStub(url) {
-  const items = url.searchParams.get('type') === 'page' ? PAGES : POSTS;
-  const slug = url.pathname.split('/posts/slug:')[1];
-  if (slug === undefined && url.pathname.endsWith('/posts')) {
-    return json({ found: items.length, posts: items });
-  }
-  const found = items.find((entry) => entry.slug === slug);
-  if (found) return json(found);
-  return json({ error: 'unknown_post' }, 404);
-}
-
 globalThis.fetch = async (input, init = {}) => {
   // The SDK passes a Request object; method and body live on it, not on init.
   const isRequest =
@@ -172,7 +169,6 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(
     typeof input === 'string' ? input : isRequest ? input.url : String(input)
   );
-  if (url.hostname === 'public-api.wordpress.com') return wordpressStub(url);
   const isResend = url.hostname === 'api.resend.com';
   if (!isResend && !/(^|\.)squareup(sandbox)?\.com$/.test(url.hostname)) {
     return realFetch(input, init);

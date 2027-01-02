@@ -204,15 +204,11 @@ const image = imageProp ?? seoData.defaultImage;
 </style>
 
 <!-- OPTIMIZED: Resource hints for external domains -->
-<!-- No preconnect to elcaminoskateshop.wordpress.com: images are served
-     same-origin via Netlify's Image CDN, so that host is never a request
-     origin — only a ?url= parameter value. Likewise api.zippopotam.us is a
-     checkout-time postcode lookup, not a page-load request. Both were flagged
-     "Unused preconnect" by the DevTools NetworkDependencyTree insight and each
-     cost a speculative DNS+TCP+TLS handshake on the critical path. -->
+<!-- No preconnect to api.zippopotam.us: it is a checkout-time postcode lookup,
+     not a page-load request, and a speculative DNS+TCP+TLS handshake costs time
+     on the critical path. -->
 <!-- dns-prefetch: lightweight hint for domains hit conditionally -->
 <link rel="dns-prefetch" href="https://squarecdn.com" />
-<link rel="dns-prefetch" href="https://api.elcaminoskateshop.com" />
 
 <link rel="canonical" href={canonicalUrl(Astro.url)} />
 <meta property="og:type" content={ogType} />

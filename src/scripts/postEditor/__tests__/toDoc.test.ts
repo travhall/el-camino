@@ -66,7 +66,7 @@ const everything: Block[] = [
           },
         ],
       },
-      // WordPress lists can hold an item with no paragraph of its own.
+      // A list can hold an item with no paragraph of its own.
       { type: 'listItem', content: [photo] },
     ],
   },

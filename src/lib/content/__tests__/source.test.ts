@@ -32,25 +32,9 @@ const fake = vi.hoisted(() => {
 
 vi.mock('@netlify/blobs', () => ({ getStore: fake.getStore }));
 
-vi.mock('@/lib/wordpress/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/wordpress/api')>()),
-  getPosts: vi.fn(),
-  getPost: vi.fn(),
-  getNewsPagePosts: vi.fn(),
-  getPostsByTag: vi.fn(),
-  getAllTags: vi.fn(),
-  getAllCategories: vi.fn(),
-  getPages: vi.fn(),
-  getLegalPages: vi.fn(),
-}));
-
-import * as wordpress from '@/lib/wordpress/api';
 import { ContentUnavailable } from '@/lib/posts/store';
-import {
-  processRawWordPressHTML,
-  stripUnsafeHtml,
-} from '@/lib/wordpress/content-utils';
-import { generateFallbackContent, plainText } from '@/lib/wordpress/types';
+import { stripUnsafeHtml } from '../html';
+import { plainText } from '../types';
 import * as source from '../source';
 
 const doc = (text: string): PostDoc => ({
@@ -110,20 +94,6 @@ function seed(...entries: IndexEntry[]) {
   }
 }
 
-const useSource = (value: string) =>
-  fake.data.set('site-content-settings/news-source', value);
-
-/** The module as a new server instance has it: no setting read yet. */
-async function newInstance() {
-  vi.resetModules();
-  return import('../source');
-}
-
-const settingReads = () =>
-  fake.getStore.mock.calls.filter(
-    ([options]) => options.name === 'site-content-settings'
-  ).length;
-
 beforeEach(() => {
   fake.data.clear();
   Object.assign(fake.state, { down: '', hanging: '' });
@@ -136,174 +106,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('the news source setting', () => {
-  it('is WordPress until it is set', async () => {
-    expect(await source.getNewsSource()).toBe('wordpress');
-  });
-
-  it('is kept in its own strongly consistent store', async () => {
-    await source.setNewsSource('admin');
-
-    expect(await source.getNewsSource()).toBe('admin');
-    expect(fake.data.get('site-content-settings/news-source')).toBe('admin');
-    expect(fake.getStore).toHaveBeenCalledWith({
-      name: 'site-content-settings',
-      consistency: 'strong',
-    });
-  });
-
-  it('reports a failed write', async () => {
-    fake.state.down = 'site-content-settings';
-
-    await expect(source.setNewsSource('admin')).rejects.toThrow();
-  });
-
-  it('is WordPress when it has never been read', async () => {
-    const fresh = await newInstance();
-    useSource('admin');
-    fake.state.down = 'site-content-settings';
-
-    expect(await fresh.getNewsSource()).toBe('wordpress');
-  });
-
-  it('keeps the last value it read while it cannot be read', async () => {
-    const fresh = await newInstance();
-    useSource('admin');
-    expect(await fresh.getNewsSource()).toBe('admin');
-
-    fake.state.down = 'site-content-settings';
-    expect(await fresh.getNewsSource()).toBe('admin');
-
-    vi.useFakeTimers();
-    fake.state.down = '';
-    fake.state.hanging = 'site-content-settings';
-    const settled = vi.fn();
-    void fresh.getNewsSource().then(settled);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(settled).toHaveBeenCalledWith('admin');
-  });
-
-  it('shows a switch at once, and a removed setting is WordPress', async () => {
-    useSource('admin');
-    expect(await source.getNewsSource()).toBe('admin');
-
-    fake.data.delete('site-content-settings/news-source');
-    expect(await source.getNewsSource()).toBe('wordpress');
-  });
-
-  it('reads once for callers that ask at the same time', async () => {
-    useSource('admin');
-
-    expect(
-      await Promise.all([
-        source.getNewsSource(),
-        source.getNewsSource(),
-        source.getNewsSource(),
-      ])
-    ).toEqual(['admin', 'admin', 'admin']);
-    expect(settingReads()).toBe(1);
-
-    await source.getNewsSource();
-    expect(settingReads()).toBe(2);
-  });
-
-  it('falls back to WordPress after 2 seconds without an answer', async () => {
-    const fresh = await newInstance();
-    vi.useFakeTimers();
-    fake.state.hanging = 'site-content-settings';
-    const settled = vi.fn();
-    void fresh.getNewsSource().then(settled);
-
-    await vi.advanceTimersByTimeAsync(1999);
-    expect(settled).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(1);
-    expect(settled).toHaveBeenCalledWith('wordpress');
-    expect(vi.getTimerCount()).toBe(0);
-  });
-});
-
-describe('a post WordPress does not have, before the setting was read', () => {
-  /** A new instance, and the WordPress it asks: none has the post. */
-  async function coldInstance() {
-    const fresh = await newInstance();
-    const wp = await import('@/lib/wordpress/api');
-    vi.mocked(wp.getPost).mockResolvedValue(null);
-    return { fresh, wp };
-  }
-
-  const unavailable = { name: 'ContentUnavailable' };
-
-  it('is unavailable while the setting cannot be read', async () => {
-    const { fresh } = await coldInstance();
-    fake.state.down = 'site-content-settings';
-
-    await expect(fresh.getPost('only-ours')).rejects.toMatchObject(unavailable);
-    await expect(fresh.getPost('only-ours')).rejects.toMatchObject(unavailable);
-  });
-
-  it('is unavailable when the setting read times out', async () => {
-    const { fresh } = await coldInstance();
-    vi.useFakeTimers();
-    fake.state.hanging = 'site-content-settings';
-
-    const refused = expect(fresh.getPost('only-ours')).rejects.toMatchObject(
-      unavailable
-    );
-    await vi.advanceTimersByTimeAsync(2000);
-    await refused;
-  });
-
-  it('is still served when WordPress has it', async () => {
-    const { fresh, wp } = await coldInstance();
-    fake.state.down = 'site-content-settings';
-    const found = { slug: 'from-wordpress' };
-    vi.mocked(wp.getPost).mockResolvedValue(found as never);
-
-    expect(await fresh.getPost('from-wordpress')).toBe(found);
-  });
-
-  it('is not found when the setting is missing, which is a read', async () => {
-    const { fresh } = await coldInstance();
-
-    expect(await fresh.getPost('nope')).toBeNull();
-  });
-
-  it('is not found once the setting has been read', async () => {
-    const { fresh } = await coldInstance();
-    await fresh.getNewsSource();
-    fake.state.down = 'site-content-settings';
-
-    expect(await fresh.getPost('nope')).toBeNull();
-  });
-});
-
-describe('when the source is WordPress', () => {
-  it.each([
-    ['getPosts', []],
-    ['getPost', ['a-slug']],
-    ['getNewsPagePosts', []],
-    ['getPostsByTag', ['a-tag']],
-    ['getAllTags', []],
-    ['getAllCategories', []],
-    ['getPages', []],
-    ['getLegalPages', []],
-  ] as const)('%s returns what WordPress does', async (name, args) => {
-    seed(entry('ours'));
-    const answer = { from: 'wordpress', name };
-    vi.mocked(wordpress[name]).mockResolvedValue(answer as never);
-    const ours = source[name] as (...a: readonly string[]) => Promise<unknown>;
-
-    expect(await ours(...args)).toBe(answer);
-    expect(wordpress[name]).toHaveBeenCalledWith(...args);
-  });
-});
-
-describe('when the source is the admin store', () => {
-  beforeEach(() => {
-    useSource('admin');
-  });
-
+describe('the posts and pages of the store', () => {
   const tags = [{ name: 'Decks', slug: 'decks' }];
 
   it('getPosts returns the posts, not the pages, newest first', async () => {
@@ -316,7 +119,6 @@ describe('when the source is the admin store', () => {
     const posts = await source.getPosts();
 
     expect(posts.map((post) => post.slug)).toEqual(['new', 'old']);
-    expect(wordpress.getPosts).not.toHaveBeenCalled();
   });
 
   it('getPost returns the post with its document', async () => {
@@ -330,7 +132,6 @@ describe('when the source is the admin store', () => {
       content: { rendered: 'Text one' },
       doc: doc('Text one'),
     });
-    expect(wordpress.getPost).not.toHaveBeenCalled();
   });
 
   it('getPost is null for no slug, an unknown one or a page', async () => {
@@ -390,7 +191,6 @@ describe('when the source is the admin store', () => {
 
   it('still has the posts when the pick cannot be read', async () => {
     seed(entry('a', { featured: true }));
-    await source.getNewsSource();
     fake.state.down = 'site-content-settings';
 
     const news = await source.getNewsPagePosts();
@@ -495,7 +295,6 @@ describe('when the source is the admin store', () => {
         doc: doc('Text about'),
       }),
     ]);
-    expect(wordpress.getPages).not.toHaveBeenCalled();
   });
 
   it('getLegalPages returns only the legal pages, with documents', async () => {
@@ -516,7 +315,6 @@ describe('when the source is the admin store', () => {
       'terms-and-conditions',
     ]);
     expect(pages[0].doc).toEqual(doc('Text p1'));
-    expect(wordpress.getLegalPages).not.toHaveBeenCalled();
   });
 
   it('rejects rather than showing no news when the store fails', async () => {
@@ -582,27 +380,12 @@ describe('when the source is the admin store', () => {
   });
 });
 
-describe('toWordPressPost', () => {
-  const terms = (post: ReturnType<typeof source.toWordPressPost>) =>
-    post._embedded?.['wp:term']?.[0];
-
-  it('names the section as the News page shows it', () => {
-    const post = source.toWordPressPost(
-      entry('a', { section: 'skate-jam' as IndexEntry['section'] })
-    );
-    expect(terms(post)).toContainEqual({
-      name: 'Skate Jam',
-      slug: 'skate-jam',
-      taxonomy: 'category',
-    });
-  });
-
+describe('toArticle', () => {
   it('has the shape the pages read', () => {
-    const post = source.toWordPressPost(
+    const post = source.toArticle(
       entry('wp-412', {
         tags: [{ name: 'Decks', slug: 'decks' }],
         event: true,
-        featured: true,
         cover: { mediaId: 'abc', width: 1600, height: 900 },
         thumbUrl: '/media/abc',
       })
@@ -616,57 +399,47 @@ describe('toWordPressPost', () => {
       title: { rendered: 'Title wp-412' },
       excerpt: { rendered: 'Summary wp-412' },
       content: { rendered: 'Text wp-412' },
-      _embedded: {
-        'wp:featuredmedia': [
-          {
-            source_url: '/media/abc',
-            alt_text: 'Title wp-412',
-            media_details: { width: 1600, height: 900 },
-          },
-        ],
-        'wp:term': [
-          [
-            { name: 'Shop News', slug: 'shop-news', taxonomy: 'category' },
-            { name: 'Featured', slug: 'featured', taxonomy: 'category' },
-            { name: 'Decks', slug: 'decks', taxonomy: 'post_tag' },
-            { name: 'Event', slug: 'event', taxonomy: 'post_tag' },
-          ],
-        ],
-        author: [{ name: 'Ty', avatar_urls: {}, description: '', url: '' }],
+      image: {
+        url: '/media/abc',
+        alt: 'Title wp-412',
+        size: { width: 1600, height: 900 },
       },
+      section: { name: 'Shop News', slug: 'shop-news' },
+      tags: [
+        { name: 'Decks', slug: 'decks' },
+        { name: 'Event', slug: 'event' },
+      ],
+      author: 'Ty',
     });
-    expect(source.isFeaturedPost(post)).toBe(true);
   });
 
-  it('carries the document when given one', () => {
-    expect(source.toWordPressPost(entry('a'), doc('Hi')).doc).toEqual(
-      doc('Hi')
-    );
-  });
+  it.each(['El Camino', 'Featured'])(
+    'says no section when its name is %s',
+    (name) => {
+      const sections = { list: [{ slug: 'shop-news', name }], moved: {} };
+      expect(source.toArticle(entry('a'), sections).section).toBeNull();
+    }
+  );
 
   it('lists the event tag once', () => {
-    const post = source.toWordPressPost(
+    const post = source.toArticle(
       entry('a', { event: true, tags: [{ name: 'event', slug: 'event' }] })
     );
 
-    expect(terms(post)?.filter((term) => term.slug === 'event')).toEqual([
-      { name: 'Event', slug: 'event', taxonomy: 'post_tag' },
-    ]);
+    expect(post.tags).toEqual([{ name: 'Event', slug: 'event' }]);
   });
 
-  it('has no media without a thumbnail, and no size without a cover', () => {
-    const media = (over: Partial<IndexEntry>) =>
-      source.toWordPressPost(entry('a', over))._embedded?.['wp:featuredmedia'];
+  it('has no picture without a thumbnail, and no size without a cover', () => {
+    const image = (over: Partial<IndexEntry>) =>
+      source.toArticle(entry('a', over)).image;
     const thumbUrl = 'https://i.ytimg.com/vi/x/hqdefault.jpg';
 
-    expect(media({})).toBeUndefined();
-    expect(media({ thumbUrl })).toEqual([
-      { source_url: thumbUrl, alt_text: 'Title a' },
-    ]);
+    expect(image({})).toBeNull();
+    expect(image({ thumbUrl })).toEqual({ url: thumbUrl, alt: 'Title a' });
   });
 
   it('gives every post a stable positive numeric id', () => {
-    const id = (of: string) => source.toWordPressPost(entry(of)).id;
+    const id = (of: string) => source.toArticle(entry(of)).id;
     const uuid = '3f2b8c1e-9d4a-4e6f-8b21-0a7c5d9e1f34';
 
     expect(id('wp-7')).toBe(7);
@@ -697,12 +470,12 @@ describe('typed text', () => {
   it.each(attacks)('never becomes markup: %s', (typed) => {
     const made = entry('a', { title: typed, summary: typed, text: typed });
     seed(made);
-    const post = source.toWordPressPost(made);
+    const post = source.toArticle(made);
 
     for (const html of [
       stripUnsafeHtml(post.title.rendered),
       stripUnsafeHtml(post.excerpt.rendered),
-      processRawWordPressHTML(post.content.rendered),
+      stripUnsafeHtml(post.content.rendered),
     ]) {
       expect(html).not.toContain('<');
       expect(parsed(html).children).toHaveLength(0);
@@ -711,7 +484,6 @@ describe('typed text', () => {
   });
 
   it.each(attacks)('never becomes markup on a page: %s', async (typed) => {
-    useSource('admin');
     seed(entry('a', { kind: 'page', title: typed, text: typed }));
 
     const [page] = await source.getPages();
@@ -728,11 +500,10 @@ describe('typed text', () => {
 
   // The same words for the places that escape them again.
   it.each(attacks)('reads as typed as plain text: %s', async (typed) => {
-    useSource('admin');
     const made = entry('a', { title: typed, summary: typed, text: typed });
     seed(made, entry('privacy', { kind: 'page', title: typed }));
 
-    const post = source.toWordPressPost(made);
+    const post = source.toArticle(made);
     const [page] = await source.getPages();
 
     for (const field of [post.title, post.excerpt, post.content, page.title]) {
@@ -743,7 +514,7 @@ describe('typed text', () => {
   it('encodes every ampersand for HTML, and nothing else it need not', () => {
     const typed = 'Tom & Jerry\'s "deck" > R&D, 50% off';
     const html = 'Tom &amp; Jerry\'s "deck" > R&amp;D, 50% off';
-    const post = source.toWordPressPost(
+    const post = source.toArticle(
       entry('a', { title: typed, summary: typed, text: typed })
     );
 
@@ -756,16 +527,9 @@ describe('typed text', () => {
     }
   });
 
-  it('reads as typed in the card image description', () => {
-    const typed = "Tom & Jerry's <deck> &amp; more";
-    const post = source.toWordPressPost(entry('a', { title: typed }));
-
-    expect(generateFallbackContent(post).title).toBe(typed);
-  });
-
   it('is not encoded where the pages escape it themselves', () => {
     const name = 'Tom <& Co';
-    const post = source.toWordPressPost(
+    const post = source.toArticle(
       entry('a', {
         title: name,
         author: name,
@@ -774,8 +538,8 @@ describe('typed text', () => {
       })
     );
 
-    expect(post._embedded?.author?.[0].name).toBe(name);
-    expect(post._embedded?.['wp:term']?.[0].at(-1)?.name).toBe(name);
-    expect(post._embedded?.['wp:featuredmedia']?.[0].alt_text).toBe(name);
+    expect(post.author).toBe(name);
+    expect(post.tags.at(-1)?.name).toBe(name);
+    expect(post.image?.alt).toBe(name);
   });
 });

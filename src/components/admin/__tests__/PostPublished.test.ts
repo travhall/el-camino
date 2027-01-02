@@ -5,13 +5,11 @@ import PostPublished from '../PostPublished.astro';
 
 const WAIT = 'The video may take a few minutes before it plays.';
 
-async function render(hasClip: boolean, source: 'admin' | 'wordpress') {
+async function render(hasClip: boolean) {
   const container = await AstroContainer.create();
   return container.renderToString(PostPublished, {
     props: {
-      source,
       url: '/news/a',
-      preview: '/admin/content/posts/preview/a',
       isPage: false,
       unlisted: false,
       hasClip,
@@ -20,14 +18,11 @@ async function render(hasClip: boolean, source: 'admin' | 'wordpress') {
 }
 
 describe('PostPublished', () => {
-  it.each(['admin', 'wordpress'] as const)(
-    'says a clip takes a while, publishing to %s',
-    async (source) => {
-      expect(await render(true, source)).toContain(WAIT);
-    }
-  );
+  it('says a clip takes a while', async () => {
+    expect(await render(true)).toContain(WAIT);
+  });
 
   it('says nothing of video without a clip', async () => {
-    expect(await render(false, 'admin')).not.toContain('video');
+    expect(await render(false)).not.toContain('video');
   });
 });

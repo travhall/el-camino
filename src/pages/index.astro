@@ -6,10 +6,10 @@ import EmptyState from '@/components/EmptyState.astro';
 import { getNewsPagePosts } from '@/lib/content/source';
 import { ContentUnavailable } from '@/lib/posts/store';
 import { POSTS_TAG } from '@/lib/cache/cdnPurge';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { Article } from '@/lib/content/types';
 import { FEATURED_CARD_IMAGE_SIZES } from '@/lib/image/sizes';
 
-let posts: WordPressPost[] = [];
+let posts: Article[] = [];
 let error: string | null = null;
 let unavailable = false;
 
@@ -30,7 +30,7 @@ try {
 }
 
 // === ISR CACHING: Enable Edge Caching for Home Page ===
-// WordPress content changes less frequently than inventory
+// News changes less frequently than inventory
 // Cache for 10 min, serve stale for 7 days while revalidating
 // Aggressive caching for homepage (5min server, 30min stale)
 // A page that could not load its news is never cached.
@@ -51,47 +51,30 @@ if (!failed) Astro.response.headers.set('Netlify-Cache-Tag', POSTS_TAG);
 
 // === LCP OPTIMIZATION: Preload first article image ===
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
-import { extractEmbeddedData } from '@/lib/wordpress/types';
 
-const firstPost = posts[0];
-const firstPostData = firstPost ? extractEmbeddedData(firstPost) : null;
-const lcpImageSet = firstPostData?.featuredMedia?.source_url
+const lcpUrl = posts[0]?.image?.url;
+const lcpImageSet = lcpUrl
   ? {
-      avif: EnhancedImageOptimizer.generateResponsiveSrcSet(
-        firstPostData.featuredMedia.source_url,
-        'avif',
-        {
-          width: 800,
-          height: 533,
-          quality: 85,
-        }
-      ),
-      webp: EnhancedImageOptimizer.generateResponsiveSrcSet(
-        firstPostData.featuredMedia.source_url,
-        'webp',
-        {
-          width: 800,
-          height: 533,
-          quality: 85,
-        }
-      ),
-      jpeg: EnhancedImageOptimizer.generateResponsiveSrcSet(
-        firstPostData.featuredMedia.source_url,
-        'jpeg',
-        {
-          width: 800,
-          height: 533,
-          quality: 85,
-        }
-      ),
-      href: EnhancedImageOptimizer.generateOptimizedSources(
-        firstPostData.featuredMedia.source_url,
-        {
-          width: 800,
-          height: 533,
-          quality: 85,
-        }
-      ).avif, // Primary fallback href
+      avif: EnhancedImageOptimizer.generateResponsiveSrcSet(lcpUrl, 'avif', {
+        width: 800,
+        height: 533,
+        quality: 85,
+      }),
+      webp: EnhancedImageOptimizer.generateResponsiveSrcSet(lcpUrl, 'webp', {
+        width: 800,
+        height: 533,
+        quality: 85,
+      }),
+      jpeg: EnhancedImageOptimizer.generateResponsiveSrcSet(lcpUrl, 'jpeg', {
+        width: 800,
+        height: 533,
+        quality: 85,
+      }),
+      href: EnhancedImageOptimizer.generateOptimizedSources(lcpUrl, {
+        width: 800,
+        height: 533,
+        quality: 85,
+      }).avif, // Primary fallback href
     }
   : null;
 

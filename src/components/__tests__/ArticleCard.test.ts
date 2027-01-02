@@ -3,29 +3,42 @@
 import { describe, it, expect } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { Article } from '@/lib/content/types';
 import ArticleCard from '../ArticleCard.astro';
 
-const text = (rendered: string) => ({ rendered, protected: false });
-const post = {
+const post: Article = {
   id: 1,
   date: '2026-03-03T12:00:00Z',
+  modified: '2026-03-03T12:00:00Z',
   slug: 'a-post',
-  title: text('A post'),
-  excerpt: text(''),
-  content: text(''),
-  _embedded: {},
-} as unknown as WordPressPost;
+  title: { rendered: 'A post' },
+  excerpt: { rendered: '' },
+  content: { rendered: '' },
+  image: null,
+  section: null,
+  tags: [],
+  author: 'Ty',
+};
 
 describe('ArticleCard photo', () => {
-  const withPhoto = {
+  const withPhoto: Article = {
     ...post,
-    _embedded: {
-      'wp:featuredmedia': [
-        { source_url: 'https://example.com/photo.jpg', alt_text: 'A photo' },
-      ],
-    },
-  } as unknown as WordPressPost;
+    title: { rendered: 'Fish &amp; chips', typed: 'Fish & chips' },
+    image: { url: 'https://example.com/photo.jpg', alt: 'A photo' },
+  };
+
+  it('is described by the title as typed', async () => {
+    const container = await AstroContainer.create();
+    const window = new Window();
+    window.document.body.innerHTML = await container.renderToString(
+      ArticleCard,
+      { props: { post: withPhoto } }
+    );
+
+    expect(
+      window.document.querySelector('picture img')!.getAttribute('alt')
+    ).toBe('Featured image for: Fish & chips');
+  });
 
   it.each(['masonry', 'grid', 'list'])(
     'fades in from just above zero, and drops that once loaded (%s)',

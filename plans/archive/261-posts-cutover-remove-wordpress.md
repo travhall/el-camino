@@ -1,5 +1,13 @@
 # Posts 4 of 4: Trial, switch, remove WordPress
 
+> **Done 2027-01-02, in another order than written below.** Staging was switched
+> and every post, tag and legal link checked (all 200). Travis then chose to
+> remove the WordPress code at once, without the two-week hold and without
+> waiting for Tyler's trial, because production can be filled before its release:
+> its present code ignores the store. That copy is Step 0 of plan 210
+> (`scripts/restore-content.mjs`). Tyler's trial on staging (Task 1) is still
+> worth doing. The WordPress site itself is untouched.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Tasks 1 and 2 need people; do not start Task 3 until both are done.
 
 **Goal:** Tyler publishes from the admin on the live site and the WordPress code is gone.

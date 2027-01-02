@@ -3,36 +3,30 @@
 // both show it. Set up for `Layout`: the shimmer attributes need its script.
 import PostBody from '@/components/posts/PostBody.astro';
 import PostEventFacts from '@/components/posts/PostEventFacts.astro';
-import WordPressBlockParser from '@/components/wordpress/WordPressBlockParser.astro';
 import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { heroImage } from '@/lib/posts/hero';
 import { liftEvent } from '@/lib/posts/liftEvent';
-import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
-import {
-  extractEmbeddedData,
-  plainText,
-  type WordPressPost,
-} from '@/lib/wordpress/types';
+import { stripUnsafeHtml } from '@/lib/content/html';
+import { plainText, type FullArticle } from '@/lib/content/types';
 import { formatDate } from '@/utils/dates';
 
 interface Props {
-  post: WordPressPost;
+  post: FullArticle;
 }
 
 const { post } = Astro.props;
-const { category, featuredMedia } = extractEmbeddedData(post);
-// The summary of a post of ours, unless it is only a cut of the text (which is
-// what WordPress wrote for the imported ones).
+// The summary, unless it is only a cut of the text (as it is on the posts that
+// came from WordPress).
 const squash = (words: string) => words.replace(/\s+/g, ' ').trim();
-const summary = post.doc ? squash(plainText(post.excerpt)) : '';
+const summary = squash(plainText(post.excerpt));
 const repeats =
   summary.endsWith('[…]') ||
   squash(plainText(post.content)).startsWith(summary);
 const lead = repeats ? undefined : summary;
 const pageTitle = plainText(post.title);
 // One event: its date and place go in the header, the rest stays in the text.
-const lifted = post.doc && liftEvent(post.doc, pageTitle);
+const lifted = liftEvent(post.doc, pageTitle);
 const {
   rawImageUrl,
   width: heroImageWidth,
@@ -106,7 +100,7 @@ const {
                 }
               )}
               sizes="(max-width: 768px) 100vw, 50vw"
-              alt={featuredMedia?.alt_text || pageTitle}
+              alt={post.image?.alt || pageTitle}
               width={heroImageWidth}
               height={heroImageHeight}
               class="w-full h-full max-w-full object-cover opacity-[0.001] transition-opacity duration-300"
@@ -124,9 +118,9 @@ const {
     <div class="flex min-w-0 flex-col gap-1">
       <div class="post-meta flex flex-wrap gap-1">
         {
-          category?.name && (
+          post.section && (
             <span class="font-display flex items-center bg-(--ui-button-surface) px-3.5 py-2 text-lg font-extrabold text-(--ui-button-text)">
-              {category.name}
+              {post.section.name}
             </span>
           )
         }
@@ -155,23 +149,10 @@ const {
           )
         }
       </div>
-      {lifted?.event && <PostEventFacts event={lifted.event} />}
+      {lifted.event && <PostEventFacts event={lifted.event} />}
     </div>
   </header>
 
-  <!-- The post text: our own posts lay themselves out in bands. -->
-  {
-    lifted ? (
-      <PostBody doc={lifted.doc} bands />
-    ) : (
-      <section class="bg-(--surface-secondary)">
-        <div class="w-full md:max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto p-6 lg:p-8 xl:p-12 2xl:p-20">
-          <WordPressBlockParser
-            content={post.content.rendered}
-            enhanceBlocks={true}
-          />
-        </div>
-      </section>
-    )
-  }
+  <!-- The post text lays itself out in bands. -->
+  <PostBody doc={lifted.doc} bands />
 </article>

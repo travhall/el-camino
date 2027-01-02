@@ -36,13 +36,13 @@ describe('the user guide', () => {
   it('opens at the screen the help is about', () => {
     const paths = adminSections
       .flatMap((section) => section.items.map((item) => item.href))
-      .filter((path) => helpFor(path) && path !== '/admin/content/news-setup');
+      .filter((path) => helpFor(path));
     for (const path of [...paths, '/admin/content/posts/abc']) {
       const [page, anchor] = guideFor(path).split('#');
       expect(page).toBe(GUIDE);
       expect(ids, path).toContain(anchor);
     }
     expect(guideFor('/admin/shop/')).toBe(guideFor('/admin/shop'));
-    expect(guideFor('/admin/content/news-setup')).toBe(GUIDE);
+    expect(guideFor('/admin/login')).toBe(GUIDE);
   });
 });

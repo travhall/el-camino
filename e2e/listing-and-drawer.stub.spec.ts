@@ -527,8 +527,6 @@ test.describe('News', () => {
   }) => {
     await open(page);
     const tag = page.locator('.news-tag', { hasText: 'Block Party' });
-    // A local store left on our own posts has none; CI starts on the stub blog
-    test.skip((await tag.count()) === 0, 'no tagged post in the local store');
     await expect(tag).toBeHidden();
     await page.getByPlaceholder('Filter by tag').fill('block');
     await expect(tag).toBeVisible();

@@ -8,9 +8,9 @@ same change that fixes the discrepancy.
 
 Astro 7 (SSR, `output: "server"`) + TypeScript, deployed to Netlify
 (`@astrojs/netlify` adapter, Netlify Blobs for caching/admin config).
-Square SDK for catalog/inventory/checkout, Resend for email, WordPress
-(headless) for blog/news content, Cloudinary for videos uploaded in posts.
-Tailwind CSS v4.
+Square SDK for catalog/inventory/checkout, Resend for email, Cloudinary for
+videos uploaded in posts. News posts and legal pages are written in the admin and
+kept in Netlify Blobs (WordPress was removed in plan 261). Tailwind CSS v4.
 
 The three `CLOUDINARY_*` variables are optional. Unless all are set, the editor
 hides "Upload a clip", pages leave out clips already in posts (no player or
@@ -39,9 +39,9 @@ transformation must be added to that list too.
   `e2e/fixtures/`, `playwright.stub.config.ts`) and a stubbed Resend (no spec
   can send real mail; a `FAILONCE-`/`FAILALWAYS-` token in a tracking number
   makes that send fail, and a `FAILUPDATE-` token makes Square refuse the order
-  update; see `square-stub.mjs`) and a stubbed WordPress API (one post and four
-  legal pages, `wordpress-content.mjs`; the posts spec imports them and leaves
-  the legal pages in `.netlify/` between runs); no credentials needed (the
+  update; see `square-stub.mjs`), with one post and the four legal pages written
+  to the store each time the server starts (`site-content.mjs`; do not trash that
+  post in a spec); no credentials needed (the
   admin password is a test value set in that config), runs in CI after the
   e2e gate. That config also sets made-up Cloudinary values; specs fake every
   Cloudinary request. The default config ignores these specs. Netlify Blobs
@@ -49,8 +49,7 @@ transformation must be added to that list too.
   leaves what `pnpm dev` saved in `blobs-serve` alone; `square-stub.mjs` swaps
   the path). It persists between runs, so specs that write to it must clean up
   after themselves. The
-  posts spec cannot remove all it makes (trashed posts and the imported legal
-  pages stay), so records pile up there and have made local runs slow and flaky;
+  posts spec cannot remove all it makes (trashed posts stay), so records pile up there and have made local runs slow and flaky;
   deleting `.netlify/blobs-stub` resets the store (it is only test data)
 - `pnpm build` — production build (`astro check && astro build`)
 - `pnpm lighthouse [page names]` — Lighthouse on a spread of staging pages
@@ -65,7 +64,9 @@ transformation must be added to that list too.
 - `src/lib/square/` — catalog, inventory, pricing, Square API client
 - `src/lib/cart/` — cart state
 - `src/lib/product/` — PDP controller/UI logic (`pdpController.ts`, `pdpUI.ts`)
-- `src/lib/wordpress/` — headless WordPress content integration (blog/news)
+- `src/lib/content/` — what the public pages read: posts and legal pages
+  (`source.ts`), and their shape (`Article`, `types.ts`)
+- `src/lib/posts/` — the post store, block types and editor rules
 - `src/lib/cache/` — Netlify Blobs cache layer (`blobCache.ts`)
 - `src/lib/admin/` — admin auth helpers (HMAC session tokens, CSRF checks) and
   `navigation.ts`, the one tree behind the admin top bar, the phone's bottom
@@ -177,8 +178,8 @@ transformation must be added to that list too.
   go of the pick (`releasingBigCard`).
 - A post's section is edited at `/admin/content/sections` and kept as one list
   (key `post-sections` in `site-content-settings`; rules in
-  `src/lib/posts/sections.ts`). `SECTIONS` in `types.ts` is only what WordPress
-  had: the starting list, and what the importer files by. A post keeps the slug it
+  `src/lib/posts/sections.ts`). `SECTIONS` in `types.ts` is only the
+  starting list, from WordPress. A post keeps the slug it
   was filed under: a rename changes the name only, and removing a section in use
   points its slug at another (`moved`), so no post is rewritten. Always show a
   section through `sectionOf`, never by matching the stored slug.
@@ -194,8 +195,7 @@ transformation must be added to that list too.
   width of the window. Publish is off with nothing to publish (`drawStatus` in
   `postEditor/index.ts`), "Discard changes" shows only with changes, and a
   published, unchanged post offers "View on site" for Preview. From 1024px
-  `src/scripts/postEditor/sideRail.ts` moves every `data-rail` element (WordPress
-  note, cover, settings, actions) into the column beside the sheet and back under
+  `src/scripts/postEditor/sideRail.ts` moves every `data-rail` element (cover, settings, actions) into the column beside the sheet and back under
   it below that, so a new control there needs that attribute, and nothing may
   rely on where those elements sit in the page. Below 640px the bar is one row
   and "Add" opens the rest (`data-extra`), so an e2e on a phone uses `insert()`
@@ -319,9 +319,8 @@ transformation must be added to that list too.
   credentials inside a deployed function: in dev and tests it fails and is
   logged, never thrown. Home, news, news tag pages and `/sitemap-news.xml`
   carry the `posts` tag (`purgePosts`, for a publish from the admin), and so
-  does `/news/[slug]` for a post of ours, with the tags of any Products in it
-  (`no-store` if the catalog could not be read; WordPress posts are not
-  cached). Shop
+  does `/news/[slug]`, with the tags of any Products in it (`no-store` if the
+  catalog could not be read). Shop
   listing pages (`/shop/*`, sale, category) are not tagged; they expire on their
   TTL (category stock can lag by about 6 minutes, by design). The PDP also
   re-checks stock on load
@@ -474,12 +473,14 @@ transformation must be added to that list too.
   growing `age` mean it is cached). A cached page is served with its one nonce to
   every visitor for the cache window, so the CSP nonce is not secret there
   (accepted, plan 235).
-- Public pages import news and legal content from `@/lib/content/source`, not
-  `wordpress/api`: it reads WordPress (the default) or our own post store, as set
-  on the setup page under Content (`/admin/content/news-setup`).
+- Public pages import news and legal content from `@/lib/content/source`, never
+  from the store. The admin cannot make a legal page: a new site gets its four
+  from a backup (`scripts/restore-content.mjs`). Records with a `wp-` id came from
+  WordPress; their ids stay as they are.
 - Our posts and photos (Blobs stores `posts` and `media`) are the only copy of
   what the shop writes: run `scripts/backup-content.mjs` (README, "Back up
-  content") before a bulk change. A post body is made of the block types in
+  content") before a bulk change; `scripts/restore-content.mjs` puts a backup back, or on
+  another site, and never replaces what is there. A post body is made of the block types in
   `src/lib/posts/types.ts`.
 - A news post page is a square cover beside the title, then our own posts in
   bands (`src/lib/posts/bands.ts`): text reads down a centred column with a
@@ -491,12 +492,11 @@ transformation must be added to that list too.
   holds it beside the first text (from 1024px; below that it follows the text);
   with no text it is one card, centred. Nothing else sits beside the text.
   Text is never set off to one side: that was tried and was hard to read.
-  WordPress post text keeps its single centred column.
-- WordPress content routing: every post appears on the News page (`/news`),
+- Every post appears on the News page (`/news`),
   where `shop-news`, `news` and the `event` tag are filters. The Shop page
   (`/the-shop`) shows no posts: its news teaser and category strip were removed
   as not what visitors come there for. Plan on a post being found on `/news`
-  only. This is a WordPress category convention; no code enforces it.
+  only.
 - `pnpm dev` runs `rm -rf .astro && sleep 1` before starting the dev server —
   this clears Astro's `.astro` cache directory and pauses briefly before
   Astro regenerates it. Both pieces were added incidentally in unrelated

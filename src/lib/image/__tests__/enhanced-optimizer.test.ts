@@ -11,9 +11,6 @@ const SQUARE =
   'https://items-images-sandbox.s3.us-west-2.amazonaws.com/files/abc/original.jpeg';
 const SQUARECDN =
   'https://items-images-production.squarecdn.com/files/def/x.jpg';
-const WP =
-  'https://elcaminoskateshop.wordpress.com/wp-content/uploads/2026/03/el-co-02.jpg';
-
 describe('generateResponsiveSrcSet', () => {
   it('Square product image, avif, square crop (the PDP hero)', () => {
     expect(
@@ -52,25 +49,6 @@ describe('generateResponsiveSrcSet', () => {
     );
   });
 
-  it('WordPress image: width only, quality capped at 75, avif forced', () => {
-    expect(
-      EnhancedImageOptimizer.generateResponsiveSrcSet(WP, 'jpeg', {
-        width: 800,
-        quality: 90,
-      })
-    ).toMatchInlineSnapshot(
-      `"/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=320&q=75&fm=avif 320w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=640&q=75&fm=avif 640w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=768&q=75&fm=avif 768w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=1024&q=75&fm=avif 1024w"`
-    );
-    expect(
-      EnhancedImageOptimizer.generateResponsiveSrcSet(WP, 'webp', {
-        width: 800,
-        quality: 60,
-      })
-    ).toMatchInlineSnapshot(
-      `"/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=320&q=60&fm=webp 320w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=640&q=60&fm=webp 640w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=768&q=60&fm=webp 768w, /.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=1024&q=60&fm=webp 1024w"`
-    );
-  });
-
   it('passes unsupported hosts and invalid URLs through unchanged', () => {
     expect(
       EnhancedImageOptimizer.generateResponsiveSrcSet(
@@ -100,24 +78,6 @@ describe('generateOptimizedSources', () => {
     // Forced AVIF came out larger than what Netlify picks by itself.
     expect(set.avif).toBeUndefined();
     expect(set.webp).toBeUndefined();
-  });
-
-  it('WordPress image, default quality, with a blur placeholder', () => {
-    expect(
-      EnhancedImageOptimizer.generateOptimizedSources(WP, {
-        width: 1024,
-        placeholder: 'blur',
-      })
-    ).toMatchInlineSnapshot(`
-      {
-        "aspectRatio": 1.7777777777777777,
-        "avif": "/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=1024&q=48&fm=avif",
-        "jpeg": "/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=1024&q=75&fm=avif",
-        "placeholder": "/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=40&q=20&fm=avif",
-        "sizes": "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
-        "webp": "/.netlify/images?url=https%3A%2F%2Felcaminoskateshop.wordpress.com%2Fwp-content%2Fuploads%2F2026%2F03%2Fel-co-02.jpg&w=1024&q=68&fm=webp",
-      }
-    `);
   });
 });
 

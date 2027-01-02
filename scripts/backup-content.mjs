@@ -1,4 +1,5 @@
-// Copies the posts and photos of one Netlify site into backups/<date>/.
+// Copies the posts, photos and post settings of one Netlify site into
+// backups/<date>/. `restore-content.mjs` puts a copy back, or on another site.
 //
 //   NETLIFY_SITE_ID=... NETLIFY_AUTH_TOKEN=... node scripts/backup-content.mjs
 //
@@ -11,17 +12,18 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getStore } from '@netlify/blobs';
 
-// Everything in `posts` is JSON.
+// The settings are the list of sections and the big card on home.
 const STORES = [
   { name: 'posts', extension: '.json' },
   { name: 'media', extension: '' },
+  { name: 'site-content-settings', extension: '.json' },
 ];
 const VARIABLES = ['NETLIFY_SITE_ID', 'NETLIFY_AUTH_TOKEN'];
 const BACKUPS = join(dirname(fileURLToPath(import.meta.url)), '..', 'backups');
 
 /** For a person reading the manifest: the site reads it from the bytes. */
 function contentType(store, bytes) {
-  if (store === 'posts') return 'application/json';
+  if (store !== 'media') return 'application/json';
   if (bytes[0] === 0xff) return 'image/jpeg';
   if (bytes[0] === 0x89) return 'image/png';
   if (bytes.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
@@ -49,7 +51,7 @@ async function newFolder(root, today) {
   }
 }
 
-/** True only if every key of both stores was read and written. */
+/** True only if every key of every store was read and written. */
 export async function backup({
   env = process.env,
   root = BACKUPS,
@@ -83,11 +85,14 @@ export async function backup({
       fail(`could not list the ${name} store`, error);
     }
   }
-  if (!listed.some(({ keys }) => keys.length)) {
+  // Settings alone are no backup.
+  if (
+    !listed.some((s) => s.name !== 'site-content-settings' && s.keys.length)
+  ) {
     complain(
       failed.length
         ? 'Nothing was backed up.'
-        : 'Both stores are empty. Check NETLIFY_SITE_ID. Nothing was backed up.'
+        : 'There are no posts or photos. Check NETLIFY_SITE_ID. Nothing was backed up.'
     );
     return false;
   }

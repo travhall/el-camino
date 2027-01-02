@@ -391,8 +391,6 @@ export const categoryCache = new BlobCache<any>('category', 1800); // 30 min (wa
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stores multiple unrelated shapes (single products, id maps)
 export const productCache = new BlobCache<any>('product', 900); // 15 min (was 1 hr) — matches inventory TTL so deleted/changed products surface quickly
 export const imageCache = new BlobCache<string>('image', 3600); // 1 hr (image URLs are stable)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- stores multiple unrelated WordPress response shapes
-export const wordpressCache = new BlobCache<any>('wordpress', 300); // 5 min
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stores multiple unrelated filter-result shapes
 export const filterCache = new BlobCache<any>('filter', 900); // 15 min
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stores multiple unrelated navigation shapes

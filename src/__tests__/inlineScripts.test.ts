@@ -37,10 +37,6 @@ const ALLOWED: Record<string, string> = {
   'src/layouts/AdminLayout.astro':
     'The admin layout does not use the router (no BaseHead / ClientRouter), so admin pages are full page loads.',
   'src/pages/admin/login.astro': 'Admin page, full page load (no router).',
-  'src/pages/admin/content/sku-reference.astro':
-    'Admin page, full page load (no router).',
-  'src/pages/admin/content/event-reference.astro':
-    'Admin page, full page load (no router).',
   'src/pages/order-confirmation.astro':
     'Only reached by the redirect back from Square, which is a full page load; it redirects before paint from <head>.',
 };

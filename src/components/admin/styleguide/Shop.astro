@@ -23,7 +23,7 @@ import '@/styles/filters.css';
 import { STATUS_CHIP, STATUS_CHIP_TONES } from '@/lib/openStatus';
 import { attributeChipClass, PDP_VALUE_SPAN_CLASS } from '@/lib/product/pdpUI';
 import type { Product } from '@/lib/square/types';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { Article } from '@/lib/content/types';
 import ThemeToggle from '@/components/ThemeToggle.astro';
 
 const variants = [
@@ -52,16 +52,19 @@ const product = (title: string, price: number, salePrice?: number) =>
 
 const inStock = { soldOut: false, sizes: ['8.0', '8.25', '8.5'] };
 
-const text = (rendered: string) => ({ rendered, protected: false });
-const post = {
+const post: Article = {
   id: 1,
   date: '2026-03-03T12:00:00Z',
+  modified: '2026-03-03T12:00:00Z',
   slug: 'style-guide',
-  title: text('Saturday jam at the park'),
-  excerpt: text('<p>Bring a board. We bring the ledge.</p>'),
-  content: text(''),
-  _embedded: {},
-} as unknown as WordPressPost;
+  title: { rendered: 'Saturday jam at the park' },
+  excerpt: { rendered: 'Bring a board. We bring the ledge.' },
+  content: { rendered: '' },
+  image: null,
+  section: null,
+  tags: [],
+  author: 'El Camino',
+};
 
 // [what it means, available, chosen, made only with another pick, label]
 const cells = [

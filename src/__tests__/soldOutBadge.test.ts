@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 const BADGES = [
   'src/components/ProductCard.astro',
   'src/components/RecentlyViewedTile.astro',
-  'src/components/wordpress/blocks/BlogProductCard.astro',
   'src/lib/product/pdpUI.ts',
   'src/pages/product/[id].astro',
 ];

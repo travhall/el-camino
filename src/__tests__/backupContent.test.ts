@@ -84,6 +84,7 @@ beforeEach(() => {
   output = [];
   fake.stores.posts = new Map();
   fake.stores.media = new Map();
+  fake.stores['site-content-settings'] = new Map();
   fake.broken.clear();
   fake.gone.clear();
   fake.getStore.mockClear();
@@ -92,7 +93,7 @@ beforeEach(() => {
 afterEach(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe('backup-content', () => {
-  it('copies every key of both stores, byte for byte', async () => {
+  it('copies every key of every store, byte for byte', async () => {
     const at = '2026-01-05T12:00:00.000Z';
     put('posts', 'post/wp-1', text('{"id":"wp-1","title":"Café"}'));
     put('posts', `version/wp-1/${at}`, text('{"title":"Old"}'));
@@ -101,6 +102,8 @@ describe('backup-content', () => {
       bytes: PHOTO,
       metadata: { from: 'phone' },
     });
+
+    put('site-content-settings', 'post-sections', text('{"list":[]}'));
 
     expect(await run()).toBe(true);
 
@@ -117,7 +120,14 @@ describe('backup-content', () => {
     expect(manifest().siteID).toBe('site-1');
     expect(manifest().complete).toBe(true);
     expect(manifest().failed).toEqual([]);
-    expect(manifest().blobs).toHaveLength(4);
+    expect(manifest().blobs).toHaveLength(5);
+    expect(
+      file(
+        '2026-12-22',
+        'site-content-settings',
+        'post-sections.json'
+      ).toString()
+    ).toBe('{"list":[]}');
     expect(manifest().blobs).toContainEqual({
       store: 'media',
       key: 'abc123',
@@ -132,7 +142,7 @@ describe('backup-content', () => {
       contentType: 'application/json',
       metadata: {},
     });
-    for (const name of ['posts', 'media']) {
+    for (const name of ['posts', 'media', 'site-content-settings']) {
       expect(fake.getStore).toHaveBeenCalledWith({
         name,
         siteID: 'site-1',
@@ -245,6 +255,13 @@ describe('backup-content', () => {
     expect(output.join('\n')).toContain('401 Unauthorized');
     expect(existsSync(join(root, '2026-12-22', 'media/photo'))).toBe(true);
     expect(manifest().complete).toBe(false);
+  });
+
+  it('does not report success when there are only settings', async () => {
+    put('site-content-settings', 'big-card');
+
+    expect(await run()).toBe(false);
+    expect(existsSync(root)).toBe(false);
   });
 
   it('does not report success when there is nothing at all', async () => {

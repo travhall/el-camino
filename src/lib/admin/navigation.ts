@@ -54,33 +54,6 @@ export const adminSections: NavSection[] = [
     items: [
       { label: 'Posts', href: '/admin/content/posts' },
       { label: 'Sections', href: '/admin/content/sections', hidden: true },
-      {
-        label: 'News setup',
-        href: '/admin/content/news-setup',
-        hidden: true,
-      },
-      // WordPress helpers the post editor replaces; they stay until WordPress
-      // is removed (plan 261). News setup links to them.
-      {
-        label: 'SKU reference',
-        href: '/admin/content/sku-reference',
-        hidden: true,
-      },
-      {
-        label: 'Event generator',
-        href: '/admin/content/event-reference',
-        hidden: true,
-      },
-      {
-        label: 'Featuring products',
-        href: '/admin/help/products',
-        hidden: true,
-      },
-      {
-        label: 'Writing in WordPress',
-        href: '/admin/help/wordpress',
-        hidden: true,
-      },
     ],
   },
   {
@@ -111,10 +84,7 @@ export const adminSections: NavSection[] = [
     id: 'dev',
     label: 'Dev tools',
     quiet: true,
-    items: [
-      { label: 'WordPress demo', href: '/admin/content/wordpress-demo' },
-      { label: 'Style guide', href: '/admin/content/styleguide' },
-    ],
+    items: [{ label: 'Style guide', href: '/admin/content/styleguide' }],
   },
 ];
 

@@ -223,8 +223,8 @@ const reindex = (id: string) =>
   );
 
 /**
- * Publish the draft. `at` dates a post that has never been published (the
- * importer keeps WordPress dates). The URL does not change after that.
+ * Publish the draft. `at` dates a post that has never been published. The URL does
+ * not change after that.
  *
  * `ok` means the post is published and `etag` is its new one. `indexed: false`
  * means listings do not show the change yet: call `rebuildIndex` again.
@@ -232,9 +232,7 @@ const reindex = (id: string) =>
 export function publishPost(
   id: string,
   etag: string,
-  at?: string,
-  /** For an import: when it was last changed where it came from. */
-  modified?: string
+  at?: string
 ): Promise<
   | { ok: true; etag: string; post: PostRecord; indexed: boolean }
   | { ok: false; reason: 'conflict' | 'missing' }
@@ -256,7 +254,7 @@ export function publishPost(
       published: record.draft,
       publishedAt:
         record.publishedAt ?? (at ? new Date(at).toISOString() : now),
-      modifiedAt: modified ? new Date(modified).toISOString() : now,
+      modifiedAt: now,
       publishedFrom: etag,
       updatedAt: now,
     };
@@ -411,8 +409,6 @@ export function purgeOldTrash(now = new Date()): Promise<number> {
     const old = (await readAll()).filter(
       (post) =>
         post.kind !== 'page' &&
-        // An import skips what it has; without the record it would add it again.
-        !post.id.startsWith('wp-') &&
         ((post.trashedAt !== null && Date.parse(post.trashedAt) < cutoff) ||
           abandoned(post))
     );

@@ -55,7 +55,7 @@ confirmed.
    `PUBLIC_SQUARE_LOCATION_ID`, `PUBLIC_SQUARE_ENVIRONMENT=production`,
    `RESEND_API_KEY`, `EMAIL_FROM`, `TYLER_EMAIL`, `ADMIN_PASSWORD`,
    `ADMIN_SECRET`, `ADMIN_ACCOUNTS` (a password per person), `WARMUP_SECRET`,
-   `PUBLIC_WORDPRESS_API_URL`, and all three `CLOUDINARY_*` if posts are to
+   and all three `CLOUDINARY_*` if posts are to
    hold video. Use new passwords and secrets, not the staging ones. In
    Cloudinary turn on "Strict transformations".
 3. **Square webhook subscription** (production application), URL
@@ -67,24 +67,46 @@ confirmed.
 
 ## Part B: release and verify (Travis)
 
+### Step 0: Copy the content, before the release
+
+The new code has no WordPress: it shows only what is in the site's own store,
+and the four legal pages can be made no other way. The code production runs now
+ignores that store, so fill it first and News is never empty.
+
+Back up staging, then look at the list, then copy to production:
+
+```bash
+NETLIFY_SITE_ID=<staging id> NETLIFY_AUTH_TOKEN=<token> node scripts/backup-content.mjs
+```
+
+```bash
+NETLIFY_SITE_ID=<production id> NETLIFY_AUTH_TOKEN=<token> node scripts/restore-content.mjs backups/<date> --published --skip=this-doesnt-have-a-cover-image,shred-like-farrah,welcome-to-flavor-country,el-camino-tattoos-open-house,get-the-latest-from-spitfire
+```
+
+Add `--write` to the second once its list is right. The skipped posts are
+Travis's examples; check with Tyler that none is wanted. Posts marked "has
+Products" hold Sandbox ids: pick those Products again in production's admin after
+Step 2. An uploaded video plays only if production uses the same Cloudinary
+account. **Verify**: the command ends with "Copied" and the list shows four pages.
+
 ### Step 1: Release the code
 
 With CI green on `master`, press "Sync fork" on `ElCaminoBoardShop/el-camino`.
 **Verify**: the production deploy log shows the same commit as `master`. If the
-build fails, the previous deploy stays up: fix it before going on.
+build fails, the previous deploy stays up: fix it before going on. To go back after a
+release, publish production's previous deploy in Netlify: it still reads
+WordPress, which is left as it is.
 
 ### Step 2: Confirm the environment took
 
 Load a product page on www. **Verify**: products are the real catalog, not
 Sandbox test items. Log in at `/admin` with the new password.
 
-### Step 3: Bring over the content
+### Step 3: Check the content
 
-Decide with Tyler what production starts with. News and legal pages come from
-WordPress until the source is switched on `/admin/content/news-setup`; to use
-our own posts, import from WordPress there, then add or copy any new posts and
-photos. Back up first (`scripts/backup-content.mjs`). **Verify**: `/news` and
-the four legal pages show the intended text.
+**Verify**: `/news`, every post and the four legal pages show the intended text,
+and the home page has the right big card. Pick the Products again in the posts
+Step 0 named.
 
 ### Step 4: Re-enter site settings
 

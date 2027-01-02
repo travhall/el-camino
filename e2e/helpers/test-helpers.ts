@@ -54,7 +54,7 @@ export interface MockCartApiOptions {
 
 /**
  * Mock every network call the cart page makes so it runs with no
- * Square/WordPress credentials: /api/sale-info, /api/cart-inventory,
+ * Square credentials: /api/sale-info, /api/cart-inventory,
  * /api/calculate-cart, /api/create-checkout, plus the third-party ZIP
  * autofill lookup used by the shipping form.
  */

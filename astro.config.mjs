@@ -83,16 +83,7 @@ export default defineConfig({
         limitInputPixels: false, // Prevent Sharp memory issues
       },
     },
-    domains: ['elcaminoskateshop.wordpress.com', 'api.elcaminoskateshop.com'],
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**.gravatar.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.wp.com',
-      },
       {
         protocol: 'https',
         hostname: '**.squarecdn.com',

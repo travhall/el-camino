@@ -384,26 +384,6 @@ describe('publishPost', () => {
     expect(page.post.slug).toBe('new-decks-in');
   });
 
-  it('keeps the dates it is given, until it is published again', async () => {
-    const made = await create('old');
-    const first = await publishPost(
-      'old',
-      made.etag,
-      '2019-03-01T12:00:00-05:00',
-      '2019-04-02T12:00:00-05:00'
-    );
-    if (!first.ok) throw new Error(first.reason);
-    expect((await readIndex())[0]).toMatchObject({
-      publishedAt: '2019-03-01T17:00:00.000Z',
-      updatedAt: '2019-04-02T17:00:00.000Z',
-    });
-
-    const again = await publish('old', first.etag);
-
-    expect(again.post.modifiedAt).toBe(again.post.updatedAt);
-    expect(again.post.modifiedAt).not.toBe('2019-04-02T17:00:00.000Z');
-  });
-
   it('keeps publishedAt on republish', async () => {
     await createAndPublish('p1');
     later();
@@ -1138,13 +1118,12 @@ describe('purgeOldTrash', () => {
     expect(versions('recent')).toHaveLength(1);
   });
 
-  it('keeps legal pages and what an import would bring back', async () => {
+  it('keeps legal pages', async () => {
     await trash('legal', { kind: 'page' });
-    await trash('wp-7');
 
     expect(await purgeOldTrash(new Date('2027-06-01T00:00:00Z'))).toBe(0);
 
-    expect(await listPosts()).toHaveLength(2);
+    expect(await listPosts()).toHaveLength(1);
   });
 });
 

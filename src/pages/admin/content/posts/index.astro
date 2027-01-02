@@ -6,7 +6,6 @@ import Button from '@/components/admin/Button.astro';
 import EmptyState from '@/components/admin/EmptyState.astro';
 import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
-import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
 import { getBigCard } from '@/lib/posts/bigCard';
 import { groups, listing, viewOf, VIEWS, type View } from '@/lib/posts/listing';
@@ -22,7 +21,6 @@ const etags = new Map<string, string>();
 let rows: ReturnType<typeof listing> | null = null;
 let trash: (ReturnType<typeof listing>['trash'][number] & { etag: string })[] =
   [];
-const live = (await getNewsSource()) === 'admin';
 try {
   // Tidying up must not stop the list.
   await purgeOldTrash().catch((error) =>
@@ -37,7 +35,7 @@ try {
     records,
     new Date(),
     picked ? await readCatalog() : [],
-    live ? await getBigCard() : null,
+    await getBigCard(),
     await getSections()
   );
   // Restoring needs the etag, which the list does not carry.
@@ -193,16 +191,6 @@ const undo =
   }
 
   <div class="pb-8 lg:pt-0">
-    {
-      !live && (
-        <Flash tone="warning">
-          Publishing is not live yet. Visitors still read the WordPress site.{' '}
-          <a href="/admin/content/news-setup" class="underline">
-            News setup
-          </a>
-        </Flash>
-      )
-    }
     {done && !undo && <Flash tone="success">{DONE[done]}</Flash>}
     {
       undo && (
@@ -267,11 +255,7 @@ const undo =
                       data-blank={row.blank ? row.id : undefined}
                       hidden={row.blank}
                     >
-                      <PostListRow
-                        row={row}
-                        etag={etags.get(row.id)!}
-                        onHome={live}
-                      />
+                      <PostListRow row={row} etag={etags.get(row.id)!} onHome />
                     </li>
                   ))}
                 </ul>
@@ -315,21 +299,14 @@ const undo =
     }
   </div>
 
-  <div class="mt-4 flex flex-col gap-1">
-    {
-      [
-        ['Edit sections', '/admin/content/sections'],
-        ['News setup', '/admin/content/news-setup'],
-      ].map(([name, href]) => (
-        <a
-          href={href}
-          class="flex min-h-11 items-center justify-between bg-(--surface-secondary) px-3 text-sm font-semibold hover:bg-(--surface-tertiary)"
-        >
-          {name}
-          <span aria-hidden="true">›</span>
-        </a>
-      ))
-    }
+  <div class="mt-4">
+    <a
+      href="/admin/content/sections"
+      class="flex min-h-11 items-center justify-between bg-(--surface-secondary) px-3 text-sm font-semibold hover:bg-(--surface-tertiary)"
+    >
+      Edit sections
+      <span aria-hidden="true">›</span>
+    </a>
   </div>
 </AdminLayout>
 

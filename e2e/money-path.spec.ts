@@ -9,7 +9,7 @@ import {
 /**
  * Money path: cart page → quantity/limit edits → checkout handoff.
  *
- * Runs with NO Square/WordPress credentials: the cart is seeded straight into
+ * Runs with NO Square credentials: the cart is seeded straight into
  * localStorage and every API the cart page calls is mocked (see
  * `mockCartApis`). Deliberately not tagged for the catalog-dependent CI
  * exclusion, since it needs no catalog data. This does not

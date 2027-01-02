@@ -9,8 +9,7 @@ export const PRODUCT_STYLES = ['swipe', 'list'] as const;
 export type ProductStyle = (typeof PRODUCT_STYLES)[number];
 
 /**
- * The sections WordPress had, which the importer files by. The shop's own list
- * starts as these: see `sections.ts`.
+ * The sections the shop's own list starts as: see `sections.ts`.
  */
 export const SECTIONS = [
   { slug: 'shop-news', name: 'Shop News' },

@@ -9,7 +9,6 @@ import PostEventForm from '@/components/admin/PostEventForm.astro';
 import PostPublished from '@/components/admin/PostPublished.astro';
 import PostSettings from '@/components/admin/PostSettings.astro';
 import { flashClasses, buttonClasses } from '@/lib/admin/ui';
-import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
 import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
@@ -66,7 +65,7 @@ if (post && !isPage && !trashed) {
     console.error('[posts] Could not list the tags:', error);
   }
 }
-const [source, sections] = await Promise.all([getNewsSource(), getSections()]);
+const sections = await getSections();
 
 // Whether this is, or is to be, the big card on home; and whether publishing it
 // would make it that unasked.
@@ -76,10 +75,7 @@ if (post && !isPage && !trashed) {
   try {
     const [card, index] = await Promise.all([getBigCard(), readIndex()]);
     bigCard = card.id === id || card.next === id;
-    noPick =
-      source === 'admin' &&
-      !post.published &&
-      !index.some((entry) => entry.id === card.id);
+    noPick = !post.published && !index.some((entry) => entry.id === card.id);
   } catch (error) {
     console.error('[posts] Could not read who has the big card:', error);
   }
@@ -117,8 +113,6 @@ const status = post ? statusOf(post) : 'Draft';
 const clean = status === 'Published';
 // Two parts, so a phone can show only the second.
 const [lead, tail] = status.split(' · ');
-// The address only means something once visitors read this site's posts.
-const view = source === 'admin' ? url : null;
 
 const when = (at: string) =>
   new Date(at).toLocaleString('en-US', {
@@ -173,8 +167,6 @@ const when = (at: string) =>
           >
             {params.has('published') && url && (
               <PostPublished
-                source={source}
-                preview={`${LIST}/preview/${post.id}`}
                 url={url}
                 isPage={isPage}
                 unlisted={params.has('unlisted')}
@@ -193,12 +185,6 @@ const when = (at: string) =>
               </p>
             )}
 
-            {source === 'wordpress' && (
-              <p class="post-editor-note mb-1 lg:hidden">
-                Publishing is not live yet. Visitors still read the WordPress
-                site.
-              </p>
-            )}
             {/* Its own row under the admin's top bar, however long the post. */}
             <div data-editor-bar class="post-editor-bar">
               <a
@@ -262,7 +248,7 @@ const when = (at: string) =>
               )}
               <a
                 data-preview
-                data-view={view ?? undefined}
+                data-view={url ?? undefined}
                 href={`${LIST}/preview/${post.id}`}
                 class={`${buttonClasses({ variant: 'secondary' })} shrink-0 max-sm:px-3!`}
               >
@@ -357,12 +343,6 @@ const when = (at: string) =>
                   </div>
                 </div>
 
-                {source === 'wordpress' && (
-                  <p data-rail class="post-editor-note hidden lg:block">
-                    Publishing is not live yet. Visitors still read the
-                    WordPress site.
-                  </p>
-                )}
                 {!isPage && <PostCover cover={post.draft.cover} />}
                 {!isPage && (
                   <PostSettings

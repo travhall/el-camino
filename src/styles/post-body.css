@@ -1,6 +1,6 @@
 /*
- * Post and legal page text (PostBody). Matches `.wp-content-block` in
- * global.css, so our own documents look like the WordPress ones did. Block quotes
+ * Post and legal page text (PostBody). Matches `.content-block` in
+ * global.css, so the page and the policy window look alike. Block quotes
  * are styled there, for every page that has one.
  */
 @reference './global.css';

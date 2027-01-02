@@ -3,28 +3,32 @@
  * Regression tests for ArticleGrid's empty/error/loaded states (plan 191).
  * The grid is server-rendered, so an empty `posts` array must never render
  * skeletons — that made the homepage show permanent skeletons whenever
- * WordPress returned nothing.
+ * there were no posts.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ArticleGrid from '../ArticleGrid.astro';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { Article } from '@/lib/content/types';
 
 // The first render compiles ArticleGrid and its card components through Vite,
 // which took 3.7 s alone and timed out (5 s default) under full-suite load,
 // failing the pre-commit hook on clean code. A slow cold start is not a bug.
 vi.setConfig({ testTimeout: 20_000 });
 
-const post: WordPressPost = {
+const post: Article = {
   id: 1,
   date: '2026-01-01T00:00:00',
   modified: '2026-01-01T00:00:00',
   slug: 'test-post',
   title: { rendered: 'Test Post Title' },
   excerpt: { rendered: '<p>Excerpt</p>' },
-  content: { rendered: '<p>Content</p>' },
+  content: { rendered: 'Content' },
+  image: null,
+  section: null,
+  tags: [],
+  author: 'Ty',
 };
 
 async function render(props: Record<string, unknown>): Promise<string> {
@@ -75,7 +79,7 @@ describe('ArticleGrid', () => {
   // (2.0 s of /news's 4.1 s on throttled mobile). Cards in the first viewport
   // must be visible in the server HTML; the rest keep the scroll-in reveal.
   describe('filterable news grid: first cards are not hidden behind JS (plan 230)', () => {
-    const posts: WordPressPost[] = Array.from({ length: 8 }, (_, i) => ({
+    const posts: Article[] = Array.from({ length: 8 }, (_, i) => ({
       ...post,
       id: i + 1,
       slug: `post-${i + 1}`,

@@ -114,13 +114,6 @@ const HELP: Record<string, Help> = {
       'Customer names and emails are never written here.',
     ],
   },
-  '/admin/content/news-setup': {
-    title: 'News setup',
-    lines: [
-      'Picks where the news and policies on the site come from.',
-      'While it says WordPress, publishing here is not seen by visitors.',
-    ],
-  },
   '/admin/storefront/banner': {
     title: 'Banner',
     lines: [

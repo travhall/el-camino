@@ -44,26 +44,10 @@ const ADMIN_PAGES = [
   '/admin/storefront/info',
   '/admin/storefront/policies',
   '/admin/content/posts',
-  '/admin/content/sku-reference',
-  '/admin/content/event-reference',
-  '/admin/content/news-setup',
-  '/admin/content/wordpress-demo',
+  '/admin/content/sections',
   '/admin/content/styleguide',
-  '/admin/help/products',
   '/admin/help/square',
-  '/admin/help/wordpress',
 ];
-
-/**
- * Pages that already render more than one <h1> (recorded 2026-11-29 at commit
- * aece013). A ratchet, not a goal: the smoke test requires exactly one <h1>
- * everywhere else, and at least one on these. Remove an entry when its page is
- * fixed.
- */
-const MULTIPLE_H1 = new Set([
-  '/admin/content/event-reference',
-  '/admin/content/wordpress-demo',
-]);
 
 /**
  * The page must not scroll sideways. On failure the message names the elements
@@ -179,11 +163,7 @@ test.describe('admin: signed in', () => {
       );
 
       const h1s = await page.locator('h1').count();
-      if (MULTIPLE_H1.has(path)) {
-        expect(h1s, `${path} <h1> count`).toBeGreaterThanOrEqual(1);
-      } else {
-        expect(h1s, `${path} <h1> count`).toBe(1);
-      }
+      expect(h1s, `${path} <h1> count`).toBe(1);
     }
 
     expect(problems, 'console errors').toEqual([]);
@@ -1107,7 +1087,7 @@ test.describe('admin: signed in', () => {
       }
     });
 
-    test('keeps developer tools as a small link, and no second menu', async ({
+    test('keeps the style guide as one small link, and no second menu', async ({
       page,
     }) => {
       await page.goto('/admin');
@@ -1115,7 +1095,7 @@ test.describe('admin: signed in', () => {
         0
       );
       await expect(
-        page.getByRole('link', { name: /WordPress demo, Style guide/ })
+        page.getByRole('link', { name: 'Style guide' })
       ).toBeVisible();
     });
 

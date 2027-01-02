@@ -36,8 +36,8 @@ export const EVENT_LIMITS = { name: 200, location: 200, description: 1000 };
 const MEDIA_ID = /^[a-f0-9]{32}$/;
 const PUBLIC_ID = /^[\w\-/]{1,200}$/; // no dot, so never `..`
 const PRODUCT_ID = /^[\w-]{1,192}$/;
-// Letters, numbers and `%` cover the slugs WordPress makes; nothing that could
-// change the path of `/news/tag/<slug>`.
+// Letters, numbers and `%`, which tags that came from WordPress can hold;
+// nothing that could change the path of `/news/tag/<slug>`.
 const TAG_SLUG = /^[\p{L}\p{M}\p{N}_%-]{1,200}$/u;
 // Any slug, not only one in use: the list can change while a post is open.
 const SECTION_SLUG = /^[a-z0-9-]{1,100}$/;

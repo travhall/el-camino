@@ -66,10 +66,7 @@ describe('admin navigation tree', () => {
   it('keeps the pages with no tab in the place they belong to', () => {
     for (const [path, id] of [
       ['/admin/activity', 'today'],
-      ['/admin/content/news-setup', 'content'],
-      ['/admin/content/sku-reference', 'content'],
-      ['/admin/help/wordpress', 'content'],
-      ['/admin/help/products', 'content'],
+      ['/admin/content/sections', 'content'],
       ['/admin/help/square', 'storefront'],
       ['/admin/storefront/hours', 'storefront'],
     ]) {
@@ -124,7 +121,7 @@ describe('activeSection / activeItem', () => {
     expect(activeSection('/admin/storefront/hours')?.id).toBe('storefront');
     expect(activeSection('/admin/storefront/info')?.id).toBe('storefront');
     expect(activeSection('/admin/content/styleguide')?.id).toBe('dev');
-    expect(activeSection('/admin/content/sku-reference')?.id).toBe('content');
+    expect(activeSection('/admin/content/sections')?.id).toBe('content');
     expect(activeItem('/admin/content/posts/preview/abc')?.label).toBe('Posts');
   });
 

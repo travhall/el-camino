@@ -23,11 +23,6 @@ plans/
 src/components/NewsFilters.astro
 src/components/ProductCard.astro
 src/components/ProductFilters.astro
-src/components/wordpress/blocks/JetpackSlideshow.astro
-src/components/wordpress/blocks/WPEmbed.astro
-src/components/wordpress/blocks/WPGallery.astro
-src/pages/admin/content/event-reference.astro
-src/pages/admin/content/sku-reference.astro
 src/pages/admin/orders/back-in-stock.astro
 src/pages/admin/orders/pickups.astro
 src/pages/admin/orders/shipping.astro

@@ -71,7 +71,7 @@ describe('BeforeYouBuy', () => {
     const { page } = await render();
 
     expect(
-      row(page, 'All sales final').querySelector('.wp-content-block')
+      row(page, 'All sales final').querySelector('.content-block')
     ).toBeNull();
   });
 

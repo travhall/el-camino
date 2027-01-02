@@ -1,17 +1,8 @@
 ---
 // src/components/ArticleCard.astro - Fixed with all variants preserved from _BU
-import type {
-  WordPressPost,
-  ExtractedWordPressData,
-  WordPressFallbackContent,
-} from '@/lib/wordpress/types';
-import {
-  getDisplayCategory,
-  extractEmbeddedData,
-  generateFallbackContent,
-} from '@/lib/wordpress/types';
+import { plainText, sectionName, type Article } from '@/lib/content/types';
 import { formatDateNumeric, dayAndMonth } from '@/utils/dates';
-import { stripUnsafeHtml } from '@/lib/wordpress/content-utils';
+import { stripUnsafeHtml } from '@/lib/content/html';
 import { EL_CAMINO_LOADER_DATA_URI } from '@/lib/constants/assets';
 import { EnhancedImageOptimizer } from '@/lib/image/enhanced-optimizer';
 import { FEATURED_CARD_IMAGE_SIZES } from '@/lib/image/sizes';
@@ -19,12 +10,9 @@ import { newsGridSources, NEWS_GRID_IMAGE_SIZES } from '@/lib/image/newsGrid';
 import Tag from './Tag.astro';
 
 interface Props {
-  post: WordPressPost;
+  post: Article;
   featured?: boolean;
   priority?: boolean;
-  // OPTIMIZED: Make these optional and compute lazily if not provided
-  embeddedData?: ExtractedWordPressData;
-  fallbackContent?: WordPressFallbackContent;
   // New props for different layouts
   variant?: 'masonry' | 'grid' | 'list';
   // Animation props (passed through for entrance animations)
@@ -37,8 +25,6 @@ const {
   post,
   featured = false,
   priority = false,
-  embeddedData,
-  fallbackContent,
   variant = 'masonry',
   style,
 } = Astro.props;
@@ -47,11 +33,8 @@ const {
 // Grid/list variants use a wrapper div for animation
 const shouldAnimate = variant === 'masonry';
 
-// OPTIMIZED: Lazy computation - only process if not provided
-const actualEmbeddedData = embeddedData || extractEmbeddedData(post);
-const actualFallbackContent = fallbackContent || generateFallbackContent(post);
-
-const imageUrl = actualEmbeddedData.featuredMedia?.source_url || '';
+const imageUrl = post.image?.url || '';
+const imageAlt = `Featured image for: ${plainText(post.title) || 'Untitled Article'}`;
 
 // Image dimensions based on variant and card type
 const getImageDimensions = () => {
@@ -128,10 +111,10 @@ if (imageUrl && variant === 'grid') {
 }
 
 // Get the proper display category
-const displayCategory = getDisplayCategory(post);
+const displayCategory = sectionName(post);
 
 // Extract tags for display (show all tags, let them wrap)
-const displayTags = actualEmbeddedData.tags;
+const displayTags = post.tags;
 
 const { day, month } = dayAndMonth(post.date);
 
@@ -355,7 +338,7 @@ const getExcerptClasses = () => {
           src={optimizedImageUrl}
           srcset={jpegSrcSet}
           sizes={imageSizes}
-          alt={actualFallbackContent.imageAlt}
+          alt={imageAlt}
           width={imageWidth}
           height={imageHeight}
           class={`${getImageClasses()}${priority ? '' : ' opacity-[0.001]'}`}
@@ -473,22 +456,6 @@ const getExcerptClasses = () => {
 <script>
   // SIMPLIFIED: Streamlined script based on working ProductCard pattern
   document.addEventListener('astro:page-load', () => {
-    // Client-side fallback for failed images
-    const images = document.querySelectorAll<HTMLImageElement>(
-      "img[src*='wordpress'], img[src*='gravatar']"
-    );
-
-    images.forEach((img) => {
-      img.addEventListener('error', () => {
-        if (img.classList.contains('w-8')) {
-          img.style.display = 'none';
-        } else {
-          img.style.opacity = '0.5';
-          img.alt = 'Article image not available';
-        }
-      });
-    });
-
     // Simplified intersection observer for analytics
     if ('IntersectionObserver' in window) {
       const articleCards = document.querySelectorAll(

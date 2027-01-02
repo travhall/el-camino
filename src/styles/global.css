@@ -771,7 +771,6 @@ h6 {
 }
 
 /* =============================================================================
-   WORDPRESS CONTENT SYSTEM - Optimized
    TYPOGRAPHY - Optimized Hierarchy
    ============================================================================= */
 
@@ -910,12 +909,11 @@ h6 {
     }
   }
 
-  .wp-content-block h1,
-  .wp-content-block h2,
-  .wp-content-block h3,
-  .wp-content-block h4,
-  .wp-content-block h5,
-  .wp-content-block h6 {
+  /* A legal page's title and its text as HTML (the policy window). The text on
+     the page itself is PostBody's (post-body.css). */
+  .content-block h1,
+  .content-block h2,
+  .content-block h3 {
     font-family: var(--font-display);
     color: var(--content-heading);
     font-weight: 700;
@@ -925,73 +923,54 @@ h6 {
     margin-bottom: 1rem;
   }
 
-  .wp-content-block h1 {
+  .content-block h1 {
     @apply text-4xl md:text-6xl lg:text-7xl;
   }
-  .wp-content-block h2 {
+  .content-block h2 {
     @apply text-3xl md:text-5xl lg:text-6xl;
   }
-  .wp-content-block h3 {
+  .content-block h3 {
     @apply text-2xl md:text-4xl lg:text-5xl;
   }
-  .wp-content-block h4 {
-    @apply text-xl md:text-3xl lg:text-4xl;
-  }
-  .wp-content-block h5 {
-    @apply text-lg md:text-2xl lg:text-3xl;
-  }
-  .wp-content-block h6 {
-    @apply text-base md:text-xl lg:text-2xl;
-  }
-
   /* =============================================================================
    CONTENT ELEMENTS - Consolidated
    ============================================================================= */
 
-  .wp-content-block p {
+  .content-block p {
     color: var(--content-body);
     @apply text-base md:text-lg leading-relaxed;
     margin-bottom: 1.5rem;
     max-width: 72ch;
   }
 
-  .wp-content-block p.has-drop-cap::first-letter {
-    font-family: var(--font-display);
-    font-size: 4em;
-    line-height: 0.8;
-    float: left;
-    margin: 0.1em 0.1em 0 0;
-    color: var(--content-emphasis);
-  }
-
   /* Lists - Consolidated */
-  .wp-content-block ul,
-  .wp-content-block ol {
+  .content-block ul,
+  .content-block ol {
     @apply pl-6 text-base md:text-lg leading-relaxed;
     margin-bottom: 1.5rem;
   }
 
-  .wp-content-block ul {
+  .content-block ul {
     @apply list-disc;
   }
-  .wp-content-block ol {
+  .content-block ol {
     @apply list-decimal;
   }
 
-  .wp-content-block li {
+  .content-block li {
     margin-bottom: 0.5rem;
   }
 
-  .wp-content-block li:last-child {
+  .content-block li:last-child {
     margin-bottom: 0;
   }
 
   /* Links */
-  .wp-content-block a {
+  .content-block a {
     @apply font-sans font-semibold focus-visible:ring-2 outline-0 focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-primary) text-(--content-link) focus-visible:ring-(--ui-button-ring) underline underline-offset-1 decoration-(--content-link)/0 hover:decoration-(--content-link)/80 hover:underline-offset-4 transition-all ease-in-out duration-300;
   }
 
-  .wp-content-block a:hover {
+  .content-block a:hover {
     color: var(--content-heading);
     text-decoration-color: currentColor;
   }
@@ -1030,7 +1009,7 @@ h6 {
 
   /* Outrank the body text rules of posts and pages (post-body.css too). */
   blockquote :is(p, ul, ol),
-  .wp-content-block blockquote :is(p, ul, ol),
+  .content-block blockquote :is(p, ul, ol),
   .post-body blockquote :is(p, ul, ol),
   .post-bands .post-column blockquote :is(p, ul, ol) {
     margin: 0;
@@ -1057,38 +1036,19 @@ h6 {
   }
 
   /* Media Elements - Consolidated */
-  .wp-content-block img,
-  .wp-content-block figure img {
+  .content-block img,
+  .content-block figure img {
     max-width: 100%;
     height: auto;
     border-radius: 0.25rem;
     border: 1px solid var(--border-secondary);
   }
 
-  .wp-content-block figure {
+  .content-block figure {
     margin: 2rem 0;
   }
 
-  .wp-content-block figure.alignleft {
-    float: left;
-    margin: 0 1.5rem 1rem 0;
-    max-width: 50%;
-  }
-
-  .wp-content-block figure.alignright {
-    float: right;
-    margin: 0 0 1rem 1.5rem;
-    max-width: 50%;
-  }
-
-  .wp-content-block figure.aligncenter,
-  .wp-content-block figure.alignfull,
-  .wp-content-block figure.alignwide {
-    text-align: center;
-    clear: both;
-  }
-
-  .wp-content-block figcaption {
+  .content-block figcaption {
     margin-top: 0.5rem;
     font-size: 0.875rem;
     color: var(--content-caption);
@@ -1096,227 +1056,28 @@ h6 {
     font-style: italic;
   }
 
-  /* Code Elements - Optimized */
-  .wp-content-block code {
-    background-color: var(--surface-secondary);
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    @apply text-sm;
-    color: var(--content-link);
-  }
-
-  .wp-content-block pre {
-    background-color: var(--surface-primary);
-    color: var(--content-body);
-    padding: 1.5rem;
-    border-radius: 0.5rem;
-    overflow-x: auto;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    @apply text-sm md:text-base;
-    margin: 2.5rem 0;
-  }
-
-  .wp-content-block pre code {
-    background: none;
-    padding: 0;
-    font-size: inherit;
-    border-radius: 0;
-  }
-
   /* Separators - Optimized */
-  .wp-content-block hr {
+  .content-block hr {
     border: none;
     border-top: 1px solid var(--border-primary);
     margin: 3rem 0;
-  }
-
-  .wp-content-block hr.is-style-wide {
-    border-top-width: 2px;
-  }
-
-  .wp-content-block hr.is-style-dots {
-    border: none;
-    text-align: center;
-    margin: 3rem 0;
-  }
-
-  .wp-content-block hr.is-style-dots::before {
-    content: '···';
-    color: var(--content-meta);
-    font-size: 1.5rem;
-    letter-spacing: 1rem;
-  }
-
-  /* Interactive Elements */
-  .wp-content-block .wp-element-button {
-    background-color: var(--ui-button-surface);
-    color: var(--ui-button-text);
-    border: 2px solid var(--ui-button-border);
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.25rem;
-    text-decoration: none;
-    display: inline-block;
-    font-weight: 600;
-    transition:
-      background-color 0.2s ease,
-      transform 0.2s ease;
-    margin: 1.5rem 0;
-  }
-
-  .wp-content-block .wp-element-button:hover {
-    background-color: var(--ui-button-border);
-    transform: translateY(-1px);
-  }
-
-  .wp-content-block .wp-element-button.is-style-outline {
-    background-color: transparent;
-    color: var(--ui-button-outline-text);
-    border-color: var(--ui-button-outline-border);
-  }
-
-  /* Tables - Optimized */
-  .wp-content-block table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 2rem 0;
-    background-color: var(--surface-primary);
-    border: 1px solid var(--border-tertiary);
-  }
-
-  .wp-content-block th,
-  .wp-content-block td {
-    padding: 0.75rem;
-    border: 1px solid var(--border-tertiary);
-    text-align: left;
-  }
-
-  .wp-content-block thead,
-  .wp-content-block tfoot {
-    background-color: var(--surface-tertiary);
-    font-weight: 600;
-    color: var(--content-heading);
-  }
-
-  .wp-content-block tbody tr:nth-child(even) {
-    background-color: var(--surface-secondary);
-  }
-
-  /* Layout Components - Streamlined */
-  .wp-content-block .gallery {
-    display: grid;
-    gap: 1rem;
-    margin: 2rem 0;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  }
-
-  .wp-content-block .gallery.columns-2 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .wp-content-block .gallery.columns-3 {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .wp-content-block .gallery.columns-4 {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .wp-content-block .gallery img {
-    width: 100%;
-    height: 200px;
-    object-fit: cover;
-    border-radius: 0.25rem;
-  }
-
-  /* WordPress Block Columns */
-  .wp-content-block .wp-block-columns {
-    display: grid;
-    gap: 2rem;
-    margin: 2rem 0;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  }
-
-  .wp-content-block .wp-block-columns.has-2-columns {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .wp-content-block .wp-block-columns.has-3-columns {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  /* Embeds - Consolidated */
-  .wp-content-block .wp-block-embed iframe,
-  .wp-content-block .wp-block-video video,
-  .wp-content-block .wp-block-audio audio {
-    max-width: 100%;
-    border-radius: 0.25rem;
-    aspect-ratio: 16 / 9;
-  }
-
-  /* YouTube embed wrapper — WordPress outputs span.embed-youtube with a fixed-size iframe.
-   Use a padding-based aspect ratio container so the iframe is always responsive
-   and the browser reserves the correct height before the iframe loads (prevents CLS). */
-  .wp-content-block .embed-youtube,
-  .wp-content-block .embed-vimeo,
-  .wp-content-block .embed-responsive {
-    position: relative;
-    width: 100%;
-    padding-bottom: 56.25%; /* 16:9 */
-    height: 0;
-    overflow: hidden;
-    margin: 2rem 0;
-  }
-
-  .wp-content-block .embed-youtube iframe,
-  .wp-content-block .embed-vimeo iframe,
-  .wp-content-block .embed-responsive iframe,
-  .wp-content-block .youtube-player {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 0.25rem;
-    border: 0;
   }
 
   /* =============================================================================
    RESPONSIVE DESIGN - Optimized
    ============================================================================= */
 
-  /* Mobile optimizations */
-  @media (max-width: 768px) {
-    .wp-content-block .gallery.columns-3,
-    .wp-content-block .gallery.columns-4,
-    .wp-content-block .wp-block-columns {
-      grid-template-columns: repeat(2, 1fr);
-      gap: 1rem;
-    }
-  }
-
   @media (max-width: 640px) {
-    .wp-content-block {
+    .content-block {
       font-size: 16px;
     }
 
-    .wp-content-block h1 {
+    .content-block h1 {
       @apply text-3xl;
     }
-    .wp-content-block h2 {
+    .content-block h2 {
       @apply text-2xl;
     }
-
-    .wp-content-block .gallery,
-    .wp-content-block .wp-block-columns {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* =============================================================================
-   ACCESSIBILITY & COMPATIBILITY
-   ============================================================================= */
-
-  .wp-content-block .screen-reader-text {
-    @apply sr-only;
   }
 
   /* The quantity field on the product page and in Quick view. It can be typed

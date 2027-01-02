@@ -1,8 +1,7 @@
 /**
  * Swaps a `.youtube-facade` (a picture and a play button) for the player when
  * the button is pressed. YouTube's player is over a megabyte, so it is not
- * fetched before it is wanted. Used by our own posts (PostEmbed.astro) and by
- * WordPress ones (`processRawWordPressHTML`).
+ * fetched before it is wanted. Used by PostEmbed.astro.
  *
  * Listens on the document, once: a module does not run twice.
  */

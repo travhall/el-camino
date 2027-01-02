@@ -15,7 +15,6 @@ import NewPostButton from '@/components/admin/NewPostButton.astro';
 import TodayToDo from '@/components/admin/TodayToDo.astro';
 import TodayActivity from '@/components/admin/TodayActivity.astro';
 import TodayOnSite from '@/components/admin/TodayOnSite.astro';
-import { adminSections, sectionHref } from '@/lib/admin/navigation';
 import { loadActivity, loadStorefront, loadToDo } from '@/lib/admin/today';
 import { bannerSaved, saleSaved, statusSaved } from '@/lib/admin/savedMessages';
 
@@ -42,8 +41,6 @@ const done = !saved
 const sent = params.get('sent');
 const failed = params.get('failed');
 const sendError = params.get('error');
-
-const dev = adminSections.find((s) => s.quiet);
 ---
 
 <AdminLayout
@@ -105,19 +102,5 @@ const dev = adminSections.find((s) => s.quiet);
         <TodayActivity data={activity} />
       </div>
     </div>
-
-    {
-      dev && (
-        <p class="mt-4 px-1 text-sm text-(--content-meta)">
-          Developer tools:{' '}
-          <a
-            href={sectionHref(dev)}
-            class="max-lg:inline-flex max-lg:items-center max-lg:min-h-11 underline underline-offset-2 hover:text-(--content-body)"
-          >
-            {dev.items.map((i) => i.label).join(', ')}
-          </a>
-        </p>
-      )
-    }
   </div>
 </AdminLayout>

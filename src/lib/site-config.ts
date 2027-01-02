@@ -88,17 +88,3 @@ export const siteConfig: SiteConfig = {
     defaultImage: '/default-og-image.jpg',
   },
 };
-
-export const apiConfig = {
-  wordpress: {
-    baseUrl:
-      import.meta.env.PUBLIC_WORDPRESS_API_URL ||
-      'https://api.elcaminoskateshop.com/wp-json/wp/v2',
-    requestTimeout: 5000, // milliseconds
-    cacheTTL: 600, // seconds
-  },
-  square: {
-    cacheTTL: 300, // seconds
-    batchSize: 20, // items per request
-  },
-};

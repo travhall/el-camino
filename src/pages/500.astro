@@ -3,8 +3,8 @@ import Layout from '@/layouts/Layout.astro';
 import Button from '@/components/Button.astro';
 import MessagePanel from '@/components/MessagePanel.astro';
 // Branded 500 page. Astro renders this for unhandled errors in SSR routes.
-// Keep it dependency-light: if the layout itself throws (e.g. WordPress API
-// down), this page should still render usable copy.
+// Keep it dependency-light: if the layout itself throws (e.g. a store
+// is down), this page should still render usable copy.
 ---
 
 <Layout title="500 — Wipeout | El Camino">

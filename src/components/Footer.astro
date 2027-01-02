@@ -3,7 +3,7 @@
 import { Icon } from 'astro-icon/components';
 import ThemeToggle from './ThemeToggle.astro';
 import { getLegalPages } from '@/lib/content/source';
-import { plainText, type WordPressPage } from '@/lib/wordpress/types';
+import { plainText, type ContentPage } from '@/lib/content/types';
 import { siteConfig } from '@/lib/site-config';
 import { getSiteContext } from '@/lib/siteContext';
 import { getShopStatusConfig } from '@/lib/shopStatus';
@@ -41,20 +41,19 @@ const linkCell = [
 // shop-status-data below) instead of fetched client-side on every page load.
 const shopStatusConfig = await getShopStatusConfig();
 
-// Fetch footer pages from WordPress (independent — runs in parallel with
+// Fetch the legal pages (independent — runs in parallel with
 // the page's own fetches via Astro's render scheduler).
-let footerPages: WordPressPage[] = [];
-let wpError: string | null = null;
+let footerPages: ContentPage[] = [];
+let pagesError: string | null = null;
 
 try {
   footerPages = await getLegalPages();
   if (footerPages.length === 0) {
-    throw new Error('No legal pages returned from API');
+    throw new Error('There are no legal pages');
   }
 } catch (error) {
-  wpError =
-    error instanceof Error ? error.message : 'WordPress connection failed';
-  console.error('Footer pages error:', wpError);
+  pagesError = error instanceof Error ? error.message : 'Could not be read';
+  console.error('Footer pages error:', pagesError);
 }
 ---
 

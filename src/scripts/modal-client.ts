@@ -375,7 +375,7 @@ const modalManager = {
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-      <div class="overflow-y-auto p-5 wp-content-block text-sm">${page.content.rendered}</div>`;
+      <div class="overflow-y-auto p-5 content-block text-sm">${page.content.rendered}</div>`;
 
     this._open(
       'bg-(--ui-modal-surface) text-(--ui-modal-text) border-2 border-(--ui-modal-border) rounded panel-shadow max-w-2xl w-full max-h-[85vh] flex flex-col transform scale-95 opacity-0 transition-all duration-300 ease-out',

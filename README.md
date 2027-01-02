@@ -140,7 +140,8 @@ run of the home page before anyone has visited that deploy.
 
 ### Back up content
 
-Copy the posts and photos kept in Netlify Blobs into `backups/<date>/` (a
+Copy the posts, photos and post settings (sections, the big card) kept in
+Netlify Blobs into `backups/<date>/` (a
 second run on the same day makes `<date>-2`). Run it before a bulk change.
 Videos uploaded in posts live in Cloudinary and are not in the backup.
 
@@ -158,6 +159,26 @@ Exit code 0 means every key was copied. Anything else says what failed; do not
 rely on a folder from that run (its `manifest.json`, if there is one, says
 `"complete": false`).
 
+### Put content back, or on another site
+
+`scripts/restore-content.mjs` writes a backup to the site named in
+`NETLIFY_SITE_ID`. It never replaces what that site already has. Without
+`--write` it only lists what it would copy.
+
+```bash
+NETLIFY_SITE_ID=<site id> NETLIFY_AUTH_TOKEN=<token> node scripts/restore-content.mjs backups/<date>
+```
+
+- `--published`: only what is on the site. Drafts, the Trash and earlier
+  versions stay behind.
+- `--skip=<slug>,<slug>`: leave these posts out.
+- `--write`: copy.
+
+Exit code 0 means everything asked for is on the site. After a failure it is
+safe to run it again. Products in a post are named by their Square id, so a post
+copied between a Sandbox site and the real one needs its Products picked again;
+the list says which posts.
+
 ## 📁 Project Structure
 
 ```text
@@ -170,7 +191,7 @@ src/
 │   ├── MiniCart.astro          # Shopping cart dropdown
 │   ├── Nav.astro               # Main navigation
 │   ├── BackInStock.astro       # Back-in-stock notification form
-│   ├── wordpress/              # WordPress block renderers
+│   ├── posts/                  # News posts and legal pages
 │   └── admin/                  # Admin dashboard components
 │       └── AdminNav.astro      # Admin navigation
 ├── layouts/            # Page layouts
@@ -196,9 +217,8 @@ src/
 │   │   ├── pdpEvents.ts       # Event handling
 │   │   ├── pdpUI.ts           # UI state management
 │   │   └── relatedProducts.ts # Related product logic
-│   ├── wordpress/     # WordPress CMS integration
-│   │   ├── api.ts             # WordPress REST API client
-│   │   └── types.ts           # WordPress type definitions
+│   ├── content/       # What the public pages read: posts and legal pages
+│   ├── posts/         # The post store and editor rules (Netlify Blobs)
 │   ├── cache/         # Netlify Blobs caching layer
 │   │   └── blobCache.ts       # Distributed cache implementation
 │   ├── email/         # Email system with Resend
@@ -217,7 +237,7 @@ src/
 │   ├── category/      # Dynamic category pages
 │   │   └── [...slug].astro
 │   ├── shop/          # Shop pages
-│   ├── news/          # WordPress content pages
+│   ├── news/          # News posts
 │   ├── admin/         # Admin dashboards
 │   │   ├── index.astro           # Admin dashboard overview
 │   │   ├── orders/               # Order management
@@ -227,10 +247,9 @@ src/
 │   │   ├── notifications/        # Notification management
 │   │   │   └── back-in-stock.astro # BIS subscriber management
 │   │   ├── content/              # Content tools
-│   │   │   ├── sku-reference.astro # Product SKU reference
-│   │   │   ├── styleguide.astro  # Design system reference
-│   │   │   ├── event-reference.astro # Analytics events
-│   │   │   └── wordpress-demo.astro # WP block demo
+│   │   │   ├── posts/            # News posts and the editor
+│   │   │   ├── sections.astro    # The list of post sections
+│   │   │   └── styleguide.astro  # Design system reference
 │   │   ├── settings/             # Store settings (Netlify Blobs-backed)
 │   │   │   ├── contact.astro     # Contact info
 │   │   │   ├── hours.astro       # Store hours
@@ -290,10 +309,10 @@ src/
 - **Bulk Notifications** - Send restock alerts to all subscribers
 - **Deduplication** - Prevent duplicate subscriptions per product/email
 
-### WordPress Integration
+### News and Policies
 
-- **Content Management** - News and blog content via WordPress REST API
-- **Block-Based Rendering** - WordPress block renderers for rich content
+- **Post Editor** - Posts and legal pages are written in the admin and kept in Netlify Blobs
+- **Blocks** - Photos, videos, Products and events in a post
 - **SEO Optimization** - Structured data and meta tag management
 - **Image Processing** - Optimized image delivery with format conversion (AVIF, WebP)
 
@@ -342,7 +361,7 @@ src/
 - **`/shop/sale`** - Sale items with discount badges
 - **`/cart`** - Shopping cart management with quantity controls and fulfillment options
 - **`/order-confirmation`** - Post-purchase confirmation with order details
-- **`/news`** - WordPress-powered blog and news section
+- **`/news`** - News posts written in the admin
 - **`/admin`** - Admin dashboard overview with needs attention summary
 - **`/admin/orders/shipping`** - Shipping order management with tracking
 - **`/admin/orders/pickups`** - Pick up order management
@@ -354,10 +373,8 @@ src/
 - **`/admin/settings/hours`** - Store hours settings
 - **`/admin/settings/navigation`** - Navigation link settings
 - **`/admin/settings/social`** - Social media link settings
-- **`/admin/content/sku-reference`** - Product SKU reference for content creators
+- **`/admin/content/posts`** - Write and publish news posts
 - **`/admin/content/styleguide`** - Design system and component reference
-- **`/admin/content/event-reference`** - Analytics events and tracking guide
-- **`/admin/content/wordpress-demo`** - WordPress block component demo
 
 ## 🎨 Styling
 
@@ -546,7 +563,7 @@ Recent comprehensive performance optimization strategy implementation:
 - [x] Product variations with type detection
 - [x] Netlify Blobs caching
 - [x] Performance monitoring dashboard
-- [x] WordPress content integration
+- [x] News posts written in the admin
 - [x] E2E test suite with Playwright
 - [x] Back-in-stock notification system
 - [x] Email notifications (order confirmations, shipping, pickups)
@@ -595,7 +612,7 @@ For issues and questions:
 - ✅ Complete cart system implementation with View Transitions persistence
 - ✅ Real-time inventory validation and stock management with bulk validation
 - ✅ Product variations with advanced type detection and attribute parsing
-- ✅ WordPress content integration with block-based rendering
+- ✅ News posts and legal pages written in the admin
 - ✅ Netlify Blobs caching migration for distributed state
 - ✅ QuickView modal with full add-to-cart functionality
 - ✅ Sale pricing system with discount badges and filtering

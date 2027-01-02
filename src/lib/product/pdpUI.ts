@@ -156,7 +156,7 @@ function buildHeroSrcSet(imageUrl: string): string {
 }
 
 /**
- * The original (Square/WordPress) URL behind a hero src: unwraps the
+ * The original (Square) URL behind a hero src: unwraps the
  * `url` param of an image CDN proxy URL, otherwise returns src as-is.
  */
 export function sourceImageUrl(src: string | null): string | null {

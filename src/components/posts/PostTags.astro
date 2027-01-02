@@ -1,10 +1,10 @@
 ---
 // "Tagged ..." under a news post, on the post page and in the preview.
 import Tag from '@/components/Tag.astro';
-import type { extractEmbeddedData } from '@/lib/wordpress/types';
+import type { Term } from '@/lib/content/types';
 
 interface Props {
-  tags: ReturnType<typeof extractEmbeddedData>['tags'];
+  tags: Term[];
 }
 
 const { tags } = Astro.props;

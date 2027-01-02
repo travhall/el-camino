@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * The public pages on the switchable content source (plan 258), rendered with
+ * The public pages on the content source, rendered with
  * AstroContainer. The source is mocked; its own tests cover what it returns.
  */
 import { existsSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import { ContentUnavailable } from '@/lib/posts/store';
 import type { PostDoc } from '@/lib/posts/types';
-import type { WordPressPage, WordPressPost } from '@/lib/wordpress/types';
+import type { ContentPage, FullArticle } from '@/lib/content/types';
 
 const source = vi.hoisted(() => ({
   getPost: vi.fn(),
@@ -20,7 +20,6 @@ const source = vi.hoisted(() => ({
   getPostsByTag: vi.fn(),
   getPages: vi.fn(),
   getLegalPages: vi.fn(),
-  getNewsSource: vi.fn(),
 }));
 const shop = vi.hoisted(() => ({
   readCatalog: vi.fn(),
@@ -63,30 +62,38 @@ const doc: PostDoc = {
   ],
 };
 
-const post = (over: Partial<WordPressPost> = {}): WordPressPost => ({
+const post = (over: Partial<FullArticle> = {}): FullArticle => ({
   id: 1,
   date: '2026-05-01T12:00:00.000Z',
   modified: '2026-05-01T12:00:00.000Z',
   slug: 'a-post',
   title: { rendered: 'A post' },
-  excerpt: { rendered: '<p>Girl&#8217;s video [&hellip;]</p>\n' },
-  content: { rendered: '<p>From WordPress</p>' },
+  excerpt: { rendered: 'Girl\u2019s video' },
+  content: { rendered: 'From the doc' },
+  image: null,
+  section: null,
+  tags: [],
+  author: 'Ty',
+  doc,
   ...over,
 });
 
-const withImage = (url: string): WordPressPost['_embedded'] => ({
-  'wp:featuredmedia': [{ source_url: url, alt_text: 'cover' }],
+const withImage = (url: string): FullArticle['image'] => ({
+  url,
+  alt: 'cover',
+  size: { width: 900, height: 900 },
 });
 
 /** Typed `I <3 skating`, as our store sends it. */
 const hearts = { rendered: 'I &lt;3 skating', typed: 'I <3 skating' };
 
-const page = (over: Partial<WordPressPage> = {}): WordPressPage => ({
+const page = (over: Partial<ContentPage> = {}): ContentPage => ({
   id: 2,
   date: '2026-05-01T12:00:00.000Z',
   slug: 'return-policy',
   title: { rendered: 'Return Policy' },
-  content: { rendered: '<p>From WordPress</p>' },
+  content: { rendered: '<p>From the HTML</p>' },
+  doc,
   ...over,
 });
 
@@ -100,7 +107,6 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   source.getPost.mockReset().mockResolvedValue(post());
-  source.getNewsSource.mockReset().mockResolvedValue('wordpress');
   shop.readCatalog.mockReset().mockResolvedValue([]);
   source.getPosts.mockReset().mockResolvedValue([post()]);
   source.getNewsPagePosts.mockReset().mockResolvedValue({
@@ -158,35 +164,23 @@ describe('the article page', () => {
   const article = () => render(ArticlePage, '/news/a-post', { slug: 'a-post' });
 
   it('renders a document from our store', async () => {
-    source.getPost.mockResolvedValue(post({ doc }));
+    source.getPost.mockResolvedValue(post());
 
     const { document } = await article();
 
     expect(document.querySelector('.post-body p')?.textContent).toBe(
       'From the doc'
     );
-    expect(document.querySelector('article')?.textContent).not.toContain(
-      'From WordPress'
-    );
-  });
-
-  it('renders WordPress content as before', async () => {
-    const { document } = await article();
-
-    expect(document.querySelector('.post-body')).toBeNull();
-    expect(document.querySelector('article')?.textContent).toContain(
-      'From WordPress'
-    );
   });
 
   it('shares the cover and the excerpt', async () => {
-    const cover = 'https://elcaminoskateshop.wordpress.com/a.jpg';
-    source.getPost.mockResolvedValue(post({ _embedded: withImage(cover) }));
+    const cover = 'https://items-images-production.squarecdn.com/a.jpg';
+    source.getPost.mockResolvedValue(post({ image: withImage(cover) }));
 
     const rendered = await article();
 
     expect(og(rendered)).toBe(cover);
-    expect(description(rendered)).toBe('Girl\u2019s video [\u2026]');
+    expect(description(rendered)).toBe('Girl\u2019s video');
     expect(jsonLd(rendered, 'Article').image).toMatch(
       `${ORIGIN}/.netlify/images?url=`
     );
@@ -194,7 +188,7 @@ describe('the article page', () => {
 
   it('gives an uploaded cover a full address', async () => {
     source.getPost.mockResolvedValue(
-      post({ doc, _embedded: withImage(`/media/${PHOTO}`) })
+      post({ image: withImage(`/media/${PHOTO}`) })
     );
 
     const rendered = await article();
@@ -217,9 +211,7 @@ describe('the article page', () => {
   });
 
   it('shows a typed title as typed, and never as markup', async () => {
-    source.getPost.mockResolvedValue(
-      post({ doc, title: hearts, excerpt: hearts })
-    );
+    source.getPost.mockResolvedValue(post({ title: hearts, excerpt: hearts }));
 
     const rendered = await article();
 
@@ -253,7 +245,6 @@ describe('the article page', () => {
     expect(existsSync(`public${new URL(shopData.logo).pathname}`)).toBe(true);
   });
 
-  const HINTS = 'link[href*="wp.com"], link[href*="gravatar"]';
   const items = [{ id: 'ITEM1', name: 'Deck' }];
   const withDeck: PostDoc = {
     type: 'doc',
@@ -270,15 +261,14 @@ describe('the article page', () => {
   };
 
   it('keeps a post of ours at the CDN, purged by publishing', async () => {
-    source.getPost.mockResolvedValue(post({ doc }));
+    source.getPost.mockResolvedValue(post());
 
-    const { response, document } = await article();
+    const { response } = await article();
 
     const cdn = response.headers.get('Netlify-CDN-Cache-Control');
     expect(cdn).toContain('s-maxage=300');
     expect(cdn).toContain('durable');
     expect(response.headers.get('Netlify-Cache-Tag')).toBe('posts');
-    expect(document.querySelectorAll(HINTS)).toHaveLength(0);
   });
 
   it('and by the shop when a Product in it changes', async () => {
@@ -302,13 +292,6 @@ describe('the article page', () => {
 
     expect(response.headers.get('Netlify-CDN-Cache-Control')).toBe('no-store');
     expect(response.headers.get('Netlify-Cache-Tag')).toBeNull();
-  });
-
-  it('leaves a WordPress post as it was', async () => {
-    const { response, document } = await article();
-
-    expect(response.headers.get('Netlify-CDN-Cache-Control')).toBeNull();
-    expect(document.querySelectorAll(HINTS).length).toBeGreaterThan(0);
   });
 
   it('is 404 for a post that is not there', async () => {
@@ -361,17 +344,6 @@ describe.each([
 });
 
 describe('the news page', () => {
-  it('connects ahead to WordPress only while posts come from there', async () => {
-    const hints = async () =>
-      (await render(NewsPage, '/news')).document.querySelectorAll(
-        'link[href*="wordpress.com"]'
-      ).length;
-
-    expect(await hints()).toBeGreaterThan(0);
-    source.getNewsSource.mockResolvedValue('admin');
-    expect(await hints()).toBe(0);
-  });
-
   it('searches and sorts by the typed words', async () => {
     const posts = [
       post({ slug: 'hearts', title: hearts }),
@@ -394,27 +366,18 @@ describe('the legal page', () => {
   const open = () =>
     render(LegalPage, '/legal/return-policy', { slug: 'return-policy' });
 
-  it('renders a document outside the WordPress styles', async () => {
-    source.getLegalPages.mockResolvedValue([page({ doc, title: hearts })]);
+  it('renders a document outside the styles of its title', async () => {
+    source.getLegalPages.mockResolvedValue([page({ title: hearts })]);
 
     const { document } = await open();
 
     const body = document.querySelector('.post-body');
     expect(body?.textContent).toContain('From the doc');
-    expect(body?.closest('.wp-content-block')).toBeNull();
+    expect(body?.closest('.content-block')).toBeNull();
     const h1 = document.querySelector('article h1');
     expect(h1?.textContent?.trim()).toBe('I <3 skating');
-    expect(h1?.closest('.wp-content-block')).not.toBeNull();
+    expect(h1?.closest('.content-block')).not.toBeNull();
     expect(document.title).toBe('I <3 skating | El Camino');
-  });
-
-  it('renders WordPress content as before', async () => {
-    const { document } = await open();
-
-    const article = document.querySelector('article')!;
-    expect(article.classList.contains('wp-content-block')).toBe(true);
-    expect(article.textContent).toContain('From WordPress');
-    expect(document.querySelector('.post-body')).toBeNull();
   });
 
   it('keeps its own text when the page cannot be read', async () => {
@@ -425,6 +388,8 @@ describe('the legal page', () => {
 
     expect(response.status).toBe(200);
     expect(document.body.textContent).toContain('within 30 days');
+    const article = document.querySelector('article')!;
+    expect(article.classList.contains('content-block')).toBe(true);
   });
 });
 
@@ -455,17 +420,7 @@ describe('the news sitemap', () => {
 
   it('lists each post and tag once', async () => {
     const tagged = (slug: string) =>
-      post({
-        slug,
-        _embedded: {
-          'wp:term': [
-            [
-              { name: 'Decks', slug: 'decks', taxonomy: 'post_tag' },
-              { name: 'News', slug: 'news', taxonomy: 'category' },
-            ],
-          ],
-        },
-      });
+      post({ slug, tags: [{ name: 'Decks', slug: 'decks' }] });
     source.getPosts.mockResolvedValue([tagged('one'), tagged('two&three')]);
 
     const { response, xml } = await read();
@@ -495,7 +450,7 @@ describe('the news sitemap', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('does not cache an empty list, which may be a failed read', async () => {
+  it('does not cache an empty list', async () => {
     source.getPosts.mockResolvedValue([]);
 
     const { response } = await read();

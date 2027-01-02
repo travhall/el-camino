@@ -3,7 +3,7 @@
 // astro.config.mjs is loaded by every Astro command and by Vitest (through
 // getViteConfig), so anything it awaits at the top level runs for all of
 // them. Only a build writes a sitemap. Without this gate every test run, type
-// check and dev start called Square and WordPress and logged a failure.
+// check and dev start called Square and logged a failure.
 //
 // Imported from astro.config.mjs in a raw Node context, before Vite and the
 // `@/` alias exist: keep this file free of imports.

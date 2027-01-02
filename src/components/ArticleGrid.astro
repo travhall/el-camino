@@ -4,10 +4,10 @@ import ArticleCard from './ArticleCard.astro';
 import ArticleCardSkeleton from './ArticleCardSkeleton.astro';
 import EmptyState from './EmptyState.astro';
 import Sidebar from './Sidebar.astro';
-import type { WordPressPost } from '@/lib/wordpress/types';
+import type { Article } from '@/lib/content/types';
 
 interface Props {
-  posts: WordPressPost[];
+  posts: Article[];
   error?: string | null;
   isLoading?: boolean; // explicit only — never inferred; SSR has no async resolution
   showSidebar?: boolean; // Legacy support for home page
