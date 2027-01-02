@@ -5,6 +5,7 @@
 import { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import { unlockForm } from '@/scripts/adminConfirm';
+import { showToast } from '@/scripts/adminToast';
 import { postStatus, publishProblems } from '@/lib/posts/publish';
 import { docLines } from '@/lib/posts/text';
 import type { PostContent, PostDoc } from '@/lib/posts/types';
@@ -74,7 +75,7 @@ export interface PostData {
   published?: PostContent | null;
   /** Picked Products the shop no longer has. */
   missing?: string[];
-  /** No published post is ticked for the big card. */
+  /** No published post is picked for the big card. */
   noPick?: boolean;
   /** The last publish did not reach the list: publishing again mends it. */
   unlisted?: boolean;
@@ -745,6 +746,40 @@ export function init({
     );
   });
 
+  // ---- The big card on home -------------------------------------------------
+
+  // One choice for the whole site, not part of the post: it saves by itself.
+  const bigCard = root.querySelector<HTMLInputElement>('[data-big-card]');
+  bigCard?.addEventListener('change', async () => {
+    const on = bigCard.checked;
+    const form = new FormData();
+    form.set('id', id);
+    form.set('on', on ? '1' : '0');
+    bigCard.disabled = true;
+    let message = 'The big card was not changed. Try again.';
+    let done = false;
+    try {
+      const response = await fetch('/api/admin/big-card', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: form,
+      });
+      done = response.ok;
+      if (response.status === 401) {
+        message = 'Signed out. Sign in, then change the big card again.';
+      }
+    } catch {
+      // No answer: said below.
+    }
+    bigCard.disabled = false;
+    if (!done) bigCard.checked = !on;
+    else if (!on) message = 'No longer picked as the big card.';
+    else if (published) message = 'Picked as the big card on home.';
+    else message = 'It will be the big card on home once you publish.';
+    // Not `tell`: that is at the top, a long way from the switch.
+    showToast({ message });
+  });
+
   // ---- Publishing ----------------------------------------------------------
 
   const confirmed = find<HTMLButtonElement>('[data-publish-confirmed]');
@@ -800,7 +835,14 @@ export function init({
     if (held(`${notPublished()} `)) return;
 
     const { blocking, warnings } = publishProblems(current(), {
-      takesBigCard: Boolean(noPick) && !data.published && kind === 'post',
+      bigCard:
+        data.published || kind !== 'post'
+          ? undefined
+          : bigCard?.checked
+            ? 'picked'
+            : noPick
+              ? 'newest'
+              : undefined,
     });
     if (blocking.length) {
       if (unsure) tell(MAY_BE_LIVE);

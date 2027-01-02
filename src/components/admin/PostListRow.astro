@@ -9,9 +9,11 @@ interface Props {
   row: PostRow;
   /** What an action on this post is checked against. */
   etag: string;
+  /** Visitors read these posts, so one of them can be the big card. */
+  onHome?: boolean;
 }
 
-const { row, etag } = Astro.props;
+const { row, etag, onHome = false } = Astro.props;
 
 const STATUS = {
   Draft: {
@@ -33,7 +35,18 @@ const status = STATUS[row.status];
 const live = row.status !== 'Draft';
 const changed = row.status === 'Published · unpublished changes';
 
-// Gold behind the post featured on home, wherever the card has no photo
+const star =
+  row.bigCard === 'picked'
+    ? '★ Big card · picked'
+    : row.bigCard
+      ? '★ Big card · newest'
+      : row.bigCardNext
+        ? '☆ Big card next'
+        : null;
+// A newest post can be picked too, to keep it there.
+const picked = row.bigCard === 'picked' || Boolean(row.bigCardNext);
+
+// Gold behind the big card on home, wherever the card has no photo
 const surface = row.bigCard
   ? 'bg-(--surface-featured)'
   : 'bg-(--surface-secondary)';
@@ -161,14 +174,14 @@ const actions = [
         </span>
       </span>
       {
-        row.bigCard && (
+        star && (
           <span
             class:list={[
               fact,
               'self-end text-sm font-semibold whitespace-nowrap text-(--content-heading) sm:hidden',
             ]}
           >
-            ★ Featured on home
+            {star}
           </span>
         )
       }
@@ -204,6 +217,17 @@ const actions = [
             </a>
           )
         }
+        {
+          onHome && (live || picked) && (
+            <form method="POST" action="/api/admin/big-card">
+              <input type="hidden" name="id" value={row.id} />
+              <input type="hidden" name="on" value={picked ? '0' : '1'} />
+              <button type="submit" class={item}>
+                {picked ? 'Stop being big card' : 'Make big card on home'}
+              </button>
+            </form>
+          )
+        }
         <form method="POST" action="/api/admin/post-duplicate">
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="etag" value={etag} />
@@ -228,9 +252,9 @@ const actions = [
       </div>
     </details>
     {
-      row.bigCard && (
+      star && (
         <span class="ml-auto pr-2 text-sm font-semibold whitespace-nowrap text-(--content-heading) max-sm:hidden">
-          ★ Featured on home
+          {star}
         </span>
       )
     }

@@ -1451,7 +1451,7 @@ test('says where a post can be filed and what the boxes do', async ({
   await expect(
     page.getByRole('switch', { name: 'Big card on home' })
   ).toHaveAccessibleDescription(
-    'The newest post switched on gets it. With none, the newest post does.'
+    'Replaces the last pick once this is published. With no pick, the newest post gets it.'
   );
   await expect(
     page.getByRole('switch', { name: 'Event', exact: true })
@@ -1956,4 +1956,81 @@ test('"needs a fix" shows only the posts that do, and puts the rest back', async
   await expect(button).toContainText('Show all posts');
   await button.click();
   await expect(rows).toHaveCount(all);
+});
+
+test('has one big card on home, moved from the list and from the editor', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const first = `${TITLE} big one`;
+  const second = `${TITLE} big two`;
+  const third = `${TITLE} big three`;
+  const paths: string[] = [];
+  const write = async (title: string) => {
+    paths.push(await newPost(page));
+    await saved(page, () => titleBox(page).fill(title));
+    await saved(page, () => body(page).fill(BODY));
+  };
+  const big = async (title: string) => {
+    await page.goto('/');
+    await expect(page.locator('.banner-card').first()).toContainText(title);
+  };
+  const flip = async () => {
+    const answer = page.waitForResponse('**/api/admin/big-card');
+    await page.getByRole('switch', { name: 'Big card on home' }).click();
+    expect((await answer).ok()).toBe(true);
+  };
+  const rows = page.locator('li[data-search]:visible');
+  const marked = page.locator('li[data-search]:visible [data-featured]');
+
+  await write(first);
+  await publish(page);
+  await write(second);
+  await publish(page);
+
+  // The older of the two, from the list
+  await page.goto(LIST);
+  await page.waitForLoadState('load');
+  const row = rows.filter({
+    has: page.locator(`summary[aria-label="More for ${first}"]`),
+  });
+  await row.locator('summary').click();
+  await row.getByRole('button', { name: 'Make big card on home' }).click();
+  await expect(page).toHaveURL(/bigcard=1/);
+  await expect(rows.first()).toContainText(first);
+  await expect(rows.first()).toContainText('Big card · picked');
+  await expect(marked).toHaveCount(1);
+  await shot(page, 'list-big-card');
+  await big(first);
+
+  // A live post's switch moves it at once
+  await openEditor(page, paths[1]);
+  await flip();
+  await expect(page.locator('#admin-toast')).toContainText(
+    'Picked as the big card on home.'
+  );
+  await expect(page.locator('#admin-toast')).toHaveCSS('opacity', '1');
+  await shot(page, 'big-card-toast');
+  await big(second);
+
+  // A draft's waits until it is published
+  await write(third);
+  await flip();
+  await big(second);
+  await openEditor(page, paths[2]);
+  await publish(page);
+  await big(third);
+
+  // The first has let go of it, and letting go of the last brings none back
+  await openEditor(page, paths[0]);
+  const box = page.getByRole('switch', { name: 'Big card on home' });
+  await expect(box).not.toBeChecked();
+  await openEditor(page, paths[2]);
+  await expect(box).toBeChecked();
+  await flip();
+  await page.goto(LIST);
+  await expect(rows.first()).toContainText(third);
+  await expect(rows.first()).toContainText('Big card · newest');
+  await expect(marked).toHaveCount(1);
 });

@@ -15,6 +15,7 @@ import {
   postAction,
   reindexed,
 } from '@/lib/posts/adminRoute';
+import { releasingBigCard } from '@/lib/posts/bigCard';
 import { trashPost } from '@/lib/posts/store';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
@@ -32,7 +33,9 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
           message: 'This page cannot be deleted.',
         });
       }
-      const result = await trashPost(post.id, etag);
+      const result = await releasingBigCard(post.id, () =>
+        trashPost(post.id, etag)
+      );
       if (!result.ok) return refuse(result.reason);
 
       const indexed = await reindexed(result.indexed);

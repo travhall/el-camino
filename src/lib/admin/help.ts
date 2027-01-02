@@ -71,6 +71,7 @@ const HELP: Record<string, Help> = {
       'Posts for the News page. New post starts one.',
       'A draft saves as you write. Nothing is public until you publish it.',
       'The ⋯ on a post copies it, takes it off the site or moves it to the Trash.',
+      'The big card on home comes first here. Pick one under its ⋯ and it stays until you change it.',
     ],
   },
   '/admin/storefront/policies': {

@@ -7,6 +7,7 @@
  * reading as "no posts".
  */
 import { getStore } from '@netlify/blobs';
+import { readStored, settle } from '@/lib/posts/bigCard';
 import { docHtml } from '@/lib/posts/html';
 import {
   ContentUnavailable,
@@ -292,8 +293,17 @@ export async function getNewsPagePosts(): ReturnType<
 > {
   if (!(await isAdmin())) return wordpress.getNewsPagePosts();
 
-  const allPosts = await adminPosts();
-  const featuredPost = allPosts.find(wordpress.isFeaturedPost) ?? null;
+  const [found, stored] = await Promise.all([
+    inTime(entries('post')),
+    // Without the choice there are still the posts, newest first.
+    quickly(readStored()).catch((error) => {
+      console.error('[content] Could not read the big card:', error);
+      return { id: null, next: null };
+    }),
+  ]);
+  const { id } = settle(stored, found);
+  const allPosts = found.map((entry) => toWordPressPost(entry));
+  const featuredPost = allPosts[found.findIndex((e) => e.id === id)] ?? null;
   const regularPosts = allPosts.filter((post) => post !== featuredPost);
   return { featuredPost, regularPosts, allPosts };
 }

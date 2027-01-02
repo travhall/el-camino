@@ -356,7 +356,50 @@ describe('when the source is the admin store', () => {
     expect(await source.getLegalPages()).toEqual([]);
   });
 
-  it('features only the newest featured post', async () => {
+  const pick = (id: string | null, next: string | null = null) =>
+    fake.data.set('site-content-settings/big-card', { id, next });
+
+  it('features the picked post and ignores what posts were ticked', async () => {
+    seed(entry('ticked', { featured: true }), entry('old'));
+    pick('old');
+
+    const news = await source.getNewsPagePosts();
+
+    expect(news.featuredPost?.slug).toBe('old');
+    expect(news.regularPosts.map((post) => post.slug)).toEqual(['ticked']);
+  });
+
+  it('features a draft picked to take over once it is published', async () => {
+    seed(entry('old'));
+    pick('old', 'draft');
+    expect((await source.getNewsPagePosts()).featuredPost?.slug).toBe('old');
+
+    seed(entry('draft'), entry('old'));
+    expect((await source.getNewsPagePosts()).featuredPost?.slug).toBe('draft');
+  });
+
+  it.each([null, 'gone'])(
+    'features no post when the pick is %s',
+    async (id) => {
+      seed(entry('ticked', { featured: true }));
+      pick(id);
+
+      expect((await source.getNewsPagePosts()).featuredPost).toBeNull();
+    }
+  );
+
+  it('still has the posts when the pick cannot be read', async () => {
+    seed(entry('a', { featured: true }));
+    await source.getNewsSource();
+    fake.state.down = 'site-content-settings';
+
+    const news = await source.getNewsPagePosts();
+
+    expect(news.featuredPost).toBeNull();
+    expect(news.allPosts).toHaveLength(1);
+  });
+
+  it('until one is picked, features only the newest ticked post', async () => {
     seed(
       entry('plain'),
       entry('newer', { featured: true }),

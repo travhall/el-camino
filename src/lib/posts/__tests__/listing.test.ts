@@ -271,48 +271,41 @@ describe('listing', () => {
 });
 
 describe('who has the big card on the home page', () => {
-  const ticked = (id: string, over: Partial<PostRecord> = {}) =>
-    published(id, { published: content(id, { featured: true }), ...over });
-  const older = { publishedAt: '2026-01-01T15:00:00.000Z' };
-  const newer = { publishedAt: '2026-05-01T15:00:00.000Z' };
-  const holders = (records: PostRecord[], shown = true) =>
-    listing(records, NOW, [], shown)
-      .posts.filter((row) => row.bigCard)
-      .map((row) => row.id);
+  const posts = [
+    published('old', { publishedAt: '2026-01-01T15:00:00.000Z' }),
+    published('new', { publishedAt: '2026-05-01T15:00:00.000Z' }),
+    record('draft'),
+  ];
+  const rows = (card: { id: string | null; next: string | null } | null) =>
+    listing(posts, NOW, [], card).posts;
+  const holders = (...card: Parameters<typeof rows>) =>
+    rows(...card).flatMap((row) =>
+      row.bigCard ? [[row.id, row.bigCard]] : []
+    );
 
-  it('is the ticked post, however old', () => {
-    expect(holders([published('new', newer), ticked('old', older)])).toEqual([
-      'old',
-    ]);
+  it('is the picked post, however old, and it comes first', () => {
+    expect(holders({ id: 'old', next: null })).toEqual([['old', 'picked']]);
+    expect(rows({ id: 'old', next: null })[0].id).toBe('old');
   });
 
-  it('is the newest ticked one of several', () => {
-    expect(holders([ticked('old', older), ticked('new', newer)])).toEqual([
-      'new',
-    ]);
-  });
+  it.each([null, 'gone', 'draft'])(
+    'is the newest published post when the pick is %s',
+    (id) => {
+      expect(holders({ id, next: null })).toEqual([['new', 'newest']]);
+    }
+  );
 
-  it('is the newest published post when none is ticked', () => {
-    expect(
-      holders([
-        record('draft'),
-        published('old', older),
-        published('new', newer),
-      ])
-    ).toEqual(['new']);
-  });
+  it('points out a draft that will take it', () => {
+    const found = rows({ id: 'old', next: 'draft' });
 
-  it('counts what is published, not what is in the draft', () => {
-    const unsent = published('old', {
-      ...older,
-      draft: content('old', { featured: true }),
-    });
-
-    expect(holders([unsent, published('new', newer)])).toEqual(['new']);
+    expect(found[0].id).toBe('old');
+    expect(found.filter((row) => row.bigCardNext).map((row) => row.id)).toEqual(
+      ['draft']
+    );
   });
 
   it('is not said while visitors read WordPress', () => {
-    expect(holders([published('a')], false)).toEqual([]);
+    expect(holders(null)).toEqual([]);
   });
 });
 

@@ -8,6 +8,7 @@ import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
 import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
+import { getBigCard } from '@/lib/posts/bigCard';
 import { groups, listing, viewOf, VIEWS, type View } from '@/lib/posts/listing';
 import { getPost, listStored, purgeOldTrash } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
@@ -31,7 +32,12 @@ try {
   for (const { post, etag } of stored) etags.set(post.id, etag);
   // Square is asked only when some post has picked a Product.
   const picked = records.some((post) => productIds(post.draft.doc).length);
-  rows = listing(records, new Date(), picked ? await readCatalog() : [], live);
+  rows = listing(
+    records,
+    new Date(),
+    picked ? await readCatalog() : [],
+    live ? await getBigCard() : null
+  );
   // Restoring needs the etag, which the list does not carry.
   trash = (
     await Promise.all(
@@ -48,6 +54,9 @@ try {
 const DONE: Record<string, string> = {
   trashed: 'Moved to the Trash. It can be restored for 30 days.',
   restored: 'Restored as a draft. It is not on the site.',
+  bigcard:
+    'That post is now the big card on home. It stays until you change it.',
+  nobigcard: 'No post is picked. The newest one is the big card on home.',
 };
 const done = Object.keys(DONE).find((name) => params.has(name));
 const ERRORS: Record<string, string> = {
@@ -256,7 +265,11 @@ const undo =
                       data-blank={row.blank ? row.id : undefined}
                       hidden={row.blank}
                     >
-                      <PostListRow row={row} etag={etags.get(row.id)!} />
+                      <PostListRow
+                        row={row}
+                        etag={etags.get(row.id)!}
+                        onHome={live}
+                      />
                     </li>
                   ))}
                 </ul>

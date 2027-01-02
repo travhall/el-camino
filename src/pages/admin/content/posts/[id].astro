@@ -13,6 +13,7 @@ import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
 import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
+import { getBigCard } from '@/lib/posts/bigCard';
 import { missingProductIds } from '@/lib/posts/productSearch';
 import { getPost, listVersions, listPosts, readIndex } from '@/lib/posts/store';
 import { productIds, walk } from '@/lib/posts/text';
@@ -66,12 +67,18 @@ if (post && !isPage && !trashed) {
 }
 const source = await getNewsSource();
 
-// Whether publishing this would put it in the home page's big card unasked.
+// Whether this is, or is to be, the big card on home; and whether publishing it
+// would make it that unasked.
+let bigCard = false;
 let noPick = false;
-if (source === 'admin' && post && !post.published) {
+if (post && !isPage && !trashed) {
   try {
-    const index = await readIndex();
-    noPick = !index.some((entry) => entry.kind === 'post' && entry.featured);
+    const [card, index] = await Promise.all([getBigCard(), readIndex()]);
+    bigCard = card.id === id || card.next === id;
+    noPick =
+      source === 'admin' &&
+      !post.published &&
+      !index.some((entry) => entry.id === card.id);
   } catch (error) {
     console.error('[posts] Could not read who has the big card:', error);
   }
@@ -356,7 +363,14 @@ const when = (at: string) =>
                   </p>
                 )}
                 {!isPage && <PostCover cover={post.draft.cover} />}
-                {!isPage && <PostSettings content={post.draft} tags={tags} />}
+                {!isPage && (
+                  <PostSettings
+                    content={post.draft}
+                    tags={tags}
+                    bigCard={bigCard}
+                    live={live}
+                  />
+                )}
 
                 <div data-rail class="post-editor-actions">
                   {live && (

@@ -10,9 +10,13 @@ interface Props {
   content: PostContent;
   /** Tags already in use, offered as suggestions. */
   tags: Tag[];
+  /** It is the big card on home, or will be once it is published. */
+  bigCard: boolean;
+  /** It is on the site now. */
+  live: boolean;
 }
 
-const { content, tags } = Astro.props;
+const { content, tags, bigCard, live } = Astro.props;
 const label = 'mb-1 block text-sm text-(--content-meta)';
 // Under 16px an iPhone zooms in.
 const input = `${inputClasses()} text-base!`;
@@ -93,12 +97,17 @@ const row =
         Big card on home
       </span>
       <span id="post-featured-note" class="block text-sm text-(--content-meta)">
-        The newest post switched on gets it. With none, the newest post does.
+        {
+          live
+            ? 'Changes home right away and replaces the last pick. With no pick, the newest post gets it.'
+            : 'Replaces the last pick once this is published. With no pick, the newest post gets it.'
+        }
       </span>
     </span>
     <Switch
-      data-field="featured"
-      checked={content.featured}
+      data-big-card
+      autocomplete="off"
+      checked={bigCard}
       aria-labelledby="post-featured-label"
       aria-describedby="post-featured-note"
     />

@@ -62,7 +62,7 @@ const PAGE = `
       <option value="classic-vid">Classic Vid</option>
     </select>
     <input type="checkbox" data-field="event" />
-    <input type="checkbox" data-field="featured" />
+    <input type="checkbox" data-big-card />
     <ul data-tag-list></ul>
     <input data-tag-input />
     <button type="button" data-tag-add></button>
@@ -76,6 +76,12 @@ const PAGE = `
       <input type="hidden" name="etag" value="e1" />
       <button type="submit">Discard changes</button>
     </form>
+  </div>
+  <div id="admin-toast" hidden>
+    <p id="admin-toast-message"></p>
+    <button id="admin-toast-action"></button>
+    <button id="admin-toast-close"></button>
+    <div id="admin-toast-progress"></div>
   </div>`;
 
 const respond = (status: number, body: unknown) =>
@@ -231,7 +237,6 @@ describe('saving', () => {
     open();
 
     type('[data-field="section"]', 'classic-vid', 'change');
-    $('[data-field="featured"]').click();
     type('[data-field="summary"]', 'Short');
     type('[data-tag-input]', 'summer sale, Über Décks, event', 'change');
     await wait();
@@ -239,7 +244,6 @@ describe('saving', () => {
     expect(saved().at(-1)!.content).toEqual(
       content({
         section: 'classic-vid',
-        featured: true,
         summary: 'Short',
         event: true,
         tags: [
@@ -635,16 +639,79 @@ describe('publishing with unsaved text found on the phone', () => {
   });
 });
 
+describe('the big card switch', () => {
+  const box = () => $<HTMLInputElement>('[data-big-card]');
+  const toast = () => $('#admin-toast-message').textContent;
+
+  it.each([
+    ['a live post', content(), 'Picked as the big card on home.'],
+    ['a draft', null, 'It will be the big card on home once you publish.'],
+  ])('confirms switching %s on, then off', async (_, published, said) => {
+    open({ published });
+
+    await click('[data-big-card]');
+    expect(toast()).toBe(said);
+
+    await click('[data-big-card]');
+    expect(toast()).toBe('No longer picked as the big card.');
+  });
+
+  it('saves by itself, leaving the post alone', async () => {
+    open({ published: content() });
+
+    await click('[data-big-card]');
+    await wait();
+
+    const [, options] = calls('/api/admin/big-card')[0];
+    expect(Object.fromEntries(options.body)).toEqual({ id: ID, on: '1' });
+    expect(box().checked).toBe(true);
+    expect(saved()).toEqual([]);
+  });
+
+  it.each([
+    [503, 'not changed'],
+    [401, 'Signed out'],
+  ])('goes back and says so after a %s', async (status, said) => {
+    open();
+    fetchMock.mockImplementation(async () => respond(status, { ok: false }));
+
+    await click('[data-big-card]');
+
+    expect(box().checked).toBe(false);
+    expect(box().disabled).toBe(false);
+    expect(toast()).toContain(said);
+  });
+
+  it('goes back when there is no connection', async () => {
+    open();
+    offline();
+
+    await click('[data-big-card]');
+
+    expect(box().checked).toBe(false);
+  });
+});
+
 describe('publishing', () => {
   const asked = () => $('[data-publish-confirmed]').dataset;
 
-  it('warns that a new post will take the big card when none is ticked', async () => {
+  it('warns that a new post will take the big card when none is picked', async () => {
     open({ noPick: true });
     title('Ready');
 
     await click('[data-publish]');
 
-    expect(asked().confirmWarning).toContain('No post is ticked');
+    expect(asked().confirmWarning).toContain('No post is picked');
+  });
+
+  it('says that a picked draft will take the big card', async () => {
+    open({ noPick: true });
+    title('Ready');
+    await click('[data-big-card]');
+
+    await click('[data-publish]');
+
+    expect(asked().confirmWarning).toContain('It will be the big card');
   });
 
   it('says nothing of the big card for a post already published', async () => {

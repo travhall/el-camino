@@ -82,6 +82,8 @@ import {
   trashPost,
 } from '@/lib/posts/store';
 import type { PostContent, PostRecord } from '@/lib/posts/types';
+import { getBigCard } from '@/lib/posts/bigCard';
+import { POST as bigCard } from '../big-card';
 import { POST as create } from '../post-create';
 import { POST as mediaUpload } from '../media-upload';
 import { POST as discard } from '../post-discard';
@@ -207,6 +209,7 @@ afterEach(() => {
 });
 
 const ROUTES = {
+  'big-card': bigCard,
   'post-create': create,
   'post-save': save,
   'post-publish': publish,
@@ -248,6 +251,97 @@ describe('signed out', () => {
     const res = await call(publish, form({}), { accept: 'text/html' });
 
     expect(res.headers.get('Location')).toBe(`/admin/login?from=${LIST}`);
+  });
+});
+
+describe('big-card', () => {
+  const set = (id: string, on: boolean) =>
+    call(bigCard, form({ id, on: on ? '1' : '0' }));
+
+  /** Live since `at`, and ticked as posts were before there was one pick. */
+  const ticked = async (id: string, at: string) =>
+    publishPost(id, (await draft(id, { featured: true })).etag, at);
+
+  it('moves from one post to the next, never on two', async () => {
+    await live('a');
+    await live('b');
+
+    expect((await set('b', true)).status).toBe(200);
+    expect((await set('a', true)).status).toBe(200);
+
+    expect(await getBigCard()).toEqual({ id: 'a', next: null });
+    expect(purgePosts).toHaveBeenCalledTimes(2);
+    expect(recordActivity).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        summary: 'Made "New Decks In" the big card on home',
+      })
+    );
+  });
+
+  it('goes back to the newest when let go, whatever was ticked', async () => {
+    await ticked('a', '2026-01-01');
+    await ticked('b', '2026-02-01');
+    expect(await getBigCard()).toEqual({ id: 'b', next: null });
+
+    await set('b', false);
+
+    expect(await getBigCard()).toEqual({ id: null, next: null });
+  });
+
+  it('waits for a draft to be published', async () => {
+    await live('a');
+    await set('a', true);
+    await draft('b');
+
+    await set('b', true);
+    expect(await getBigCard()).toEqual({ id: 'a', next: 'b' });
+
+    await act(publish, 'b');
+    expect(await getBigCard()).toEqual({ id: 'b', next: null });
+  });
+
+  it.each([
+    ['unpublished', unpublish],
+    ['trashed', trash],
+  ])('is let go by a post that is %s', async (_, takeDown) => {
+    // Ticked the old way too: none of those may come back either.
+    await ticked('old', '2026-01-01');
+    await ticked('a', '2026-02-01');
+
+    await act(takeDown, 'a');
+
+    expect(await getBigCard()).toEqual({ id: null, next: null });
+  });
+
+  it('stays when another post is taken down', async () => {
+    await live('a');
+    await live('b');
+    await set('a', true);
+
+    await act(trash, 'b');
+
+    expect((await getBigCard()).id).toBe('a');
+  });
+
+  it('refuses a policy page and a post in the trash', async () => {
+    await live('terms', {}, 'page');
+    const { etag } = await live('a');
+    await trashPost('a', etag);
+
+    expect((await set('terms', true)).status).toBe(422);
+    expect((await set('a', true)).status).toBe(422);
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('sends a plain form back to the list', async () => {
+    await live('a');
+
+    const res = await call(bigCard, form({ id: 'a', on: '1' }), {
+      accept: 'text/html',
+    });
+
+    expect(res.headers.get('Location')).toBe(`${LIST}?bigcard=1`);
   });
 });
 

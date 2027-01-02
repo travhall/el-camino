@@ -33,18 +33,17 @@ export function isBlank(c: PostContent): boolean {
     !c.cover &&
     !c.tags.length &&
     !c.summary.trim() &&
-    !c.featured &&
     !c.event
   );
 }
 
 /**
- * `takesBigCard`: this post is about to be the newest, and no post is ticked,
- * so the home page will draw it big.
+ * `bigCard`: publishing this gives it the big card on the home page, because it
+ * was chosen or because nothing was and it will be the newest.
  */
 export function publishProblems(
   c: PostContent,
-  { takesBigCard = false } = {}
+  { bigCard }: { bigCard?: 'picked' | 'newest' } = {}
 ): {
   blocking: string[];
   warnings: string[];
@@ -59,11 +58,13 @@ export function publishProblems(
     ],
     warnings: [
       ...(pictured ? [] : ['No cover photo']),
-      ...(takesBigCard && !c.featured
-        ? [
-            'No post is ticked for the big card on the home page, so this one will take it',
-          ]
-        : []),
+      ...(bigCard === 'picked'
+        ? ['It will be the big card on the home page']
+        : bigCard === 'newest'
+          ? [
+              'No post is picked for the big card on the home page, so this one will take it',
+            ]
+          : []),
     ],
   };
 }

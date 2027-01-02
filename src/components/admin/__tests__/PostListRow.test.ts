@@ -18,10 +18,10 @@ const post: PostRow = {
   search: '',
 };
 
-async function render(over: Partial<PostRow> = {}) {
+async function render(over: Partial<PostRow> = {}, onHome = false) {
   const container = await AstroContainer.create();
   const html = await container.renderToString(PostListRow, {
-    props: { row: { ...post, ...over }, etag: 'e1' },
+    props: { row: { ...post, ...over }, etag: 'e1', onHome },
   });
   const window = new Window();
   window.document.body.innerHTML = html;
@@ -62,12 +62,12 @@ describe('PostListRow', () => {
   it('points out an event, the big card and a missing Product', async () => {
     const coming = await render({
       event: { date: '2099-01-09', day: 'Jan 9, 2099', past: false },
-      bigCard: true,
+      bigCard: 'picked',
       missing: 1,
     });
     expect(coming.text).toContain('Event Jan 9, 2099');
     expect(coming.text).not.toContain('· over');
-    expect(coming.text).toContain('Featured on home');
+    expect(coming.text).toContain('Big card · picked');
     expect(coming.text).toContain('1 product missing');
 
     const past = await render({
@@ -85,6 +85,26 @@ describe('PostListRow', () => {
 
   const actions = (menu: Awaited<ReturnType<typeof render>>['menu']) =>
     [...menu.querySelectorAll('a, button')].map((el) => el.textContent!.trim());
+
+  const BIG = 'Make big card on home';
+  const NOT_BIG = 'Stop being big card';
+  it.each<[string, Partial<PostRow>, string | null]>([
+    ['a draft', {}, null],
+    ['a draft waiting to take it', { bigCardNext: true }, NOT_BIG],
+    ['a live post', { status: 'Published' }, BIG],
+    ['the newest', { status: 'Published', bigCard: 'newest' }, BIG],
+    ['the picked one', { status: 'Published', bigCard: 'picked' }, NOT_BIG],
+  ])('offers %s the right big card action', async (_, over, label) => {
+    const { menu } = await render(over, true);
+    const form = menu.querySelector('form[action="/api/admin/big-card"]');
+
+    expect(form?.textContent!.trim() ?? null).toBe(label);
+    if (label) {
+      expect(form!.querySelector('[name="on"]')!.getAttribute('value')).toBe(
+        label === BIG ? '1' : '0'
+      );
+    }
+  });
 
   it('offers only what can be done to a draft', async () => {
     const { menu } = await render();

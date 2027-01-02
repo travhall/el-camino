@@ -24,6 +24,8 @@ describe('PostSettings', () => {
             cover: null,
           },
           tags: [],
+          bigCard: false,
+          live: false,
         },
       }
     );

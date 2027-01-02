@@ -2,6 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { LEGAL_SLUGS } from '@/lib/content/source';
 import type { Product } from '@/lib/square/types';
+import type { BigCard } from './bigCard';
 import { missingProductIds } from './productSearch';
 import { hasPassed } from './eventDate';
 import { isBlank, postStatus, type PostStatus } from './publish';
@@ -36,8 +37,10 @@ export interface PostRow {
   noCover?: true;
   /** Picked Products the shop no longer has. */
   missing: number;
-  /** Set on the one post the home page draws big. */
-  bigCard?: true;
+  /** Set on the one post the home page draws big, and why it is that one. */
+  bigCard?: 'picked' | 'newest';
+  /** A draft that gets the big card once it is published. */
+  bigCardNext?: true;
   /** A new post nothing was written in. */
   blank?: true;
   /** What the search box looks through, in small letters. */
@@ -145,39 +148,48 @@ const footerOrder = ({ slug }: PostRecord) => {
   return at < 0 ? LEGAL_SLUGS.length : at;
 };
 
-/** As the home page picks it: the newest ticked post, else the newest. */
-function bigCardId(posts: PostRecord[]): string | undefined {
+/** As the home page picks it: the chosen post, else the newest. */
+function bigCardOf(posts: PostRecord[], { id, next }: BigCard) {
   const live = sortedBy(
     posts.filter((post) => post.published),
     (post) => post.publishedAt ?? ''
   );
-  return (live.find((post) => post.published!.featured) ?? live[0])?.id;
+  const picked = live.find((post) => post.id === id);
+  return {
+    id: (picked ?? live[0])?.id,
+    why: picked ? ('picked' as const) : ('newest' as const),
+    next,
+  };
 }
 
 /**
- * `catalog` is empty when it was not needed or could not be read. `onHome` is
- * whether visitors read these posts, and so whether one of them is big.
+ * `catalog` is empty when it was not needed or could not be read. `card` is
+ * null while visitors do not read these posts, so that none of them is big. The
+ * big one comes first, whatever its date, so an old choice is not forgotten.
  */
 export function listing(
   records: PostRecord[],
   now = new Date(),
   catalog: Product[] = [],
-  onHome = false
+  card: BigCard | null = null
 ) {
   const toRow = (post: PostRecord) => row(post, catalog, now);
   const kept = records.filter((post) => !post.trashedAt);
   const posts = kept.filter((post) => post.kind === 'post');
-  const big = onHome ? bigCardId(posts) : undefined;
+  const big = card && bigCardOf(posts, card);
   return {
     posts: sortedBy(
       posts,
       (post) => (post.published && post.publishedAt) || post.updatedAt
-    ).map((post) => ({
-      ...toRow(post),
-      ...(post.id === big && { bigCard: true as const }),
-      // Hidden unless this phone holds text for it that was never sent.
-      ...(!post.published && isBlank(post.draft) && { blank: true as const }),
-    })),
+    )
+      .sort((a, b) => Number(b.id === big?.id) - Number(a.id === big?.id))
+      .map((post) => ({
+        ...toRow(post),
+        ...(post.id === big?.id && { bigCard: big.why }),
+        ...(post.id === big?.next && { bigCardNext: true as const }),
+        // Hidden unless this phone holds text for it that was never sent.
+        ...(!post.published && isBlank(post.draft) && { blank: true as const }),
+      })),
     pages: kept
       .filter((post) => post.kind === 'page')
       .sort((a, b) => footerOrder(a) - footerOrder(b))

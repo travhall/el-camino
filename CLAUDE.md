@@ -162,6 +162,14 @@ transformation must be added to that list too.
   the answer's `[data-live]` blocks replace the ones on screen and its flash
   shows as a toast; closing a sheet after a save redraws the same blocks. So
   anything inside a `data-live` block must work from listeners on the document.
+- The big card on home is one choice for the whole site (`src/lib/posts/bigCard.ts`,
+  key `big-card` in the `site-content-settings` Blobs store), not a field of a
+  post: the editor's switch and the list's ⋯ menu both post to
+  `/api/admin/big-card`, which saves at once. A pick stays until it is changed; a
+  picked draft waits in `next` and takes over by being published. With no pick the
+  newest post has it. A post's `featured` is the old per-post tick, read only until
+  the first pick is saved (`settle`): do not bring it back. Unpublish and trash let
+  go of the pick (`releasingBigCard`).
 - The Posts list is cards from 640px (`PostListRow.astro`, a line on a phone),
   and its tabs and search share the title row (`inlineBar` on `AdminLayout`).
   In the editor the publish row (state, Preview, Publish) is its own band under

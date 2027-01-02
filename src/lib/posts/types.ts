@@ -109,6 +109,7 @@ export interface PostContent {
   doc: PostDoc;
   section: Section;
   event: boolean;
+  /** How the big card was chosen before `bigCard.ts`; read until one is picked. */
   featured: boolean;
   tags: Tag[];
   summary: string;

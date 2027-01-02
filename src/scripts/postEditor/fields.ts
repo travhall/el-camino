@@ -44,7 +44,6 @@ export function createFields(
   const summary = find<HTMLTextAreaElement>('[data-field="summary"]');
   const section = find<HTMLSelectElement>('[data-field="section"]');
   const event = find('[data-field="event"]');
-  const featured = find('[data-field="featured"]');
   const tagList = find<HTMLElement>('[data-tag-list]');
   const tagInput = find('[data-tag-input]');
 
@@ -138,9 +137,6 @@ export function createFields(
     set({ section: section.value as Fields['section'] })
   );
   event?.addEventListener('change', () => set({ event: event.checked }));
-  featured?.addEventListener('change', () =>
-    set({ featured: featured.checked })
-  );
   // Picking a suggestion, or leaving the box, adds what is in it.
   tagInput?.addEventListener('change', commit);
   tagInput?.addEventListener('keydown', (key) => {
@@ -175,7 +171,6 @@ export function createFields(
       if (summary) summary.value = next.summary;
       if (section) section.value = next.section;
       if (event) event.checked = next.event;
-      if (featured) featured.checked = next.featured;
       drawTags();
     },
   };
