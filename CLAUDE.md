@@ -170,6 +170,10 @@ transformation must be added to that list too.
   newest post has it. A post's `featured` is the old per-post tick, read only until
   the first pick is saved (`settle`): do not bring it back. Unpublish and trash let
   go of the pick (`releasingBigCard`).
+- In the Posts list each state of a post changes something of its own, so two can
+  show at once: the big card is inverted like the selected tab, a draft is a dashed
+  outline with no fill, and amber is only for what needs a fix (the empty photo
+  area, a missing Product). Published is the normal state and has no chip.
 - The Posts list is cards from 640px (`PostListRow.astro`, a line on a phone),
   and its tabs and search share the title row (`inlineBar` on `AdminLayout`).
   In the editor the publish row (state, Preview, Publish) is its own band under

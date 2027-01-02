@@ -46,7 +46,6 @@ export const THEME_TOKENS: readonly [token: string, use: string][] = [
   ['--surface-primary', 'Page'],
   ['--surface-secondary', 'Blocks and cells'],
   ['--surface-tertiary', 'Band headings, options'],
-  ['--surface-featured', 'Featured post'],
   ['--content-heading', 'Headings'],
   ['--content-body', 'Body copy'],
   ['--content-meta', 'Labels'],

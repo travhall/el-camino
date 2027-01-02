@@ -52,6 +52,11 @@ describe('PostListRow', () => {
     expect(bare.text).toContain('No cover');
   });
 
+  it('leaves it unsaid that a post is published, as most are', async () => {
+    const { text } = await render({ status: 'Published' });
+    expect(text).not.toContain('Published');
+  });
+
   it('calls changes not yet on the site what they are', async () => {
     const { text } = await render({
       status: 'Published · unpublished changes',
@@ -80,7 +85,7 @@ describe('PostListRow', () => {
 
   it('flags a post the site has no picture for', async () => {
     expect((await render({ noCover: true })).text).toContain('No cover image');
-    expect((await render()).text).not.toContain('No cover image');
+    expect((await render()).text).toContain('No cover yet');
   });
 
   const actions = (menu: Awaited<ReturnType<typeof render>>['menu']) =>

@@ -15,51 +15,53 @@ interface Props {
 
 const { row, etag, onHome = false } = Astro.props;
 
-const STATUS = {
+// What is out of the ordinary. Most posts are published: that goes unsaid.
+const CHIPS = {
   Draft: {
     label: 'Draft',
-    style:
-      'border-(--ui-button-border) bg-(--ui-button-surface) text-(--ui-button-text)',
+    style: 'bg-(--ui-button-surface) text-(--ui-button-text)',
   },
-  Published: {
-    label: 'Published',
-    style: 'border-(--ui-button-border) text-(--content-heading)',
-  },
+  Published: null,
   'Published · unpublished changes': {
     label: 'Changes not live',
-    style:
-      'border-(--content-emphasis) bg-(--content-emphasis) text-(--surface-primary)',
+    style: row.bigCard
+      ? 'bg-(--surface-primary) text-(--content-heading)'
+      : 'bg-(--content-emphasis) text-(--surface-primary)',
   },
 } as const;
-const status = STATUS[row.status];
+const chip = CHIPS[row.status];
 const live = row.status !== 'Draft';
 const changed = row.status === 'Published · unpublished changes';
 
-const star =
-  row.bigCard === 'picked'
-    ? '★ Big card · picked'
-    : row.bigCard
-      ? '★ Big card · newest'
-      : row.bigCardNext
-        ? '☆ Big card next'
-        : null;
 // A newest post can be picked too, to keep it there.
 const picked = row.bigCard === 'picked' || Boolean(row.bigCardNext);
 
-// Gold behind the big card on home, wherever the card has no photo
-const surface = row.bigCard
-  ? 'bg-(--surface-featured)'
-  : 'bg-(--surface-secondary)';
-const hover = row.bigCard
-  ? 'group-hover:bg-(--surface-featured-hover)'
-  : 'group-hover:bg-(--surface-tertiary)';
-
-const fact = 'bg-(--surface-primary) px-2 py-0.5';
-const button = `flex min-h-11 cursor-pointer items-center justify-center font-semibold text-(--content-heading) ${
-  row.bigCard
-    ? 'hover:bg-(--surface-featured-hover) sm:bg-(--surface-primary)'
-    : 'hover:bg-(--surface-tertiary) sm:bg-(--surface-tertiary)'
-}`;
+// Each state changes something of its own, so that two can show at once: the big
+// card is inverted, like the selected tab; a draft is an outline with nothing
+// behind it; what needs a fix, and nothing else, is amber (`warn`).
+const look = row.bigCard
+  ? {
+      surface: 'bg-(--content-heading)',
+      hover: 'group-hover:bg-(--content-body)',
+      title: 'text-(--surface-primary)',
+      meta: 'text-(--surface-primary)',
+      fact: 'bg-(--surface-primary)',
+      button:
+        'text-(--surface-primary) hover:bg-(--content-body) sm:bg-(--surface-primary) sm:text-(--content-heading) sm:hover:bg-(--surface-tertiary)',
+    }
+  : {
+      surface: live ? 'bg-(--surface-secondary)' : '',
+      hover: live
+        ? 'group-hover:bg-(--surface-tertiary)'
+        : 'group-hover:bg-(--surface-secondary)',
+      title: 'text-(--content-heading)',
+      meta: 'text-(--content-meta)',
+      fact: live ? 'bg-(--surface-primary)' : 'bg-(--surface-secondary)',
+      button:
+        'text-(--content-heading) hover:bg-(--surface-tertiary) sm:bg-(--surface-tertiary)',
+    };
+const fact = `${look.fact} px-2 py-0.5`;
+const button = `flex min-h-11 cursor-pointer items-center justify-center font-semibold ${look.button}`;
 const warn =
   'bg-(--status-warning-bg) px-2 py-0.5 text-(--status-warning-text)';
 const item =
@@ -95,7 +97,10 @@ const actions = [
 {/* A line on a phone; from 640px a card, its cover on top. */}
 <div
   data-featured={row.bigCard ? '' : undefined}
-  class="flex gap-1 sm:h-full sm:flex-col sm:gap-0"
+  class:list={[
+    'flex gap-1 sm:h-full sm:flex-col sm:gap-0',
+    !live && 'border-2 border-dashed border-(--ui-button-border)',
+  ]}
 >
   <a
     href={`/admin/content/posts/${row.id}`}
@@ -103,8 +108,10 @@ const actions = [
   >
     <span
       class:list={[
-        'relative flex min-h-28 w-20 shrink-0 items-center justify-center text-xs text-(--content-meta) sm:aspect-video sm:min-h-0 sm:w-full',
-        surface,
+        'relative flex min-h-28 w-20 shrink-0 items-center justify-center px-1 text-center text-xs sm:aspect-video sm:min-h-0 sm:w-full sm:text-sm',
+        row.noCover
+          ? 'bg-(--status-warning-bg) font-semibold text-(--status-warning-text) inset-ring-2 inset-ring-(--status-warning-border)'
+          : [look.surface, look.meta],
       ]}
     >
       {
@@ -115,38 +122,60 @@ const actions = [
             loading="lazy"
             class="absolute inset-0 h-full w-full object-cover"
           />
+        ) : row.noCover ? (
+          '⚠ No cover image'
         ) : (
-          'No cover'
+          'No cover yet'
         )
       }
     </span>
     <span
       class:list={[
         'flex min-w-0 flex-1 flex-col gap-2 px-3 py-3',
-        surface,
-        hover,
+        look.surface,
+        look.hover,
       ]}
     >
       <span
-        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta) sm:justify-between"
+        class:list={[
+          'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:justify-between',
+          look.meta,
+        ]}
       >
-        <span
-          class:list={[
-            'border-2 px-2.5 text-center text-xs font-bold',
-            status.style,
-          ]}
-        >
-          {status.label}
-        </span>
+        {
+          row.bigCard && (
+            <span class="font-semibold whitespace-nowrap">
+              ★ Big card · {row.bigCard}
+            </span>
+          )
+        }
+        {
+          chip && (
+            <span
+              class:list={[
+                'px-2.5 py-0.5 text-center text-xs font-bold',
+                chip.style,
+              ]}
+            >
+              {chip.label}
+            </span>
+          )
+        }
         <span>{row.date}</span>
       </span>
       <span
-        class="font-semibold wrap-anywhere text-(--content-heading) sm:font-display sm:text-2xl sm:leading-none sm:font-extrabold"
+        class:list={[
+          'font-semibold wrap-anywhere sm:font-display sm:text-2xl sm:leading-none sm:font-extrabold',
+          look.title,
+        ]}
       >
         {row.title}
       </span>
       <span
-        class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--content-meta)"
+        class:list={[
+          'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm',
+          look.meta,
+        ]}
       >
         {row.section && <span>Category: {row.section}</span>}
         <span class="contents font-semibold text-(--content-heading)">
@@ -170,25 +199,15 @@ const actions = [
               </span>
             )
           }
-          {row.noCover && <span class={warn}>No cover image</span>}
+          {row.bigCardNext && <span class={fact}>☆ Big card next</span>}
         </span>
       </span>
-      {
-        star && (
-          <span
-            class:list={[
-              fact,
-              'self-end text-sm font-semibold whitespace-nowrap text-(--content-heading) sm:hidden',
-            ]}
-          >
-            {star}
-          </span>
-        )
-      }
     </span>
   </a>
 
-  <div class:list={['flex shrink-0 sm:items-center sm:gap-1 sm:p-2', surface]}>
+  <div
+    class:list={['flex shrink-0 sm:items-center sm:gap-1 sm:p-2', look.surface]}
+  >
     {
       /* The card is the link; this says so to the eye and is skipped by keys. */
     }
@@ -251,12 +270,5 @@ const actions = [
         }
       </div>
     </details>
-    {
-      star && (
-        <span class="ml-auto pr-2 text-sm font-semibold whitespace-nowrap text-(--content-heading) max-sm:hidden">
-          {star}
-        </span>
-      )
-    }
   </div>
 </div>
