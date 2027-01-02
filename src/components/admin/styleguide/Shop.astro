@@ -24,6 +24,7 @@ import { STATUS_CHIP, STATUS_CHIP_TONES } from '@/lib/openStatus';
 import { attributeChipClass, PDP_VALUE_SPAN_CLASS } from '@/lib/product/pdpUI';
 import type { Product } from '@/lib/square/types';
 import type { WordPressPost } from '@/lib/wordpress/types';
+import ThemeToggle from '@/components/ThemeToggle.astro';
 
 const variants = [
   'primary',
@@ -300,14 +301,17 @@ const toasts = ['success', 'info', 'warning', 'error'] as const;
   source="components/AnnouncementBanner.astro"
 >
   <div
-    class="relative bg-(--ui-banner-surface) px-10 py-2.5 text-center font-medium text-(--ui-banner-text)"
+    class="relative border-b-4 border-(--border-secondary) bg-(--ui-banner-surface) px-10 py-2.5 text-center font-medium text-(--ui-banner-text)"
   >
     Closed Friday for inventory.
     <Icon
       name="uil:times"
-      class="absolute top-1/2 right-3 size-5 -translate-y-1/2 opacity-60"
+      class="absolute top-1/2 right-3 size-4 -translate-y-1/2 opacity-70"
     />
   </div>
+</Specimen>
+<Specimen title="Headlights" source="components/ThemeToggle.astro">
+  <ThemeToggle classes="min-h-11 lg:min-h-10" />
 </Specimen>
 <Specimen title="Empty state" source="components/EmptyState.astro" page>
   <div data-dead>
