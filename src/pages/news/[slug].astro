@@ -4,7 +4,11 @@ import Layout from '@/layouts/Layout.astro';
 import { getPost, getPosts } from '@/lib/content/source';
 import { ContentUnavailable } from '@/lib/posts/store';
 import type { WordPressPost } from '@/lib/wordpress/types';
-import { extractEmbeddedData, plainText } from '@/lib/wordpress/types';
+import {
+  extractEmbeddedData,
+  getDisplayCategory,
+  plainText,
+} from '@/lib/wordpress/types';
 import { htmlToText } from '@/lib/wordpress/content-utils';
 import PostArticle from '@/components/posts/PostArticle.astro';
 import PostTags from '@/components/posts/PostTags.astro';
@@ -137,6 +141,7 @@ const neighbour = (other: WordPressPost | null) => {
   return {
     slug: other.slug,
     title: plainText(other.title),
+    category: getDisplayCategory(other),
     image: url ? (isUploadPath(url) ? toNetlifyImageCDN(url, 320) : url) : null,
   };
 };

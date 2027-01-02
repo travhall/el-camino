@@ -5,6 +5,7 @@ interface Neighbour {
   slug: string;
   title: string;
   image: string | null;
+  category: string;
 }
 
 interface Props {
@@ -17,6 +18,9 @@ const sides = [
   { post: prev, label: 'Previous', end: false },
   { post: next, label: 'Next', end: true },
 ];
+// A news card's fill: page colour on hover
+const block =
+  'bg-(--ui-card-surface) group-hover:bg-(--surface-primary) transition-colors duration-300';
 ---
 
 <nav
@@ -27,29 +31,47 @@ const sides = [
     sides.map(({ post, label, end }) => (
       <a
         href={post ? `/news/${post.slug}` : '/news'}
-        class:list={[
-          'group flex min-h-30 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary)',
-          end && 'flex-row-reverse text-right',
-        ]}
+        class:list={['group flex gap-1', end && 'flex-row-reverse text-right']}
       >
         {post?.image && (
-          <img
-            src={post.image}
-            alt=""
-            width="120"
-            height="120"
-            loading="lazy"
-            decoding="async"
-            class="size-30 shrink-0 object-cover"
-          />
-        )}
-        <span class="flex min-w-0 grow flex-col justify-center px-4 py-3">
-          <span class="text-sm text-(--content-meta)">
-            {post ? label : 'All articles'}
+          // As on a news card: a 4px frame, muted until the block is hovered
+          <span class={`flex w-30 shrink-0 p-1 ${block}`}>
+            <span class="relative block min-h-28 grow overflow-hidden">
+              <img
+                src={post.image}
+                alt=""
+                width="120"
+                height="120"
+                loading="lazy"
+                decoding="async"
+                class="absolute inset-0 size-full object-cover grayscale-50 transition-all duration-300 group-hover:grayscale-0 lg:group-hover:scale-105"
+              />
+            </span>
           </span>
-          {/* The padding keeps a right-aligned ellipsis inside the box. */}
-          <span class="font-display -mr-[0.6em] line-clamp-2 pr-[0.6em] text-3xl leading-none font-extrabold text-(--content-heading)">
-            {post ? post.title : 'See all news'}
+        )}
+        <span class="flex min-w-0 grow flex-col gap-1">
+          <span
+            class={`flex min-h-22 grow flex-col justify-end px-4 py-3 ${block}`}
+          >
+            {/* The padding keeps a right-aligned ellipsis inside the box. */}
+            <span class="font-display -mr-[0.6em] line-clamp-2 pr-[0.6em] text-3xl leading-none font-extrabold text-balance text-(--content-heading)">
+              {post ? post.title : 'See all news'}
+            </span>
+          </span>
+          {/* Category by the picture, which way toward the middle */}
+          <span class:list={['flex gap-1', !end && 'flex-row-reverse']}>
+            <span class="font-display flex w-28 shrink-0 items-center justify-between bg-(--ui-button-surface) px-2.5 py-1.5 leading-none font-bold tracking-wide text-(--ui-button-text) uppercase">
+              {!end && <span aria-hidden="true">←</span>}
+              <span class="grow text-center">{label}</span>
+              {end && <span aria-hidden="true">→</span>}
+            </span>
+            <span
+              class={`flex min-w-0 grow items-center px-2.5 text-[0.8125rem] text-(--content-meta) ${block} ${end ? 'justify-end' : ''}`}
+            >
+              <span class="truncate">
+                {post ? post.category : 'All articles'}
+              </span>
+            </span>
           </span>
         </span>
       </a>

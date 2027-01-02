@@ -142,6 +142,11 @@ const newsBlock =
 const newsLabel =
   'news-label flex items-center justify-center text-center font-display font-bold tracking-wide uppercase leading-none text-(--ui-button-text) bg-(--ui-button-surface)';
 
+// A home page card has tags, and a link cannot hold links: there the card is a
+// block with its own link stretched over it, and the tags sit above that
+const hasOwnLinks = variant === 'masonry';
+const Root = hasOwnLinks ? 'div' : 'a';
+
 // Define CSS classes based on variant
 const getCardClasses = () => {
   const baseClasses =
@@ -269,8 +274,8 @@ const getExcerptClasses = () => {
 };
 ---
 
-<a
-  href={`/news/${post.slug}`}
+<Root
+  href={hasOwnLinks ? undefined : `/news/${post.slug}`}
   class={`${getCardClasses()} ${shouldAnimate ? 'article-card-wrapper' : ''}`}
   style={shouldAnimate ? style : undefined}
   data-initial-index={shouldAnimate
@@ -280,6 +285,17 @@ const getExcerptClasses = () => {
     ? Astro.props['data-variant'] || variant
     : undefined}
 >
+  {
+    hasOwnLinks && (
+      <a
+        href={`/news/${post.slug}`}
+        class="card-link absolute inset-0 z-10 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--content-heading)"
+      >
+        <span class="sr-only" set:html={stripUnsafeHtml(post.title.rendered)} />
+      </a>
+    )
+  }
+
   {
     variant === 'list' && (
       <div class="flex flex-col gap-1">
@@ -438,15 +454,9 @@ const getExcerptClasses = () => {
           const visibleTags = displayTags.slice(0, maxVisible);
           const hiddenCount = displayTags.length - maxVisible;
           return (
-            <div class="hidden xl:flex flex-wrap gap-2 mt-auto pt-2 items-center">
+            <div class="relative z-20 hidden xl:flex flex-wrap gap-1 self-start mt-auto pt-2 items-center">
               {visibleTags.map((tag) => (
-                <Tag
-                  tag={tag}
-                  variant="default"
-                  size="sm"
-                  clickable={true}
-                  useButton={true}
-                />
+                <Tag tag={tag} compact />
               ))}
               {hiddenCount > 0 && (
                 <span class="text-xs text-(--content-meta-small) font-medium">
@@ -458,7 +468,7 @@ const getExcerptClasses = () => {
         })()
     }
   </div>
-</a>
+</Root>
 
 <script>
   // SIMPLIFIED: Streamlined script based on working ProductCard pattern
@@ -482,7 +492,7 @@ const getExcerptClasses = () => {
     // Simplified intersection observer for analytics
     if ('IntersectionObserver' in window) {
       const articleCards = document.querySelectorAll(
-        "a[class*='article-'], a[class*='banner-card']"
+        "[data-variant][class*='article-'], [data-variant][class*='banner-card']"
       );
 
       const observer = new IntersectionObserver(

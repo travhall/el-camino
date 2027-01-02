@@ -18,6 +18,7 @@ const neighbour = (slug: string, image: string | null) => ({
   slug,
   title: `The ${slug} one`,
   image,
+  category: 'Events',
 });
 
 describe('PostNav', () => {
@@ -30,6 +31,7 @@ describe('PostNav', () => {
     expect(prev.getAttribute('href')).toBe('/news/old');
     expect(prev.textContent).toContain('Previous');
     expect(prev.textContent).toContain('The old one');
+    expect(prev.textContent).toContain('Events');
     expect(prev.querySelector('img')!.getAttribute('alt')).toBe('');
     expect(next.getAttribute('href')).toBe('/news/new');
     expect(next.textContent).toContain('Next');

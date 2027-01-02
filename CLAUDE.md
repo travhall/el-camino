@@ -368,7 +368,9 @@ transformation must be added to that list too.
   page's preload: they must match or the first photo downloads twice. News folds
   Category into the phone's Filter sheet (two bottom buttons, where a shop
   listing has three). The home page's masonry article cards are separate and
-  stay as they are.
+  stay as they are. A post's tag is `Tag.astro` everywhere (post page, home
+  card); it is a link, so a home card is a block with its own link stretched over
+  it (`.card-link`), never an `<a>` around the whole card.
 - A stock count ("2 available", "Last one") shows on the product page and Quick
   view only when some Variation of the Item has two or more
   (`countWorthShowing` in `stockCount.ts`): most stock is one of each. The Stock row

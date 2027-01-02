@@ -231,9 +231,7 @@ const toasts = ['success', 'info', 'warning', 'error'] as const;
 <Specimen title="Tags" source="components/Tag.astro">
   <div class="flex flex-wrap items-center gap-2" data-dead>
     <Tag tag={tag} />
-    <Tag tag={tag} variant="filter" clickable showCount />
-    <Tag tag={tag} variant="applied" />
-    <Tag tag={tag} variant="pending" />
+    <Tag tag={tag} compact />
   </div>
 </Specimen>
 <Specimen title="Breadcrumbs" source="components/Breadcrumbs.astro">
