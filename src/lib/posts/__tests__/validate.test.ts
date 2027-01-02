@@ -58,6 +58,7 @@ describe('parsePostContent', () => {
     'skate-history',
     'skate-jam',
     'skate-lessons',
+    'one-added-since',
   ])('accepts the section %s', (section) => {
     expect(parsed({ ...base, section }).section).toBe(section);
   });
@@ -275,8 +276,10 @@ describe('parsePostContent', () => {
   it.each<[string, unknown]>([
     ['title', 1],
     ['title', undefined],
-    ['section', 'news'],
-    ['section', 'constructor'],
+    ['section', undefined],
+    ['section', ''],
+    ['section', 'Shop News'],
+    ['section', '../x'],
     ['event', 'true'],
     ['featured', 0],
     ['summary', null],

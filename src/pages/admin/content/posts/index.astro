@@ -10,6 +10,7 @@ import { getNewsSource } from '@/lib/content/source';
 import { readCatalog } from '@/lib/posts/catalog';
 import { getBigCard } from '@/lib/posts/bigCard';
 import { groups, listing, viewOf, VIEWS, type View } from '@/lib/posts/listing';
+import { getSections } from '@/lib/posts/sectionStore';
 import { getPost, listStored, purgeOldTrash } from '@/lib/posts/store';
 import { productIds } from '@/lib/posts/text';
 import PostListRow from '@/components/admin/PostListRow.astro';
@@ -36,7 +37,8 @@ try {
     records,
     new Date(),
     picked ? await readCatalog() : [],
-    live ? await getBigCard() : null
+    live ? await getBigCard() : null,
+    await getSections()
   );
   // Restoring needs the etag, which the list does not carry.
   trash = (
@@ -313,13 +315,22 @@ const undo =
     }
   </div>
 
-  <a
-    href="/admin/content/news-setup"
-    class="mt-4 flex min-h-11 items-center justify-between bg-(--surface-secondary) px-3 text-sm font-semibold hover:bg-(--surface-tertiary)"
-  >
-    News setup
-    <span aria-hidden="true">›</span>
-  </a>
+  <div class="mt-4 flex flex-col gap-1">
+    {
+      [
+        ['Edit sections', '/admin/content/sections'],
+        ['News setup', '/admin/content/news-setup'],
+      ].map(([name, href]) => (
+        <a
+          href={href}
+          class="flex min-h-11 items-center justify-between bg-(--surface-secondary) px-3 text-sm font-semibold hover:bg-(--surface-tertiary)"
+        >
+          {name}
+          <span aria-hidden="true">›</span>
+        </a>
+      ))
+    }
+  </div>
 </AdminLayout>
 
 <script>

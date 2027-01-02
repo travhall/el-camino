@@ -52,6 +52,7 @@ export const adminSections: NavSection[] = [
     label: 'Posts',
     items: [
       { label: 'Posts', href: '/admin/content/posts' },
+      { label: 'Sections', href: '/admin/content/sections', hidden: true },
       {
         label: 'News setup',
         href: '/admin/content/news-setup',

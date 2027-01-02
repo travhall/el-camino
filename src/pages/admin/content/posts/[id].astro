@@ -15,6 +15,7 @@ import { cloudinaryConfig } from '@/lib/posts/cloudinary';
 import { statusOf } from '@/lib/posts/listing';
 import { getBigCard } from '@/lib/posts/bigCard';
 import { missingProductIds } from '@/lib/posts/productSearch';
+import { getSections } from '@/lib/posts/sectionStore';
 import { getPost, listVersions, listPosts, readIndex } from '@/lib/posts/store';
 import { productIds, walk } from '@/lib/posts/text';
 import type { Tag } from '@/lib/posts/types';
@@ -65,7 +66,7 @@ if (post && !isPage && !trashed) {
     console.error('[posts] Could not list the tags:', error);
   }
 }
-const source = await getNewsSource();
+const [source, sections] = await Promise.all([getNewsSource(), getSections()]);
 
 // Whether this is, or is to be, the big card on home; and whether publishing it
 // would make it that unasked.
@@ -367,6 +368,7 @@ const when = (at: string) =>
                   <PostSettings
                     content={post.draft}
                     tags={tags}
+                    sections={sections}
                     bigCard={bigCard}
                     live={live}
                   />

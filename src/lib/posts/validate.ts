@@ -6,7 +6,6 @@
 import { isEmbed } from './embeds';
 import { isDate, isTime } from './eventDate';
 import {
-  SECTIONS,
   type Block,
   type Cover,
   type EventAttrs,
@@ -40,6 +39,8 @@ const PRODUCT_ID = /^[\w-]{1,192}$/;
 // Letters, numbers and `%` cover the slugs WordPress makes; nothing that could
 // change the path of `/news/tag/<slug>`.
 const TAG_SLUG = /^[\p{L}\p{M}\p{N}_%-]{1,200}$/u;
+// Any slug, not only one in use: the list can change while a post is open.
+const SECTION_SLUG = /^[a-z0-9-]{1,100}$/;
 // `/` must not be followed by `/` or `\`: browsers read both as another host.
 const HREF = /^(?:https?:\/\/|mailto:|\/(?![/\\]))/i;
 // Browsers delete tabs and newlines inside a URL, so `/<tab>/host` is `//host`.
@@ -340,11 +341,7 @@ export function parsePostContent(
           type: oneOf(doc.type, ['doc'], 'document'),
           content: parseBlocks(doc.content, budget, 1),
         },
-        section: oneOf(
-          post.section,
-          SECTIONS.map(({ slug }) => slug),
-          'section'
-        ),
+        section: match(post.section, SECTION_SLUG, 'section'),
         event: bool(post.event, 'event'),
         featured: bool(post.featured, 'featured'),
         tags: list(post.tags, 'tags', parseTag, MAX_TAGS),

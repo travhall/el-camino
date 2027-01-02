@@ -467,6 +467,21 @@ describe('when the source is the admin store', () => {
     ]);
   });
 
+  it('files posts under the sections as the shop has them now', async () => {
+    seed(entry('a', { section: 'contest' }), entry('b', { section: 'demo' }));
+    fake.data.set('site-content-settings/post-sections', {
+      list: [
+        { slug: 'shop-news', name: 'Shop News' },
+        { slug: 'contest', name: 'Contests' },
+      ],
+      moved: { demo: 'contest' },
+    });
+
+    expect(await source.getAllCategories()).toEqual([
+      { name: 'Contests', slug: 'contest', count: 2 },
+    ]);
+  });
+
   it('getPages returns the pages with their documents', async () => {
     seed(entry('news'), entry('about', { kind: 'page' }));
 

@@ -8,6 +8,7 @@ import PostTags from '@/components/posts/PostTags.astro';
 import { ADMIN_COOKIE_NAME, verifySessionToken } from '@/lib/admin/auth';
 import { toWordPressPost } from '@/lib/content/source';
 import { draftEntry, getPost } from '@/lib/posts/store';
+import { getSections } from '@/lib/posts/sectionStore';
 import { extractEmbeddedData } from '@/lib/wordpress/types';
 
 const { id = '' } = Astro.params;
@@ -38,7 +39,11 @@ if (!found) return Astro.redirect('/admin/content/posts?error=missing');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const { draft, kind } = found.post;
-const post = toWordPressPost(draftEntry(found.post), draft.doc);
+const post = toWordPressPost(
+  draftEntry(found.post),
+  draft.doc,
+  await getSections()
+);
 const { tags } = extractEmbeddedData(post);
 const title = draft.title.trim() || 'Untitled';
 ---

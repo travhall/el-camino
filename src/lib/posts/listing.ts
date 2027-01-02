@@ -7,7 +7,8 @@ import { missingProductIds } from './productSearch';
 import { hasPassed } from './eventDate';
 import { isBlank, postStatus, type PostStatus } from './publish';
 import { walk } from './text';
-import { SECTIONS, type PostContent, type PostRecord } from './types';
+import { DEFAULT_SECTIONS, sectionOf, type Sections } from './sections';
+import type { PostContent, PostRecord } from './types';
 
 export const VIEWS = ['all', 'published', 'drafts', 'events'] as const;
 export type View = (typeof VIEWS)[number];
@@ -82,9 +83,6 @@ function rowEvent(content: PostContent, now: Date): RowEvent | undefined {
   };
 }
 
-const sectionName = ({ section }: PostContent) =>
-  SECTIONS.find(({ slug }) => slug === section)?.name;
-
 /** The cover, else the first photo, which the site then shows. */
 function picture({ cover, doc }: PostContent): string | undefined {
   if (cover) return cover.mediaId;
@@ -94,11 +92,10 @@ function picture({ cover, doc }: PostContent): string | undefined {
 }
 
 /** What a post shows beside its title. */
-function looks(content: PostContent) {
-  const section = sectionName(content);
+function looks(content: PostContent, sections: Sections) {
   const cover = picture(content);
   return {
-    ...(section && { section }),
+    section: sectionOf(sections, content.section).name,
     ...(cover && { cover }),
     ...(!cover && content.title.trim() && { noCover: true as const }),
   };
@@ -116,26 +113,35 @@ function when(post: PostRecord, now: Date): string {
     : `Live since ${short(post.publishedAt)} · edited ${short(post.updatedAt)}`;
 }
 
-const searchText = (content: PostContent, title: string) =>
+const searchText = (content: PostContent, title: string, sections: Sections) =>
   [
     title,
-    sectionName(content),
+    sectionOf(sections, content.section).name,
     ...content.tags.map(({ name }) => name),
     ...events(content).map(({ name }) => name),
   ]
     .join(' ')
     .toLowerCase();
 
-const row = (post: PostRecord, catalog: Product[], now: Date): PostRow => ({
+const row = (
+  post: PostRecord,
+  catalog: Product[],
+  now: Date,
+  sections: Sections
+): PostRow => ({
   id: post.id,
   title: post.draft.title.trim() || 'Untitled',
   status: statusOf(post),
   date: when(post, now),
   edited: post.updatedAt,
   ...(post.published && post.slug && { slug: post.slug }),
-  ...(post.kind === 'post' && looks(post.draft)),
+  ...(post.kind === 'post' && looks(post.draft, sections)),
   missing: missingProductIds(post.draft.doc, catalog).length,
-  search: searchText(post.draft, post.draft.title.trim() || 'Untitled'),
+  search: searchText(
+    post.draft,
+    post.draft.title.trim() || 'Untitled',
+    sections
+  ),
   ...(rowEvent(post.draft, now) && { event: rowEvent(post.draft, now) }),
 });
 
@@ -171,9 +177,10 @@ export function listing(
   records: PostRecord[],
   now = new Date(),
   catalog: Product[] = [],
-  card: BigCard | null = null
+  card: BigCard | null = null,
+  sections: Sections = DEFAULT_SECTIONS
 ) {
-  const toRow = (post: PostRecord) => row(post, catalog, now);
+  const toRow = (post: PostRecord) => row(post, catalog, now, sections);
   const kept = records.filter((post) => !post.trashedAt);
   const posts = kept.filter((post) => post.kind === 'post');
   const big = card && bigCardOf(posts, card);

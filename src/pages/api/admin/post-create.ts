@@ -12,14 +12,14 @@ import {
   readJson,
   STORE_DOWN,
 } from '@/lib/posts/adminRoute';
+import { getSections } from '@/lib/posts/sectionStore';
 import { createPost } from '@/lib/posts/store';
 import type { PostContent } from '@/lib/posts/types';
 import { parsePostContent } from '@/lib/posts/validate';
 
-const EMPTY: PostContent = {
+const EMPTY: Omit<PostContent, 'section'> = {
   title: '',
   doc: { type: 'doc', content: [{ type: 'paragraph' }] },
-  section: 'shop-news',
   event: false,
   featured: false,
   tags: [],
@@ -35,8 +35,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const body = await readJson(request);
   if (!body) return json(422, { ok: false, message: 'Invalid request' });
 
-  let content = EMPTY;
-  if (body.content !== undefined) {
+  let content: PostContent;
+  if (body.content === undefined) {
+    content = { ...EMPTY, section: (await getSections()).list[0].slug };
+  } else {
     const parsed = parsePostContent(body.content);
     if (!parsed.ok) return json(422, { ok: false, message: parsed.error });
     content = parsed.content;

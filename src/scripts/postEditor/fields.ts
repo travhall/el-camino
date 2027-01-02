@@ -133,9 +133,7 @@ export function createFields(
     onTitleEnter();
   });
   summary?.addEventListener('input', () => set({ summary: summary.value }));
-  section?.addEventListener('change', () =>
-    set({ section: section.value as Fields['section'] })
-  );
+  section?.addEventListener('change', () => set({ section: section.value }));
   event?.addEventListener('change', () => set({ event: event.checked }));
   // Picking a suggestion, or leaving the box, adds what is in it.
   tagInput?.addEventListener('change', commit);
@@ -169,7 +167,13 @@ export function createFields(
       values = next;
       if (title) title.value = next.title;
       if (summary) summary.value = next.summary;
-      if (section) section.value = next.section;
+      // A section removed since is not offered: the menu stays as it was drawn.
+      if (
+        section &&
+        [...section.options].some((option) => option.value === next.section)
+      ) {
+        section.value = next.section;
+      }
       if (event) event.checked = next.event;
       drawTags();
     },

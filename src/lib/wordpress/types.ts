@@ -209,13 +209,9 @@ export function getPrimaryCategory(
   // Find first category that isn't Featured or the default El Camino
   const displayCategory = categories.find((cat) => {
     const slug = cat.slug.toLowerCase();
+    // By name: our own section with this slug can be given another name
     const name = cat.name.toLowerCase();
-    return (
-      slug !== 'featured' &&
-      name !== 'featured' &&
-      slug !== 'el-camino' &&
-      name !== 'el camino'
-    );
+    return slug !== 'featured' && name !== 'featured' && name !== 'el camino';
   });
 
   // Return the category or null (null triggers "El Camino" fallback)

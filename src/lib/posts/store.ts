@@ -17,7 +17,7 @@ import { youtubeThumbnail } from './embeds';
 import { isBlank } from './publish';
 import { mediaPath } from './mediaPath';
 import { docText, summaryOf, walk } from './text';
-import type { Cover, PostContent, PostRecord, Section, Tag } from './types';
+import type { Cover, PostContent, PostRecord, Tag } from './types';
 
 export class ContentUnavailable extends Error {
   name = 'ContentUnavailable';
@@ -36,7 +36,7 @@ export interface IndexEntry {
   publishedAt: string;
   updatedAt: string;
   author: string;
-  section: Section;
+  section: string;
   event: boolean;
   featured: boolean;
   tags: Tag[];

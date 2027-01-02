@@ -74,6 +74,15 @@ const HELP: Record<string, Help> = {
       'The big card on home comes first here. Pick one under its ⋯ and it stays until you change it.',
     ],
   },
+  '/admin/content/sections': {
+    title: 'Sections',
+    lines: [
+      'What a post can be filed under. Visitors filter News by these.',
+      'The arrows set the order in the editor. A new post starts in the first one.',
+      'A new name shows on every post in the section. Links to it keep working.',
+      'Removing a section never deletes a post: you pick where its posts go.',
+    ],
+  },
   '/admin/storefront/policies': {
     title: 'Policies',
     lines: [

@@ -83,8 +83,10 @@ import {
 } from '@/lib/posts/store';
 import type { PostContent, PostRecord } from '@/lib/posts/types';
 import { getBigCard } from '@/lib/posts/bigCard';
+import { readSections } from '@/lib/posts/sectionStore';
 import { POST as bigCard } from '../big-card';
 import { POST as create } from '../post-create';
+import { POST as sections } from '../post-sections';
 import { POST as mediaUpload } from '../media-upload';
 import { POST as discard } from '../post-discard';
 import { POST as duplicate } from '../post-duplicate';
@@ -1085,5 +1087,77 @@ describe('a publish whose answer was lost', () => {
     const res = await saving(etag, { title: 'From the phone' });
 
     expect(res.status).toBe(409);
+  });
+});
+
+describe('post-sections', () => {
+  const PAGE = '/admin/content/sections';
+  const change = async (fields: Record<string, string>) =>
+    (await call(sections, form(fields), { accept: 'text/html' })).headers.get(
+      'Location'
+    );
+  const names = async () => (await readSections()).list.map(({ name }) => name);
+  const logged = () =>
+    vi.mocked(recordActivity).mock.calls.map(([, entry]) => entry.summary);
+
+  it('needs a session', async () => {
+    token = undefined;
+    expect(await change({ action: 'add', name: 'Team' })).toContain('login');
+    expect(snapshot()).toEqual([]);
+  });
+
+  it('adds, renames and moves, and says so in the log', async () => {
+    expect(await change({ action: 'add', name: 'Team' })).toBe(
+      `${PAGE}?saved=add`
+    );
+    await change({ action: 'rename', slug: 'team', name: 'Team Riders' });
+    await change({ action: 'up', slug: 'team' });
+
+    expect((await names()).slice(-2)).toEqual(['Team Riders', 'Skate Lessons']);
+    expect(logged()).toEqual([
+      'Added the post section Team',
+      'Renamed the post section Team to Team Riders',
+      'Moved the post section Team Riders up',
+    ]);
+    expect(purgePosts).toHaveBeenCalledTimes(3);
+  });
+
+  it('removes one with posts only with a place for them, leaving them as they are', async () => {
+    await live('a', { section: 'contest' });
+    const before = await recordOf('a');
+
+    expect(await change({ action: 'remove', slug: 'contest' })).toBe(
+      `${PAGE}?error=inuse`
+    );
+    expect(await names()).toContain('Contest');
+    expect(recordActivity).not.toHaveBeenCalled();
+
+    await change({ action: 'remove', slug: 'contest', target: 'demo' });
+    expect(await names()).not.toContain('Contest');
+    expect((await readSections()).moved).toEqual({ contest: 'demo' });
+    expect(await recordOf('a')).toEqual(before);
+    expect(logged()).toEqual([
+      'Removed the post section Contest and moved its posts to Demo',
+    ]);
+  });
+
+  it('removes an empty one, and starts a new post in the first there is', async () => {
+    await change({ action: 'remove', slug: 'shop-news' });
+    const { id } = await (await json(create, {})).json();
+    expect((await recordOf(id)).draft.section).toBe('classic-vid');
+  });
+
+  it('changes nothing when the store is down', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fake.state.down = true;
+    expect(await change({ action: 'add', name: 'Team' })).toBe(
+      `${PAGE}?error=store`
+    );
+    expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 to an action it does not know', async () => {
+    const response = await call(sections, form({ action: 'x' }));
+    expect(response.status).toBe(400);
   });
 });

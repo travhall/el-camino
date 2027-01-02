@@ -15,7 +15,13 @@ import {
   readIndex,
 } from '@/lib/posts/store';
 import type { IndexEntry } from '@/lib/posts/store';
-import { SECTIONS, type PostDoc, type Section } from '@/lib/posts/types';
+import {
+  DEFAULT_SECTIONS,
+  sectionOf,
+  type Sections,
+} from '@/lib/posts/sections';
+import { getSections, readSections } from '@/lib/posts/sectionStore';
+import type { PostDoc } from '@/lib/posts/types';
 import * as wordpress from '@/lib/wordpress/api';
 import {
   extractEmbeddedData,
@@ -42,9 +48,6 @@ export const LEGAL_SLUGS = [
   'shipping-policy',
   'terms-and-conditions',
 ];
-const SECTION_NAMES = Object.fromEntries(
-  SECTIONS.map(({ slug, name }) => [slug, name])
-) as Record<Section, string>;
 
 const settings = () =>
   getStore({ name: 'site-content-settings', consistency: 'strong' });
@@ -159,7 +162,8 @@ function media({
   };
 }
 
-function terms(entry: IndexEntry): WordPressTerm[] {
+function terms(entry: IndexEntry, sections: Sections): WordPressTerm[] {
+  const section = sectionOf(sections, entry.section);
   const category = (slug: string, name: string) => ({
     name,
     slug,
@@ -171,7 +175,7 @@ function terms(entry: IndexEntry): WordPressTerm[] {
     taxonomy: 'post_tag',
   });
   return [
-    category(entry.section, SECTION_NAMES[entry.section]),
+    category(section.slug, section.name),
     ...(entry.featured ? [category('featured', 'Featured')] : []),
     ...entry.tags
       .filter((t) => !(entry.event && t.slug === 'event'))
@@ -189,7 +193,8 @@ const author = ({ author: name }: IndexEntry) => ({
 
 export function toWordPressPost(
   entry: IndexEntry,
-  doc?: PostDoc
+  doc?: PostDoc,
+  sections: Sections = DEFAULT_SECTIONS
 ): WordPressPost {
   return {
     id: numericId(entry.id),
@@ -202,7 +207,7 @@ export function toWordPressPost(
     ...(doc && { doc }),
     _embedded: {
       ...media(entry),
-      'wp:term': [terms(entry)],
+      'wp:term': [terms(entry, sections)],
       author: [author(entry)],
     },
   };
@@ -233,16 +238,25 @@ async function publishedDoc(id: string): Promise<PostDoc | null> {
   return found.post.published?.doc ?? null;
 }
 
+/** Their names now. Never rejects, and never holds a page up for long. */
+const sectionsNow = () => getSections(quickly(readSections()));
+
 async function adminPosts(): Promise<WordPressPost[]> {
-  const posts = await inTime(entries('post'));
-  return posts.map((entry) => toWordPressPost(entry));
+  const [posts, sections] = await Promise.all([
+    inTime(entries('post')),
+    sectionsNow(),
+  ]);
+  return posts.map((entry) => toWordPressPost(entry, undefined, sections));
 }
 
 async function adminPost(slug: string): Promise<WordPressPost | null> {
   const entry = (await entries('post')).find((one) => one.slug === slug);
   if (!entry) return null;
-  const doc = await publishedDoc(entry.id);
-  return doc && toWordPressPost(entry, doc);
+  const [doc, sections] = await Promise.all([
+    publishedDoc(entry.id),
+    sectionsNow(),
+  ]);
+  return doc && toWordPressPost(entry, doc, sections);
 }
 
 /** The index has no documents, so each page wanted costs one more read. */
@@ -293,16 +307,19 @@ export async function getNewsPagePosts(): ReturnType<
 > {
   if (!(await isAdmin())) return wordpress.getNewsPagePosts();
 
-  const [found, stored] = await Promise.all([
+  const [found, stored, sections] = await Promise.all([
     inTime(entries('post')),
     // Without the choice there are still the posts, newest first.
     quickly(readStored()).catch((error) => {
       console.error('[content] Could not read the big card:', error);
       return { id: null, next: null };
     }),
+    sectionsNow(),
   ]);
   const { id } = settle(stored, found);
-  const allPosts = found.map((entry) => toWordPressPost(entry));
+  const allPosts = found.map((entry) =>
+    toWordPressPost(entry, undefined, sections)
+  );
   const featuredPost = allPosts[found.findIndex((e) => e.id === id)] ?? null;
   const regularPosts = allPosts.filter((post) => post !== featuredPost);
   return { featuredPost, regularPosts, allPosts };

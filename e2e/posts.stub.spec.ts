@@ -2034,3 +2034,75 @@ test('has one big card on home, moved from the list and from the editor', async 
   await expect(rows.first()).toContainText('Big card · newest');
   await expect(marked).toHaveCount(1);
 });
+
+test('edits the sections, and moves the posts of one it removes', async ({
+  page,
+  baseURL,
+}) => {
+  await setSource(page, baseURL!, 'admin');
+  const name = `Team ${RUN}`;
+  const renamed = `Riders ${RUN}`;
+  const title = `${TITLE} in a section`;
+  const row = (label: string) =>
+    page
+      .locator('[data-section-row]')
+      .filter({ has: page.getByLabel(`Move ${label} up`) });
+  const open = async () => {
+    await page.goto('/admin/content/sections');
+    await page.waitForLoadState('load');
+  };
+
+  await page.goto(LIST);
+  await page.getByRole('link', { name: 'Edit sections' }).click();
+  await page.waitForLoadState('load');
+  await page.getByText('Add a section').click();
+  await page.locator('#new-section').fill(name);
+  await page.getByRole('button', { name: 'Add section' }).click();
+  await expect(page).toHaveURL(/saved=add/);
+  await page.waitForLoadState('load');
+
+  // In place: the page is not loaded again, and the arrow keeps the focus
+  const rows = page.locator('[data-section-row]');
+  const last = (await rows.count()) - 1;
+  await expect(rows.nth(last)).toContainText(name);
+  await page.getByLabel(`Move ${name} up`).click();
+  await expect(rows.nth(last - 1)).toContainText(name);
+  await expect(page.getByLabel(`Move ${name} up`)).toBeFocused();
+
+  // A post in it, which News then offers as a filter
+  await newPost(page);
+  await saved(page, () => titleBox(page).fill(title));
+  await saved(page, () => body(page).fill(BODY));
+  await saved(page, () =>
+    page.getByLabel('Section').selectOption({ label: name })
+  );
+  await publish(page);
+
+  await open();
+  await expect(row(name)).toContainText('1 post');
+  await row(name).locator('summary').click();
+  await shot(page, 'sections');
+  await row(name).getByLabel('Name').fill(renamed);
+  await row(name).getByRole('button', { name: 'Save name' }).click();
+  await expect(page).toHaveURL(/saved=rename/);
+  const filters = page.locator('input[name="categories"]');
+  const slug = name.toLowerCase().replace(' ', '-');
+  await page.goto(`/news?categories=${slug}`);
+  await expect(page.locator('main')).toContainText(title);
+  await expect(page.locator('main')).toContainText(renamed);
+
+  await open();
+  await row(renamed).locator('summary').click();
+  await row(renamed)
+    .getByLabel(/Move its 1 post to/)
+    .selectOption({ label: 'Contest' });
+  await row(renamed)
+    .getByRole('button', { name: /^Remove/ })
+    .click();
+  await page.locator('#admin-confirm-ok').click();
+  await expect(page).toHaveURL(/saved=remove/);
+  await expect(page.getByLabel(`Move ${renamed} up`)).toHaveCount(0);
+  await page.goto('/news?categories=contest');
+  await expect(page.locator('main')).toContainText(title);
+  await expect(filters.and(page.locator(`[value="${slug}"]`))).toHaveCount(0);
+});

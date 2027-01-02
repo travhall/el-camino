@@ -8,6 +8,10 @@
 export const PRODUCT_STYLES = ['swipe', 'list'] as const;
 export type ProductStyle = (typeof PRODUCT_STYLES)[number];
 
+/**
+ * The sections WordPress had, which the importer files by. The shop's own list
+ * starts as these: see `sections.ts`.
+ */
 export const SECTIONS = [
   { slug: 'shop-news', name: 'Shop News' },
   { slug: 'classic-vid', name: 'Classic Vid' },
@@ -22,7 +26,6 @@ export const SECTIONS = [
   { slug: 'skate-jam', name: 'Skate Jam' },
   { slug: 'skate-lessons', name: 'Skate Lessons' },
 ] as const;
-export type Section = (typeof SECTIONS)[number]['slug'];
 export type EmbedProvider = 'youtube' | 'vimeo' | 'instagram' | 'tiktok';
 
 export type Mark =
@@ -107,7 +110,8 @@ export interface Cover {
 export interface PostContent {
   title: string;
   doc: PostDoc;
-  section: Section;
+  /** A slug. Read it through `sectionOf`: that section may have been removed. */
+  section: string;
   event: boolean;
   /** How the big card was chosen before `bigCard.ts`; read until one is picked. */
   featured: boolean;

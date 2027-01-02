@@ -170,6 +170,13 @@ transformation must be added to that list too.
   newest post has it. A post's `featured` is the old per-post tick, read only until
   the first pick is saved (`settle`): do not bring it back. Unpublish and trash let
   go of the pick (`releasingBigCard`).
+- A post's section is edited at `/admin/content/sections` and kept as one list
+  (key `post-sections` in `site-content-settings`; rules in
+  `src/lib/posts/sections.ts`). `SECTIONS` in `types.ts` is only what WordPress
+  had: the starting list, and what the importer files by. A post keeps the slug it
+  was filed under: a rename changes the name only, and removing a section in use
+  points its slug at another (`moved`), so no post is rewritten. Always show a
+  section through `sectionOf`, never by matching the stored slug.
 - In the Posts list each state of a post changes something of its own, so two can
   show at once: the big card is inverted like the selected tab, a draft is a dashed
   outline with no fill, and amber is only for what needs a fix (the empty photo

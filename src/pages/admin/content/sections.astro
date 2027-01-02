@@ -1,0 +1,216 @@
+---
+// The sections a post can be filed under: add, rename, reorder and remove.
+// `/admin/content/sections`. The rules are in src/lib/posts/sections.ts.
+import { Icon } from 'astro-icon/components';
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import Field from '@/components/admin/Field.astro';
+import Flash from '@/components/admin/Flash.astro';
+import LastChanged from '@/components/admin/LastChanged.astro';
+import RowDetails from '@/components/admin/RowDetails.astro';
+import { buttonClasses, flashClasses } from '@/lib/admin/ui';
+import {
+  countPosts,
+  MAX_SECTION_NAME,
+  type Section,
+} from '@/lib/posts/sections';
+import { readSections } from '@/lib/posts/sectionStore';
+import { listPosts } from '@/lib/posts/store';
+
+const ACTION = '/api/admin/post-sections';
+const params = Astro.url.searchParams;
+
+let list: Section[] = [];
+let counts: Record<string, number> = {};
+try {
+  const [sections, records] = await Promise.all([readSections(), listPosts()]);
+  list = sections.list;
+  counts = countPosts(sections, records);
+} catch (error) {
+  console.error('[posts] Could not read the sections:', error);
+}
+
+const SAVED: Record<string, string> = {
+  add: 'Section added.',
+  rename: 'Section renamed. News shows the new name within a few minutes.',
+  up: 'Order saved.',
+  down: 'Order saved.',
+  remove: 'Section removed.',
+};
+const ERRORS: Record<string, string> = {
+  name: `Not saved. Use a name with letters or numbers, up to ${MAX_SECTION_NAME} characters.`,
+  duplicate: 'Not saved. That name is already taken.',
+  missing: 'That section is not there any more.',
+  inuse: 'Not removed. It has posts now: pick a section to move them to.',
+  last: 'Not removed. There has to be one section.',
+  store: 'That could not be saved. Try again.',
+};
+const saved = SAVED[params.get('saved') ?? ''];
+const error = params.get('error');
+
+const posts = (slug: string) => {
+  const count = counts[slug] ?? 0;
+  return count ? `${count} ${count === 1 ? 'post' : 'posts'}` : 'No posts';
+};
+const arrow = `${buttonClasses({ variant: 'secondary' })} h-16 w-12 px-0! aria-disabled:opacity-40`;
+---
+
+<AdminLayout title="Sections" description="What a post can be filed under.">
+  {saved && <Flash tone="success">{saved}</Flash>}
+  {
+    error && (
+      <Flash tone="danger">{ERRORS[error] ?? 'That was not saved.'}</Flash>
+    )
+  }
+  <p id="unsaved-notice" role="status" class={flashClasses('warning')} hidden>
+  </p>
+
+  {
+    !list.length ? (
+      <Flash tone="danger">
+        The sections could not be read. Try again in a minute.
+      </Flash>
+    ) : (
+      <div class="flex max-w-2xl flex-col gap-5">
+        <p class="text-sm text-(--content-meta)">
+          In the order the editor offers them. A new post starts in the first
+          one.
+        </p>
+        <ul
+          data-live="sections"
+          aria-label="Sections"
+          class="flex flex-col gap-1"
+        >
+          {list.map(({ slug, name }, at) => (
+            <li class="flex items-start gap-1" data-section-row={slug}>
+              <RowDetails label={name} class="min-w-0 flex-1">
+                <span slot="sub">{posts(slug)}</span>
+                <form
+                  method="POST"
+                  action={ACTION}
+                  class="flex flex-col gap-3"
+                  data-keep={`Name of ${name}`}
+                >
+                  <input type="hidden" name="action" value="rename" />
+                  <input type="hidden" name="slug" value={slug} />
+                  <Field
+                    layout="stacked"
+                    id={`name-${slug}`}
+                    label="Name"
+                    name="name"
+                    value={name}
+                    maxlength={MAX_SECTION_NAME}
+                    autocomplete="off"
+                    required
+                  />
+                  <Button type="submit" fullWidth>
+                    Save name
+                  </Button>
+                </form>
+                {list.length > 1 && (
+                  <form
+                    method="POST"
+                    action={ACTION}
+                    class="flex flex-col gap-3 border-t-4 border-(--border-secondary) pt-3"
+                    data-confirm={
+                      counts[slug]
+                        ? `Remove ${name} and move its posts to the section you picked?`
+                        : `Remove ${name}?`
+                    }
+                    data-confirm-action="Remove"
+                  >
+                    <input type="hidden" name="action" value="remove" />
+                    <input type="hidden" name="slug" value={slug} />
+                    {counts[slug] && (
+                      <Field
+                        as="select"
+                        layout="stacked"
+                        id={`target-${slug}`}
+                        label={`Move its ${posts(slug)} to`}
+                        name="target"
+                        required
+                      >
+                        <option value="">Choose…</option>
+                        {list
+                          .filter((other) => other.slug !== slug)
+                          .map((other) => (
+                            <option value={other.slug}>{other.name}</option>
+                          ))}
+                      </Field>
+                    )}
+                    <Button
+                      type="submit"
+                      variant="quiet-danger"
+                      fullWidth
+                      aria-label={`Remove ${name}`}
+                    >
+                      Remove section
+                    </Button>
+                  </form>
+                )}
+              </RowDetails>
+              {(['up', 'down'] as const).map((way) => {
+                const end = way === 'up' ? at === 0 : at === list.length - 1;
+                return (
+                  <form method="POST" action={ACTION} data-in-place>
+                    <input type="hidden" name="action" value={way} />
+                    <input type="hidden" name="slug" value={slug} />
+                    {/* Not `disabled`, which would drop the focus at the end. */}
+                    <button
+                      type="submit"
+                      class={arrow}
+                      aria-label={`Move ${name} ${way}`}
+                      aria-disabled={end ? 'true' : undefined}
+                    >
+                      <Icon
+                        name="uil:arrow-down"
+                        class:list={['h-6 w-6', way === 'up' && 'rotate-180']}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </form>
+                );
+              })}
+            </li>
+          ))}
+        </ul>
+
+        <RowDetails
+          label="Add a section"
+          open={error === 'name' || error === 'duplicate'}
+        >
+          <form
+            method="POST"
+            action={ACTION}
+            class="flex flex-col gap-3"
+            data-keep="New section"
+          >
+            <input type="hidden" name="action" value="add" />
+            <Field
+              layout="stacked"
+              id="new-section"
+              label="Name"
+              name="name"
+              hint="News offers it as a filter once a post in it is published."
+              maxlength={MAX_SECTION_NAME}
+              autocomplete="off"
+              required
+            />
+            <Button type="submit" fullWidth>
+              Add section
+            </Button>
+          </form>
+        </RowDetails>
+
+        <LastChanged page="sections" />
+      </div>
+    )
+  }
+</AdminLayout>
+
+<script>
+  import { init as initInPlace } from '@/scripts/adminInPlace';
+  import { init as initKeepEdits } from '@/scripts/adminKeepEdits';
+  initInPlace();
+  initKeepEdits();
+</script>
