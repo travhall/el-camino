@@ -12,9 +12,14 @@ const { class: className, ...rest } = Astro.props;
   type="checkbox"
   role="switch"
   class:list={[
-    'relative h-8 w-13 shrink-0 cursor-pointer appearance-none bg-(--content-meta)/70 outline-hidden transition-colors',
-    'before:absolute before:left-1 before:top-1 before:h-6 before:w-6 before:bg-(--surface-primary) before:transition-transform',
-    'checked:bg-(--ui-button-surface) checked:before:translate-x-5',
+    // Off: hollow, small square on the left. On: filled, larger square on the
+    // right. The word says which, so it does not rest on colour or position.
+    'relative h-8 w-17 shrink-0 cursor-pointer appearance-none bg-transparent outline-hidden transition-colors',
+    'inset-ring-2 inset-ring-(--ui-switch-off) checked:bg-(--ui-switch-on) checked:inset-ring-0',
+    'before:absolute before:left-1.5 before:top-1.5 before:h-5 before:w-5 before:bg-(--ui-switch-off) before:transition-all',
+    'checked:before:left-10 checked:before:top-1 checked:before:h-6 checked:before:w-6 checked:before:bg-(--ui-switch-on-text)',
+    "after:absolute after:right-2.5 after:top-0 after:text-xs after:font-semibold after:leading-8 after:text-(--content-body) after:content-['Off']",
+    "checked:after:right-auto checked:after:left-2.5 checked:after:text-(--ui-switch-on-text) checked:after:content-['On']",
     'focus-visible:ring-2 focus-visible:ring-(--content-body) focus-visible:ring-offset-2',
     'motion-reduce:transition-none motion-reduce:before:transition-none',
     className,

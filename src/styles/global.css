@@ -147,6 +147,11 @@
   --ui-nav-border: var(--color-elco-fig-leaf-500);
   --ui-nav-hover: var(--color-elco-sweet-tea-500);
 
+  /* Admin switch: filled green is on, a hollow outline is off */
+  --ui-switch-on: var(--color-elco-fig-leaf-600);
+  --ui-switch-on-text: var(--color-elco-beeswax-50);
+  --ui-switch-off: var(--color-elco-beeswax-700);
+
   --ui-button-surface: var(--color-elco-fig-leaf-600);
   --ui-button-text: var(--surface-primary);
   --ui-button-border: var(--ui-button-surface);
@@ -246,6 +251,15 @@
   --ui-nav-text: var(--content-heading);
   --ui-nav-border: var(--color-elco-sweet-tea-500); */
   --ui-nav-hover: var(--color-elco-sweet-tea-300);
+
+  --ui-switch-on: var(--color-elco-fig-leaf-500);
+  --ui-switch-on-text: var(--color-elco-beeswax-50);
+  --ui-switch-off: var(--color-elco-beeswax-600);
+
+  /* The theme toggle's headlights, lit at night */
+  --ui-lamp-lens: var(--color-elco-honey-cream-200);
+  --ui-lamp-ring: var(--color-elco-honey-cream-500);
+  --ui-lamp-glow: var(--color-elco-honey-cream-400);
 
   --ui-button-surface: var(--color-elco-sweet-tea-400);
   /* --ui-button-text: var(--surface-primary);

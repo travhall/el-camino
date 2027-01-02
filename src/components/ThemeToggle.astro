@@ -8,11 +8,11 @@ interface Props {
 const { classes, ...rest } = Astro.props;
 ---
 
-<!-- One cell reading "Headlights": night is the lamp on. -->
+<!-- "Headlights" between a pair of lamps: night is the lamps on. -->
 <button
   type="button"
   class:list={[
-    'theme-lamp-button inline-flex cursor-pointer select-none items-center gap-2.5 rounded-sm px-3.5 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)',
+    'theme-lamp-button inline-flex cursor-pointer select-none items-center gap-1.5 rounded-sm px-3.5 bg-(--surface-secondary) transition-colors hover:bg-(--surface-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--content-heading)',
     classes,
   ]}
   {...rest}
@@ -21,8 +21,15 @@ const { classes, ...rest } = Astro.props;
   aria-checked="false"
   aria-label="Headlights (night mode)"
 >
-  <span class="theme-lamp" aria-hidden="true"></span>
+  <svg class="theme-lamp" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10.5"></circle>
+    <circle class="theme-lamp-lens" cx="12" cy="12" r="6.5"></circle>
+  </svg>
   <span class="theme-lamp-label" aria-hidden="true">Headlights</span>
+  <svg class="theme-lamp" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10.5"></circle>
+    <circle class="theme-lamp-lens" cx="12" cy="12" r="6.5"></circle>
+  </svg>
 </button>
 
 <style>
@@ -38,24 +45,37 @@ const { classes, ...rest } = Astro.props;
   }
 
   .theme-lamp {
-    width: 9px;
-    height: 9px;
-    border-radius: 9999px;
-    border: 1.5px solid var(--content-heading);
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    overflow: visible;
+    transition: filter 0.25s ease-out;
+  }
+
+  .theme-lamp circle {
+    fill: none;
+    stroke: var(--content-heading);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
     transition:
-      background 0.25s ease-out,
-      box-shadow 0.25s ease-out;
+      fill 0.25s ease-out,
+      stroke 0.25s ease-out;
   }
 
   :root.dark .theme-lamp {
-    border-color: transparent;
-    background: oklch(93% 0.15 95);
-    box-shadow: 0 0 8px 3px oklch(92% 0.15 95 / 0.75);
+    filter: drop-shadow(0 0 2px var(--ui-lamp-glow))
+      drop-shadow(0 0 5px var(--ui-lamp-glow));
+  }
+
+  :root.dark .theme-lamp .theme-lamp-lens {
+    fill: var(--ui-lamp-lens);
+    stroke: var(--ui-lamp-ring);
   }
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
-    .theme-lamp {
+    .theme-lamp,
+    .theme-lamp circle {
       transition: none !important;
     }
   }

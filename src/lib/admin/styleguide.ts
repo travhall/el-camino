@@ -29,7 +29,6 @@ export const PALETTES = [
 
 /** Palette stops that nothing on the site uses. */
 export const UNUSED_STOPS: readonly string[] = [
-  'beeswax-600',
   'black-pearl-50',
   'black-pearl-200',
   'black-pearl-400',
@@ -38,7 +37,6 @@ export const UNUSED_STOPS: readonly string[] = [
   'fig-leaf-200',
   'honey-cream-50',
   'honey-cream-100',
-  'honey-cream-500',
   'honey-cream-600',
   'honey-cream-700',
   'sweet-tea-900',
