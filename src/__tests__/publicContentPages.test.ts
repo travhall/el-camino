@@ -387,7 +387,8 @@ describe('the legal page', () => {
     const { response, document } = await open();
 
     expect(response.status).toBe(200);
-    expect(document.body.textContent).toContain('within 30 days');
+    expect(document.body.textContent).toContain('All Sales Are Final');
+    expect(document.body.textContent).not.toContain('full refund');
     const article = document.querySelector('article')!;
     expect(article.classList.contains('content-block')).toBe(true);
   });

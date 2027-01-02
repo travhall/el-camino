@@ -45,7 +45,8 @@ try {
   // Error fetching page - continue with null page
 }
 
-// If page not found, create fallback content
+// If page not found, create fallback content. It must not promise more than the
+// shop's real policies do.
 if (!page) {
   const fallbackTitles: Record<string, string> = {
     'privacy-policy': 'Privacy Policy',
@@ -67,11 +68,12 @@ if (!page) {
     `,
     'return-policy': `
       <h2>Return Policy</h2>
-      <p>We want you to be completely satisfied with your purchase.</p>
-      <h3>Return Period</h3>
-      <p>Items may be returned within 30 days of purchase for a full refund.</p>
-      <h3>Return Process</h3>
-      <p>Contact us to initiate a return. Items must be in original condition.</p>
+      <h3>All Sales Are Final</h3>
+      <p>We do not accept returns or exchanges, or offer refunds, for website purchases.</p>
+      <h3>Damaged or Defective Items</h3>
+      <p>Contact us within 3 days of receiving your order, with your order number and photos of the item. If we make an exception, it is issued as store credit only.</p>
+      <h3>Shipping Costs</h3>
+      <p>The customer pays all shipping costs for any return or exchange.</p>
     `,
     'shipping-policy': `
       <h2>Shipping Policy</h2>
