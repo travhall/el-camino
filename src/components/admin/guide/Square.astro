@@ -1,0 +1,87 @@
+---
+import Chapter from './Chapter.astro';
+---
+
+<Chapter id="square">
+  <p>
+    Anything about a product is changed in Square, and the site follows. Most
+    changes show within about five minutes.
+  </p>
+
+  <h3 id="square-basics">What the site uses</h3>
+  <dl>
+    <div>
+      <dt>Name and description</dt>
+      <dd>Shown as you wrote them. Put the brand first in the name.</dd>
+    </div>
+    <div>
+      <dt>Photos</dt>
+      <dd>
+        The first one is the main photo everywhere. Square photos on a plain
+        background look best.
+      </dd>
+    </div>
+    <div>
+      <dt>Variations</dt>
+      <dd>Each size or color, with its own price and its own stock.</dd>
+    </div>
+    <div>
+      <dt>Stock</dt>
+      <dd>
+        Turn on inventory tracking for each variation. That's how the site knows
+        something is sold out, and how Waiting knows a size is back.
+      </dd>
+    </div>
+    <div>
+      <dt>Categories</dt>
+      <dd>
+        The shop menu follows your Square categories. A product with no category
+        won't show on any category page.
+      </dd>
+    </div>
+  </dl>
+
+  <h3 id="custom-attributes">Custom attributes</h3>
+  <p>
+    These are extra fields on an item in Square. The names have to match these.
+  </p>
+  <dl>
+    <div>
+      <dt>Brand</dt>
+      <dd>On the item. Powers the Brand filter.</dd>
+    </div>
+    <div>
+      <dt>Sale Price</dt>
+      <dd>On the variation. A number lower than the normal price.</dd>
+    </div>
+    <div>
+      <dt>Sale End Date</dt>
+      <dd>On the variation. A note only: it doesn't end the sale.</dd>
+    </div>
+    <div>
+      <dt>isGiftCard</dt>
+      <dd>On the item. For gift cards, which never run out.</dd>
+    </div>
+  </dl>
+
+  <h3 id="sale-price">Putting something on sale</h3>
+  <ol>
+    <li>
+      In Square, open the item and its variation, and fill in <strong
+        >Sale Price</strong
+      >. Leave the normal price alone.
+    </li>
+    <li>Do the same for each size that's on sale.</li>
+    <li>
+      The site shows the sale price with the old one crossed out, and adds it to
+      the Sale page.
+    </li>
+    <li>
+      Turn on the <a href="#sale-link">Sale page link</a> so people can find it.
+    </li>
+  </ol>
+  <p class="guide-note">
+    To end a sale, clear the Sale Price on each variation. Turning off the link
+    doesn't change any prices, and neither does the end date.
+  </p>
+</Chapter>

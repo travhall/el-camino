@@ -32,6 +32,7 @@ import {
 const ADMIN_PAGES = [
   '/admin',
   '/admin/activity',
+  '/admin/guide',
   '/admin/shop',
   '/admin/orders/shipping',
   '/admin/orders/pickups',
@@ -1636,6 +1637,17 @@ test.describe('admin: signed in', () => {
       await expect(
         page.getByRole('button', { name: 'Sign out' })
       ).toBeVisible();
+    });
+
+    test('the user guide is beside New post on Today, and offers its PDF', async ({
+      page,
+    }) => {
+      await page.goto('/admin');
+      await page.getByRole('link', { name: 'User guide' }).click();
+      await expect(page).toHaveURL(/\/admin\/guide$/);
+      const pdf = page.getByRole('link', { name: 'Print or save PDF' });
+      const file = await page.request.get((await pdf.getAttribute('href'))!);
+      expect(file.headers()['content-type']).toContain('application/pdf');
     });
 
     test('Help says what the screen does, and only where there is something to say', async ({

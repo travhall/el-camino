@@ -1,0 +1,177 @@
+---
+import Chapter from './Chapter.astro';
+import Shot from './Shot.astro';
+---
+
+<Chapter id="shop">
+  <p>
+    Everything customers see that isn't a product or a post. Tap a block to
+    change it. The screen opens over this one, and closing it brings you back.
+  </p>
+  <Shot
+    name="shop"
+    alt="The Shop screen: hours, the banner with its words and end date, shop info, the Sale link and more"
+  />
+
+  <h3 id="hours">Hours and status</h3>
+  <p>
+    The site works out whether you're open from three things. The first one that
+    applies wins:
+  </p>
+  <ol>
+    <li><strong>Right now</strong>: you said open or closed yourself.</li>
+    <li><strong>Holidays</strong>: closed or short days you've set.</li>
+    <li><strong>Every week</strong>: your normal hours.</li>
+  </ol>
+  <p>
+    Pickup times at checkout follow the same rules, so nobody is told to come by
+    on a day you're closed.
+  </p>
+  <Shot
+    name="hours-sheet"
+    alt="Hours and status open over the Shop screen: Follow hours, Open and Closed, then each day of the week"
+  />
+  <ul>
+    <li>
+      <strong>Follow hours</strong> is where "Right now" should normally be. If you
+      set Open or Closed by hand, give it an end date so it doesn't stay that way
+      by accident.
+    </li>
+    <li>
+      <strong>Weekly hours</strong>: open a day, set the times, and use <strong
+        >Copy to open days</strong
+      > if they're the same. Then press <strong>Save hours</strong>.
+    </li>
+  </ul>
+
+  <h3 id="holidays">Holidays and short days</h3>
+  <Shot
+    name="add-holiday"
+    small
+    alt="Adding a holiday: name, one day or every year, date, closed or short day, and a notice for visitors"
+  />
+  <ul>
+    <li>
+      <strong>One day</strong> happens once. <strong>Every year</strong> comes back
+      by itself, like Christmas.
+    </li>
+    <li>
+      <strong>Closed all day</strong>, or a <strong>Short day</strong> with its own
+      times.
+    </li>
+    <li>
+      If a one-time day lands on a yearly one, the one-time day wins. So this
+      year's odd hours don't mess up next year.
+    </li>
+    <li>
+      <strong>Tell visitors with a banner</strong> puts up a notice from three days
+      before until the day is over. Then it comes down by itself.
+    </li>
+  </ul>
+
+  <h3 id="banner">Announcement banner</h3>
+  <p>The strip across the very top of every page.</p>
+  <Shot
+    name="site-banner"
+    alt="The News page with a dark banner across the top reading Welcome 2027, get down here today to check out our New Years sale!"
+  />
+  <Shot
+    name="banner-edit"
+    small
+    alt="The banner screen: a preview, the on switch, the message, a link, and a date to stop showing"
+  />
+  <ul>
+    <li>
+      <strong>Message</strong>: up to 200 characters, plain words. Short is
+      better, especially on phones.
+    </li>
+    <li>
+      <strong>Link when tapped</strong>: optional. Use a page of yours like <code
+        >/shop/sale</code
+      >, or a full address starting with <code>https://</code>. The whole banner
+      becomes the link.
+    </li>
+    <li>
+      <strong>Stops showing on</strong>: the banner is gone <em>on</em> that date,
+      so for a sale that ends on the 15th, put the 16th.
+    </li>
+    <li>
+      <strong>The switch</strong>: off hides it and keeps the words for next
+      time.
+    </li>
+    <li>
+      Visitors can close it with the ×. They'll see it again next visit, or as
+      soon as you change the words.
+    </li>
+  </ul>
+
+  <h3 id="closure-notice">When a closure takes over the banner</h3>
+  <p>
+    There's only room for one strip. While a holiday or Close for today has a
+    notice up, it shows <em>instead of</em> your banner. Your banner isn't touched,
+    and comes back when the notice ends. Shop tells you in yellow when this is happening.
+  </p>
+  <Shot
+    name="site-closure"
+    alt="The same page with the banner replaced by: We're closed Monday, January 4 (Inventory day)."
+  />
+  <Shot
+    name="shop-closure"
+    alt="The Shop screen with a yellow line saying a closure notice is showing through January 4"
+  />
+  <p class="guide-note">
+    The banner is only words. Writing "closed Friday" in it doesn't close the
+    shop: the site still says open and still offers Friday pickups. Add a
+    holiday instead, and let it put the notice up for you.
+  </p>
+
+  <h3 id="sale-link">Sale page link</h3>
+  <p>
+    This switch shows or hides "Sale" in the site menu. That's all it does. It
+    doesn't start or stop a sale.
+  </p>
+  <p>
+    What's on the Sale page comes from Square: any product with a <strong
+      >Sale Price</strong
+    >. <a href="#sale-price">How to put something on sale</a>.
+  </p>
+  <Shot
+    name="sale-page"
+    alt="The Sale page, with Sale in the menu and products showing a percent off and the old price crossed out"
+  />
+  <p>
+    A good order: set the sale prices in Square, check the page at <code
+      >/shop/sale</code
+    >, switch the link on, then put up a banner that links to it. When it's
+    over, do the same in reverse.
+  </p>
+
+  <h3 id="shop-info">Shop info</h3>
+  <Shot
+    name="info"
+    small
+    alt="Shop info: business name, address, phone, email and the social profiles"
+  />
+  <ul>
+    <li>
+      Your address, phone and email show at the bottom of every page and on The
+      Shop page. All of them are required.
+    </li>
+    <li>
+      <strong>Social profiles</strong> save one at a time. Paste the full address
+      of your page. Remove one by mistake and you have a few seconds to undo.
+    </li>
+  </ul>
+
+  <h3 id="policies">Policies</h3>
+  <Shot
+    name="policies"
+    small
+    alt="The four policies, Privacy, Return, Shipping and Terms and Conditions, each with Edit and View"
+  />
+  <p>
+    The four pages linked at the bottom of the site. They use the same editor as
+    posts: edit one, then press <strong>Publish changes</strong>. They can be
+    changed but not removed, because a shop has to have them.
+  </p>
+</Chapter>

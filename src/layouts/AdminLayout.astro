@@ -17,6 +17,7 @@ import {
   sectionHref,
   tabs,
 } from '@/lib/admin/navigation';
+import { guideFor } from '@/lib/admin/guide';
 import { helpFor } from '@/lib/admin/help';
 import { buttonClasses, inputClasses } from '@/lib/admin/ui';
 
@@ -248,7 +249,19 @@ const nonce = Astro.locals.nonce;
                 <li>{line}</li>
               ))}
             </ul>
-            <form method="dialog" class="mt-5 flex justify-end">
+            <form
+              method="dialog"
+              class="mt-5 flex flex-wrap items-center justify-between gap-3"
+            >
+              {/* A tab of its own: this can be open over something half typed. */}
+              <a
+                href={guideFor(Astro.url.pathname)}
+                target="_blank"
+                rel="noopener"
+                class="flex min-h-11 items-center text-sm font-semibold underline underline-offset-2"
+              >
+                More in the user guide
+              </a>
               <button class="min-h-11 border-2 border-(--border-primary) px-4 text-sm font-semibold hover:bg-(--surface-secondary)">
                 Close
               </button>

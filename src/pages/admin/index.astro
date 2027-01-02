@@ -9,6 +9,7 @@
  * cannot load says so by itself (src/lib/admin/today.ts never rejects).
  */
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
 import Flash from '@/components/admin/Flash.astro';
 import NewPostButton from '@/components/admin/NewPostButton.astro';
 import TodayToDo from '@/components/admin/TodayToDo.astro';
@@ -50,7 +51,19 @@ const dev = adminSections.find((s) => s.quiet);
   description="What needs you, and what customers see right now."
   titleBar
 >
-  <NewPostButton slot="actions" responsive />
+  <div slot="actions" class="flex gap-1">
+    {/* The narrowest phones have no room for it; it is under ⋯ there too. */}
+    <Button
+      href="/admin/guide"
+      variant="outline"
+      aria-label="User guide"
+      class="min-h-12 max-lg:px-3 max-[359px]:hidden lg:px-6"
+    >
+      <span class="lg:hidden">Guide</span>
+      <span class="max-lg:hidden">User guide</span>
+    </Button>
+    <NewPostButton responsive />
+  </div>
 
   <div class="mx-auto max-w-340">
     {done && <Flash tone={done.tone}>{done.text}</Flash>}

@@ -1,0 +1,158 @@
+---
+import Chapter from './Chapter.astro';
+import Shot from './Shot.astro';
+---
+
+<Chapter id="orders">
+  <p>
+    Four tabs: <strong>To ship</strong>, <strong>Pick up</strong>, <strong
+      >Waiting</strong
+    > and <strong>Done</strong>. Paid orders show up by themselves.
+  </p>
+
+  <h3 id="to-ship">To ship</h3>
+  <Shot
+    name="to-ship"
+    alt="To ship: three orders on the left, the open one on the right with its item, address, tracking box and Mark shipped and email button"
+    caption="Pick an order on the left and its slip opens on the right."
+  />
+  <ol>
+    <li>
+      Pack the order. <strong>Copy</strong> grabs the address, email or phone.
+    </li>
+    <li>
+      Paste the <strong>tracking number</strong>. USPS, UPS and FedEx fill in by
+      themselves.
+    </li>
+    <li>
+      Press <strong>Mark shipped and email</strong>. It asks first, then emails
+      the customer and marks the order shipped in Square.
+    </li>
+  </ol>
+  <p>
+    No tracking number? You can still ship it. The email goes out without one,
+    and the question reminds you.
+  </p>
+  <Shot
+    name="ship-confirm"
+    small
+    alt="The question before shipping, with a warning that there is no tracking number"
+  />
+  <p class="guide-note">
+    You buy the shipping label wherever you normally do. The admin doesn't make
+    labels.
+  </p>
+
+  <h3 id="packing-slips">Packing slips and addresses</h3>
+  <p>
+    <strong>Print slips</strong> prints a slip for every order showing, two to a page.
+    Cut along the line and drop one in each box. There are no prices on them, so they're
+    fine for gifts. <strong>Copy addresses</strong> copies them all at once. Print
+    slips needs a computer.
+  </p>
+  <Shot
+    name="slips"
+    small
+    alt="A printed page with two packing slips and a cut line between them"
+  />
+
+  <h3 id="pick-up">Pick up</h3>
+  <Shot
+    name="pickup"
+    alt="Pick up: three orders, the open one showing Send ready email and Mark as picked up"
+  />
+  <ol>
+    <li>
+      Bag the order, then press <strong>Send ready email</strong>. Nothing sends
+      this for you, so the customer won't know until you press it.
+    </li>
+    <li>
+      The order stays on the list, marked with the day you told them. The button
+      becomes <strong>Send reminder</strong> in case they forget.
+    </li>
+    <li>
+      When they've got it, press <strong>Mark as picked up</strong>. That
+      finishes the order in Square. No email goes out, and it can't be undone.
+    </li>
+  </ol>
+  <p>
+    "Past pick up time" means the time they were promised has gone by. Check
+    that it's bagged and that you've told them.
+  </p>
+
+  <h3 id="waiting">Waiting</h3>
+  <p>
+    When a size is sold out, customers can leave their email to hear when it's
+    back. This is that list, grouped by size.
+  </p>
+  <Shot
+    name="waiting"
+    alt="Waiting: sizes with the people waiting on each, one in stock with its email button on and one out of stock with it off"
+  />
+  <ul>
+    <li>
+      The email button stays off until Square shows that size in stock. Add the
+      stock in Square first.
+    </li>
+    <li>
+      <strong>Email people</strong> writes to everyone on that size and takes them
+      off the list.
+    </li>
+    <li>
+      <strong>Stop waiting</strong> clears the size and emails nobody. You get a few
+      seconds to undo.
+    </li>
+    <li>
+      It's also a good list to read before you order. If six people want a 9.5,
+      there's your answer.
+    </li>
+  </ul>
+
+  <h3 id="done">Done</h3>
+  <p>The last 50 finished orders. Open one to fix a tracking number.</p>
+  <Shot
+    name="done"
+    alt="Done: finished orders, the open one showing its tracking number with Update tracking and Update and email"
+  />
+  <ul>
+    <li>
+      <strong>Update tracking</strong> corrects the number in Square and tells nobody.
+    </li>
+    <li>
+      <strong>Update and email</strong> also sends the customer another shipping email
+      with the new number.
+    </li>
+  </ul>
+
+  <h3 id="hide">Hiding an order</h3>
+  <p>
+    <strong>Hide from list</strong> is for an order you've dealt with some other way.
+    It only tidies this list: Square is not changed and nobody is emailed. Find it
+    again at the bottom of Done, under <strong>Hidden orders</strong>.
+  </p>
+
+  <h3 id="find-order">Finding an order</h3>
+  <p>
+    Type a name, email, phone or order number in the box at the top. It filters
+    the list as you type. Press <strong>Enter</strong> to look through every list
+    at once.
+  </p>
+
+  <h3 id="refunds">Refunds</h3>
+  <p>Refunds and cancellations are done in Square, not here.</p>
+
+  <h3 id="orders-phone">On a phone</h3>
+  <p>
+    Tap an order and it fills the screen, with the button you need at the
+    bottom. The arrow at the top left goes back to the list. <strong
+      >Call</strong
+    > and <strong>Text</strong> use your phone.
+  </p>
+  <div class="guide-phones">
+    <Shot name="phone-orders" alt="The To ship list on a phone" />
+    <Shot
+      name="phone-order"
+      alt="One order on a phone, with the tracking box and Mark shipped and email at the bottom"
+    />
+  </div>
+</Chapter>

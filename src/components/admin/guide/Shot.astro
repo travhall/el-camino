@@ -1,0 +1,36 @@
+---
+// A picture in the user guide: a file in src/assets/guide, without the `.webp`.
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  name: string;
+  /** What the picture shows, for someone who cannot see it. */
+  alt: string;
+  caption?: string;
+  /** A dialog or one small part, drawn no bigger than it is in the admin. */
+  small?: boolean;
+}
+
+const files = import.meta.glob<{ default: ImageMetadata }>(
+  '@/assets/guide/*.webp',
+  { eager: true }
+);
+
+const { name, alt, caption, small = false } = Astro.props;
+const file = Object.entries(files).find(([path]) =>
+  path.endsWith(`/${name}.webp`)
+)?.[1].default;
+if (!file) throw new Error(`No picture src/assets/guide/${name}.webp`);
+---
+
+<figure class:list={[small && 'is-small']}>
+  <img
+    src={file.src}
+    width={file.width}
+    height={file.height}
+    alt={alt}
+    loading="lazy"
+    decoding="async"
+  />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

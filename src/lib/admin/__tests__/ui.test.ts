@@ -16,7 +16,12 @@ describe('buttonClasses', () => {
   });
 
   it('keeps a 44px touch target below lg for every variant and size', () => {
-    for (const variant of ['primary', 'secondary', 'quiet-danger'] as const) {
+    for (const variant of [
+      'primary',
+      'secondary',
+      'outline',
+      'quiet-danger',
+    ] as const) {
       for (const size of ['sm', 'md'] as const) {
         expect(
           buttonClasses({ variant, size }),
@@ -35,17 +40,22 @@ describe('buttonClasses', () => {
   });
 
   it('gives each variant a different look', () => {
-    const all = (['primary', 'secondary', 'quiet-danger'] as const).map((v) =>
-      buttonClasses({ variant: v })
-    );
-    expect(new Set(all).size).toBe(3);
+    const all = (
+      ['primary', 'secondary', 'outline', 'quiet-danger'] as const
+    ).map((v) => buttonClasses({ variant: v }));
+    expect(new Set(all).size).toBe(all.length);
     expect(buttonClasses({ variant: 'quiet-danger' })).toContain(
       'border-dashed'
     );
   });
 
   it('never sets two border widths on one button', () => {
-    for (const variant of ['primary', 'secondary', 'quiet-danger'] as const) {
+    for (const variant of [
+      'primary',
+      'secondary',
+      'outline',
+      'quiet-danger',
+    ] as const) {
       const widths = buttonClasses({ variant })
         .split(' ')
         .filter((t) => /^border(-[0-9])?$/.test(t));

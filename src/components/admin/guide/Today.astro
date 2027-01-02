@@ -1,0 +1,97 @@
+---
+import Chapter from './Chapter.astro';
+import Shot from './Shot.astro';
+---
+
+<Chapter id="today">
+  <p>
+    Start here. The left side is your to-do list. The right side is what
+    customers see at this moment.
+  </p>
+  <Shot
+    name="today"
+    alt="The Today screen: a to-do list on the left, hours, banner and Sale link on the right, recent activity below them"
+  />
+
+  <h3 id="to-do">To do</h3>
+  <p>
+    Work from the top. Tap a row to open it and finish the job right there,
+    without leaving the page. In order, you'll see:
+  </p>
+  <ol>
+    <li>
+      <strong>Emails that didn't send.</strong> A customer was meant to hear from
+      you and didn't.
+    </li>
+    <li><strong>Orders to ship.</strong></li>
+    <li><strong>Orders to pick up.</strong></li>
+    <li>
+      <strong>Sizes that are back.</strong> People asked about a size, and Square
+      now shows it in stock. <strong>Email 2 people</strong> tells them all.
+    </li>
+  </ol>
+  <p>
+    A yellow label means something has been sitting a while: a package waiting
+    for days, or a pick up past its time. When it says "Nothing waiting", you're
+    done.
+  </p>
+
+  <h3 id="failed-email">When an email didn't send</h3>
+  <Shot
+    name="failed-email"
+    small
+    alt="A failed email opened on Today, with Send again and Mark as handled"
+  />
+  <ul>
+    <li>
+      <strong>Send again</strong> tries once more. It usually works the second time.
+    </li>
+    <li>
+      <strong>Mark as handled</strong> clears the row and sends nothing. Use it after
+      you've called or emailed the customer yourself.
+    </li>
+  </ul>
+
+  <h3 id="close-today">Closing early or for the day</h3>
+  <p>
+    <strong>Close for today</strong> is for a sick day or a snow day. It asks first,
+    then the site says you're closed until tomorrow.
+  </p>
+  <Shot
+    name="close-for-today"
+    small
+    alt="The Close for today question, with a box to tell visitors with a banner and the words to use"
+  />
+  <ul>
+    <li>
+      Tick <strong>Tell visitors with a banner</strong> to put a notice across the
+      top of the site. Change the words if you like.
+    </li>
+    <li>
+      It ends by itself. Tomorrow you're back on your normal hours and the
+      notice is gone.
+    </li>
+    <li>
+      Changed your mind? Press <strong>Back to regular hours</strong>.
+    </li>
+  </ul>
+
+  <h3 id="today-switches">The two switches</h3>
+  <ul>
+    <li>
+      <strong>Banner</strong> turns your announcement on or off. The words are kept
+      when it's off. <a href="#banner">More about the banner</a>.
+    </li>
+    <li>
+      <strong>Sale page link</strong> shows or hides "Sale" in the site menu. <a
+        href="#sale-link">More about the Sale link</a
+      >.
+    </li>
+  </ul>
+
+  <h3 id="activity">Recent activity</h3>
+  <p>
+    Who changed what, and when. Handy if the hours look wrong and you want to
+    know who touched them. Customer names are never written there.
+  </p>
+</Chapter>

@@ -123,7 +123,12 @@ transformation must be added to that list too.
   landing page. Only Orders has tabs. The layout draws all of this and the
   `Page - Section` title from the tree; pages do not render their own sub-nav.
   `src/lib/admin/help.ts` holds the "?" text for a screen (it replaced the Help
-  pages): change it when a button changes. A screen with its own bottom bar
+  pages): change it when a button changes. The long version is the user guide
+  (`/admin/guide`, one chapter a file in `src/components/admin/guide/`, pictures
+  in `src/assets/guide/`), which each "?" links into (`src/lib/admin/guide.ts`).
+  Change its chapter and picture too, then remake its PDF with
+  `scripts/guide-pdf.mjs`. The PDF's address needs no sign-in, so a picture must
+  never show a real customer. A screen with its own bottom bar
   passes `hideBottomNav` to `AdminLayout`. The number on Orders is fetched after
   load from `/api/admin/order-count`, so Square never holds up a page; the last
   one is kept in the `admin-orders` cookie (`orderCounts.ts`) and drawn by the

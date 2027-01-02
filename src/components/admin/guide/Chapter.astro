@@ -1,0 +1,19 @@
+---
+// One chapter of the user guide. `id` is an entry in src/lib/admin/guide.ts.
+import { BAND_HEADING } from '@/lib/admin/ui';
+import { CHAPTERS, type ChapterId } from '@/lib/admin/guide';
+
+interface Props {
+  id: ChapterId;
+}
+
+const { id } = Astro.props;
+const chapter = CHAPTERS.find((one) => one.id === id)!;
+---
+
+<section class="guide-chapter" aria-labelledby={id}>
+  <h2 id={id} class={BAND_HEADING}>{chapter.title}</h2>
+  <div class="guide-text">
+    <slot />
+  </div>
+</section>

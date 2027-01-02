@@ -1,0 +1,268 @@
+---
+import Chapter from './Chapter.astro';
+import Shot from './Shot.astro';
+---
+
+<Chapter id="inside-a-post">
+  <p>
+    Write on the left. The cover photo and settings are on the right, or under
+    the post on a phone. The dark bar adds things where your cursor is.
+  </p>
+  <Shot
+    name="editor"
+    alt="The post editor: title and text on the left under a dark bar, the cover photo, section, tags and summary on the right"
+  />
+
+  <h3 id="text">Text</h3>
+  <Shot
+    name="toolbar"
+    alt="The dark bar: bold, italic, two heading sizes, link, lists and quote, then Photo, Video, Product, Event and Divider"
+  />
+  <ul>
+    <li><strong>B</strong> and <strong>I</strong>: bold and italic.</li>
+    <li>
+      <strong>H2</strong> and <strong>H3</strong>: a heading and a smaller
+      heading. Use H2 first.
+    </li>
+    <li>
+      <strong>Link</strong>: select some words, press it, paste the address.
+    </li>
+    <li><strong>Lists</strong>: dots or numbers.</li>
+    <li>
+      <strong>Quote</strong>: a big quote with a box for who said it.
+    </li>
+    <li><strong>Divider</strong>: a line between two parts.</li>
+  </ul>
+  <Shot
+    name="site-quote"
+    alt="A quote on the site, in large type with the name under it"
+    caption="A quote on the site."
+  />
+  <p>
+    On a phone the bar is at the bottom. <strong>+ Add</strong> opens the rest of
+    it.
+  </p>
+  <div class="guide-phones">
+    <Shot
+      name="phone-editor"
+      alt="The editor on a phone, with a short dark bar at the bottom"
+    />
+    <Shot
+      name="phone-editor-add"
+      alt="The same with Add open: photo, video, product, event and divider"
+    />
+  </div>
+
+  <h3 id="moving">Moving and removing things</h3>
+  <p>
+    Every photo, video, product block and event has <strong>↑</strong> and <strong
+      >↓</strong
+    > to move it, and <strong>Remove</strong> to take it out.
+  </p>
+
+  <h3 id="cover">Cover photo</h3>
+  <p>
+    The cover is the photo on the News card, the home page and the top of the
+    post. Wide or square both work. Keep what matters near the middle, because
+    it gets cropped to a square in some places.
+  </p>
+  <p>
+    Without one, the post borrows the first photo inside it. <a href="#no-cover"
+      >See what happens with no photo at all</a
+    >.
+  </p>
+
+  <h3 id="photos">Photos</h3>
+  <Shot
+    name="photo-block"
+    small
+    alt="A photo in the editor, with boxes for a description and a caption"
+  />
+  <ul>
+    <li>
+      <strong>Describe the photo</strong> for people who can't see it, and for Google.
+      A few plain words.
+    </li>
+    <li>
+      <strong>Caption</strong> is optional and shows under the photo.
+    </li>
+    <li>
+      Two photos in a row, with no text between them, sit side by side on the
+      site.
+    </li>
+    <li>
+      Photos straight off your phone are fine. They're made smaller, and the
+      location they were taken at is removed.
+    </li>
+  </ul>
+  <Shot
+    name="site-photos"
+    alt="A post on the site with two photos side by side under the text"
+    caption="Two photos in a row share the width."
+  />
+
+  <h3 id="videos">Videos</h3>
+  <Shot
+    name="video-menu"
+    alt="The Video button open, offering Upload a clip and Paste a link"
+  />
+  <ul>
+    <li>
+      <strong>Paste a link</strong> works with YouTube, Vimeo, Instagram and TikTok.
+      Copy the address of the video and paste it in.
+    </li>
+    <li>
+      <strong>Upload a clip</strong> sends one from your phone or computer, up to
+      100 MB. Longer than that, put it on YouTube and paste the link.
+    </li>
+  </ul>
+  <Shot name="video-link" small alt="The box to paste a video's address" />
+  <Shot
+    name="site-video"
+    alt="A YouTube video on the site, running the full width of the post"
+    caption="A pasted YouTube link on the site."
+  />
+
+  <h3 id="products">Products</h3>
+  <p>
+    This is the one that sells boards. Press <strong>Product</strong>, tap the
+    ones you want, then press <strong>Add</strong>.
+  </p>
+  <Shot
+    name="picker"
+    alt="The product picker: search, brand, sort and category filters over the shop's products, three of them picked"
+  />
+  <ul>
+    <li>
+      Search by name or brand, or narrow it by category. <strong
+        >In stock only</strong
+      > starts ticked.
+    </li>
+    <li>
+      The numbers show the order you picked them. Change it in the strip along
+      the bottom.
+    </li>
+    <li>
+      Up to 50 in one block, and a post can have as many blocks as you like.
+    </li>
+  </ul>
+  <p>
+    Once they're in, pick a layout. <strong>Edit Products</strong> opens the picker
+    again, and <strong>×</strong> takes one out.
+  </p>
+  <Shot
+    name="product-block"
+    small
+    alt="A product block in the editor with Grid, Swipe row and List buttons and the products under them"
+  />
+
+  <h3 id="product-layouts">The three layouts</h3>
+  <p><strong>Grid</strong> shows them all at once. Best for two to eight.</p>
+  <Shot name="products-grid" alt="Four products in a grid on the site" />
+  <p>
+    <strong>Swipe row</strong> is one row that slides sideways. Best for a lot of
+    them, like a whole new drop. With only one or two products it draws as a grid,
+    since there's nothing to swipe.
+  </p>
+  <Shot
+    name="products-swipe"
+    alt="Products in one row, the last one cut off at the edge to show there are more"
+  />
+  <p>
+    <strong>List</strong> is small rows with a small photo. Best when the words matter
+    more than the pictures.
+  </p>
+  <Shot name="products-list" alt="Four products as small rows" />
+  <p>
+    <strong>Just one product</strong> in the whole post sits beside your first paragraph
+    on a computer, whichever layout you chose. On a phone it goes under the text.
+  </p>
+  <Shot
+    name="site-one-product"
+    alt="A post on the site with one deck beside the text"
+  />
+
+  <h3 id="product-changes">What happens to products later</h3>
+  <ul>
+    <li>
+      <strong>The price or stock changes.</strong> The post follows Square by itself.
+      You never edit a price in a post.
+    </li>
+    <li>
+      <strong>It sells out.</strong> It stays in the post, greyed and marked "Out
+      of Stock". Customers can ask to hear when it's back.
+    </li>
+    <li>
+      <strong>It's deleted from Square.</strong> The site quietly leaves it out. The
+      post turns yellow in your list, and the editor shows which one. Press <strong
+        >Find it again</strong
+      > to pick its replacement, or × to drop it.
+    </li>
+    <li>
+      <strong>Someone taps it.</strong> On a phone it opens the product page. On a
+      computer there's also a quick look that opens over the post.
+    </li>
+  </ul>
+  <Shot
+    name="product-missing"
+    small
+    alt="A product block with one marked as not in the shop any more, and a Find it again button"
+  />
+
+  <h3 id="events">Events</h3>
+  <Shot
+    name="event-form"
+    small
+    alt="The event form: name, date, times, location, description, sign-up link and photo"
+  />
+  <ul>
+    <li>Only the name and date are required.</li>
+    <li>
+      A <strong>sign-up link</strong> adds a button. Tick <strong
+        >Registration required</strong
+      > if people can't just turn up.
+    </li>
+    <li>
+      With one event in the post, the date, time and place go right under the
+      title. With several, each gets its own card.
+    </li>
+    <li>
+      Adding an event also turns on the <strong>Event</strong> switch in the settings,
+      which files the post under Events on News.
+    </li>
+  </ul>
+  <Shot
+    name="site-event"
+    alt="An event post on the site, with the date, time and place under the title"
+  />
+
+  <h3 id="post-settings">The settings beside the post</h3>
+  <dl>
+    <div>
+      <dt>Section</dt>
+      <dd>The one shelf it sits on.</dd>
+    </div>
+    <div>
+      <dt>Tags</dt>
+      <dd>Type a word and press Add. Reuse the ones it suggests.</dd>
+    </div>
+    <div>
+      <dt>Summary</dt>
+      <dd>
+        The line or two under the title on cards, and what shows when someone
+        shares the link. Leave it empty to use your first paragraph.
+      </dd>
+    </div>
+    <div>
+      <dt>Event</dt>
+      <dd>Marks it as an event on News.</dd>
+    </div>
+    <div>
+      <dt>Big card on home</dt>
+      <dd>
+        Gives it the big spot. Unlike the rest, this acts at once, without
+        publishing.
+      </dd>
+    </div>
+  </dl>
+</Chapter>

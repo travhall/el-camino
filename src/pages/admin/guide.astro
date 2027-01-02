@@ -1,0 +1,68 @@
+---
+// The user guide for the shop: one long page, so the browser's own search finds
+// anything in it. The PDF beside it is this page, printed
+// (scripts/guide-pdf.mjs). The words are in src/components/admin/guide/.
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/admin/Button.astro';
+import Start from '@/components/admin/guide/Start.astro';
+import Today from '@/components/admin/guide/Today.astro';
+import Orders from '@/components/admin/guide/Orders.astro';
+import Posts from '@/components/admin/guide/Posts.astro';
+import PostParts from '@/components/admin/guide/PostParts.astro';
+import PostsOnSite from '@/components/admin/guide/PostsOnSite.astro';
+import Shop from '@/components/admin/guide/Shop.astro';
+import Square from '@/components/admin/guide/Square.astro';
+import HowTo from '@/components/admin/guide/HowTo.astro';
+import { CHAPTERS } from '@/lib/admin/guide';
+import pdf from '@/assets/guide/el-camino-admin-guide.pdf?url';
+import '@/styles/admin-guide.css';
+---
+
+<AdminLayout
+  title="User guide"
+  description="How to run the shop's website, with pictures."
+>
+  <Button
+    slot="actions"
+    href={pdf}
+    target="_blank"
+    rel="noopener"
+    variant="outline"
+    aria-label="Print or save PDF"
+    class="min-h-12 max-lg:px-3 lg:px-6"
+  >
+    <span class="lg:hidden">PDF</span>
+    <span class="max-lg:hidden">Print or save PDF</span>
+  </Button>
+
+  <div class="guide">
+    {/* Paper only: the screen has its title in the page's own header. */}
+    <p class="guide-title" aria-hidden="true">
+      El Camino admin: how to run the site
+    </p>
+
+    <nav aria-label="Chapters" class="guide-nav">
+      <ol>
+        {
+          CHAPTERS.map(({ id, title }) => (
+            <li>
+              <a href={`#${id}`}>{title}</a>
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+
+    <div class="min-w-0">
+      <Start />
+      <Today />
+      <Orders />
+      <Posts />
+      <PostParts />
+      <PostsOnSite />
+      <Shop />
+      <Square />
+      <HowTo />
+    </div>
+  </div>
+</AdminLayout>

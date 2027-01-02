@@ -144,7 +144,7 @@ const EDITOR: Help = {
   lines: [
     'What you type saves by itself; "Saved" shows when it has.',
     'Publish puts it on the site. Until then only Preview shows it.',
-    'Add photos, clips, Products and events from the buttons under the text.',
+    'Add photos, clips, Products and events from the dark bar.',
     'Move to Trash can be undone from the Posts list for a while.',
   ],
 };

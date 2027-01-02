@@ -419,8 +419,10 @@ const HEADING = [BAND_HEADING, 'max-md:sr-only'];
                 'Adding products in Square',
                 'Names, photos, prices, stock and sales',
               ],
-            ].map(([href, label, value]) => (
-              <a href={href} data-sheet={label} class={LINK}>
+              // The whole page, not a sheet: it is long and has its own links
+              ['/admin/guide', 'User guide', 'How everything here works', ''],
+            ].map(([href, label, value, sheet = label]) => (
+              <a href={href} data-sheet={sheet || undefined} class={LINK}>
                 <span class="min-w-0">
                   <span class={TITLE}>{label}</span>
                   <span class={META}>{value}</span>

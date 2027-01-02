@@ -33,6 +33,7 @@ export const adminSections: NavSection[] = [
     items: [
       { label: 'Today', href: ADMIN_HOME },
       { label: 'Recent activity', href: '/admin/activity', hidden: true },
+      { label: 'User guide', href: '/admin/guide', hidden: true },
     ],
   },
   {

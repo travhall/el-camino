@@ -1,0 +1,107 @@
+---
+import Chapter from './Chapter.astro';
+
+const ANSWERS: [question: string, answer: string, href: string][] = [
+  ['Close for the day', 'Today, Close for today.', '#close-today'],
+  [
+    'Close for a holiday',
+    'Shop, Edit hours and holidays, Add a holiday.',
+    '#holidays',
+  ],
+  ['Change my normal hours', 'Shop, Edit hours and holidays.', '#hours'],
+  ['Put up an announcement', 'Shop, Announcement banner.', '#banner'],
+  ['Run a sale', 'Sale Price in Square, then the Sale link.', '#sale-price'],
+  ['Ship an order', 'Orders, To ship.', '#to-ship'],
+  [
+    'Tell someone their order is ready',
+    'Orders, Pick up, Send ready email.',
+    '#pick-up',
+  ],
+  ['Fix a tracking number', 'Orders, Done, open the order.', '#done'],
+  ['Get back an order I hid', 'Orders, Done, Hidden orders.', '#hide'],
+  ['Give a refund', 'In Square.', '#refunds'],
+  ['Write a post', 'Today or Posts, New post.', '#new-post'],
+  ['Show products in a post', 'In the editor, Product.', '#products'],
+  [
+    'Choose what is biggest on the home page',
+    'Posts, ⋯, Make big card on home.',
+    '#big-card',
+  ],
+  ['Add a section', 'Posts, Edit sections.', '#sections'],
+  [
+    'Get back a post I trashed',
+    'Posts, All, Trash at the bottom.',
+    '#post-menu',
+  ],
+  ['Change a policy', 'Shop, Policies.', '#policies'],
+];
+---
+
+<Chapter id="how-do-i">
+  <h3 id="quick-answers">Quick answers</h3>
+  <dl>
+    {
+      ANSWERS.map(([question, answer, href]) => (
+        <div>
+          <dt>
+            <a href={href}>{question}</a>
+          </dt>
+          <dd>{answer}</dd>
+        </div>
+      ))
+    }
+  </dl>
+
+  <h3 id="something-wrong">Something looks wrong</h3>
+  <dl>
+    <div>
+      <dt>My change isn't on the site</dt>
+      <dd>
+        Give it five minutes and reload. For a post, check that it doesn't still
+        say "unpublished changes". For hours or the banner, check that you
+        pressed Save.
+      </dd>
+    </div>
+    <div>
+      <dt>The site says closed and we're open</dt>
+      <dd>
+        Look at "Right now" in <a href="#hours">Hours and status</a>. It should
+        be on Follow hours. Then check for a holiday.
+      </dd>
+    </div>
+    <div>
+      <dt>My banner isn't showing</dt>
+      <dd>
+        Check the switch and the end date. If Shop says a closure notice is up,
+        your banner is waiting behind it. You may also have closed it with the ×
+        in your own browser.
+      </dd>
+    </div>
+    <div>
+      <dt>A product isn't on the site</dt>
+      <dd>In Square, check that it has a category, stock and a price.</dd>
+    </div>
+    <div>
+      <dt>The button to email people waiting is grey</dt>
+      <dd>Square shows none in stock. Add the stock there first.</dd>
+    </div>
+    <div>
+      <dt>Publish is greyed out</dt>
+      <dd>There's nothing new to publish.</dd>
+    </div>
+    <div>
+      <dt>A list says it could not load</dt>
+      <dd>
+        Square may be having a moment. Reload in a minute. Nothing is lost: your
+        orders are in Square either way.
+      </dd>
+    </div>
+    <div>
+      <dt>I can't sign in</dt>
+      <dd>
+        After eight wrong tries you wait 15 minutes. If you've forgotten the
+        password, ask Travis for a new one.
+      </dd>
+    </div>
+  </dl>
+</Chapter>

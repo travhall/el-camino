@@ -1,0 +1,258 @@
+/* The user guide (/admin/guide). Plain HTML in the chapters, styled from here,
+   on screen and for its PDF (scripts/guide-pdf.mjs). */
+
+.guide {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.guide-title {
+  display: none;
+}
+
+.guide-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: start;
+}
+
+.guide-nav ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.guide-nav li a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
+  background: var(--surface-secondary);
+  color: var(--content-heading);
+  font-weight: 600;
+}
+
+.guide-nav li a:hover {
+  background: var(--surface-tertiary);
+}
+
+.guide-nav li a:focus-visible {
+  outline: 2px solid var(--content-body);
+  outline-offset: -2px;
+}
+
+@media (width >= 64rem) {
+  .guide {
+    grid-template-columns: 15rem minmax(0, 60rem);
+  }
+
+  .guide-nav {
+    position: sticky;
+    top: calc(var(--admin-header) + 0.5rem);
+  }
+
+  .guide-nav ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.guide-chapter + .guide-chapter {
+  margin-top: 3rem;
+}
+
+.guide :is(h2, h3) {
+  scroll-margin-top: calc(var(--admin-header) + 0.5rem);
+}
+
+.guide-text {
+  padding: 1rem 0.25rem 0;
+  color: var(--content-body);
+  line-height: 1.6;
+}
+
+.guide-text > * + * {
+  margin-top: 0.75rem;
+}
+
+/* Words stop at a readable width; pictures use all of it */
+.guide-text > :is(p, ul, ol, dl) {
+  max-width: 42rem;
+}
+
+.guide-text h3 {
+  margin-top: 2.25rem;
+  color: var(--content-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.guide-text > h3:first-child {
+  margin-top: 0;
+}
+
+.guide-text :is(ul, ol) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+
+.guide-text ol {
+  list-style: decimal;
+}
+
+.guide-text li::marker {
+  color: var(--content-meta);
+}
+
+.guide-text strong {
+  font-weight: 700;
+}
+
+.guide-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-text code {
+  padding: 0.125rem 0.375rem;
+  background: var(--surface-tertiary);
+  font-size: 0.875em;
+}
+
+.guide-text dl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-text dl > div {
+  display: grid;
+  gap: 0.125rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface-secondary);
+}
+
+@media (width >= 40rem) {
+  .guide-text dl > div {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+}
+
+.guide-text dt {
+  color: var(--content-heading);
+  font-weight: 700;
+}
+
+.guide-text .guide-note {
+  padding: 0.75rem 1rem;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.guide-text figure {
+  margin-block: 1.25rem;
+}
+
+.guide-text img {
+  width: 100%;
+  height: auto;
+  border: 4px solid var(--surface-tertiary);
+}
+
+.guide-text figcaption {
+  margin-top: 0.375rem;
+  color: var(--content-meta);
+  font-size: 0.875rem;
+}
+
+.guide-text .is-small {
+  max-width: 28rem;
+}
+
+.guide-phones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 15rem));
+  gap: 1rem;
+}
+
+.guide-phones figure {
+  margin-block: 0.5rem;
+}
+
+@media print {
+  /* A page of its own: admin.css prints with no margin, for packing slips */
+  @page guide {
+    size: letter;
+    margin: 16mm 18mm;
+  }
+
+  .guide {
+    display: block;
+    page: guide;
+    font-size: 10.5pt;
+  }
+
+  body:has(.guide) {
+    background: white;
+  }
+
+  body:has(.guide) > :not(#main-content) {
+    display: none !important;
+  }
+
+  .guide-title {
+    display: block;
+    margin-bottom: 1.5rem;
+    color: var(--content-heading);
+    font-family: var(--font-display);
+    font-size: 26pt;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .guide-nav {
+    position: static;
+    margin-bottom: 2rem;
+  }
+
+  .guide-nav ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .guide-chapter + .guide-chapter {
+    break-before: page;
+    margin-top: 0;
+  }
+
+  .guide-text > * {
+    max-width: none !important;
+  }
+
+  .guide-text h3 {
+    break-after: avoid;
+  }
+
+  .guide-text :is(li, dl > div, figure, .guide-note) {
+    break-inside: avoid;
+  }
+
+  .guide-text img {
+    width: auto;
+    max-width: 100%;
+    max-height: 78mm;
+    border-width: 2px;
+  }
+
+  .guide-text .is-small {
+    max-width: 90mm !important;
+  }
+
+  .guide-phones {
+    grid-template-columns: repeat(3, 45mm);
+  }
+}

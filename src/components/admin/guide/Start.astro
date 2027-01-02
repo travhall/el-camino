@@ -1,0 +1,110 @@
+---
+import Chapter from './Chapter.astro';
+import Shot from './Shot.astro';
+---
+
+<Chapter id="start">
+  <p>
+    The admin runs everything on the website except the products themselves.
+    Products, prices and stock live in Square, and the site follows Square. Your
+    orders, your posts, your hours and your banner are all here.
+  </p>
+
+  <h3 id="signing-in">Signing in</h3>
+  <p>
+    Go to <strong>www.elcaminoskateshop.com/admin</strong> and type your password.
+    There is no username: the password is yours alone, and it is how the admin knows
+    it was you. You stay signed in for 30 days on that phone or computer.
+  </p>
+  <p class="guide-note">
+    Eight wrong tries locks the door for 15 minutes. Wait it out and try again.
+  </p>
+
+  <h3 id="four-places">The four places</h3>
+  <dl>
+    <div>
+      <dt>Today</dt>
+      <dd>What needs you right now, and what customers see right now.</dd>
+    </div>
+    <div>
+      <dt>Orders</dt>
+      <dd>
+        Everything to ship, to hand over, and who is waiting on a size. The
+        number beside it is how many orders need you.
+      </dd>
+    </div>
+    <div>
+      <dt>Posts</dt>
+      <dd>What you write for the News page and the home page.</dd>
+    </div>
+    <div>
+      <dt>Shop</dt>
+      <dd>
+        Hours, the banner, your address and social links, the Sale link and the
+        policies.
+      </dd>
+    </div>
+  </dl>
+
+  <h3 id="phone">On your phone</h3>
+  <p>
+    Everything works on a phone. The four places sit along the bottom. The <strong
+      >?</strong
+    > at the top explains the screen you are on, and the <strong>⋯</strong> holds
+    Recent activity, this guide, View site and Sign out.
+  </p>
+  <div class="guide-phones">
+    <Shot
+      name="phone-today"
+      alt="Today on a phone: the to-do list, with Today, Orders, Posts and Shop along the bottom"
+      caption="The four places are along the bottom."
+    />
+    <Shot
+      name="phone-more"
+      alt="The ⋯ menu open on a phone, with Recent activity, User guide, View site and Sign out"
+      caption="The ⋯ menu."
+    />
+    <Shot
+      name="phone-shop"
+      alt="The Shop screen on a phone: a list of settings with two switches"
+      caption="Shop on a phone: tap a row to open it."
+    />
+  </div>
+
+  <h3 id="saving">What saves by itself, and what does not</h3>
+  <ul>
+    <li>
+      <strong>Switches save at once.</strong> Flip one and the site changes.
+    </li>
+    <li>
+      <strong>Anything you type needs its Save button</strong>, like hours or
+      the banner words.
+    </li>
+    <li>
+      <strong>Posts save as you write</strong>, but nobody sees them until you
+      press Publish.
+    </li>
+    <li>
+      <strong>Anything that emails a customer asks first</strong>, as does
+      anything that can't be undone.
+    </li>
+  </ul>
+  <p>
+    The site can take a few minutes to catch up with a change. If you don't see
+    it, wait a little and reload before changing it again.
+  </p>
+
+  <h3 id="help">Help on each screen</h3>
+  <p>
+    Press <strong>Help</strong> (the <strong>?</strong> on a phone) for a few lines
+    about the screen you are on. The link at the bottom of it opens this guide at
+    the right place. The whole guide is also one press away on Today, beside <strong
+      >New post</strong
+    >.
+  </p>
+  <Shot
+    name="help"
+    small
+    alt="The Help window for the Pick up screen, with a link to the guide"
+  />
+</Chapter>
